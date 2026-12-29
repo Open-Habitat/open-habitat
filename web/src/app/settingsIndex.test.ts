@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import catalog from "../../../internal/experimental/catalog.json";
 import paths from "../../../internal/uiroutes/settings.json";
 import { experimentalFeatureCards } from "../components/ExperimentalFeatures";
 import { explainModeText } from "../text/explainMode";
@@ -30,6 +31,21 @@ describe("settings index", () => {
         .map((f) => f.id)
         .sort(),
     );
+  });
+
+  it("does not find a withheld experiment in settings search", () => {
+    for (const feature of catalog.features.filter((f) => !f.landed))
+      for (const language of ["fi", "en-US"] as const) {
+        const name =
+          catalog[language === "fi" ? "fi" : "en"].features[
+            feature.id as keyof typeof catalog.fi.features
+          ].name;
+        expect(
+          searchSettings(name, { admin: false, language }).some(
+            (hit) => hit.row === feature.id,
+          ),
+        ).toBe(false);
+      }
   });
 });
 

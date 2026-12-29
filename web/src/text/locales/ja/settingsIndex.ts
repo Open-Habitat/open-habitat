@@ -369,18 +369,6 @@ export default settingsIndexLocale("ja", {
         label: "自分だけのPi試用",
         desc: "自分だけが開ける別の会話でPiを試します。",
       },
-      "agent-show": {
-        label: "エージェントに表示を頼む",
-        desc: "エージェントにブラウザの表示やボタンの説明を頼めます。",
-      },
-      "schedule-continuation": {
-        label: "同じ会話で続けるスケジュール",
-        desc: "スケジュールの実行を同じ会話で続けます。",
-      },
-      "side-answer": {
-        label: "補足回答",
-        desc: "作業の途中で横から1つ質問します。回答はメッセージ欄の上に表示されます。",
-      },
     },
   },
   palvelin: {

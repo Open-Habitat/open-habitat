@@ -354,18 +354,6 @@ export default settingsIndexLocale("zh-TW", {
         label: "私人Pi試用",
         desc: "在只有你能開啟的獨立對話中試用Pi。",
       },
-      "agent-show": {
-        label: "請代理程式顯示介面",
-        desc: "請代理程式顯示瀏覽器或說明某個按鈕。",
-      },
-      "schedule-continuation": {
-        label: "在同一個對話中繼續執行排程",
-        desc: "讓排程回到同一個對話繼續執行。",
-      },
-      "side-answer": {
-        label: "旁路回答",
-        desc: "在工作進行時從旁邊問一個問題；回答顯示在訊息輸入框上方。",
-      },
     },
   },
   palvelin: {

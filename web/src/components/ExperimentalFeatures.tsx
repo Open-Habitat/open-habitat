@@ -29,28 +29,41 @@ const featureIds = experimentalFeatureIds.map((id, index) => ({
   landed: catalog.features[index].landed,
 }));
 
-/** Every feature's card in the current language. */
+/** Every feature's card in the current language. A feature this release
+ * withholds is not offered at all. */
 export function experimentalFeatureCards(): readonly ExperimentalFeature[] {
-  return featureIds.map(({ id, landed }) => ({
-    id,
-    landed,
-    ...txt.features[id],
-  }));
+  return featureIds
+    .filter(({ landed }) => landed)
+    .map(({ id, landed }) => ({
+      id,
+      landed,
+      ...txt.features[id],
+    }));
+}
+
+const examplePictures = new Set([
+  "antigravity-conversations",
+  "microsoft-folder-pin",
+  "microsoft-protected",
+  "taskfleet-owner-pi",
+]);
+
+/** Whether the feature's card has a drawn example. A landed feature without
+ * one would show an empty dark box, so a test checks every one in the
+ * catalogue. */
+export function experimentalFeatureHasPicture(id: string): boolean {
+  return examplePictures.has(id);
 }
 
 /** A small drawing of what the feature adds, grey while it is off. It is
  * decoration: the facts beside it say the same in words. */
 function Picture({ id, on }: { id: string; on: boolean }) {
   let body: ReactNode;
-  if (
-    id === "antigravity-conversations" ||
-    id === "taskfleet-owner-pi" ||
-    id === "microsoft-protected"
-  )
+  if (experimentalFeatureHasPicture(id))
     body = (
       <>
         <span className="ex-ghost" />
-        <b>{txt.features[id].caption}</b>
+        <b>{txt.features[id as keyof typeof txt.features].caption}</b>
         <span className="ex-ghost" />
         <span className="ex-ghost" style={{ width: "70%" }} />
       </>
@@ -127,6 +140,12 @@ export function ExperimentalFeaturesControl({
       )}
     </div>
   );
+  const cards = features.flatMap((f) => {
+    if (!f.landed) return [];
+    const kept = paused(f.id);
+    if (kept === false) return [];
+    return [{ f, kept }];
+  });
   return (
     <div className="s-stack" data-testid="experimental-features">
       <p className="s-intro">{txt.intro}</p>
@@ -135,10 +154,13 @@ export function ExperimentalFeaturesControl({
           {alert("experimental-read-error", txt.readError)}
         </Surface>
       )}
-      {features.map((f) => {
-        const kept = f.landed ? paused(f.id) : undefined;
-        if (kept === false) return null;
-        const on = f.landed && enabled(f.id);
+      {cards.length === 0 && (
+        <p className="s-intro" data-testid="experimental-none">
+          {txt.coming}
+        </p>
+      )}
+      {cards.map(({ f, kept }) => {
+        const on = enabled(f.id);
         return (
           <Surface
             as="section"
@@ -156,25 +178,23 @@ export function ExperimentalFeaturesControl({
                 <strong>{f.name}</strong>
                 <span className="s-desc">{f.desc}</span>
               </div>
-              {f.landed && (
-                <div className="s-val">
-                  <Segmented
-                    size="row"
-                    data-testid={`experimental-${f.id}-choice`}
-                    label={f.name}
-                    options={[
-                      { id: "off", label: txt.off },
-                      { id: "on", label: txt.on },
-                    ]}
-                    value={on || kept ? "on" : "off"}
-                    isDisabled={disabled}
-                    onChange={(v) => {
-                      if ((v === "on") !== (on || !!kept))
-                        onChange(f.id, v === "on");
-                    }}
-                  />
-                </div>
-              )}
+              <div className="s-val">
+                <Segmented
+                  size="row"
+                  data-testid={`experimental-${f.id}-choice`}
+                  label={f.name}
+                  options={[
+                    { id: "off", label: txt.off },
+                    { id: "on", label: txt.on },
+                  ]}
+                  value={on || kept ? "on" : "off"}
+                  isDisabled={disabled}
+                  onChange={(v) => {
+                    if ((v === "on") !== (on || !!kept))
+                      onChange(f.id, v === "on");
+                  }}
+                />
+              </div>
             </div>
             {kept ? (
               <div className="s-row">
@@ -188,37 +208,27 @@ export function ExperimentalFeaturesControl({
             ) : null}
             {error === f.id &&
               alert(`experimental-${f.id}-error`, txt.writeError)}
-            {f.landed && (
-              <div className="ex-body">
-                <figure className="ex-figure">
-                  <figcaption>{f.caption}</figcaption>
-                  <Picture id={f.id} on={on} />
-                </figure>
-                <dl className="ex-facts">
-                  <div>
-                    <dt>{txt.where}</dt>
-                    <dd>{f.where}</dd>
-                  </div>
-                  <div>
-                    <dt>{txt.shows}</dt>
-                    <dd>{f.shows}</dd>
-                  </div>
-                  <div>
-                    <dt>{txt.needs}</dt>
-                    <dd>{f.needs}</dd>
-                  </div>
-                </dl>
-              </div>
-            )}
+            <div className="ex-body">
+              <figure className="ex-figure">
+                <figcaption>{f.caption}</figcaption>
+                <Picture id={f.id} on={on} />
+              </figure>
+              <dl className="ex-facts">
+                <div>
+                  <dt>{txt.where}</dt>
+                  <dd>{f.where}</dd>
+                </div>
+                <div>
+                  <dt>{txt.shows}</dt>
+                  <dd>{f.shows}</dd>
+                </div>
+                <div>
+                  <dt>{txt.needs}</dt>
+                  <dd>{f.needs}</dd>
+                </div>
+              </dl>
+            </div>
             {on && extra?.(f.id)}
-            {!f.landed && (
-              <p
-                className="ex-coming"
-                data-testid={`experimental-${f.id}-coming`}
-              >
-                {txt.coming}
-              </p>
-            )}
           </Surface>
         );
       })}

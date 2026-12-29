@@ -10,17 +10,19 @@ test.use({
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 900 },
 });
-const features = [
+const featured = [
   "microsoft-folder-pin",
   "microsoft-protected",
   "antigravity-conversations",
   "taskfleet-owner-pi",
-  "agent-show",
   "side-answer",
   "schedule-continuation",
 ];
+const features = featured.filter(experimentLanded);
+const withheld = featured.filter((id) => !experimentLanded(id));
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
+  "agent-show",
   "multiplayer",
   "conversation-handoff",
   "open-question-pages",
@@ -119,19 +121,13 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   await page.goto("/settings/experimental");
   for (const id of features) {
     await expect(card(page, id)).toBeVisible();
-    if (!experimentLanded(id)) {
-      await expect(
-        card(page, id).getByTestId(`experimental-${id}-coming`),
-      ).toBeVisible();
-      await expect(segment(page, id, "on")).toHaveCount(0);
-      continue;
-    }
     await expect(segment(page, id, "off")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   }
-  for (const id of retired) await expect(card(page, id)).toHaveCount(0);
+  for (const id of [...retired, ...withheld])
+    await expect(card(page, id)).toHaveCount(0);
   await expect(
     page.getByTestId("experimental-features").getByRole("region"),
   ).toHaveCount(features.length);
@@ -202,10 +198,7 @@ test("@side-answer-withheld Settings shows no switch and the gateway does not of
 
   const capture = process.env.OH_CAPTURE_DIR;
   if (capture) mkdirSync(capture, { recursive: true });
-  for (const [language, message] of [
-    ["fi", "Ei käytettävissä tässä versiossa."],
-    ["en-US", "Not available in this version."],
-  ]) {
+  for (const language of ["fi", "en-US"]) {
     expect(
       (
         await page.request.put("/api/v1/account/preferences", {
@@ -217,13 +210,11 @@ test("@side-answer-withheld Settings shows no switch and the gateway does not of
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/settings/experimental");
-      const withheld = card(page, "side-answer");
-      await expect(withheld).toContainText(message);
+      await expect(card(page, "side-answer")).toHaveCount(0);
       await expect(
-        withheld.getByTestId("experimental-side-answer-choice"),
+        page.getByTestId("experimental-side-answer-coming"),
       ).toHaveCount(0);
       if (capture) {
-        await withheld.scrollIntoViewIfNeeded();
         await page.screenshot({
           path: join(capture, `withheld-${language}-${width}.png`),
         });

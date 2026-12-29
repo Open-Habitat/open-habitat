@@ -789,24 +789,6 @@ export const settingsSections = [
         kw: ["Pi", "oma keskustelu", "private", "trial"],
         desc: "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
       },
-      {
-        id: "agent-show",
-        label: "Agentti näyttää",
-        kw: ["näytä", "selain", "selitys", "show", "browser", "explain"],
-        desc: "Pyydä agenttia näyttämään Selain tai selittämään painike.",
-      },
-      {
-        id: "schedule-continuation",
-        label: "Jatkuvat ajastukset",
-        kw: ["ajastus", "keskustelu", "schedule", "continuation"],
-        desc: "Anna ajastuksen jatkaa samassa keskustelussa.",
-      },
-      {
-        id: "side-answer",
-        label: "Sivuvastaus",
-        kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],
-        desc: "Kysy yksi kysymys sivussa kesken työn; vastaus tulee viestikentän ylle.",
-      },
     ],
   },
   {

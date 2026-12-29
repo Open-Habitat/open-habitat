@@ -131,6 +131,38 @@ it.each([
   if (people.length) expect(row.textContent).not.toContain(hidden);
 });
 
+it("hides withheld experiments from the rule's choices", async () => {
+  const rules = allRules(rule).map((entry) =>
+    (entry as { id?: string }).id === "experiments"
+      ? {
+          ...entry,
+          value: ["microsoft-folder-pin", "side-answer"],
+          allowed: {
+            members: ["microsoft-folder-pin", "side-answer"],
+          },
+        }
+      : entry,
+  );
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    const body = url.endsWith("/site-rules")
+      ? { schema_version: 1, revision: "2", rows: rules }
+      : url.endsWith("/access")
+        ? accessList([])
+        : {};
+    return new Response(JSON.stringify(body), {
+      status: "schema_version" in body ? 200 : 404,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  render(<SiteRulesSettings csrf="csrf" />, { wrapper: MemoryRouter });
+  const row = await screen.findByTestId("rule-experiments");
+  expect(
+    await within(row).findByTestId("rule-route-microsoft-folder-pin"),
+  ).toBeTruthy();
+  expect(within(row).queryByTestId("rule-route-side-answer")).toBeNull();
+});
+
 it("names host apply while an upgraded server's rules wait for it", async () => {
   refuse(409, "site_rules_apply_required");
   render(<SiteRulesSettings csrf="csrf" />, { wrapper: MemoryRouter });

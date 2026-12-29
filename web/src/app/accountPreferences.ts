@@ -66,7 +66,7 @@ export type ExperimentalFeatureId =
 export const experimentalFeatureIds = experimentalCatalog.features.map(
   ({ id }) => id as ExperimentalFeatureId,
 );
-const landedExperimentalFeatures = new Set(
+export const landedExperimentalFeatures: ReadonlySet<string> = new Set(
   experimentalCatalog.features
     .filter(({ landed }) => landed)
     .map(({ id }) => id),

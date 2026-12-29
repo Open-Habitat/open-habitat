@@ -354,18 +354,6 @@ export default settingsIndexLocale("zh-CN", {
         label: "私人Pi试用",
         desc: "在只有你能打开的单独对话中试用Pi。",
       },
-      "agent-show": {
-        label: "让智能体显示界面",
-        desc: "请智能体显示浏览器或解释某个按钮。",
-      },
-      "schedule-continuation": {
-        label: "在同一对话中继续运行计划",
-        desc: "让计划回到同一个对话中继续运行。",
-      },
-      "side-answer": {
-        label: "旁路回答",
-        desc: "在工作进行时从旁边问一个问题；回答显示在消息输入框上方。",
-      },
     },
   },
   palvelin: {

@@ -17,6 +17,7 @@ import { formatDate, formatNumber, useLanguage, useText } from "../i18n";
 import { factSeparator, listComma, sentences } from "../i18n/facts";
 import { experimentalFeaturesText } from "../text/experimentalFeatures";
 import { siteRulesText } from "../text/siteRules";
+import { landedExperimentalFeatures } from "./accountPreferences";
 import { useModelPickerServer } from "./modelPickerRoutes";
 import { usePeopleNames } from "./peopleNames";
 import { shownSettingsSections } from "./settingsIndex";
@@ -204,10 +205,14 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
   }
 
   function displayValue(id: RuleId, value: RuleValue) {
-    if (id === "experiments" && Array.isArray(value))
-      return value.length
-        ? t.chosenExperiments(formatNumber(value.length))
+    if (id === "experiments" && Array.isArray(value)) {
+      const shown = value.filter((member) =>
+        landedExperimentalFeatures.has(member),
+      );
+      return shown.length
+        ? t.chosenExperiments(formatNumber(shown.length))
         : t.noExperiments;
+    }
     if (Array.isArray(value))
       return value.length
         ? t.chosenRoutes(formatNumber(value.length))
@@ -303,6 +308,10 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
     label: string,
   ) {
     const chosen = Array.isArray(value) ? value : undefined;
+    const shown =
+      row.id === "experiments"
+        ? members.filter((r) => landedExperimentalFeatures.has(r.id))
+        : members;
     return (
       <>
         <Segmented
@@ -315,16 +324,16 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
             { id: "chosen", label: t.onlyChosen },
           ]}
           onChange={(mode) =>
-            propose(row, mode === "all" ? "all" : members.map((r) => r.id))
+            propose(row, mode === "all" ? "all" : shown.map((r) => r.id))
           }
         />
         {chosen &&
           (["subscription", "key", "experiments"] as const)
-            .filter((group) => members.some((m) => m.group === group))
+            .filter((group) => shown.some((m) => m.group === group))
             .map((group) => (
               <fieldset key={group} className="sr-routes">
                 <legend className="s-desc">{t.routeGroups[group]}</legend>
-                {members
+                {shown
                   .filter((r) => r.group === group)
                   .map((r) => {
                     const on = chosen.includes(r.id);
@@ -339,7 +348,7 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
                         onPress={() =>
                           propose(
                             row,
-                            members
+                            shown
                               .map((x) => x.id)
                               .filter((id) =>
                                 id === r.id ? !on : chosen.includes(id),
@@ -436,7 +445,14 @@ export function SiteRulesSettings({ csrf }: { csrf?: string }) {
               <strong>{displayValue(row.id, row.value)}</strong>
               {Array.isArray(row.value) && row.value.length > 0 && (
                 <span className="s-desc">
-                  {row.value.map((v) => memberName(row, v)).join(listComma())}
+                  {row.value
+                    .filter(
+                      (v) =>
+                        row.id !== "experiments" ||
+                        landedExperimentalFeatures.has(v),
+                    )
+                    .map((v) => memberName(row, v))
+                    .join(listComma())}
                 </span>
               )}
             </>
