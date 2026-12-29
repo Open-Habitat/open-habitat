@@ -153,16 +153,16 @@ export function SideAnswerClosed({ onReopen }: { onReopen: () => void }) {
 
 export function SideAnswerHint({
   onCancel,
-  unavailable = false,
+  blockedReason,
 }: {
   onCancel: () => void;
-  unavailable?: boolean;
+  blockedReason?: string;
 }) {
   useText(sideAnswerText);
   return (
     <div className="ah-side-hint" data-testid="aside-hint">
       <Icon name="message" />
-      <span>{unavailable ? txt.unavailable : txt.hint}</span>
+      <span>{blockedReason ?? txt.hint}</span>
       <ControlButton
         size="inline"
         variant="quiet"

@@ -1217,6 +1217,15 @@ function BrowserConversationContent({
     !!csrf &&
     !statusStale &&
     !serverUnavailable;
+  const sideDraftBlocked = sideModeAvailable
+    ? undefined
+    : serverUnavailable
+      ? txt.serverLost
+      : statusStale
+        ? txt.statusStale
+        : !controlled
+          ? txt.waitIdleUncertain
+          : sideTxt.unavailable;
   const sideTurnRunning =
     turnUnderway(current?.state, current?.run_active) ||
     !!current?.pending_question;
@@ -4255,13 +4264,16 @@ function BrowserConversationContent({
     aliases: [sideTxt.commandAlt],
     description: sideTxt.commandDescription,
     acceptsArguments: true,
-    availability: !sideModeAvailable
-      ? { state: "disabled" as const, reason: sideTxt.unavailable }
-      : !sideAskAvailable
-        ? { state: "disabled" as const, reason: sideTxt.unavailable }
-        : side?.status === "waiting"
-          ? { state: "disabled" as const, reason: sideTxt.busy }
-          : undefined,
+    availability: !sideAskAvailable
+      ? {
+          state: "disabled" as const,
+          reason:
+            sideDraftBlocked ??
+            (sideTurnRunning ? txt.waitIdleUncertain : sideTxt.unavailable),
+        }
+      : side?.status === "waiting"
+        ? { state: "disabled" as const, reason: sideTxt.busy }
+        : undefined,
     run: (args: string) => {
       const question = args.trim();
       if (question) {
@@ -6839,9 +6851,9 @@ function BrowserConversationContent({
                     sideAsking={sideAsking}
                     availability={
                       sideAsking
-                        ? sideModeAvailable
-                          ? { state: "enabled" }
-                          : { state: "disabled", reason: sideTxt.unavailable }
+                        ? sideDraftBlocked
+                          ? { state: "disabled", reason: sideDraftBlocked }
+                          : { state: "enabled" }
                         : composer.availability
                     }
                     source={draftSource}
@@ -6864,7 +6876,7 @@ function BrowserConversationContent({
                     fieldQuote={
                       sideAsking ? (
                         <SideAnswerHint
-                          unavailable={!sideModeAvailable}
+                          blockedReason={sideDraftBlocked}
                           onCancel={() => setSideAsking(false)}
                         />
                       ) : (
