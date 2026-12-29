@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { open, opendir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { appendFileSync, chmodSync, closeSync, constants, fstatSync, ftruncateSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -1709,7 +1709,146 @@ export function hasGuardedSessionWriter(manager) {
   return !!state && !state.failed;
 }
 
+function resourceProcStat(dir) {
+  const line = readFileSync(`${dir}/stat`, 'utf8');
+  const start = line.indexOf(' (');
+  const end = line.lastIndexOf(')');
+  if (start < 1 || end < start || line[end + 1] !== ' ') throw new Error('invalid proc stat');
+  const fields = line.slice(end + 2).split(' ');
+  return { pid: Number(line.slice(0, start)), program: line.slice(start + 2, end), state: fields[0],
+    parent: Number(fields[1]), group: Number(fields[2]), session: Number(fields[3]), ticks: Number(fields[19]) };
+}
+
+const procGone = e => e?.code === 'ENOENT' || e?.code === 'ESRCH';
+const resourceResult = (result, programs) => programs ? { result, programs } : { result };
+const procDir = fd => `/proc/self/fd/${fd}`;
+const pinProc = pid => openSync(`/proc/${pid}`, constants.O_DIRECTORY | constants.O_NOFOLLOW);
+const resourceLive = stat => !['Z', 'X', 'x'].includes(stat.state);
+const resourceScanEntries = 8192;
+
+// The manager calls this at spawn and calls its synchronous group primitive
+// back in this same event loop. A helper process cannot hold that reaping fence.
+export function bindResourceJob(child, startTicks, signalGroup) {
+  const pid = child.pid;
+  const uid = process.getuid?.();
+  if (process.platform !== 'linux' || !Number.isInteger(pid) || pid <= 1 || !uid || uid !== process.geteuid()) return;
+  const sameGroup = stat => stat.group === pid && stat.session === pid && stat.ticks >= startTicks;
+  const ownUID = dir => {
+    const uids = readFileSync(`${dir}/status`, 'utf8').match(/^Uid:[\t ]+(\d+)[\t ]+(\d+)[\t ]+(\d+)[\t ]+(\d+)$/m);
+    return uids?.slice(1).every(value => Number(value) === uid);
+  };
+  let leader;
+  try { leader = pinProc(pid); } catch { return; }
+  const closeLeader = () => { if (leader !== undefined) { closeSync(leader); leader = undefined; } };
+  const verifiedLeader = () => {
+    if (leader === undefined) return false;
+    const dir = procDir(leader);
+    const stat = resourceProcStat(dir);
+    return sameGroup(stat) && stat.pid === pid && stat.ticks === startTicks && stat.parent === process.pid && ownUID(dir);
+  };
+  try { if (!verifiedLeader()) { closeLeader(); return; } } catch { closeLeader(); return; }
+  child.once('error', closeLeader);
+  child.once('exit', closeLeader);
+
+  const absent = () => {
+    try { process.kill(-pid, 0); } catch (e) { return e?.code === 'ESRCH'; }
+    return false;
+  };
+  const witnesses = [];
+  function scan(visit) {
+    const deadline = performance.now() + 350;
+    const entries = readdirSync('/proc');
+    if (entries.length > resourceScanEntries) throw new Error('proc scan limit');
+    for (const entry of entries) {
+      if (performance.now() >= deadline) throw new Error('proc scan deadline');
+      if (!/^[1-9][0-9]{0,6}$/.test(entry)) continue;
+      try {
+        const stat = resourceProcStat(`/proc/${entry}`);
+        if (sameGroup(stat)) visit(stat);
+      } catch (e) { if (!procGone(e)) throw e; }
+    }
+  }
+  const witnessAlive = fd => {
+    try { const stat = resourceProcStat(procDir(fd)); return sameGroup(stat) && resourceLive(stat); } catch { return false; }
+  };
+  const safeProgram = name => name.replace(/[\x00-\x1f\x7f-\x9f/]/g, '').trim();
+  function survivors() {
+    // A witness still in the original session at both ends proves the number
+    // could not have been recycled during the scan. A positive kill(0) alone
+    // does not prove that. The pinned directory cannot follow PID reuse.
+    const anchor = witnesses.find(witnessAlive);
+    if (anchor === undefined) return [];
+    const programs = [];
+    scan(stat => {
+      if (programs.length >= 8 || !resourceLive(stat)) return;
+      const fd = pinProc(stat.pid);
+      try {
+        const dir = procDir(fd);
+        const now = resourceProcStat(dir);
+        const program = safeProgram(now.program);
+        if (program && sameGroup(now) && resourceLive(now) && ownUID(dir)) programs.push(program);
+      } finally { closeSync(fd); }
+    });
+    return witnessAlive(anchor) ? programs : [];
+  }
+  let outcome;
+  let requested = false;
+  let timer;
+  function finish(result, notify) {
+    outcome = result;
+    clearInterval(timer);
+    for (const fd of witnesses.splice(0)) closeSync(fd);
+    if (requested) try { notify(result); } catch { /* Owner closed. */ }
+  }
+  return {
+    key: randomUUID(),
+    available: () => leader !== undefined && outcome === undefined,
+    requested: () => requested,
+    stop(notify) {
+      const receipt = () => outcome;
+      if (outcome) return receipt;
+      // Reserve before looking at proc. A lost or ambiguous reply cannot
+      // authorize another signal, including from a fresh browser target.
+      outcome = resourceResult('unknown');
+      try {
+        if (!verifiedLeader()) {
+          finish(resourceResult(absent() ? 'already_ended' : 'refused'), notify);
+          return receipt;
+        }
+        scan(stat => {
+          if (!resourceLive(stat)) return;
+          if (witnesses.length >= 128) throw new Error('job member limit');
+          const fd = pinProc(stat.pid);
+          try {
+            if (!ownUID(procDir(fd))) throw new Error('job owner mismatch');
+            if (sameGroup(resourceProcStat(procDir(fd)))) witnesses.push(fd);
+          } finally { if (witnesses.at(-1) !== fd) closeSync(fd); }
+        });
+        if (!verifiedLeader()) throw new Error('job leader changed');
+        signalGroup();
+      } catch (e) {
+        finish(resourceResult(procGone(e) && absent() ? 'already_ended' : 'refused'), notify);
+        return receipt;
+      }
+      requested = true;
+      outcome = resourceResult('pending');
+      const until = performance.now() + 10000;
+      timer = setInterval(() => {
+        if (absent()) { finish(resourceResult('stopped'), notify); return; }
+        if (performance.now() < until) return;
+        let programs = [];
+        try { programs = survivors(); } catch { /* Incomplete proof is not an exit. */ }
+        if (absent()) finish(resourceResult('stopped'), notify);
+        else finish(programs.length ? resourceResult('remaining', programs) : resourceResult('unknown'), notify);
+      }, 100);
+      timer.unref();
+      return receipt;
+    },
+  };
+}
+
 export default function (pi) {
+  if (process.env.OPEN_HABITAT_LAUNCH_GENERATION) globalThis[Symbol.for('open-habitat.bind-resource-job')] = bindResourceJob;
   trackProviderRetries(pi);
   const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({
     at: Date.now(), membersRecord: process.env.OPEN_HABITAT_MEMBERS_RECORD || null,
@@ -2133,26 +2272,28 @@ export default function (pi) {
       const now = performance.now();
       for (const [id, stop] of resourceStops) if (now >= stop.until) resourceStops.delete(id);
       const previous = resourceStops.get(q.operation);
-      if (previous || q.op === 'resource_stop_status') return { result: previous?.outcome() ?? 'unknown' };
+      if (previous || q.op === 'resource_stop_status') return previous?.outcome() ?? resourceResult('unknown');
       if (archiving || !resourceUUID.test(q.stop_key ?? '') || !/^proc_[a-f0-9]{4}$/.test(q.id ?? '') || resourceStops.size >= 256) return { result: 'refused' };
       const records = await ask('request:list');
       // ask() yields; routing and operation admission can change before it
       // returns. No await between this recheck and the native owner's stop.
       if (!ownsResource(q) || archiving) return { result: 'unknown' };
       const entered = resourceStops.get(q.operation);
-      if (entered) return { result: entered.outcome() };
+      if (entered) return entered.outcome();
       if (!Array.isArray(records) || records.length > 200 || resourceStops.size >= 256) return { result: 'refused' };
-      const notify = () => {
+      const notify = ({ result, programs }) => {
         if (!ownsResource(q)) return;
+        const fact = result === 'stopped' ? 'The process group has ended.' : result === 'remaining'
+          ? `Still running (program names): ${JSON.stringify(programs)}.` : 'The outcome could not be verified.';
         pi.sendMessage({ customType: 'oh-server-process-stop', display: false,
-          content: `The person requested Stop for ${q.id} on the Server page. The process has now exited. Its child processes may still be running.`,
+          content: `The person requested Stop for job ${q.id} on the Server page. ${fact}`,
         }, { triggerTurn: false });
       };
-      const receipt = { outcome: () => 'unknown', until: now + 600000 };
+      const receipt = { outcome: () => resourceResult('unknown'), until: now + 600000 };
       resourceStops.set(q.operation, receipt);
       const outcome = await ask('request:oh_resource_stop', { id: q.id, key: q.stop_key, notify });
       if (typeof outcome === 'function') receipt.outcome = outcome;
-      return { result: receipt.outcome() };
+      return receipt.outcome();
     }
     if (q.op === 'schedule_change') {
       if (!context || shuttingDown || !q.change || !/^[0-9a-fA-F-]{36}$/.test(q.change.id ?? '') || !q.change.fact) throw new Error('invalid_request');

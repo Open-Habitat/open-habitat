@@ -33,7 +33,15 @@ func TestResourceStopRoute(t *testing.T) {
 			}
 			operation = q.Operation
 		}
-		writeJSON(w, resourceStopReply{SchemaVersion: 1, Operation: operation, Result: "stopped"})
+		if r.Method == http.MethodPost {
+			writeJSON(w, resourceStopReply{SchemaVersion: 1, Operation: operation, Result: "pending"})
+			return
+		}
+		program := "test-runner"
+		if forwarded.Load() > 2 {
+			program = "/bin/test-runner"
+		}
+		writeJSON(w, resourceStopReply{SchemaVersion: 1, Operation: operation, Result: "remaining", Programs: []string{program}})
 	}
 	h.daemon.mu.Unlock()
 
@@ -82,7 +90,7 @@ func TestResourceStopRoute(t *testing.T) {
 	if forwarded.Load() != 0 {
 		t.Fatal("refused write reached a daemon")
 	}
-	if w := post("browser", "token", "https://host.test", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"result":"stopped"`) || forwarded.Load() != 1 {
+	if w := post("browser", "token", "https://host.test", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"result":"pending"`) || forwarded.Load() != 1 {
 		t.Fatal(w.Code, w.Body, forwarded.Load())
 	}
 	r := httptest.NewRequest(http.MethodGet, "https://host.test"+accountResourceStopPath+"?operation_id="+id, nil)
@@ -90,11 +98,16 @@ func TestResourceStopRoute(t *testing.T) {
 	r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
 	w := httptest.NewRecorder()
 	h.handler.ServeHTTP(w, r)
-	if w.Code != 200 || forwarded.Load() != 2 {
+	if w.Code != 200 || forwarded.Load() != 2 || !strings.Contains(w.Body.String(), `"result":"remaining","programs":["test-runner"]`) {
+		t.Fatal(w.Code, w.Body, forwarded.Load())
+	}
+	w = httptest.NewRecorder()
+	h.handler.ServeHTTP(w, r)
+	if w.Code != 200 || forwarded.Load() != 3 || !strings.Contains(w.Body.String(), `"result":"unknown"`) || strings.Contains(w.Body.String(), "/bin/test-runner") {
 		t.Fatal(w.Code, w.Body, forwarded.Load())
 	}
 	arSetWithheld(t, true)
-	if w := post("browser", "token", "https://host.test", ""); w.Code != 403 || forwarded.Load() != 2 {
+	if w := post("browser", "token", "https://host.test", ""); w.Code != 403 || forwarded.Load() != 3 {
 		t.Fatal(w.Code, w.Body, forwarded.Load())
 	}
 }

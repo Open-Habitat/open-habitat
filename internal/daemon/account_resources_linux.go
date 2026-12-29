@@ -42,6 +42,7 @@ type procSample struct {
 	PID        int
 	PPID       int
 	Pgrp       int
+	Session    int
 	StartTicks uint64
 	Age        time.Duration
 	AgeSeconds uint64
@@ -382,7 +383,7 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 				continue
 			}
 			roots = append(roots, rootCandidate{key: base.key, pid: id.PID, dist: 0, rank: 1})
-			if id.StopKey != "" && sample.PPID == pid && sample.Pgrp == id.PGID {
+			if id.StopKey != "" && sample.PPID == pid && sample.Pgrp == id.PID && sample.Session == id.PID {
 				stopLaunches[id.PID] = resourceStopLaunch{session: conv.id, rpc: rpc, id: id}
 			}
 		}
@@ -503,6 +504,28 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 		}
 	}
 
+	// All visible members of one proved session get one target. If a known
+	// worker is in the session, hide the action on the whole job, not just
+	// on the worker row. The write checks Taskfleet again without this sweep.
+	blockedJobs := map[int]bool{}
+	for pid, ch := range assigned {
+		if def := groups[ch.key]; def != nil && def.kind == "worker" {
+			blockedJobs[samples[pid].Session] = true
+		}
+	}
+	jobTargets := map[int]*string{}
+	for pgid, launch := range stopLaunches {
+		if blockedJobs[pgid] {
+			continue
+		}
+		c.mu.Lock()
+		owned := c.resourceStopOwnerLocked(launch)
+		c.mu.Unlock()
+		if owned {
+			jobTargets[pgid] = c.resourceStops.issue(launch, now)
+		}
+	}
+
 	groupOrder := make([]string, 0, len(groups))
 	for key := range groups {
 		groupOrder = append(groupOrder, key)
@@ -550,13 +573,9 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 				PID: pid, Program: s.Program, AgeSeconds: s.AgeSeconds,
 				MemoryBytes: s.PSS, CPUBP: s.CPU, DiskBytesPerSecond: s.Disk,
 			}
-			if launch, ok := stopLaunches[pid]; ok && def.kind == "conversation" && *def.agentID == "pi:"+launch.session {
-				c.mu.Lock()
-				owned := c.resourceStopOwnerLocked(launch)
-				c.mu.Unlock()
-				if owned {
-					row.StopTarget = c.resourceStops.issue(launch, now)
-				}
+			if launch, ok := stopLaunches[s.Pgrp]; ok && def.kind == "conversation" && *def.agentID == "pi:"+launch.session &&
+				s.Session == s.Pgrp && s.StartTicks >= launch.id.StartTicks {
+				row.StopTarget = jobTargets[s.Pgrp]
 			}
 			if s.PSS != nil {
 				v := *s.PSS
@@ -858,7 +877,7 @@ func (c *ConversationController) readProcSample(root string, pid int, uid uint32
 		}
 		comm, _ := readAtBounded(dirfd, "comm", 128)
 		sample := &procSample{
-			PID: pid, PPID: statLine.ppid, Pgrp: statLine.pgrp,
+			PID: pid, PPID: statLine.ppid, Pgrp: statLine.pgrp, Session: statLine.session,
 			StartTicks: statLine.startTicks, Program: programComm(comm),
 		}
 		if cg, err := readAtBounded(dirfd, "cgroup", 8<<10); err == nil {

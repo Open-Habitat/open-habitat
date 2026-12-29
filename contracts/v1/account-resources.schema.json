@@ -234,7 +234,7 @@
         },
         "stop_target": {
           "$ref": "#/$defs/stopTarget",
-          "description": "Short-lived single-use target for a managed single process in this login session. Omitted on read-only rows."
+          "description": "Short-lived, single-use target shared by the rows of one verified managed job in this login session. Omitted on read-only rows."
         },
         "disk_bytes_per_second": {
           "oneOf": [

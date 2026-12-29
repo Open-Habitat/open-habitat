@@ -1122,13 +1122,13 @@
   },
   {
     "id": "CT-064",
-    "covers": ["stop one managed own process"],
-    "given": ["a signed-in owner has a short-lived target for one managed process"],
+    "covers": ["stop one managed own job"],
+    "given": ["a signed-in owner has the same short-lived target on every row of one managed job"],
     "when": ["they confirm Stop, lose the reply, and read the operation result"],
     "then": [
-      "only the original instance can be signalled, once, and only its exit is confirmed",
+      "only the original group can be signalled, once; stopped requires the group to be absent, otherwise only proved survivors are named",
       "a second tab, a reused number, a guest, a Taskfleet worker or a lost daemon receipt adds no signal",
-      "a known exit is reported to the owner and the original agent, without a new turn"
+      "after an accepted request the original agent learns the outcome once, without a new turn"
     ],
     "fixtures": ["examples/account-resource-stop-request.json", "examples/account-resource-stop.json"]
   }

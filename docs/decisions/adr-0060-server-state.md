@@ -198,11 +198,16 @@ row opened it. Say what can be left unfinished. Detached processes are not
 part of this scope; do not claim they stopped. No arbitrary kill API or
 automatic escalation.
 
-A signal sent or a leader's exit is not proof of an empty job. Confirm
-that the group is gone; if members remain, name only proven survivors.
-After the leader is reaped, a signal-zero `ESRCH` can prove absence; a
-positive numeric probe alone cannot identify survivors. Return already
-ended, changed/refused, pending, confirmed exit or unknown.
+A signal sent or a leader's exit is not proof of an empty job. A
+signal-zero `ESRCH` proves absence; a positive numeric probe alone cannot
+identify survivors. Pin a bounded set of member proc directories in the
+same reaping fence as the signal. A pinned witness still in the original
+session at both ends of a later sweep excludes number reuse during that
+sweep. Name only proven live survivors; without that evidence, report
+unknown rather than declaring success or describing a reused group. A
+detached session also makes the Taskfleet check stable across the write:
+an already-launched worker outside the session cannot join it, and new
+workers launch in their own tmux panes, not as members of the job.
 Distinguish a requested stop from proven cause, timeout and confirmed limit.
 Deliver the same operation result once to the person and through the owning
 agent's private process notification path, not as a new user turn. Never

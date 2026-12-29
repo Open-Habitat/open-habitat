@@ -2,15 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/account-resource-stop.schema.json",
   "title": "Evidence of an own-work Stop",
-  "description": "Stop POST and the read-only GET ?operation_id=… on the same path return the same shape. Stopped requires observed exit after an accepted request, not proof of cause. Already ended means the process had already exited when the request reached its owner. Unknown means the answer cannot be determined; it does not authorise repeating the signal.",
+  "description": "Stop POST and the read-only GET ?operation_id=… return the same shape. Stopped requires the absence of the job's process group after an accepted request, not proof of cause. Remaining names proved survivors after the wait. Unknown does not authorise repeating the signal.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "operation_id", "result"],
   "properties": {
     "schema_version": { "const": 1 },
     "operation_id": { "$ref": "#/$defs/operationId" },
-    "result": { "enum": ["pending", "stopped", "already_ended", "refused", "unknown"] }
+    "result": { "enum": ["pending", "stopped", "already_ended", "refused", "remaining", "unknown"] },
+    "programs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f/]+$" }
+    }
   },
+  "if": { "properties": { "result": { "const": "remaining" } } },
+  "then": { "required": ["programs"] },
+  "else": { "not": { "required": ["programs"] } },
   "$defs": {
     "operationId": { "type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" }
   }

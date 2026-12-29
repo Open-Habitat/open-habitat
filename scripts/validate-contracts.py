@@ -1483,6 +1483,11 @@ stop_reply = json.loads((BASE / "examples" / "account-resource-stop.json").read_
 for outcome in ("pending", "already_ended", "refused", "unknown"):
     must_accept("account-resource-stop.schema.json", {**stop_reply, "result": outcome})
 must_reject("account-resource-stop.schema.json", {**stop_reply, "result": "signal_sent"})
+remaining = {**stop_reply, "result": "remaining"}
+must_accept("account-resource-stop.schema.json", {**remaining, "programs": ["test-runner"]})
+must_reject("account-resource-stop.schema.json", remaining)
+must_reject("account-resource-stop.schema.json", {**remaining, "programs": ["/bin/runner"]})
+must_reject("account-resource-stop.schema.json", {**stop_reply, "programs": ["test-runner"]})
 must_reject("account-resource-stop-request.schema.json", {**stop_request, "pid": 3412})
 for group, validate in ((account_resources["groups"][0], must_accept), (worker, must_reject), (unassociated, must_reject)):
     row = {**group["processes"][0], "stop_target": stop_request["target"]}

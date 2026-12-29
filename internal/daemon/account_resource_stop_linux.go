@@ -5,10 +5,18 @@ package daemon
 import (
 	"context"
 	"crypto/rand"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -41,7 +49,7 @@ type resourceStopOperation struct {
 	target string
 	native string
 	until  time.Time
-	state  string
+	state  resourceStopOutcome
 	busy   bool
 	asked  bool
 }
@@ -124,8 +132,31 @@ func (c *ConversationController) resourceStopWorkerCheck(ctx context.Context, la
 		if !taskfleetWorkerLive(r) {
 			continue
 		}
-		for _, worker := range c.taskfleetNodeLaunchIdentities(r) {
+		workers := c.taskfleetNodeLaunchIdentities(r)
+		if len(workers) == 0 {
+			return false
+		}
+		for _, worker := range workers {
 			if worker.PID == launch.PID && worker.StartTicks == launch.StartTicks {
+				return false
+			}
+			dir := filepath.Join(c.resourcesProcRootPath(), fmt.Sprint(worker.PID))
+			fd, err := unix.Open(dir, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+			if os.IsNotExist(err) || err == unix.ESRCH {
+				continue
+			}
+			if err != nil {
+				return false
+			}
+			b, err := readAtBounded(fd, "stat", 4096)
+			unix.Close(fd)
+			if os.IsNotExist(err) || err == unix.ESRCH {
+				continue
+			}
+			stat, ok := parseProcStatLine(b)
+			// Check the whole session: a worker already outside it cannot
+			// join it between this check and the synchronous group signal.
+			if err != nil || !ok || stat.startTicks == worker.StartTicks && stat.session == launch.PID {
 				return false
 			}
 		}
@@ -133,28 +164,41 @@ func (c *ConversationController) resourceStopWorkerCheck(ctx context.Context, la
 	return ctx.Err() == nil
 }
 
-func validResourceStopState(state string) bool {
-	switch state {
+type resourceStopOutcome struct {
+	Result   string   `json:"result"`
+	Programs []string `json:"programs,omitempty"`
+}
+
+func (out resourceStopOutcome) valid() bool {
+	switch out.Result {
 	case "pending", "stopped", "already_ended", "refused", "unknown":
+		return out.Programs == nil
+	case "remaining":
+		if len(out.Programs) < 1 || len(out.Programs) > 8 {
+			return false
+		}
+		for _, p := range out.Programs {
+			if p == "" || len(p) > 64 || !utf8.ValidString(p) || strings.ContainsRune(p, '/') || strings.ContainsFunc(p, unicode.IsControl) {
+				return false
+			}
+		}
 		return true
 	}
 	return false
 }
 
-func (c *ConversationController) resourceStopBridge(ctx context.Context, launch resourceStopLaunch, verb, id string) string {
-	var reply struct {
-		Result string `json:"result"`
-	}
+func (c *ConversationController) resourceStopBridge(ctx context.Context, launch resourceStopLaunch, verb, id string) resourceStopOutcome {
+	var reply resourceStopOutcome
 	if err := launch.rpc.processRequest(ctx, map[string]string{
 		"op": verb, "session_id": launch.session, "generation": launch.rpc.processGeneration,
 		"id": launch.id.ProcessID, "stop_key": launch.id.StopKey, "operation": id,
-	}, &reply); err != nil || !validResourceStopState(reply.Result) {
-		return "unknown"
+	}, &reply); err != nil || !reply.valid() {
+		return resourceStopOutcome{Result: "unknown"}
 	}
-	return reply.Result
+	return reply
 }
 
-func (c *ConversationController) resourceStop(ctx context.Context, scope, id, key string) string {
+func (c *ConversationController) resourceStop(ctx context.Context, scope, id, key string) resourceStopOutcome {
 	store := &c.resourceStops
 	index := [2]string{scope, id}
 	store.mu.Lock()
@@ -164,24 +208,24 @@ func (c *ConversationController) resourceStop(ctx context.Context, scope, id, ke
 		matches := op.target == key
 		store.mu.Unlock()
 		if !matches {
-			return "refused"
+			return resourceStopOutcome{Result: "refused"}
 		}
 		return c.resourceStopStatus(ctx, scope, id)
 	}
 	target := store.targets[key]
 	if target == nil {
 		store.mu.Unlock()
-		return "unknown"
+		return resourceStopOutcome{Result: "unknown"}
 	}
 	if target.spent || len(store.ops) >= 256 {
 		store.mu.Unlock()
-		return "refused"
+		return resourceStopOutcome{Result: "refused"}
 	}
 	if store.ops == nil {
 		store.ops = make(map[[2]string]*resourceStopOperation)
 	}
 	target.spent = true
-	op := &resourceStopOperation{launch: target.launch, target: key, native: rand.Text(), until: now.Add(resourceOperationLife), state: "pending", busy: true}
+	op := &resourceStopOperation{launch: target.launch, target: key, native: rand.Text(), until: now.Add(resourceOperationLife), state: resourceStopOutcome{Result: "pending"}, busy: true}
 	store.ops[index] = op
 	store.mu.Unlock()
 
@@ -190,7 +234,7 @@ func (c *ConversationController) resourceStop(ctx context.Context, scope, id, ke
 	checkCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	notWorker := c.resourceStopWorkerCheck(checkCtx, op.launch.id)
 	cancel()
-	result, asked := "refused", false
+	result, asked := resourceStopOutcome{Result: "refused"}, false
 	if notWorker {
 		c.mu.Lock()
 		if c.resourcesTime().Before(target.until) && c.resourceStopOwnerLocked(op.launch) {
@@ -207,15 +251,15 @@ func (c *ConversationController) resourceStop(ctx context.Context, scope, id, ke
 	return result
 }
 
-func (c *ConversationController) resourceStopStatus(ctx context.Context, scope, id string) string {
+func (c *ConversationController) resourceStopStatus(ctx context.Context, scope, id string) resourceStopOutcome {
 	s := &c.resourceStops
 	s.mu.Lock()
 	op := s.ops[[2]string{scope, id}]
 	if op == nil || !c.resourcesTime().Before(op.until) {
 		s.mu.Unlock()
-		return "unknown"
+		return resourceStopOutcome{Result: "unknown"}
 	}
-	if op.busy || !op.asked || op.state == "stopped" || op.state == "already_ended" {
+	if op.busy || !op.asked || op.state.Result == "stopped" || op.state.Result == "already_ended" || op.state.Result == "remaining" || op.state.Result == "refused" {
 		state := op.state
 		s.mu.Unlock()
 		return state
@@ -242,7 +286,8 @@ func (c *ConversationController) accountResourceStopHTTP(w http.ResponseWriter, 
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	var id, result string
+	var id string
+	var result resourceStopOutcome
 	switch r.Method {
 	case http.MethodPost:
 		var q struct {
@@ -268,5 +313,9 @@ func (c *ConversationController) accountResourceStopHTTP(w http.ResponseWriter, 
 		snapshotError(w, 405, "method_not_allowed")
 		return
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "operation_id": id, "result": result})
+	historyJSON(w, struct {
+		SchemaVersion int    `json:"schema_version"`
+		Operation     string `json:"operation_id"`
+		resourceStopOutcome
+	}{1, id, result})
 }

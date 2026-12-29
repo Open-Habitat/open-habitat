@@ -292,7 +292,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
 		switch key {
-		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "OPEN_HABITAT_SHOW_TICKET", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER", "OH_TASKFLEET_ROUTER", "OH_RESOURCE_SIGNAL_HELPER":
+		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "OPEN_HABITAT_SHOW_TICKET", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER", "OH_TASKFLEET_ROUTER":
 			continue
 		}
 		cmd.Env = append(cmd.Env, entry)
@@ -389,11 +389,6 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	}
 
 	cmd.Env = append(cmd.Env, "OH_PROCESS_SOCKET="+processSocket)
-	if launchWorkspace != "" && resourceSignalSupported() {
-		if executable, err := os.Executable(); err == nil {
-			cmd.Env = append(cmd.Env, "OH_RESOURCE_SIGNAL_HELPER="+executable)
-		}
-	}
 	for i, arg := range prefix {
 		if i > 0 && prefix[i-1] == "--extension" && strings.HasSuffix(arg, "/@aliou/pi-processes/extensions/processes/index.ts") {
 			cmd.Env = append(cmd.Env, "OH_PROCESS_PACKAGE="+filepath.Clean(filepath.Join(filepath.Dir(arg), "../../package.json")))

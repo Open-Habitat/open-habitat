@@ -100,14 +100,9 @@
     "new": "    const managed: ManagedProcessRecord = {\n      id,\n      name,\n      pid: child.pid ?? -1,\n      startTicks: readProcessStartTicks(child.pid ?? -1),\n      command,\n"
   },
   {
-    "path": "@aliou/pi-processes/src/manager/process-runtime-controller.ts",
-    "old": "import type { ChildProcess } from \"node:child_process\";\n",
-    "new": "import { spawnSync, type ChildProcess } from \"node:child_process\";\nimport { randomUUID } from \"node:crypto\";\nimport { closeSync, constants, openSync } from \"node:fs\";\nimport { isAbsolute } from \"node:path\";\n"
-  },
-  {
     "path": "@aliou/pi-processes/src/manager/internal-types.ts",
     "old": "interface ProcessRuntimeState {\n",
-    "new": "export type ResourceStopResult = \"already_ended\" | \"refused\" | \"pending\" | \"stopped\" | \"unknown\";\nexport interface ResourceStop {\n  readonly key: string;\n  available(): boolean;\n  requested(): boolean;\n  stop(notify: () => void): () => ResourceStopResult;\n}\n\ninterface ProcessRuntimeState {\n  resourceStop?: ResourceStop;\n"
+    "new": "export interface ResourceStopResult {\n  result: \"already_ended\" | \"refused\" | \"pending\" | \"stopped\" | \"remaining\" | \"unknown\";\n  programs?: string[];\n}\nexport interface ResourceStop {\n  readonly key: string;\n  available(): boolean;\n  requested(): boolean;\n  stop(notify: (result: ResourceStopResult) => void): () => ResourceStopResult;\n}\n\ninterface ProcessRuntimeState {\n  resourceStop?: ResourceStop;\n"
   },
   {
     "path": "@aliou/pi-processes/src/manager/internal-types.ts",
@@ -122,22 +117,17 @@
   {
     "path": "@aliou/pi-processes/src/manager/process-runtime-controller.ts",
     "old": "    this.registry.add(managed);\n",
-    "new": "    if (managed.startTicks) managed.resourceStop = bindResourceStop(child, managed.startTicks);\n    this.registry.add(managed);\n"
-  },
-  {
-    "path": "@aliou/pi-processes/src/manager/process-runtime-controller.ts",
-    "old": "interface ProcessRuntimeControllerDeps {\n",
-    "new": "// Only this manager sees the original child and holds its launch descriptor.\n// The syscall adapter receives that open directory, not a path to reopen.\nfunction bindResourceStop(child: ChildProcess, startTicks: number): import(\"./internal-types\").ResourceStop | undefined {\n  const helper = process.env.OH_RESOURCE_SIGNAL_HELPER;\n  const pid = child.pid;\n  if (process.platform !== \"linux\" || !pid || !helper || !isAbsolute(helper)) return;\n  let fd: number;\n  try { fd = openSync(`/proc/${pid}`, constants.O_DIRECTORY | constants.O_NOFOLLOW); } catch { return; }\n  let result: import(\"./internal-types\").ResourceStopResult | undefined;\n  let until = 0;\n  const close = () => { if (fd >= 0) { const released = fd; fd = -1; closeSync(released); } };\n  child.once(\"error\", close);\n  child.once(\"exit\", close);\n  const outcome = () => result === \"pending\" && performance.now() >= until ? \"refused\" as const : result ?? \"unknown\";\n  return {\n    key: randomUUID(),\n    available: () => fd >= 0 && result === undefined,\n    requested: () => result === \"pending\" || result === \"stopped\",\n    stop(notify) {\n      if (result !== undefined) return outcome;\n      if (fd < 0) return () => \"already_ended\";\n      // Do not yield to another native command between reserving the attempt\n      // and asking the adapter. If its result is lost, never signal again.\n      result = \"unknown\";\n      try {\n        const reply = spawnSync(helper, [\"pi-resource-signal\", String(pid), String(startTicks)], {\n          env: {}, stdio: [\"ignore\", \"pipe\", \"ignore\", fd], encoding: \"utf8\", timeout: 750, maxBuffer: 1024,\n        });\n        // A complete reply was written after the syscall. Losing the\n        // adapter's exit status cannot take that evidence away.\n        const candidate = JSON.parse(reply.stdout)?.result;\n        if (candidate === \"pending\" || candidate === \"refused\" || candidate === \"already_ended\") result = candidate;\n      } catch { /* No retry: an unobserved signal may already have reached the child. */ }\n      if (result === \"pending\") {\n        until = performance.now() + 10000;\n        child.once(\"exit\", () => { result = \"stopped\"; try { notify(); } catch { /* Owner closed. */ } });\n      }\n      return outcome;\n    },\n  };\n}\n\ninterface ProcessRuntimeControllerDeps {\n"
+    "new": "    const bindResourceJob = globalThis[Symbol.for(\"open-habitat.bind-resource-job\")];\n    if (managed.startTicks && managed.pid > 1 && typeof bindResourceJob === \"function\") {\n      const pgid = managed.pid;\n      managed.resourceStop = bindResourceJob(child, managed.startTicks, () => killProcessGroup(pgid, \"SIGTERM\"));\n    }\n    this.registry.add(managed);\n"
   },
   {
     "path": "@aliou/pi-processes/src/manager/index.ts",
     "old": "  async kill(\n",
-    "new": "  resourceStop(id: string, key: string, notify: () => void): () => import(\"./internal-types\").ResourceStopResult {\n    const record = this.registry.getRecord(id);\n    if (!record || record.resourceStop?.key !== key) return () => \"unknown\";\n    if (record.status !== \"running\" && !record.resourceStop.requested()) {\n      return () => record.status === \"exited\" || record.status === \"killed\" ? \"already_ended\" : \"refused\";\n    }\n    return record.resourceStop.stop(notify);\n  }\n\n  async kill(\n"
+    "new": "  resourceStop(id: string, key: string, notify: (result: import(\"./internal-types\").ResourceStopResult) => void): () => import(\"./internal-types\").ResourceStopResult {\n    const record = this.registry.getRecord(id);\n    if (!record || record.resourceStop?.key !== key) return () => ({ result: \"unknown\" });\n    return record.resourceStop.stop(notify);\n  }\n\n  async kill(\n"
   },
   {
     "path": "@aliou/pi-processes/extensions/processes/handlers/commands.ts",
     "old": "    events.on(CHANNELS.COMMAND_KILL, (payload) => {\n",
-    "new": "    events.on(\"processes:request:oh_resource_stop\", (payload) => {\n      const command = payload as { id: string; key: string; notify: () => void; reply: (result: unknown) => void };\n      if (!isRecord(command) || typeof command.id !== \"string\" || typeof command.key !== \"string\" || typeof command.notify !== \"function\" || typeof command.reply !== \"function\") return;\n      safeReply(command.reply, manager.resourceStop(command.id, command.key, command.notify));\n    }),\n    events.on(CHANNELS.COMMAND_KILL, (payload) => {\n"
+    "new": "    events.on(\"processes:request:oh_resource_stop\", (payload) => {\n      const command = payload as { id: string; key: string; notify: (result: Parameters<Parameters<typeof manager.resourceStop>[2]>[0]) => void; reply: (result: unknown) => void };\n      if (!isRecord(command) || typeof command.id !== \"string\" || typeof command.key !== \"string\" || typeof command.notify !== \"function\" || typeof command.reply !== \"function\") return;\n      safeReply(command.reply, manager.resourceStop(command.id, command.key, command.notify));\n    }),\n    events.on(CHANNELS.COMMAND_KILL, (payload) => {\n"
   },
   {
     "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",

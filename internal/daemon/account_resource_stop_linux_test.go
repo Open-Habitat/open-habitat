@@ -68,7 +68,7 @@ func TestResourceStop(t *testing.T) {
 		t.Fatal("resample did not reuse live target")
 	}
 	out := make(chan string, 1)
-	go func() { out <- c.resourceStop(ctx, "login-one", id, target) }()
+	go func() { out <- c.resourceStop(ctx, "login-one", id, target).Result }()
 	select {
 	case <-entered:
 	case <-ctx.Done():
@@ -76,66 +76,68 @@ func TestResourceStop(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("write did not reach fake bridge")
 	}
-	if replay := c.resourceStop(ctx, "login-one", id, target); replay != "pending" {
+	if replay := c.resourceStop(ctx, "login-one", id, target).Result; replay != "pending" {
 		t.Fatalf("same request in flight: %s", replay)
 	}
-	if other := c.resourceStop(ctx, "login-one", id2, target); other != "refused" {
+	if other := c.resourceStop(ctx, "login-one", id2, target).Result; other != "refused" {
 		t.Fatalf("another tab's fresh press: %s", other)
 	}
-	if other := c.resourceStopStatus(ctx, "login-two", id); other != "unknown" {
+	if other := c.resourceStopStatus(ctx, "login-two", id).Result; other != "unknown" {
 		t.Fatalf("different session read operation: %s", other)
 	}
 	close(reply)
 	if got := <-out; got != "unknown" {
 		t.Fatalf("lost reply: %s", got)
 	}
-	if got := c.resourceStopStatus(ctx, "login-one", id); got != "stopped" {
+	if got := c.resourceStopStatus(ctx, "login-one", id).Result; got != "stopped" {
 		t.Fatalf("read back native exit: %s", got)
 	}
-	if got := c.resourceStop(ctx, "login-one", id, target); got != "stopped" || reads.Load() != 1 || writes.Load() != 1 {
+	if got := c.resourceStop(ctx, "login-one", id, target).Result; got != "stopped" || reads.Load() != 1 || writes.Load() != 1 {
 		t.Fatalf("replay: %s, writes=%d reads=%d", got, writes.Load(), reads.Load())
 	}
 	restarted := &ConversationController{sessions: c.sessions}
-	if got := restarted.resourceStopStatus(ctx, "login-one", id); got != "unknown" {
+	if got := restarted.resourceStopStatus(ctx, "login-one", id).Result; got != "unknown" {
 		t.Fatalf("new daemon invented a receipt: %s", got)
 	}
-	if got := restarted.resourceStop(ctx, "login-one", id, target); got != "unknown" || writes.Load() != 1 {
+	if got := restarted.resourceStop(ctx, "login-one", id, target).Result; got != "unknown" || writes.Load() != 1 {
 		t.Fatalf("new daemon replayed a write: %s, writes=%d", got, writes.Load())
 	}
 
 	now = now.Add(3 * time.Minute)
-	if got := c.resourceStop(ctx, "login-one", id2, target); got != "unknown" {
+	if got := c.resourceStop(ctx, "login-one", id2, target).Result; got != "unknown" {
 		t.Fatalf("expired target: %s", got)
 	}
 	fresh := *c.resourceStops.issue(launch, now)
 	c.sessions[ownershipTestID] = &conversation{rpc: &piRPC{processGeneration: "replacement"}, state: "idle"}
-	if got := c.resourceStop(ctx, "login-one", id2, fresh); got != "refused" || writes.Load() != 1 {
+	if got := c.resourceStop(ctx, "login-one", id2, fresh).Result; got != "refused" || writes.Load() != 1 {
 		t.Fatalf("replacement owner accepted an old target: %s, writes=%d", got, writes.Load())
 	}
 }
 
 func TestResourceStopTaskfleet(t *testing.T) {
-	home := t.TempDir()
+	f := newFakeProcRoot(t, time.Now())
 	launch := resourceStopLaunch{id: procLaunchIdentity{PID: 1800, StartTicks: 309}}
-	c := &ConversationController{home: home}
+	c := &ConversationController{home: f.home, resourcesProcRoot: f.root}
 	target := *c.resourceStops.issue(launch, time.Now())
 	run := fakeRun("01m5w60pxynq08hyrxde3s1dyn", "", 1801, "spinoff", "running", "", "")
-	fakeNodeRecord(t, home, run.ID, launch.id.PID, launch.id.StartTicks)
+	worker := fakeProcProcess{pid: 1802, pgrp: 1802, session: 1800, comm: "fixture-worker", startTicks: 424}
+	f.add(worker)
+	fakeNodeRecord(t, f.home, run.ID, worker.pid, worker.startTicks)
 	c.resourcesTaskfleet = func(context.Context) ([]nativeSpinoff, bool) { return []nativeSpinoff{run}, true }
 	if c.resourceStopWorkerCheck(t.Context(), launch.id) {
 		t.Fatal("offered target became a proved Taskfleet worker; still eligible")
 	}
 	const id = "11111111-2222-4333-8444-555555555555"
-	if got := c.resourceStop(t.Context(), "owner", id, target); got != "refused" {
+	if got := c.resourceStop(t.Context(), "owner", id, target).Result; got != "refused" {
 		t.Fatalf("Taskfleet owns this process: %s", got)
 	}
-	current := launch.id
-	current.StartTicks++
-	if !c.resourceStopWorkerCheck(t.Context(), current) {
+	worker.startTicks++
+	f.add(worker)
+	if !c.resourceStopWorkerCheck(t.Context(), launch.id) {
 		t.Fatal("old Taskfleet record incorrectly owns the newer process")
 	}
 	c.resourcesTaskfleet = func(context.Context) ([]nativeSpinoff, bool) { return nil, false }
-	if c.resourceStopWorkerCheck(t.Context(), current) {
+	if c.resourceStopWorkerCheck(t.Context(), launch.id) {
 		t.Fatal("unreadable Taskfleet source allowed a write")
 	}
 }

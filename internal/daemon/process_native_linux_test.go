@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -18,6 +19,16 @@ import (
 
 	"golang.org/x/sys/unix"
 )
+
+func TestResourceStopNativeJob(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("resource Stop is unavailable to root")
+	}
+	out, err := exec.CommandContext(t.Context(), nativeNodePath(t), "--test", "process-resource-job.test.mjs").CombinedOutput()
+	if err != nil {
+		t.Fatalf("native job stop: %v\n%s", err, out)
+	}
+}
 
 // The real pinned Pi and real pi-processes, synthetic HOME/provider only. This
 // exercises active-run socket queries, idle wake-up ordering, stop and clear.
@@ -37,7 +48,7 @@ func TestProcessPinnedPiBridgeAndWake(t *testing.T) {
 	os.MkdirAll(agent, 0700)
 	sentinel := filepath.Join(home, "release")
 	childPID := filepath.Join(home, "child-pid")
-	childRelease := filepath.Join(home, "child-release")
+	grandchildPID := filepath.Join(home, "grandchild-pid")
 	var calls atomic.Int32
 	wakeEntered, wakeRelease := make(chan struct{}, 1), make(chan struct{})
 
@@ -50,7 +61,15 @@ func TestProcessPinnedPiBridgeAndWake(t *testing.T) {
 				command = "sleep 90"
 			}
 			if n == 6 {
-				command = fmt.Sprintf("(for i in $(seq 1 250); do [ ! -e %s ] || exit; sleep 0.04; done) &\nprintf '%%s\\n' \"$!\" > %s\nwait", childRelease, childPID)
+				command = fmt.Sprintf(`(
+trap 'wait "$gp"; exit 0' TERM
+/bin/sleep 20 & gp=$!
+printf '%%s\n' "$gp" > %s
+wait "$gp"
+) & cp=$!
+trap 'wait "$cp"; exit 0' TERM
+printf '%%s\n' "$cp" > %s
+wait "$cp"`, grandchildPID, childPID)
 			}
 			command = "export TOKEN=synthetic-process-secret; " + command
 			args, _ := json.Marshal(map[string]any{"action": "start", "name": "synthetic-build", "command": command, "notify": map[string]string{"onSuccess": "turn", "onFailure": "turn"}})
@@ -94,10 +113,7 @@ func TestProcessPinnedPiBridgeAndWake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
-		_ = os.WriteFile(childRelease, []byte("done"), 0600)
-		p.close()
-	}()
+	defer p.close()
 	s := &conversation{id: ownershipTestID, rpc: p, state: "idle"}
 	c := &ConversationController{sessions: map[string]*conversation{ownershipTestID: s}, journal: newEventJournal()}
 	go c.drain(s)
@@ -224,19 +240,21 @@ func TestProcessPinnedPiBridgeAndWake(t *testing.T) {
 	if got := answered("inventory after clear"); len(got.Processes) != 0 {
 		t.Fatal("clear did not remove native records", got)
 	}
-	if !resourceSignalSupported() {
-		t.Log("kernel has no pidfd support; native resource Stop is unavailable")
+	if os.Geteuid() == 0 {
+		t.Log("native resource Stop is unavailable to root")
 		return
 	}
 	if ok, err := p.request("prompt", "Start a harmless command with a child", 10*time.Second); err != nil || !ok {
 		t.Fatalf("third prompt %v %v", ok, err)
 	}
 	var launch resourceStopLaunch
-	var child int
-	wait("original process and its child", func() bool {
+	var child, grandchild int
+	wait("original process and both descendants", func() bool {
 		b, _ := os.ReadFile(childPID)
 		child, _ = strconv.Atoi(strings.TrimSpace(string(b)))
-		if child <= 1 {
+		b, _ = os.ReadFile(grandchildPID)
+		grandchild, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+		if child <= 1 || grandchild <= 1 {
 			return false
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
@@ -250,26 +268,46 @@ func TestProcessPinnedPiBridgeAndWake(t *testing.T) {
 		return false
 	})
 	wait("third settlement", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return calls.Load() == 7 && s.settled && !s.runActive })
-	childFD, err := unix.PidfdOpen(child, 0)
-	if err != nil {
-		t.Fatal(err)
+	var fds []unix.PollFd
+	for _, pid := range []int{launch.id.PID, child, grandchild} {
+		fd, err := unix.PidfdOpen(pid, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer unix.Close(fd)
+		fds = append(fds, unix.PollFd{Fd: int32(fd), Events: unix.POLLIN})
 	}
-	defer unix.Close(childFD)
 	c.resourcesTaskfleet = func(context.Context) ([]nativeSpinoff, bool) { return nil, true }
-	target := c.resourceStops.issue(launch, time.Now())
+	var target string
+	wait("one Stop target on all three rows", func() bool {
+		snap, err := c.accountResourcesSnapshot(t.Context())
+		if err != nil {
+			return false
+		}
+		targets := make(map[int]string)
+		for _, group := range snap.Groups {
+			for _, row := range group.Processes {
+				if row.StopTarget != nil {
+					targets[row.PID] = *row.StopTarget
+				}
+			}
+		}
+		target = targets[child]
+		return target != "" && target == targets[launch.id.PID] && target == targets[grandchild]
+	})
 	const id = "11111111-2222-4333-8444-555555555555"
-	if result := c.resourceStop(t.Context(), "owner", id, *target); result != "pending" && result != "stopped" {
+	if result := c.resourceStop(t.Context(), "owner", id, target).Result; result != "pending" && result != "stopped" {
 		t.Fatalf("native Stop: %s", result)
 	}
-	wait("native exit receipt", func() bool {
+	wait("native job exit receipt", func() bool {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
-		return c.resourceStopStatus(ctx, "owner", id) == "stopped"
+		return c.resourceStopStatus(ctx, "owner", id).Result == "stopped"
 	})
-	if n, err := unix.Poll([]unix.PollFd{{Fd: int32(childFD), Events: unix.POLLIN}}, 0); n != 0 || err != nil {
-		t.Fatalf("Stop reached the selected process's child: %d %v", n, err)
+	if n, err := unix.Poll(fds, 0); n != len(fds) || err != nil {
+		t.Fatalf("Stop left a member alive: %d of %d exited, %v", n, len(fds), err)
 	}
-	if result := c.resourceStop(t.Context(), "owner", id, *target); result != "stopped" {
+	if result := c.resourceStop(t.Context(), "owner", id, target).Result; result != "stopped" {
 		t.Fatal("cannot recover the original receipt", result)
 	}
 	files, _ := filepath.Glob(filepath.Join(agent, "sessions", "*", "*.jsonl"))

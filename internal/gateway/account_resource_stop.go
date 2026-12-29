@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -29,9 +30,28 @@ type resourceStopRequest struct {
 }
 
 type resourceStopReply struct {
-	SchemaVersion int    `json:"schema_version"`
-	Operation     string `json:"operation_id"`
-	Result        string `json:"result"`
+	SchemaVersion int      `json:"schema_version"`
+	Operation     string   `json:"operation_id"`
+	Result        string   `json:"result"`
+	Programs      []string `json:"programs,omitempty"`
+}
+
+func (r resourceStopReply) valid() bool {
+	switch r.Result {
+	case "pending", "stopped", "already_ended", "refused", "unknown":
+		return r.Programs == nil
+	case "remaining":
+		if len(r.Programs) < 1 || len(r.Programs) > 8 {
+			return false
+		}
+		for _, name := range r.Programs {
+			if !accountResourceProgram(name) || strings.ContainsFunc(name, unicode.IsControl) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func resourceStopCookie(r *http.Request) string {
@@ -124,7 +144,7 @@ func (a *Auth) accountResourceStopHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := sha256.Sum256([]byte("oh-resource-scope-v1\x00" + cookie))
-	b, err := a.accountResourceDaemonRequest(ctx, s, r.Method, path, body, hex.EncodeToString(scope[:]), 512)
+	b, err := a.accountResourceDaemonRequest(ctx, s, r.Method, path, body, hex.EncodeToString(scope[:]), 4096)
 	if !a.accountResourcesCommitCheck(w, r, s) {
 		return
 	}
@@ -133,11 +153,8 @@ func (a *Auth) accountResourceStopHTTP(w http.ResponseWriter, r *http.Request) {
 		var reply resourceStopReply
 		dec := json.NewDecoder(bytes.NewReader(b))
 		dec.DisallowUnknownFields()
-		if dec.Decode(&reply) == nil && dec.Decode(new(any)) == io.EOF && reply.SchemaVersion == 1 && reply.Operation == q.Operation {
-			switch reply.Result {
-			case "pending", "stopped", "already_ended", "refused", "unknown":
-				out.Result = reply.Result
-			}
+		if dec.Decode(&reply) == nil && dec.Decode(new(any)) == io.EOF && reply.SchemaVersion == 1 && reply.Operation == q.Operation && reply.valid() {
+			out = reply
 		}
 	}
 	writeJSON(w, out)
