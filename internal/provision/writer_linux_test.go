@@ -190,6 +190,31 @@ func writerFixture(t *testing.T) (Writer, *fakeHost) {
 func handle(w Writer, op, id, name string) Reply {
 	return w.Handle(context.Background(), request(op, id, name))
 }
+func TestCensusBindingProjectionIsPrivateAndCommitted(t *testing.T) {
+	w, h := writerFixture(t)
+	if r := handle(w, "ensure", "42", "carol"); r.Route == nil {
+		t.Fatal(r)
+	}
+	for _, op := range []string{"list", "list_census"} {
+		calls := len(h.calls)
+		reply := handle(w, op, "0", "")
+		if reply.Users == nil || len(*reply.Users) != 1 || reply.Generation != 8 || reply.Epoch != 4 || len(h.calls) != calls {
+			t.Fatalf("%s did not only read the committed ledger: %+v", op, reply)
+		}
+		wire, err := EncodeReply(reply)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if op == "list_census" {
+			if got := (*reply.Users)[0].UID; got != 2100 {
+				t.Fatalf("census binding UID = %d", got)
+			}
+		} else if bytes.Contains(wire, []byte(`"uid"`)) {
+			t.Fatal("ordinary binding list gained UID")
+		}
+	}
+}
+
 func TestWriterPhasesAndCommittedVerification(t *testing.T) {
 	w, h := writerFixture(t)
 	r := handle(w, "ensure", "42", "carol")

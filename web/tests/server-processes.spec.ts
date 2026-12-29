@@ -75,6 +75,9 @@ test("@census administrator can compare and filter three accounts without foreig
   await panel
     .getByRole("combobox", { name: "Lajittele tilit" })
     .selectOption("account");
+  await panel.getByRole("combobox", { name: "Näytä" }).selectOption("groups");
+  await expect(panel.getByText(/Työntekijä \d+/)).toBeVisible();
+  await panel.getByRole("combobox", { name: "Näytä" }).selectOption("programs");
   await pictures(page, "accounts", "server-process-census");
   await state(page, "off");
   await page.reload();
@@ -108,6 +111,21 @@ test("@census an ordinary account sees the disclosure but never reads the table"
   expect((await page.request.get("/api/v1/server/processes")).status()).toBe(
     403,
   );
+});
+
+test("@census reader outage does not hide own work or gauges", async ({
+  page,
+}) => {
+  await state(page, "unavailable");
+  await page.goto("/workspaces");
+  await enter(page, "42");
+  await page.goto("/server");
+  await expect(page.getByTestId("server-process-census")).toContainText(
+    "Muiden ohjelmia ei voida juuri nyt lukea",
+  );
+  await expect(page.getByTestId("server-process-account")).toHaveCount(0);
+  await expect(page.getByTestId("own-work")).toBeVisible();
+  await expect(page.getByTestId("server-memory")).toBeVisible();
 });
 
 test("@census role loss clears visible rows and stops polls", async ({
