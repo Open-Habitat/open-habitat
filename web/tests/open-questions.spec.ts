@@ -292,7 +292,7 @@ for (const width of [1440, 390]) {
       await detail.click();
       await panel(page).getByTestId("open-question-move-draft").click();
       await expect(page.getByTestId("message-input")).toHaveValue(
-        "Could we keep both?",
+        "Could we keep both?\n",
       );
     }
     await expect(questionPage).toHaveCount(0);
