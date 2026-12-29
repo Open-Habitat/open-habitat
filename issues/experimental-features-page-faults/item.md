@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 provenance: conductor
 source_ref: taskfleet:01mazzvw6q06md174snm0te850/experimental-features-page-faults
