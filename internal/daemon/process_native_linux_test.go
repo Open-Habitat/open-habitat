@@ -289,14 +289,24 @@ wait "$cp"`, grandchildPID, childPID)
 		fds = append(fds, unix.PollFd{Fd: int32(fd), Events: unix.POLLIN})
 	}
 	c.resourcesTaskfleet = func(context.Context) ([]nativeSpinoff, bool) { return nil, true }
+	c.trusted = func(*http.Request) bool { return true }
 	var target string
 	wait("one Stop target on all three rows", func() bool {
-		snap, err := c.accountResourcesSnapshot(t.Context())
-		if err != nil {
+		// The shared sweep also serves the census reporter. Only the mapped
+		// own-work route issues Stop targets from that snapshot.
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://unix"+accountResourcesPath, nil)
+		request.RequestURI = request.URL.RequestURI()
+		response := httptest.NewRecorder()
+		c.accountResourcesHTTP(response, request)
+		if response.Code == http.StatusServiceUnavailable {
 			return false
 		}
+		var reply accountResourcesDaemonReply
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &reply) != nil {
+			t.Fatalf("own-work reply: %d %s", response.Code, response.Body.String())
+		}
 		targets := make(map[int]string)
-		for _, group := range snap.Groups {
+		for _, group := range reply.Groups {
 			for _, row := range group.Processes {
 				if row.StopTarget != nil {
 					targets[row.PID] = *row.StopTarget
