@@ -158,6 +158,24 @@ export function waitingMessages(
   ];
 }
 
+export function joinedHeldInHistory(
+  waiting: readonly WaitingView[],
+  local: readonly LocalHeld[],
+  entries: readonly HistoryEntry[],
+): ReadonlySet<string> {
+  const parts = waiting.flatMap((message) => {
+    const part = local.find((entry) => entry.command_id === message.command_id);
+    return part?.posted ? [part] : [];
+  });
+  return new Set(
+    parts
+      .filter((part) =>
+        entries.some((entry) => joinedOpeningAppears(parts, part, entry)),
+      )
+      .map((part) => part.command_id),
+  );
+}
+
 // Messages sent while Pi is not running are posted one at a time, in order, so
 // the daemon joins them in the order the person wrote them. A spent command ID
 // is never posted again; after a lost reply only its receipt can resolve it.
@@ -865,8 +883,14 @@ export function useHeldMessages({
     [id, csrf, busy, workspaceId, onLogin, refresh, setNotice],
   );
   const displayed = [...local, ...first];
+  const waiting = waitingMessages(displayed, current?.held, current?.state);
   return {
-    waiting: waitingMessages(displayed, current?.held, current?.state),
+    waiting,
+    // One native row takes the presentation identity of the first held
+    // message. Its joined siblings must disappear in that same render, even
+    // if a status read still lists them as held. Do not retire their records
+    // here: the send controller still owns delivery and recovery.
+    joinedInHistory: joinedHeldInHistory(waiting, displayed, entries),
     firstPending: first.length > 0,
     recheck,
     uncertainOpening,

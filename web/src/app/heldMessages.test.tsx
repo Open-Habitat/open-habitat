@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as conversations from "./conversations";
 import {
+  joinedHeldInHistory,
   restoreToDraft,
   useHeldMessages,
   waitingMessages,
@@ -33,6 +34,31 @@ describe("waiting messages", () => {
       [b, "waiting"],
       [c, "waiting"],
     ]);
+  });
+
+  it("lets one native joined prompt replace all its still-held bubbles", () => {
+    const local = [
+      { command_id: a, text: "first", posted: true, preexisting: ["old"] },
+      { command_id: b, text: "second", posted: true, preexisting: ["old"] },
+      { command_id: c, text: "third", posted: false },
+    ];
+    const waiting = waitingMessages(local, local.slice(0, 2), "starting");
+    const user = (entry_key: string, text: string): HistoryEntry => ({
+      entry_key,
+      kind: "user",
+      content: { complete: true, text, media_type: "text/plain" },
+    });
+    expect(
+      joinedHeldInHistory(waiting, local, [user("old", "first\n\nsecond")]),
+    ).toEqual(new Set());
+    expect(
+      joinedHeldInHistory(waiting, local, [user("new", "first\n\nsecond")]),
+    ).toEqual(new Set([a, b]));
+    expect(
+      joinedHeldInHistory(waiting, local, [
+        user("new", "first\n\nsecond\n\nthird"),
+      ]),
+    ).toEqual(new Set());
   });
 
   it("marks held messages failed after a failed start, but not unposted ones", () => {

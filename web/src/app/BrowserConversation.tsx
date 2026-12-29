@@ -6114,7 +6114,8 @@ function BrowserConversationContent({
                           ...held.waiting
                             .filter(
                               (w) =>
-                                !matchedMessages.has(`held:${w.command_id}`),
+                                !matchedMessages.has(`held:${w.command_id}`) &&
+                                !held.joinedInHistory.has(w.command_id),
                             )
                             .map((w) => ({
                               id: `held:${w.command_id}`,
