@@ -97,24 +97,32 @@ test("@lab composer: typing across a turn end keeps focus, selection and text", 
   await expect(field).toBeFocused();
   await page.keyboard.type("Jatko. ");
   await expect(field).toHaveValue("Alku. Jatko. Seuraava viesti: loppu");
-  await expect(
-    page.getByTestId("send").and(page.locator('[data-mode="steer"]')),
-  ).toHaveAttribute("aria-disabled", "true");
-  let writes = 0;
+  // A non-idle reply can already report that the agent stopped working.
+  // Losing the idle reply must block both Send and any working mode.
+  const send = page.getByTestId("send");
+  await expect(send).toBeDisabled();
+  const submissions: string[] = [];
   page.on("request", (request) => {
-    if (request.method() === "POST") writes++;
+    // Show's background presence and history reads also use POST.
+    const path = new URL(request.url()).pathname;
+    if (
+      request.method() === "POST" &&
+      /^\/api\/v1\/conversations\/[^/]+\/(send|steer|follow_up)$/.test(path)
+    )
+      submissions.push(path);
   });
   await page.keyboard.press("Enter");
   await expect(field).toHaveValue("Alku. Jatko. Seuraava viesti: loppu");
   // Recover through the production retry, without clicking or refocusing.
+  // The working flag might already be false; wait until Send is usable.
   await page.unroute("**/status*");
-  await expect(field).toHaveAttribute("data-working", "false", {
+  await expect(send.and(page.locator('[data-mode="send"]'))).toBeEnabled({
     timeout: 15000,
   });
   await expect(field).toBeFocused();
-  expect(writes).toBe(0);
   await page.keyboard.type("jatkuu ");
   await expect(field).toHaveValue("Alku. Jatko. jatkuu Seuraava viesti: loppu");
+  expect(submissions).toEqual([]);
 });
 
 test("@lab composer: Enter steers, Alt+Enter queues, the chip swaps, and the queue comes back into the field", async ({
