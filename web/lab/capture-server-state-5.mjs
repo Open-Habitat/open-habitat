@@ -89,7 +89,7 @@ for (const width of [1280, 390]) {
       if (width === 390) {
         await openHistory(page, {
           server: "normal",
-          history: "ordinary_day",
+          history: "slowdown_gap",
         });
         await page.getByTestId("server-history-card").waitFor();
         await theme(page, scheme);
@@ -101,26 +101,26 @@ for (const width of [1280, 390]) {
           day: true,
         });
         await page.getByTestId("server-history-gap-0").click();
-        await page.getByTestId("server-history-detail").waitFor();
+        await page.getByTestId("server-history-gap-event-0").waitFor();
         await theme(page, scheme);
         await shot(page, `phone-${scheme}-gap`);
         continue;
       }
 
-      // Hour and day of an ordinary day.
-      await openHistory(page, { server: "normal", history: "ordinary_day" });
+      // Hour and day with their warning, gap and reading events.
+      await openHistory(page, { server: "normal", history: "slowdown_gap" });
       await page.getByTestId("server-history-card").waitFor();
+      await page.getByTestId("server-history-events").waitFor();
       await theme(page, scheme);
       await shot(page, `hour-${scheme}`);
 
-      await page
-        .getByTestId("server-history-range")
-        .getByTestId("segment-day")
-        .click();
-      await page
-        .locator('[data-testid="server-history"][data-range="day"]')
-        .waitFor();
+      await openHistory(page, {
+        server: "normal",
+        history: "slowdown_gap",
+        day: true,
+      });
       await page.getByTestId("server-history-card").waitFor();
+      await page.getByTestId("server-history-events").waitFor();
       await theme(page, scheme);
       await shot(page, `day-${scheme}`);
 
@@ -146,7 +146,9 @@ for (const width of [1280, 390]) {
       // A past warning pressed.
       await openHistory(page, { server: "normal", history: "slowdown_gap" });
       await page.getByTestId("server-history-warning-0").click();
-      await page.getByTestId("server-history-detail").waitFor();
+      await page
+        .locator('[data-testid="server-history-warning-0"][data-selected]')
+        .waitFor();
       await theme(page, scheme);
       await shot(page, `warning-${scheme}`);
 
@@ -157,7 +159,9 @@ for (const width of [1280, 390]) {
         day: true,
       });
       await page.getByTestId("server-history-gap-0").click();
-      await page.getByTestId("server-history-detail").waitFor();
+      await page
+        .locator('[data-testid="server-history-gap-event-0"][data-selected]')
+        .waitFor();
       await theme(page, scheme);
       await shot(page, `gap-${scheme}`);
 

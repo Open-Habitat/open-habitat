@@ -589,19 +589,27 @@ test("@server-resources an administrator opens Historia, reads hour and day, pre
   await expect(page.getByTestId("server-history-memoryPressure")).toBeVisible();
   await expect(page.getByTestId("server-history-warning-0")).toBeVisible();
   await expect(page.getByTestId("server-history-gap-0")).toBeVisible();
-  await expect(page.getByTestId("server-history-detail")).toBeHidden();
+  await expect(page.getByTestId("server-history-events")).toBeVisible();
+  await expect(page.getByTestId("server-history-gap-event-0")).toBeVisible();
+  await expect(page.getByTestId("server-history-detail")).toHaveCount(0);
 
   const time = page.getByTestId("server-history-time");
   await expect(time).toBeVisible();
   const initial = await time.inputValue();
   await page.getByTestId("server-history-warning-0").click();
-  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+  await expect(page.getByTestId("server-history-warning-0")).toHaveAttribute(
+    "data-selected",
+    "",
+  );
   await expect(time).not.toHaveValue(initial);
   const warningValue = await time.inputValue();
   const warningText = await time.getAttribute("aria-valuetext");
   expect(warningText).toBeTruthy();
   await page.getByTestId("server-history-gap-0").click();
-  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+  await expect(page.getByTestId("server-history-gap-event-0")).toHaveAttribute(
+    "data-selected",
+    "",
+  );
   await expect(time).not.toHaveValue(warningValue);
   const gapText = await time.getAttribute("aria-valuetext");
   expect(gapText).toBeTruthy();

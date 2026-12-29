@@ -164,14 +164,15 @@ func (f *serverResourcesHistoryFixture) ServerResourcesHistoryReply(now time.Tim
 		}
 		if !at.After(warnOn) {
 			// Falling from about 12 GiB towards 1 GiB at the slowdown.
-			span := warnOn.Sub(from)
-			elapsed := at.Sub(from)
-			if span <= 0 || elapsed < 0 {
+			// Milliseconds keep the product inside int64.
+			spanMs := warnOn.Sub(from).Milliseconds()
+			elapsedMs := at.Sub(from).Milliseconds()
+			if spanMs <= 0 || elapsedMs < 0 {
 				return uint64(12) << 30
 			}
 			hi := int64(12) << 30
 			lo := int64(1) << 30
-			v := hi - (hi-lo)*int64(elapsed)/int64(span)
+			v := hi - (hi-lo)*elapsedMs/spanMs
 			if v < 0 {
 				v = 0
 			}

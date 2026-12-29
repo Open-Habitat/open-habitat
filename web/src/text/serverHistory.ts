@@ -49,18 +49,36 @@ const fi = {
     cpu_wait: "Työt odottavat suoritinta",
     multiple: "Palvelimella on vähän tilaa",
   },
+  warningPastReason: {
+    memory_low: "Muisti oli vähissä",
+    disk_low: "Levytila oli vähissä",
+    cpu_wait: "Työt odottivat suoritinta",
+    multiple: "Palvelimella oli vähän tilaa",
+  },
   warningLabel: (reason: string, time: string) => `${reason} · klo ${time}`,
   warningActive: (reason: string, time: string) =>
     `${reason} klo ${time} alkaen.`,
   warningEnded: (reason: string, start: string, end: string) =>
     `${reason} klo ${start}–${end}.`,
   gapLabel: (start: string, end: string) => `Katko ${start}–${end}`,
-  gapDetail: (start: string, end: string) =>
-    `Tieto puuttuu klo ${start}–${end}.`,
+  gapPast: (start: string, end: string) =>
+    `Tiedot puuttuivat klo ${start}–${end}.`,
+  gapOngoing: (start: string, end: string) =>
+    `Tiedot puuttuvat klo ${start}–${end}.`,
   sliderValue: (time: string, figures: string) => `${time}: ${figures}`,
   metricValue: (label: string, value: string) => `${label} ${value}`,
   footnote:
     "Muistin varoitusraja on 15 %. Muistipaine kertoo, kuinka suuren osan ajasta työ odotti muistia. Katkos viivassa tarkoittaa puuttuvaa tietoa.",
+  events: {
+    showEarlier: (count: string) => `Näytä aiemmat (${count})`,
+    lastReading: "Viimeinen lukema ennen katkoa.",
+    continued: "Lukemat jatkuvat.",
+    memoryFact: (memory: string) => `Muistia ${memory}.`,
+    pressureFact: (pressure: string) => `Odotusta ${pressure}.`,
+    warningDisk: (free: string, total: string) =>
+      `Vapaata levytilaa ${free} / ${total}.`,
+    warningCpu: (percent: string) => `Suorittimen odotusta ${percent}.`,
+  },
   contact: {
     warningFigures: (available: string, percent: string) =>
       `Käytettävissä ${available} (${percent} %).`,
@@ -118,15 +136,31 @@ export const serverHistoryText = catalog(fi, {
     cpu_wait: "Work is waiting for the processor",
     multiple: "There is little room on the server",
   },
+  warningPastReason: {
+    memory_low: "Memory was running low",
+    disk_low: "Disk space was running low",
+    cpu_wait: "Work was waiting for the processor",
+    multiple: "There was little room on the server",
+  },
   warningLabel: (reason, time) => `${reason} · at ${time}`,
   warningActive: (reason, time) => `${reason} since ${time}.`,
   warningEnded: (reason, start, end) => `${reason} from ${start} to ${end}.`,
   gapLabel: (start, end) => `Gap ${start}–${end}`,
-  gapDetail: (start, end) => `Data is missing at ${start}–${end}.`,
+  gapPast: (start, end) => `Data was missing at ${start}–${end}.`,
+  gapOngoing: (start, end) => `Data is missing at ${start}–${end}.`,
   sliderValue: (time, figures) => `${time}: ${figures}`,
   metricValue: (label, value) => `${label} ${value}`,
   footnote:
     "The memory warning threshold is 15%. Memory pressure tells how much of the time work waited for memory. A break in the line means missing data.",
+  events: {
+    showEarlier: (count) => `Show earlier (${count})`,
+    lastReading: "Last reading before the break.",
+    continued: "Readings continued.",
+    memoryFact: (memory) => `Memory ${memory}.`,
+    pressureFact: (pressure) => `Wait ${pressure}.`,
+    warningDisk: (free, total) => `Free disk space ${free} / ${total}.`,
+    warningCpu: (percent) => `Processor wait ${percent}.`,
+  },
   contact: {
     warningFigures: (available, percent) =>
       `${available} available (${percent}%).`,

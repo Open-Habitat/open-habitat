@@ -47,15 +47,31 @@ export default locale("ja", serverHistoryText, {
     cpu_wait: "作業がプロセッサを待っています",
     multiple: "サーバーの空きが少なくなっています",
   },
+  warningPastReason: {
+    memory_low: "メモリが不足していました",
+    disk_low: "ディスクの空き容量が不足していました",
+    cpu_wait: "作業がプロセッサを待っていました",
+    multiple: "サーバーの空きが少なくなっていました",
+  },
   warningLabel: (reason, time) => `${reason} · ${time}`,
   warningActive: (reason, time) => `${reason}（${time}から継続）。`,
   warningEnded: (reason, start, end) => `${reason}（${start}–${end}）。`,
   gapLabel: (start, end) => `欠測 ${start}–${end}`,
-  gapDetail: (start, end) => `${start}–${end}のデータがありません。`,
+  gapPast: (start, end) => `${start}–${end}のデータがありませんでした。`,
+  gapOngoing: (start, end) => `${start}–${end}のデータがありません。`,
   sliderValue: (time, figures) => `${time}：${figures}`,
   metricValue: (label, value) => `${label} ${value}`,
   footnote:
     "メモリの警告しきい値は15%です。メモリプレッシャーは、作業がメモリを待った時間の割合を示します。線の途切れはデータの欠落を意味します。",
+  events: {
+    showEarlier: (count) => `過去の項目を表示（${count}）`,
+    lastReading: "中断前の最後の読み取り。",
+    continued: "読み取りが再開しました。",
+    memoryFact: (memory) => `メモリ${memory}。`,
+    pressureFact: (pressure) => `待ち${pressure}。`,
+    warningDisk: (free, total) => `空き容量${free} / ${total}。`,
+    warningCpu: (percent) => `プロセッサの待ち${percent}。`,
+  },
   contact: {
     lastResponse: "中断前の最後の応答。",
     warningFigures: (available, percent) =>

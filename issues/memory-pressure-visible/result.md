@@ -31,17 +31,25 @@ made. The server's state and the chosen round's history view are one page.
   confirms the change.
 - **The chosen round.** The view uses the shared `ServerSection`,
   `SectionCard`, `Segmented`, `ControlButton` and `Callout` components and
-  tokens. The hour shows two-second buckets, the day minute summaries with
-  their existing last/min/max data; each bucket is placed inside its own
+  tokens. The hour shows two-second buckets and the day each minute's last
+  figure; each bucket is placed inside its own
   `[at, at + resolution)` interval so a minute-aligned day bucket is not
   shifted when `from` is unrounded. Missing values and gaps break the line;
   the memory warning threshold is shaded. The time slider (also the keyboard
   range control) reads the figures of that moment and announces the time,
-  figures, warning or gap in words. Past warnings and gaps have their own
-  pressable controls: pressing one moves the time there and says it in words
-  with its time; a gap says data is missing and never claims a cause. The
-  selection is derived from the absolute cursor, so rolling expiry cannot
-  select another event.
+  figures, warning or gap in words. Below the curves is the round's short
+  event list built from warnings, gaps and the readings next to them: newest
+  last, the latest dozen by default with the rest reachable in pages, each
+  line moving the time to its moment. A past warning is told as past with its
+  interval (for example `Muisti oli vähissä klo 04.28–04.47.`) and the figures
+  of the reading at that moment; an ongoing one in the present. A gap says
+  data was missing for its interval and never claims a cause, surrounded by
+  its last reading before and the first reading continuing after. The
+  selected gap or warning is derived from the absolute cursor, so rolling
+  expiry cannot select another event; the old inline detail sentence is gone.
+  The synthetic slowdown fixture's memory fall now uses milliseconds so its
+  warning onset reading really is under 15% available memory, and a fixture Go
+  test keeps that true.
 - **Nothing collected.** `collection: "off"` says so, keeps any recorded
   history, states in one sentence what is stored (an hour of exact samples and
   a day of minute summaries) and that it expires after a day, and offers a
@@ -55,16 +63,18 @@ made. The server's state and the chosen round's history view are one page.
 - **Likeness.** `web/lab/measure-server-state-5.mjs` compared the chosen
   round's day-at-gap state (`v: 1, at: history, history: true, day: true,
   cursor: 826`) with the product at 1280, 900 and 390 px in both themes:
-  0 unresolved differences, with the shared control, phone header, detail row
-  and omitted simulated log documented in
-  `~/.local/state/oh-conductor/proto/server-state-5/likeness.md`.
+  0 unresolved differences, with the shared control, phone header, footnote
+  size and 4 px shared-control scrub differences documented in
+  `~/.local/state/oh-conductor/proto/server-state-5/likeness.md`. The event
+  list's boxes and styles match the round's log.
 - **Pictures.** Device-scale-2 PNGs and inert HTML twins are in
   `~/.local/state/oh-conductor/proto/server-state-5/`:
-  `hour-{light,dark}`, `day-{light,dark}`, `moment-read-{light,dark}`,
-  `warning-{light,dark}`, `gap-{light,dark}`,
+  `hour-{light,dark}` and `day-{light,dark}` with events,
+  `moment-read-{light,dark}`, `warning-{light,dark}` (showing the low reading
+  that lit the warning), `gap-{light,dark}`,
   `nothing-measured-{light,dark}`, `collecting-off-{light,dark}`,
-  `phone-{light,dark}-hour` and `phone-{light,dark}-gap`, captured by
-  `web/lab/capture-server-state-5.mjs`.
+  `phone-{light,dark}-hour` (with events) and `phone-{light,dark}-gap`,
+  captured by `web/lab/capture-server-state-5.mjs`.
 - **Checks run.** `./scripts/test-web-fast.sh` passed (361 files, 3209 tests;
   biome, tsc, UI reference and catalog staleness 0/0 for ja, zh-CN, zh-TW).
   `./scripts/test-focused.sh --area contracts` passed (157 schemas, 255
@@ -74,12 +84,13 @@ made. The server's state and the chosen round's history view are one page.
   `server-resources.spec.ts` + `settings-experimental.spec.ts` 23/23 with
   `OH_CPU_THROTTLE=4`; lab `lab-server-history.spec.ts`,
   `lab-server-resources.spec.ts` and `lab-server-own-work.spec.ts` 14/14;
-  `site-rules-experiments.spec.ts` 4/4. The new ordinary history cases passed
-  repeat-each 3 before the review fixes and repeat-each 2 after them at 4× CPU
-  and 250 ms reply jitter; the lab history cases passed repeat-each 3 before
-  the fixes and all 5 after them, including the new off-grid gap, expiry and
-  warning-transition regressions. Unit tests cover the history poller's
-  timeout and lifecycle cancellation.
+  `site-rules-experiments.spec.ts` 4/4. After the landing-check follow-up,
+  `lab-server-history.spec.ts` has 6 cases including the off-grid gap, expiry,
+  warning-transition, latest-dozen event list and fixture warning reading;
+  those 6 passed repeat-each 2 at 4× CPU and 250 ms reply jitter, and the 4
+  ordinary history cases also passed repeat-each 2 under the same load. Unit
+  tests cover the history poller's timeout and lifecycle cancellation, and the
+  browser-host fixture test covers the warning's low available-memory reading.
 - **Independent review.** One finder (`gpt-6-astra`, call ID
   `6e20d69f56ff48368625dd9c49672edc`, role finder) reviewed the browser half
   at HEAD `fcd224183`; it flagged four defects, all confirmed locally and
@@ -89,7 +100,10 @@ made. The server's state and the chosen round's history view are one page.
   warning reason change was labelled with the episode's start; (F4) selected
   gap/warning indices changed identity as events expired. Report:
   `history/review-server-state-history-browser.md`. Assessment receipt:
-  `2026-12-29-llm-review-server-state-history-browser`.
+  `2026-12-29-llm-review-server-state-history-browser`. The landing check
+  asked for the round's event list with past-tense wording, the warning to
+  open the reading that lit it (fixed in the synthetic fixture's overflow) and
+  new hour/day/phone pictures; those are in the follow-up commit.
 
 ### Changelog
 

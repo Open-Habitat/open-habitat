@@ -117,9 +117,9 @@ const lines = [
   "cursor: 826`) against the product's `/server` with Historia open on the day",
   "range at the gap (fixture `slowdown_gap`). The chosen state is the day at",
   "the gap, where all four figures say no reading. Both are measured at 1280,",
-  "900 and 390 px in light and dark. The prototype's review bar and simulated",
-  "contact log are outside the product; the product's own contact breaks",
-  "appear only when this tab has one, so the log is absent here.",
+  "900 and 390 px in light and dark. The prototype's review bar is outside",
+  "the product. The product's event list follows its history warnings, gaps",
+  "and adjacent readings; the prototype's log is simulated contact entries.",
   "",
 ];
 
@@ -135,9 +135,9 @@ function explained(name, prop, width) {
   if (name === "inside" && p === "y")
     return "follows the 2 px taller shared header row";
   if (name === "log")
-    return "the product shows this tab's own contact breaks only when the tab has one; the prototype always shows a simulated log";
+    return "the product's event list carries its history warnings, gaps and adjacent readings; the prototype's log carries simulated contact entries";
   if (name === "section" && ["y", "height", "h"].includes(p))
-    return "the product omits the prototype's simulated contact log and adds the pressed gap sentence inside the scrub, so its content is shorter";
+    return "follows the taller readable footnote line height and the 4 px shorter shared control scrub row";
   if (name === "header" && p === "height")
     return "the product's Historia action uses the shared row ControlButton (32 px) where the prototype header buttons are 30 px";
   if (name === "header" && width === 390 && p === "padding")
@@ -163,11 +163,11 @@ function explained(name, prop, width) {
   if (name === "head" && ["y", "x", "w"].includes(prop))
     return "follows the shared row control in the head line";
   if (name === "card" && ["y", "height", "h"].includes(p))
-    return "the product shows the pressed gap and warning in words inside the scrub (the brief requires it); the prototype has no detail row";
+    return "follows the 4 px shorter shared control scrub row";
   if (name === "scrub" && ["y", "height", "h"].includes(p))
-    return "the product shows the pressed gap and warning in words inside the scrub; the prototype has no detail row";
+    return "the product's shared inline controls are 26 px tall where the prototype's link buttons are 30 px";
   if (name === "scrubRow" && ["y", "height", "w"].includes(p))
-    return "the product uses shared ControlButton rows for the warning, gap and Now actions instead of underlined text links";
+    return "the product uses shared ControlButton rows for the gap and Now actions instead of underlined text links";
   if (name === "scrubRow" && p === "gap")
     return "the product keeps the shared control gap between event buttons";
   if (name === "scrubInput" && ["y", "height"].includes(p))
@@ -264,7 +264,9 @@ for (const width of [1280, 900, 390]) {
         .locator('[data-testid="server-history"][data-range="day"]')
         .waitFor();
       await page.getByTestId("server-history-gap-0").click();
-      await page.getByTestId("server-history-detail").waitFor();
+      await page
+        .locator('[data-testid="server-history-gap-event-0"][data-selected]')
+        .waitFor();
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.waitForFunction(
         (wanted) => document.documentElement.dataset.theme === wanted,

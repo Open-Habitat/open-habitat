@@ -29,6 +29,7 @@ type Slot = {
   diskFree: number | null;
   diskCapacity: number | null;
   memoryPressure: number | null;
+  cpuPressure: number | null;
 };
 
 type WarningSpan = {
@@ -46,6 +47,18 @@ type Metric = {
   values: (number | null)[];
   scaleMax: number;
   threshold?: number;
+};
+
+type HistoryEvent = {
+  key: string;
+  testId: string;
+  timeMs: number;
+  cursorMs: number;
+  text: string;
+  target:
+    | { kind: "warning"; index: number }
+    | { kind: "gap"; index: number }
+    | { kind: "reading"; atMs: number; endMs: number };
 };
 
 const parseMs = (value: string) => {
@@ -77,6 +90,7 @@ function normalize(data: ServerHistoryReply) {
     diskFree: null,
     diskCapacity: null,
     memoryPressure: null,
+    cpuPressure: null,
   }));
   const intervals: BucketInterval[] = [];
   const buckets = [...data.buckets].sort(
@@ -105,6 +119,7 @@ function normalize(data: ServerHistoryReply) {
       slot.diskFree = day.disk?.last ?? null;
       slot.diskCapacity = day.disk_capacity_bytes;
       slot.memoryPressure = day.memory_pressure?.last ?? null;
+      slot.cpuPressure = day.cpu_pressure?.last ?? null;
     } else {
       const hour = bucket as ServerHistoryHourBucket;
       slot.memoryAvailable = hour.memory?.available_bytes ?? null;
@@ -113,6 +128,7 @@ function normalize(data: ServerHistoryReply) {
       slot.diskFree = hour.disk?.free_bytes ?? null;
       slot.diskCapacity = hour.disk?.capacity_bytes ?? null;
       slot.memoryPressure = hour.memory_pressure?.some_avg10_bp ?? null;
+      slot.cpuPressure = hour.cpu_pressure?.some_avg10_bp ?? null;
     }
   }
   let lastMeasuredIndex = slotCount - 1;
@@ -190,6 +206,112 @@ function reasonText(
 ) {
   if (reasons.length === 1) return txt.warningReason[reasons[0]];
   return txt.warningReason.multiple;
+}
+
+function pastReasonText(
+  reasons: readonly ServerReason[],
+  txt: (typeof serverHistoryText)["fi"],
+) {
+  if (reasons.length === 1) return txt.warningPastReason[reasons[0]];
+  return txt.warningPastReason.multiple;
+}
+
+function warningFiguresFor(
+  reasons: readonly ServerReason[],
+  slot: Slot | undefined,
+  txt: (typeof serverHistoryText)["fi"],
+) {
+  if (!slot) return "";
+  const gib = (bytes: number) => txt.gib(oneDecimal(bytes / 1024 ** 3));
+  const parts: string[] = [];
+  if (reasons.includes("memory_low") && slot.memoryAvailable !== null) {
+    if (slot.memoryTotal && slot.memoryTotal > 0) {
+      const percent = oneDecimal(
+        (slot.memoryAvailable / slot.memoryTotal) * 100,
+        0,
+      );
+      parts.push(
+        txt.contact.warningFigures(gib(slot.memoryAvailable), percent),
+      );
+    } else {
+      parts.push(txt.events.memoryFact(gib(slot.memoryAvailable)));
+    }
+  }
+  if (
+    reasons.includes("disk_low") &&
+    slot.diskFree !== null &&
+    slot.diskCapacity &&
+    slot.diskCapacity > 0
+  ) {
+    parts.push(
+      txt.events.warningDisk(gib(slot.diskFree), gib(slot.diskCapacity)),
+    );
+  }
+  if (reasons.includes("cpu_wait") && slot.cpuPressure !== null) {
+    parts.push(
+      txt.events.warningCpu(txt.percent(oneDecimal(slot.cpuPressure / 100))),
+    );
+  }
+  return sentences(...parts);
+}
+
+function readingFigures(
+  slot: Slot | undefined,
+  txt: (typeof serverHistoryText)["fi"],
+) {
+  if (!slot) return "";
+  const memory =
+    slot.memoryAvailable !== null
+      ? txt.gib(oneDecimal(slot.memoryAvailable / 1024 ** 3))
+      : undefined;
+  const pressure =
+    slot.memoryPressure !== null
+      ? txt.percent(oneDecimal(slot.memoryPressure / 100))
+      : undefined;
+  if (memory && pressure)
+    return txt.contact.lastResponseFigures(memory, pressure);
+  if (memory) return txt.events.memoryFact(memory);
+  if (pressure) return txt.events.pressureFact(pressure);
+  return "";
+}
+
+function intervalEndingBefore(
+  intervals: readonly BucketInterval[],
+  timeMs: number,
+  resolutionMs: number,
+) {
+  let low = 0;
+  let high = intervals.length - 1;
+  let found = -1;
+  const limit = timeMs + 1 - resolutionMs;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (intervals[middle].atMs <= limit) {
+      found = middle;
+      low = middle + 1;
+    } else high = middle - 1;
+  }
+  const interval = found >= 0 ? intervals[found] : undefined;
+  return interval && interval.atMs + resolutionMs <= timeMs + 1
+    ? interval
+    : undefined;
+}
+
+function intervalStartingAtOrAfter(
+  intervals: readonly BucketInterval[],
+  timeMs: number,
+) {
+  let low = 0;
+  let high = intervals.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (intervals[middle].atMs >= timeMs) {
+      found = middle;
+      high = middle - 1;
+    } else low = middle + 1;
+  }
+  return found >= 0 ? intervals[found] : undefined;
 }
 
 function Plot({
@@ -348,7 +470,10 @@ function ContactLog({
   }
   if (!rows.length) return null;
   return (
-    <ol className="srv-hist-log" data-testid="server-history-contact-log">
+    <ol
+      className="srv-hist-contact-log"
+      data-testid="server-history-contact-log"
+    >
       {rows.map((row) => (
         <li key={`${row.at}-${row.seconds}-${row.text}`}>
           <time>{clock(row.at, row.seconds)}</time>
@@ -376,6 +501,7 @@ export function ServerHistory({
 }) {
   const txt = useText(serverHistoryText);
   const [cursorMs, setCursorMs] = useState<number | null>(null);
+  const [eventLimit, setEventLimit] = useState(12);
   const data = state.data;
   const model = useMemo(() => (data ? normalize(data) : undefined), [data]);
   const spans = useMemo(() => (data ? warningSpans(data) : []), [data]);
@@ -477,6 +603,7 @@ export function ServerHistory({
     diskFree: null,
     diskCapacity: null,
     memoryPressure: null,
+    cpuPressure: null,
   };
   const momentMs = cursorMs ?? slots[selectedIndex].at;
   const hasHistory = data.buckets.length > 0;
@@ -581,19 +708,101 @@ export function ServerHistory({
     );
   });
   const warning = warningIndex >= 0 ? spans[warningIndex] : undefined;
-  const warningPhrase = warning ? reasonText(warning.reasons, txt) : "";
-  const warningDetail = warning
-    ? (() => {
-        const start = withDay(warning.startMs);
-        return warning.endMs === null
-          ? txt.warningActive(warningPhrase, start)
-          : txt.warningEnded(warningPhrase, start, withDay(warning.endMs));
-      })()
-    : "";
-  const gapDetail = gap
-    ? txt.gapDetail(withDay(parseMs(gap.from)), withDay(parseMs(gap.to)))
-    : "";
-  const detail = sentences(warningDetail, gapDetail);
+
+  const warningSentence = (span: WarningSpan) => {
+    const phrase =
+      span.endMs === null
+        ? reasonText(span.reasons, txt)
+        : pastReasonText(span.reasons, txt);
+    const start = withDay(span.startMs);
+    return span.endMs === null
+      ? txt.warningActive(phrase, start)
+      : txt.warningEnded(phrase, start, withDay(span.endMs));
+  };
+  const gapSentence = (item: ServerHistoryGap) => {
+    const from = parseMs(item.from);
+    const to = parseMs(item.to);
+    return to >= toMs - 1
+      ? txt.gapOngoing(withDay(from), withDay(to))
+      : txt.gapPast(withDay(from), withDay(to));
+  };
+
+  const events: HistoryEvent[] = [];
+  spans.forEach((span, index) => {
+    const slotIndex = bucketSlotAt(intervals, span.startMs);
+    const slot = slotIndex >= 0 ? slots[slotIndex] : undefined;
+    events.push({
+      key: `warning-${span.startMs}-${span.reasons.join(",")}-${index}`,
+      testId: `server-history-warning-${index}`,
+      timeMs: span.startMs,
+      cursorMs: clamp(span.startMs, fromMs, toMs),
+      text: sentences(
+        warningSentence(span),
+        warningFiguresFor(span.reasons, slot, txt),
+      ),
+      target: { kind: "warning", index },
+    });
+  });
+  gaps.forEach((item, index) => {
+    const from = parseMs(item.from);
+    const to = parseMs(item.to);
+    events.push({
+      key: `gap-${item.from}-${item.to}-${index}`,
+      testId: `server-history-gap-event-${index}`,
+      timeMs: from,
+      cursorMs: clamp((from + to) / 2, fromMs, toMs),
+      text: gapSentence(item),
+      target: { kind: "gap", index },
+    });
+    const before = intervalEndingBefore(intervals, from, resolutionMs);
+    if (before) {
+      events.push({
+        key: `before-${item.from}-${before.atMs}-${index}`,
+        testId: `server-history-reading-before-${index}`,
+        timeMs: before.atMs,
+        cursorMs: before.atMs,
+        text: sentences(
+          txt.events.lastReading,
+          readingFigures(slots[before.slot], txt),
+        ),
+        target: {
+          kind: "reading",
+          atMs: before.atMs,
+          endMs: before.endMs,
+        },
+      });
+    }
+    const after = intervalStartingAtOrAfter(intervals, to);
+    if (after) {
+      events.push({
+        key: `after-${item.to}-${after.atMs}-${index}`,
+        testId: `server-history-reading-after-${index}`,
+        timeMs: after.atMs,
+        cursorMs: after.atMs,
+        text: sentences(
+          txt.events.continued,
+          readingFigures(slots[after.slot], txt),
+        ),
+        target: { kind: "reading", atMs: after.atMs, endMs: after.endMs },
+      });
+    }
+  });
+  events.sort((a, b) => a.timeMs - b.timeMs);
+  const shownEvents = events.slice(-eventLimit);
+  const olderEvents = events.length - shownEvents.length;
+  const eventSelected = (event: HistoryEvent) => {
+    if (event.target.kind === "warning")
+      return warningIndex === event.target.index;
+    if (event.target.kind === "gap") return gapIndex === event.target.index;
+    return (
+      cursorMs !== null &&
+      cursorMs >= event.target.atMs &&
+      cursorMs < event.target.endMs
+    );
+  };
+
+  const warningDetail = warning ? warningSentence(warning) : "";
+  const gapDetail = gap ? gapSentence(gap) : "";
   const figureSummary = metrics
     .map((metric) => txt.metricValue(metric.label, metric.value))
     .join(factSeparator());
@@ -726,26 +935,6 @@ export function ServerHistory({
                 <div className="srv-hist-scrub-row">
                   <span className="srv-hist-start">{startTime}</span>
                   <div className="srv-hist-events">
-                    {spans.map((span, index) => {
-                      const phrase = reasonText(span.reasons, txt);
-                      const time = withDay(span.startMs);
-                      return (
-                        <ControlButton
-                          key={`w-${span.startMs}-${span.reasons.join(",")}`}
-                          size="inline"
-                          variant="quiet"
-                          data-testid={`server-history-warning-${index}`}
-                          data-selected={
-                            warningIndex === index ? "" : undefined
-                          }
-                          onPress={() => {
-                            setCursorMs(clamp(span.startMs, fromMs, toMs));
-                          }}
-                        >
-                          {txt.warningLabel(phrase, time)}
-                        </ControlButton>
-                      );
-                    })}
                     {gaps.map((item, index) => (
                       <ControlButton
                         key={`g-${item.from}-${item.to}-${item.reason}`}
@@ -775,17 +964,49 @@ export function ServerHistory({
                     {latestLabel}
                   </ControlButton>
                 </div>
-                <p
-                  className="srv-hist-detail"
-                  role="status"
-                  data-testid="server-history-detail"
-                  hidden={!detail}
-                >
-                  {detail}
-                </p>
               </div>
             </SectionCard>
             <small className="srv-hist-footnote">{txt.footnote}</small>
+            {events.length ? (
+              <div
+                className="srv-hist-event-list"
+                data-testid="server-history-events-list"
+              >
+                {olderEvents > 0 ? (
+                  <ControlButton
+                    size="inline"
+                    variant="quiet"
+                    data-testid="server-history-events-more"
+                    onPress={() => setEventLimit((count) => count + 12)}
+                  >
+                    {txt.events.showEarlier(formatNumber(olderEvents))}
+                  </ControlButton>
+                ) : null}
+                <ol
+                  className="srv-hist-log"
+                  data-testid="server-history-events"
+                >
+                  {shownEvents.map((event) => {
+                    const selected = eventSelected(event);
+                    return (
+                      <li key={event.key}>
+                        <button
+                          type="button"
+                          className="srv-hist-event"
+                          data-testid={event.testId}
+                          data-selected={selected ? "" : undefined}
+                          aria-current={selected ? "true" : undefined}
+                          onClick={() => setCursorMs(event.cursorMs)}
+                        >
+                          <time>{withDay(event.timeMs)}</time>
+                          <span>{event.text}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ) : null}
             <ContactLog events={live.contactLog} txt={txt} />
           </>
         ) : null}

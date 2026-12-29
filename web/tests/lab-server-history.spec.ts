@@ -69,7 +69,11 @@ test("@lab @server-resources history hour and day show warnings, gaps, keyboard 
   const time = page.getByTestId("server-history-time");
   const first = await time.getAttribute("aria-valuetext");
   await page.getByTestId("server-history-gap-0").click();
-  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+  await expect(page.getByTestId("server-history-gap-event-0")).toHaveAttribute(
+    "data-selected",
+    "",
+  );
+  await expect(page.getByTestId("server-history-events")).toBeVisible();
   const gap = await time.getAttribute("aria-valuetext");
   expect(gap).toBeTruthy();
   expect(gap).not.toBe(first);
@@ -109,6 +113,7 @@ test("@lab @server-resources history says when nothing is measured and leads to 
   await page.getByTestId("server-history-toggle").click();
   await expect(page.getByTestId("server-history-empty")).toBeVisible();
   await expect(page.getByTestId("server-history-card")).toHaveCount(0);
+  await expect(page.getByTestId("server-history-events-list")).toHaveCount(0);
 
   await historyFixture(page, "collection_off");
   await page.clock.runFor(2000);
@@ -256,7 +261,10 @@ test("@lab @server-resources history reads a gap at its own time and keeps the p
     .click();
   await expect(page.getByTestId("server-history-gap-1")).toBeVisible();
   await page.getByTestId("server-history-gap-1").click();
-  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+  await expect(page.getByTestId("server-history-gap-event-1")).toHaveAttribute(
+    "data-selected",
+    "",
+  );
   for (const metric of ["memory", "cpu", "disk", "memoryPressure"]) {
     await expect(page.getByTestId(`server-history-${metric}`)).toHaveAttribute(
       "data-missing",
@@ -271,17 +279,21 @@ test("@lab @server-resources history reads a gap at its own time and keeps the p
   firstGap = false;
   await page.clock.runFor(2000);
   await expect(
-    page.locator('[data-testid^="server-history-gap-"]'),
+    page.locator(
+      '[data-testid^="server-history-gap-"]:not([data-testid^="server-history-gap-event-"])',
+    ),
   ).toHaveCount(2);
   await expect(page.getByTestId("server-history-gap-0")).toHaveAttribute(
     "data-selected",
     "",
   );
-  await expect(page.getByTestId("server-history-gap-1")).not.toHaveAttribute(
+  await expect(
+    page.getByTestId("server-history-gap-event-1"),
+  ).not.toHaveAttribute("data-selected", "");
+  await expect(page.getByTestId("server-history-gap-event-0")).toHaveAttribute(
     "data-selected",
     "",
   );
-  await expect(page.getByTestId("server-history-detail")).toBeVisible();
 });
 
 test("@lab @server-resources history tells a warning change at the change time rather than the episode start", async ({
@@ -305,8 +317,8 @@ test("@lab @server-resources history tells a warning change at the change time r
     .getByTestId("segment-day")
     .click();
   await page.getByTestId("server-history-warning-1").click();
-  const detail = page.getByTestId("server-history-detail");
-  await expect(detail).toBeVisible();
+  const warning = page.getByTestId("server-history-warning-1");
+  await expect(warning).toHaveAttribute("data-selected", "");
   const time = (iso: string) =>
     page.evaluate(
       (value) =>
@@ -320,6 +332,52 @@ test("@lab @server-resources history tells a warning change at the change time r
   const change = await time("2026-01-01T12:10:00.000Z");
   const episode = await time("2026-01-01T11:00:00.000Z");
   expect(change).not.toBe(episode);
-  expect(await detail.innerText()).toContain(change);
-  expect(await detail.innerText()).not.toContain(episode);
+  expect(await warning.innerText()).toContain(change);
+  expect(await warning.innerText()).not.toContain(episode);
+});
+
+test("@lab @server-resources history keeps the latest dozen events and reaches the rest", async ({
+  page,
+}) => {
+  const edges = Array.from({ length: 16 }, (_, i) => ({
+    at: new Date(
+      Date.parse("2026-01-01T12:01:00.000Z") + i * 60000,
+    ).toISOString(),
+    since: new Date(
+      Date.parse("2026-01-01T12:01:00.000Z") + i * 60000,
+    ).toISOString(),
+    reasons: [i % 2 ? "disk_low" : "memory_low"],
+  }));
+  await page.route(
+    /\/api\/v1\/server\/resources\/history\?range=day$/,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...historyDayReply(true),
+          gaps: [],
+          warnings: edges,
+        },
+      }),
+  );
+  await signIn(page);
+  await enable(page);
+  await serverFixture(page, "normal");
+  await historyFixture(page, "ordinary_day");
+  await page.goto("/server");
+  await page.getByTestId("server-history-toggle").click();
+  await page
+    .getByTestId("server-history-range")
+    .getByTestId("segment-day")
+    .click();
+  const warnings = page.locator('[data-testid^="server-history-warning-"]');
+  await expect(warnings).toHaveCount(12);
+  const more = page.getByTestId("server-history-events-more");
+  await expect(more).toBeVisible();
+  await expect(page.getByTestId("server-history-warning-0")).toHaveCount(0);
+  await more.click();
+  await expect(warnings).toHaveCount(16);
+  await expect(page.getByTestId("server-history-warning-0")).toBeVisible();
+  const before = await page.getByTestId("server-history-time").inputValue();
+  await page.getByTestId("server-history-warning-4").click();
+  await expect(page.getByTestId("server-history-time")).not.toHaveValue(before);
 });

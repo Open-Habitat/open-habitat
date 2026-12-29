@@ -79,3 +79,58 @@ m['Draft202012Validator'](schema,registry=m['registry'],format_checker=m['format
 		t.Fatalf("unknown state: %d", w.Code)
 	}
 }
+
+// The slowdown fixture's warning must open a reading that can actually light
+// it: available memory below the 15% threshold at the warning's own moment.
+func TestServerResourcesHistorySlowdownWarningReading(t *testing.T) {
+	f := newServerResourcesHistoryFixture()
+	w := httptest.NewRecorder()
+	f.serve(w, httptest.NewRequest(http.MethodGet, "/fixture/server-resources-history?state=slowdown_gap", nil))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("slowdown fixture: %d", w.Code)
+	}
+	now := time.Date(2026, 1, 1, 14, 0, 0, 123000000, time.UTC)
+
+	var hour shHourReply
+	if err := json.Unmarshal(f.ServerResourcesHistoryReply(now, "hour").Body, &hour); err != nil || len(hour.Warnings) == 0 {
+		t.Fatalf("hour reply: %v %+v", err, hour)
+	}
+	warnAt, err := time.Parse("2006-01-02T15:04:05.000Z", hour.Warnings[0].At)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hourFound bool
+	for _, b := range hour.Buckets {
+		at, _ := time.Parse("2006-01-02T15:04:05.000Z", b.At)
+		if !at.Equal(warnAt) || b.Memory == nil {
+			continue
+		}
+		hourFound = true
+		if b.Memory.TotalBytes == 0 || b.Memory.AvailableBytes*100 >= b.Memory.TotalBytes*15 {
+			t.Fatalf("hour warning bucket at %s has available %d of %d", b.At, b.Memory.AvailableBytes, b.Memory.TotalBytes)
+		}
+	}
+	if !hourFound {
+		t.Fatalf("hour warning %s has no reading at its moment", hour.Warnings[0].At)
+	}
+
+	var day shDayReply
+	if err := json.Unmarshal(f.ServerResourcesHistoryReply(now, "day").Body, &day); err != nil || len(day.Warnings) == 0 {
+		t.Fatalf("day reply: %v %+v", err, day)
+	}
+	warnMinute := warnAt.Truncate(time.Minute)
+	var dayFound bool
+	for _, b := range day.Buckets {
+		at, _ := time.Parse("2006-01-02T15:04:05.000Z", b.At)
+		if !at.Equal(warnMinute) || b.Memory == nil || b.MemoryTotalBytes == nil {
+			continue
+		}
+		dayFound = true
+		if *b.MemoryTotalBytes == 0 || uint64(b.Memory.Last)*100 >= *b.MemoryTotalBytes*15 {
+			t.Fatalf("day warning bucket at %s has available %d of %d", b.At, b.Memory.Last, *b.MemoryTotalBytes)
+		}
+	}
+	if !dayFound {
+		t.Fatalf("day warning %s has no minute reading", day.Warnings[0].At)
+	}
+}
