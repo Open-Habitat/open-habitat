@@ -103,6 +103,12 @@ upotetulla uralla, ja valittu segmentti nousee pinnaksi. Natiivit avattavat
 (`<details>`, kuten Valmiit ja Arkisto) saavat sivupalkin nuolen selaimen
 kolmion sijaan.
 
+Siirtyminen toiselle sivulle saa olla kevyt tekstilinkki eikä painike, kun
+toiminto vain vie sivulle eikä tee mitään muuta: sille annetaan sivun aksentin
+tekstiväri, ikoni ja fokusrengas, mutta ei painikkeen pintaa tai reunaa.
+Esimerkiksi avoimen kysymyksen *Lisätietoa* ja näkymän linkki ovat tällaisia
+linkkejä kysymyksen alla ennen vastauksia.
+
 Fokusrengas on 2 px ja 1 px kontrollin ulkopuolella (`--ah-focus-width`,
 `--ah-focus-offset`), jolloin se vie `--ah-focus-room` (3 px) tilaa. Kolme
 asiaa pitää sen ehjänä. Vierekkäiset erilliset kontrollit ovat vähintään

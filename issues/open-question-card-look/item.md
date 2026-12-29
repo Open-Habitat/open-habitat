@@ -3,13 +3,13 @@ created: 2026-12-29
 updated: 2026-12-29
 type: feature
 reporter: jari
-status: open
+status: in-progress
 priority: high
 provenance: maintainer
 source_ref: taskfleet:01mb014jmycp450p6ha2yvsxnt/question-look
 originating_run: 01mb014jmycp450p6ha2yvsxnt
 originating_run_kind: spinoff
-preparation: pending
+preparation: ready
 ---
 
 # Answers on an open question's card read as answers, not as a wall of boxes
@@ -24,7 +24,17 @@ The design built in `open-question-page-and-thread` stays: the question's own pa
 
 ## Acceptance Criteria
 
-- [ ] A prototype round shows three different directions for the answers in the production shell, on the card and on the question's own page, with today's look to compare with.
-- [ ] Every direction handles few, many, long and missing answers, missing effects, no recommendation, linked views, several questions, an answered question and an unsent own answer, on desktop and phone, light and dark, and by keyboard.
-- [ ] The maintainer has chosen a direction.
+- [x] A prototype round shows three different directions for the answers in the production shell, on the card and on the question's own page, with today's look to compare with.
+- [x] Every direction handles few, many, long and missing answers, missing effects, no recommendation, linked views, several questions, an answered question and an unsent own answer, on desktop and phone, light and dark, and by keyboard.
+- [x] The maintainer has chosen a direction.
 - [ ] The chosen look is built for the card and the page.
+
+## Decisions
+
+### 2026-12-29 · @jari
+
+Direction 1, *Yksi lista*: answers are rows of one card surface, separated by a thin line, with the reply arrow at the end of the row. The views' links and *Lisätietoa* may be light links under the question before the answers.
+
+### 2026-12-29 · @jari
+
+In direction 1, keep the transition animations: the pointer row and pressed row are marked as in the round's video, the chosen answer takes its place with its check mark while the card settles to its smaller height and the cards below follow, and a refused answer opens the list again in the same way.
