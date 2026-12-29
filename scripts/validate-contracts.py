@@ -1442,6 +1442,7 @@ row = account["rows"][0]
 for field in ("pid", "uid", "title", "command", "path", "stop_target", "conversation_id"):
     must_reject("server-processes.schema.json", {**census, "accounts": [{**account, "rows": [{**row, field: "canary"}]}]})
 must_reject("server-processes.schema.json", {**census, "state": "off"})
+must_reject("server-processes.schema.json", {**census, "accounts": [{**account, "rows": [{**row, "program": "private-canary"}]}]})
 
 history_hour = json.loads((BASE / "examples" / "server-resources-history-hour.json").read_text())
 history_day = json.loads((BASE / "examples" / "server-resources-history-day.json").read_text())
