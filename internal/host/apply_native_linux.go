@@ -998,6 +998,9 @@ func gatewayConfiguration(s Site, secret string) []byte {
 		oauth["default_language"] = language
 	}
 	cfg := map[string]any{"component": "gateway", "listen": s.Gateway.Listen, "gateway_uid": s.Gateway.UID, "static_dir": generationPath(s) + "/web", "oauth": oauth, "tls_cert": "/etc/open-habitat/gateway/tls.crt", "tls_key": "/etc/open-habitat/gateway/tls.key", "entry_gate": "/etc/open-habitat/maintenance"}
+	if s.ServerCensus {
+		cfg["server_census"] = true
+	}
 	b, _ := json.Marshal(cfg)
 	return b
 }

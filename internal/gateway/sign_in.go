@@ -117,7 +117,8 @@ func (a *Auth) siteSignInHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(struct {
-		Version int    `json:"schema_version"`
-		Source  string `json:"source"`
-	}{1, a.signInSource()})
+		Version      int    `json:"schema_version"`
+		Source       string `json:"source"`
+		ServerCensus bool   `json:"server_census,omitempty"`
+	}{1, a.signInSource(), a.census != nil && a.census.isEnabled()})
 }

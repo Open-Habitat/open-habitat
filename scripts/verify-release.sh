@@ -63,6 +63,7 @@ allowed = {'bin/open-habitat', 'bin/runtime-release', 'bin/open-habitat-mcp-rela
            'systemd/open-habitat-secrets@.socket', 'systemd/open-habitat-secrets@.service', 'systemd/open-habitat-iron.service',
            'systemd/open-habitat-broker.service', 'systemd/open-habitat-broker.socket',
            'systemd/open-habitat-proc.service', 'systemd/open-habitat-storage.service', 'systemd/open-habitat-binding@.service',
+           'systemd/open-habitat-procreader.service', 'systemd/open-habitat-procreader.socket', 'sysusers.d/open-habitat-procreader.conf',
            'systemd/polkit.service.d/open-habitat-proc.conf',
            'systemd/systemd-logind.service.d/open-habitat-proc.conf',
            'sysusers.d/open-habitat.conf', 'tmpfiles.d/open-habitat.conf'}
@@ -167,6 +168,39 @@ expected = {
     '[Install]': {'WantedBy': 'sysinit.target'}}
 if unit('open-habitat-proc.service') != expected:
     sys.exit('error: proc policy service differs')
+if unit('open-habitat-procreader.service') != {
+    '[Unit]': {'Description': 'Open Habitat administrator process reader',
+        'Requires': 'open-habitat-proc.service',
+        'After': 'open-habitat-proc.service open-habitat-procreader.socket',
+        'BindsTo': 'open-habitat-procreader.socket'},
+    '[Service]': {'Type': 'exec', 'User': 'open-habitat-procreader', 'Group': 'open-habitat-procreader',
+        'SupplementaryGroups': 'open-habitat-proc',
+        'ExecStart': '/opt/open-habitat/current/open-habitat proc-reader @PROC_GID@',
+        'NoNewPrivileges': 'yes', 'CapabilityBoundingSet': '', 'AmbientCapabilities': '',
+        'ProtectSystem': 'strict', 'BindReadOnlyPaths': '/proc', 'ProtectHome': 'yes',
+        'PrivateDevices': 'yes', 'PrivateTmp': 'yes', 'PrivateNetwork': 'yes',
+        'ProtectKernelTunables': 'yes', 'ProtectKernelModules': 'yes', 'ProtectKernelLogs': 'yes',
+        'ProtectControlGroups': 'yes', 'ProtectClock': 'yes', 'RestrictNamespaces': 'yes',
+        'RestrictSUIDSGID': 'yes', 'RestrictRealtime': 'yes', 'RestrictAddressFamilies': 'none',
+        'LockPersonality': 'yes', 'MemoryDenyWriteExecute': 'yes',
+        'InaccessiblePaths': '-/etc/open-habitat -/var/lib/open-habitat -/run/open-habitat -/run/oh-egress',
+        'SystemCallArchitectures': 'native',
+        'SystemCallFilter': '~@mount @privileged @debug @reboot @swap socket socketpair fork vfork io_uring_setup',
+        'SystemCallErrorNumber': 'EPERM', 'LimitCORE': '0', 'LimitNOFILE': '128', 'TasksMax': '32',
+        'MemoryMax': '128M', 'CPUQuota': '50%', 'TimeoutStopSec': '5s', 'UMask': '0077'}}:
+    sys.exit('error: optional proc reader service policy differs')
+if unit('open-habitat-procreader.socket') != {
+    '[Unit]': {'Description': 'Open Habitat administrator process reader socket',
+        'After': 'open-habitat-proc.service', 'Requires': 'open-habitat-proc.service'},
+    '[Socket]': {'ListenStream': '/run/open-habitat-census/reader.sock', 'FileDescriptorName': 'census',
+        'SocketUser': 'root', 'SocketGroup': 'open-habitat-gateway', 'SocketMode': '0660',
+        'DirectoryMode': '0755', 'RemoveOnStop': 'yes', 'Backlog': '16'},
+    '[Install]': {'WantedBy': 'sockets.target'}}:
+    sys.exit('error: optional proc reader socket policy differs')
+reader_account = [line.strip() for line in (root / 'sysusers.d/open-habitat-procreader.conf').read_text().splitlines()
+                  if line.strip() and not line.lstrip().startswith('#')]
+if reader_account != ['u open-habitat-procreader - "Open Habitat process reader" /nonexistent /usr/sbin/nologin']:
+    sys.exit('error: optional proc reader account policy differs')
 if unit('open-habitat-storage.service') != {
     '[Unit]': {'Description': 'Verify Open Habitat home UUID and enforced journaled user quotas',
         'DefaultDependencies': 'no', 'StartLimitIntervalSec': '0', 'RequiresMountsFor': '/home',

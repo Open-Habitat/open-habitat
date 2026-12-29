@@ -101,6 +101,7 @@ type Route struct {
 type BoundUser struct {
 	ID       string `json:"id"`
 	Username string `json:"username"`
+	UID      uint32 `json:"uid,omitempty"` // only the gateway's private census binding read
 }
 
 // NotInUse marks an installation without user quotas: usage and limit are
@@ -399,7 +400,7 @@ func ParseRequest(b []byte) (Request, error) {
 	if local && (candidatePresent || len(raw["default_limit_bytes"]) != 0) {
 		return Request{}, ErrInvalid
 	}
-	if r.Operation == "ensure" && !local && (!candidatePresent || string(raw["candidate"]) == "null") || r.Operation != "ensure" && r.Operation != "list" && r.Operation != "quota_list" && candidatePresent || (r.Operation == "list" || r.Operation == "quota_list") && candidatePresent && !numericOffset(r.Candidate) {
+	if r.Operation == "ensure" && !local && (!candidatePresent || string(raw["candidate"]) == "null") || r.Operation != "ensure" && r.Operation != "list" && r.Operation != "list_census" && r.Operation != "quota_list" && candidatePresent || (r.Operation == "list" || r.Operation == "list_census" || r.Operation == "quota_list") && candidatePresent && !numericOffset(r.Candidate) {
 		return Request{}, ErrInvalid
 	}
 	if _, ok := raw["default_limit_bytes"]; ok && (r.Operation != "ensure" || r.DefaultLimitBytes == nil || !validLimit(*r.DefaultLimitBytes)) {
@@ -411,10 +412,10 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Operation == "quota_set" && r.LimitBytes == nil {
 		return Request{}, ErrInvalid
 	}
-	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != OpEnsureExisting && r.Operation != "authorize" && r.Operation != OpSessionRecheck && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list" && r.Operation != OpQuotaFilesystem) {
+	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != OpEnsureExisting && r.Operation != "authorize" && r.Operation != OpSessionRecheck && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "list_census" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list" && r.Operation != OpQuotaFilesystem) {
 		return Request{}, ErrInvalid
 	}
-	if r.Operation == "list" || r.Operation == "quota_list" || r.Operation == OpQuotaFilesystem {
+	if r.Operation == "list" || r.Operation == "list_census" || r.Operation == "quota_list" || r.Operation == OpQuotaFilesystem {
 		if r.Provider != subject.ProviderGitHub || r.ID != "0" {
 			return Request{}, ErrInvalid
 		}
@@ -573,7 +574,8 @@ func ParseReply(b []byte) (Reply, error) {
 		}
 		for _, entry := range entries {
 			var u BoundUser
-			if decode(entry, &u, "id", "username") != nil || !subjectID(u.ID) || !username(u.Username) {
+			fields, err := object(entry, "id", "username", "uid")
+			if err != nil || json.Unmarshal(entry, &u) != nil || !subjectID(u.ID) || !username(u.Username) || len(fields["uid"]) != 0 && u.UID == 0 {
 				return Reply{}, ErrInvalid
 			}
 		}

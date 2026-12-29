@@ -284,6 +284,9 @@ type AuthOptions struct {
 	ServerResourcesHistoryFixture ServerResourcesHistoryFixture
 	// AccountResourcesFixture replaces the own-work sweep in the synthetic browser host.
 	AccountResourcesFixture AccountResourcesFixture
+	ServerCensus            bool         // host declaration, never supplied by a browser
+	ServerCensusSource      CensusSource // synthetic browser host only
+	ServerCensusSiteFixture func() bool  // synthetic browser host only
 }
 type pending struct {
 	verifier, nonce, browser, returnTo, attempt, accessEmail string
@@ -445,6 +448,8 @@ type Auth struct {
 	resourcesClock          serverResourcesClock
 	resources               *serverResourcesSampler
 	resourcesOnce           sync.Once
+	census                  *serverCensus
+	censusRoleEpoch         uint64 // changed under mu when administrators or denial change
 }
 type admission struct {
 	tokens float64
@@ -536,7 +541,8 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
 	}
-	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access, resourcesFixture: opts.ServerResourcesFixture, historyFixture: opts.ServerResourcesHistoryFixture, accountResourcesFixture: opts.AccountResourcesFixture}
+	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access, resourcesFixture: opts.ServerResourcesFixture, historyFixture: opts.ServerResourcesHistoryFixture, accountResourcesFixture: opts.AccountResourcesFixture, census: newServerCensus(opts.ServerCensus, opts.ServerCensusSource)}
+	a.census.siteFixture = opts.ServerCensusSiteFixture
 	a.absoluteTTL = sessionAbsolute
 	if cfg.SessionAbsoluteDays != nil {
 		a.absoluteTTL = time.Duration(*cfg.SessionAbsoluteDays) * sessionDay

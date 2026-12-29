@@ -291,7 +291,7 @@ func (a *Auth) commitAdministration(next serverSettings) error {
 			return e
 		}
 		// Once renamed, the new record is authoritative even if the directory sync fails.
-		a.settings = next
+		a.installAdministrationLocked(next)
 		a.adminEstablished = true
 		d, e := os.Open(dir)
 		if e != nil {
@@ -303,8 +303,15 @@ func (a *Auth) commitAdministration(next serverSettings) error {
 			return e
 		}
 	}
-	a.settings = next
+	a.installAdministrationLocked(next)
 	return nil
+}
+
+func (a *Auth) installAdministrationLocked(next serverSettings) {
+	if !slices.Equal(a.settings.Administrators, next.Administrators) || !slices.Equal(a.settings.Denied, next.Denied) {
+		a.censusRoleEpoch++
+	}
+	a.settings = next
 }
 
 // isAdministratorLocked is the role as authority. A subject whose web

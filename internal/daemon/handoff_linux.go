@@ -140,6 +140,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	go controller.watchScheduledWakes(ctx)
 	go controller.watchWorktreeRule(ctx, cfg)
 	go controller.watchExperimentRules(ctx)
+	go controller.watchCensusReports(ctx)
 	signedIn = func() {
 		controller.ClearPiAuthFailures()
 		journal.appendInvalidation("")

@@ -96,6 +96,9 @@ type accountResourcesProcessReply struct {
 	CPUBP              *int    `json:"cpu_bp"`
 	DiskBytesPerSecond *uint64 `json:"disk_bytes_per_second"`
 	StopTarget         *string `json:"stop_target,omitempty"`
+	startTicks         uint64
+	managedGroup       int
+	stopLaunch         *resourceStopLaunch
 }
 
 func formatAccountResourcesTimestamp(t time.Time) string {
@@ -159,7 +162,7 @@ func (c *ConversationController) accountResourcesHTTP(w http.ResponseWriter, r *
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	historyJSON(w, snap.reply())
+	historyJSON(w, c.resourcesReplyWithOwnStops(snap))
 }
 
 // accountResourcesSnapshot shares one sweep per daemon account: concurrent
@@ -513,18 +516,6 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 			blockedJobs[samples[pid].Session] = true
 		}
 	}
-	jobTargets := map[int]*string{}
-	for pgid, launch := range stopLaunches {
-		if blockedJobs[pgid] {
-			continue
-		}
-		c.mu.Lock()
-		owned := c.resourceStopOwnerLocked(launch)
-		c.mu.Unlock()
-		if owned {
-			jobTargets[pgid] = c.resourceStops.issue(launch, now)
-		}
-	}
 
 	groupOrder := make([]string, 0, len(groups))
 	for key := range groups {
@@ -571,11 +562,14 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 			s := samples[pid]
 			row := accountResourcesProcessReply{
 				PID: pid, Program: s.Program, AgeSeconds: s.AgeSeconds,
-				MemoryBytes: s.PSS, CPUBP: s.CPU, DiskBytesPerSecond: s.Disk,
+				MemoryBytes: s.PSS, CPUBP: s.CPU, DiskBytesPerSecond: s.Disk, startTicks: s.StartTicks,
 			}
 			if launch, ok := stopLaunches[s.Pgrp]; ok && def.kind == "conversation" && *def.agentID == "pi:"+launch.session &&
 				s.Session == s.Pgrp && s.StartTicks >= launch.id.StartTicks {
-				row.StopTarget = jobTargets[s.Pgrp]
+				row.managedGroup = s.Pgrp
+				if !blockedJobs[s.Pgrp] {
+					row.stopLaunch = &launch
+				}
 			}
 			if s.PSS != nil {
 				v := *s.PSS
@@ -616,6 +610,37 @@ func (c *ConversationController) sweepAccountResources(ctx context.Context) (*ac
 		SampledAt: now, Coverage: boolCoverage(complete), Truncated: truncated,
 		Groups: outGroups, OwnPSSBytes: ownPSS, PSSComplete: pssComplete,
 	}, nil
+}
+
+// Only the mapped own-work reply may mint a stop target. The optional
+// reporting clock shares measurement but must not generate authorizations.
+func (c *ConversationController) resourcesReplyWithOwnStops(s *accountResourcesSnapshot) accountResourcesDaemonReply {
+	reply := s.reply()
+	reply.Groups = append([]accountResourcesGroupReply{}, reply.Groups...)
+	targets := map[resourceStopLaunch]*string{}
+	for i := range reply.Groups {
+		group := &reply.Groups[i]
+		group.Processes = append([]accountResourcesProcessReply{}, group.Processes...)
+		for j := range group.Processes {
+			row := &group.Processes[j]
+			if row.stopLaunch == nil {
+				continue
+			}
+			launch := *row.stopLaunch
+			if target, seen := targets[launch]; seen {
+				row.StopTarget = target
+				continue
+			}
+			c.mu.Lock()
+			owned := c.resourceStopOwnerLocked(launch)
+			c.mu.Unlock()
+			if owned {
+				row.StopTarget = c.resourceStops.issue(launch, c.resourcesTime())
+			}
+			targets[launch] = row.StopTarget
+		}
+	}
+	return reply
 }
 
 func boolCoverage(complete bool) string {

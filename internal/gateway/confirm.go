@@ -88,6 +88,7 @@ func (a *Auth) administratorRoutes() []adminRoute {
 		{accountResourcesPath, a.accountResourcesHTTP},
 		{accountResourceStopPath, a.accountResourceStopHTTP},
 		{serverResourcesHistoryPath, a.serverResourcesHistoryHTTP},
+		{serverProcessesPath, a.serverProcessesHTTP},
 		{adminPublicationsDelete, a.adminViewLinksHTTP},
 	}
 	for _, path := range a.accessPaths() {
@@ -126,7 +127,7 @@ func confirmedRecently(s session, now time.Time) bool {
 func adminReadPath(path string) bool {
 	switch path {
 	case accessPath + "/lookup", siteKeyPath + "/check", adminSiteRulesPreview,
-		serverResourcesPath, accountResourcesPath, serverResourcesHistoryPath, accountResourceStopPath:
+		serverResourcesPath, accountResourcesPath, serverResourcesHistoryPath, accountResourceStopPath, serverProcessesPath:
 		return true
 	default:
 		return false

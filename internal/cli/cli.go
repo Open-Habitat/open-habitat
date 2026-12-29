@@ -387,7 +387,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			if cfg.OAuth.SignIn == "" || cfg.OAuth.SignIn == gateway.SignInGitHub {
 				provider = gateway.GitHubProvider{ClientID: cfg.OAuth.ClientID, ClientSecret: cfg.OAuth.ClientSecret, CallbackURL: cfg.OAuth.CallbackURL}
 			}
-			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{Multiplayer: cfg.Multiplayer != nil, AuditDir: gateway.StateDir, GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", IdentityFile: "/var/lib/open-habitat-gateway/sign-in-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", SiteKeyScopeProbe: anthropickey.Probe, MicrosoftAppsFile: gateway.MicrosoftAppsFile, Log: gateway.CallbackLogger(stderr)})
+			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{Multiplayer: cfg.Multiplayer != nil, ServerCensus: cfg.ServerCensus, AuditDir: gateway.StateDir, GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", IdentityFile: "/var/lib/open-habitat-gateway/sign-in-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", SiteKeyScopeProbe: anthropickey.Probe, MicrosoftAppsFile: gateway.MicrosoftAppsFile, Log: gateway.CallbackLogger(stderr)})
 			if e != nil {
 				if errors.Is(e, gateway.ErrAdministrationState) {
 					return nil, system("invalid_administration_state", "private gateway administration state requires operator repair")
@@ -407,6 +407,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			go serveRevocations(controlCtx, control, a)
 			go a.CheckStoredSiteKey(controlCtx)
 			go a.WatchAIRules(controlCtx)
+			go a.RunCensusReports(controlCtx)
 			go a.RunAdmissionRechecks(controlCtx, func() bool { return entryGateOpen(cfg.EntryGate, 0) })
 			go a.RunFollowingShares(controlCtx, func() bool { return entryGateOpen(cfg.EntryGate, 0) })
 			if ln, err := listenSiteAPIs(); err == nil {
@@ -748,6 +749,36 @@ func helpOutput() any {
 }
 
 type gatewayBroker struct{}
+
+func (gatewayBroker) CensusBindings(ctx context.Context, headOnly bool) ([]gateway.CensusBinding, gateway.CensusBindingVersion, error) {
+	client := provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}
+	var rows []gateway.CensusBinding
+	var version gateway.CensusBindingVersion
+	for offset := ""; ; {
+		reply, err := client.Exchange(ctx, provision.Request{Version: 1, Operation: "list_census", Provider: "github", ID: "0", Candidate: offset})
+		got := gateway.CensusBindingVersion{Generation: reply.Generation, Epoch: reply.Epoch}
+		if err != nil || reply.Failure != "" || reply.Users == nil || reply.Generation == 0 || reply.Epoch == 0 || offset != "" && version != got {
+			return nil, gateway.CensusBindingVersion{}, gateway.ErrBrokerUnavailable
+		}
+		version = got
+		if headOnly {
+			return nil, version, nil
+		}
+		for _, u := range *reply.Users {
+			if u.UID == 0 || len(rows) == 1024 {
+				return nil, gateway.CensusBindingVersion{}, gateway.ErrBrokerUnavailable
+			}
+			rows = append(rows, gateway.CensusBinding{UID: u.UID, Subject: u.ID})
+		}
+		if reply.Next == "" {
+			return rows, version, nil
+		}
+		if reply.Next != strconv.Itoa(len(rows)) || reply.Next == offset {
+			return nil, gateway.CensusBindingVersion{}, gateway.ErrBrokerUnavailable
+		}
+		offset = reply.Next
+	}
+}
 
 func (gatewayBroker) ListBound(ctx context.Context) ([]gateway.BoundUser, error) {
 	users := make([]gateway.BoundUser, 0)

@@ -676,9 +676,9 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 		return result
 	}
 
-	if r.Operation == "list" || r.Operation == "lookup" {
+	if r.Operation == "list" || r.Operation == "lookup" || r.Operation == "list_census" {
 		offset := 0
-		if r.Operation == "list" && r.Candidate != "" {
+		if r.Operation != "lookup" && r.Candidate != "" {
 			offset, _ = strconv.Atoi(r.Candidate)
 		}
 		if offset > len(l.Bindings) {
@@ -686,13 +686,21 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 		}
 		users := make([]BoundUser, 0)
 		next := ""
-		if r.Operation == "list" {
-			end := offset + 30
+		if r.Operation != "lookup" {
+			limit := 30
+			if r.Operation == "list_census" {
+				limit = 20 // private rows also carry the numeric UID
+			}
+			end := offset + limit
 			if end > len(l.Bindings) {
 				end = len(l.Bindings)
 			}
 			for _, b := range l.Bindings[offset:end] {
-				users = append(users, BoundUser{ID: b.ID, Username: b.Username})
+				u := BoundUser{ID: b.ID, Username: b.Username}
+				if r.Operation == "list_census" {
+					u.UID = b.UID
+				}
+				users = append(users, u)
 			}
 			if end < len(l.Bindings) {
 				next = strconv.Itoa(end)
