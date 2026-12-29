@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: bug
 reporter: jari
-status: testing
+status: in-progress
 priority: high
 provenance: chat
 source_ref: taskfleet:01mb06c3wf3eargrtev6y65t4p/issue
