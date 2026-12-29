@@ -65,7 +65,7 @@ function provider() {
 }
 
 // One Pi in RPC mode, as the daemon runs it, with the companion's bridge.
-async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false, reloadProbe = false, processes = false, holdSettle = false } = {}) {
+async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false, reloadProbe = false, processes = false, holdSettle = false, taskfleetRouter } = {}) {
   const generation = randomUUID();
   const socket = join(f.root, `b-${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
@@ -84,6 +84,7 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentCon
       ...(holdSettle ? { FIXTURE_HOLD_SETTLE: '1' } : {}),
       ...(reloadProbe ? { TMPDIR: f.root } : {}),
       ...(reloadProbe || processes ? { FIXTURE_REAL_PROCESSES: '1' } : {}),
+      ...(taskfleetRouter ? { OH_TASKFLEET_ROUTER: taskfleetRouter } : {}),
     },
   });
   const closed = new Promise(r => child.on('close', r));
@@ -415,13 +416,18 @@ test('a Taskfleet wait check-in or context-size notice wakes and says the worker
 
 test('released Taskfleet wait notices remain stderr while the waking wait continues', async t => {
   const f = await fixture(t);
-  const pi = await launch(t, f, { processes: true });
+  const sessionId = randomUUID();
   // Unmodified 0.37.0 stdout and stderr. Replay streams separately so the
   // assertions can observe the notice before the final envelope is available.
   const capture = resolve(here, '../testdata/taskfleet-0.37.0-run-wait');
   const envelope = JSON.parse(await readFile(`${capture}.json`, 'utf8'));
   const ids = envelope.data.runs.map(r => r.run_id);
+  const router = join(f.root, 'inventory');
   const release = join(f.root, 'finish');
+  const owned = ids.map(run_id => ({ run_id, kind: 'spinoff', status: 'running', title: 'Fixture worker', source_repo: '/fixture', created_by_session: { harness: 'pi', session_id: sessionId } }));
+  const reply = runs => JSON.stringify({ schema_version: 1, data: { runs } });
+  await writeFile(router, `#!/bin/sh\nif [ -e '${release}' ]; then\n  echo '${reply([])}'\nelse\n  echo '${reply(owned)}'\nfi\n`, { mode: 0o700 });
+  const pi = await launch(t, f, { processes: true, sessionId, taskfleetRouter: router });
   const binary = join(f.root, 'taskfleet');
   await writeFile(binary, `#!/bin/sh\ncat '${capture}.stderr.jsonl' >&2\nfor i in $(seq 1 250); do\n  if [ -e '${release}' ]; then exec cat '${capture}.json'; fi\n  sleep 0.02\ndone\nexit 1\n`, { mode: 0o700 });
   t.after(() => writeFile(release, '').catch(() => {}));
