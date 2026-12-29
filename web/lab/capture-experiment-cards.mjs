@@ -8,10 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { openLab, origin, snapshot } from "./session.mjs";
 
-const out = join(
-  homedir(),
-  ".local/state/oh-conductor/proto/experiment-cards",
-);
+const out = join(homedir(), ".local/state/oh-conductor/proto/experiment-cards");
 await mkdir(out, { recursive: true });
 
 async function theme(page, name) {
