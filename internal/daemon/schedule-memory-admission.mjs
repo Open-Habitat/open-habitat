@@ -17,6 +17,14 @@ export async function scheduleMemoryRuntime() {
   return { estimateTokens: pi.estimateTokens, SettingsManager: pi.SettingsManager, isContextOverflow: ai.isContextOverflow };
 }
 
+// The allowance is for an underestimated tokenizer or provider loadout,
+// not the amount at which we start shrinking a conversation's memory.
+const fitMargin = window => window < 100_000 ? Math.min(4000, Math.ceil(window / 10)) : 2000;
+
+export function scheduleRequestFits(messages, window, estimate) {
+  return messages.reduce((total, message) => total + estimate(message), fitMargin(window)) < window;
+}
+
 const same = (left, right) => left?.schema_version === 1 && right?.schema_version === 1 &&
   left.admission_id === right.admission_id && left.schedule_id === right.schedule_id &&
   left.run === right.run && left.attempt === right.attempt;
@@ -52,11 +60,6 @@ export async function prepareAdmittedScheduleMemory(pi, ctx, request, additions,
   }
   const active = new Set(pi.getActiveTools());
   const tools = pi.getAllTools().filter(t => active.has(t.name)).map(({ name, description, parameters }) => ({ name, description, parameters }));
-  // Two thousand tokens on a large window; a ten-percent allowance on
-  // smaller windows, capped at 4,000. Small windows have less slack for a
-  // changed tool set or a tokenizer that counts more than this estimator.
-  const window = model.contextWindow;
-  const fitMargin = window < 100_000 ? Math.min(4000, Math.ceil(window / 10)) : 2000;
   const { providerError: _private, ...result } = await prepareScheduleMemory(ctx, {
     continuing: true,
     occurrence: request.admission.admission_id,
@@ -69,7 +72,7 @@ export async function prepareAdmittedScheduleMemory(pi, ctx, request, additions,
     zone: request.zone,
     questions: additions.questions,
     additions: additions.messages.filter(Boolean).reduce((sum, m) => sum + estimate({ ...m, role: 'custom' }), 0),
-    fitMargin,
+    fitMargin: fitMargin(model.contextWindow),
     checkOnly: request.admission.attempt > 1,
     earlierSpans: earlierScheduleMemory(sm.getBranch(), request.admission),
     growthSamples: request.growth_samples,
@@ -78,9 +81,9 @@ export async function prepareAdmittedScheduleMemory(pi, ctx, request, additions,
   return { ...result, leaf: sm.getLeafId() };
 }
 
-export function firstScheduleRequestOverflow(branch, admission, isContextOverflow) {
+export function terminalScheduleRequestOverflow(branch, admission, isContextOverflow) {
   const start = branch.findIndex(e => same(e.message?.oh_schedule_admission, admission));
   if (start < 0) return false;
-  const replies = branch.slice(start + 1).filter(e => e.type === 'message' && e.message?.role === 'assistant');
-  return replies.length === 1 && replies[0].message.stopReason === 'error' && isContextOverflow(replies[0].message);
+  const last = branch.findLast((e, i) => i > start && e.type === 'message' && e.message?.role === 'assistant');
+  return last?.message.stopReason === 'error' && isContextOverflow(last.message);
 }

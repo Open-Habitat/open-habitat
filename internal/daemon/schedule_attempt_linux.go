@@ -95,7 +95,8 @@ type scheduleNativeSettle struct {
 	scheduleNativeAdmission
 	Start                string                `json:"start_entry"`
 	Aborted              *bool                 `json:"aborted"`
-	FirstRequestOverflow bool                  `json:"first_request_overflow,omitempty"`
+	FirstRequestOverflow bool                  `json:"first_request_overflow,omitempty"` // older native marker
+	ContextTooLarge      bool                  `json:"context_too_large,omitempty"`
 	MemorySample         *scheduleMemorySample `json:"memory_sample,omitempty"`
 }
 
@@ -222,6 +223,8 @@ func readScheduleSpan(facts []scheduleSpanFact, leaf string, key scheduleNativeA
 	o := scheduleOutcome{state: "failed", reason: "interrupted", ended: stamp(time.UnixMilli(marker.at)), empty: !produced, attention: hasOpenQuestion(questions) || span.later}
 	o.aborted = *marker.settle.Aborted || stopped || last.aborted
 	switch {
+	case marker.settle.ContextTooLarge:
+		o.reason = scheduleContextTooLarge
 	case o.aborted || refused:
 	case marker.settle.FirstRequestOverflow:
 		o.reason = scheduleContextTooLarge

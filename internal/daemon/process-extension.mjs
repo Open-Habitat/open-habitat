@@ -2620,18 +2620,23 @@ export default function (pi) {
       if (!admitted()) return { ...result, state: 'superseded', mayStart: false };
       pending.result = result;
       pending.promptTokens = runtime.estimateTokens({ role: 'user', content: q.prompt });
-      pending.firstOverflow = branch => memory.firstScheduleRequestOverflow(branch, a, runtime.isContextOverflow);
       return result;
     }
     if (q.op === 'schedule_attempt') {
       const a = q.admission;
       if (!validScheduleAttempt(a, q.prompt)) throw new Error('invalid_request');
-      let withSelection, restoreSelection;
+      let withSelection, restoreSelection, fit;
       if (q.scoped === true) {
         if (context?.sessionManager.getSessionId?.() !== q.session_id || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` ||
             process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { accepted: false };
         const scope = await import('./schedule-model-scope.mjs');
         withSelection = scope.withScheduleSelection;
+        const memory = await import('./schedule-memory-admission.mjs');
+        const { estimateTokens, isContextOverflow } = await memory.scheduleMemoryRuntime();
+        fit = {
+          request: (messages, window) => memory.scheduleRequestFits(messages, window, estimateTokens),
+          overflow: branch => memory.terminalScheduleRequestOverflow(branch, a, isContextOverflow),
+        };
         restoreSelection = async ctx => (await scope.scheduleModelScope(pi, ctx, { op: 'schedule_model_restore', admission_id: a.admission_id }, true)).applied;
       }
       if (!context?.isIdle() || context.hasPendingMessages() || shuttingDown || archiving || scheduledAttempt) return { accepted: false };
@@ -2645,7 +2650,7 @@ export default function (pi) {
           preparation.admission.attempt !== a.attempt || preparation.prompt !== q.prompt ||
           preparation.result.leaf !== context.sessionManager.getLeafId())) return { accepted: false };
       schedulePreparation = undefined;
-      const attempt = { key: a, wrote: false, restoreSelection, preparation, measurable: q.scoped === true };
+      const attempt = { key: a, wrote: false, restoreSelection, preparation, fit, measurable: q.scoped === true };
       scheduledAttempt = attempt;
       // Correlate the native call, not the content of any RPC/user prompt.
       // The pinned writer persists a finalized user message before model I/O,
@@ -2946,16 +2951,25 @@ export default function (pi) {
     attempt.wrote = true;
     return { message: { ...event.message, oh_schedule_admission: attempt.key } };
   });
-  pi.on('session_before_compact', (event, ctx) => {
+  pi.on('session_before_compact', () => {
     const attempt = scheduleInput.getStore();
-    if (!attempt?.preparation || attempt !== scheduledAttempt) return;
-    // The guarded preflight already decided whether to cut before the
-    // prompt. Do not silently substitute Pi's summary for a failed note.
-    if (!attempt.wrote) return { cancel: true };
-    // If preflight underestimated the first request, stop this occurrence
-    // rather than compacting and replaying it. Later in-turn recovery is
-    // not this admission boundary.
-    if (event.reason === 'overflow' && attempt.preparation.firstOverflow(ctx.sessionManager.getBranch())) return { cancel: true };
+    // Only the idle writer may replace a managed note. Never fall through
+    // to Pi's own summary or compact-and-retry this occurrence.
+    if (attempt?.fit && attempt === scheduledAttempt) return { cancel: true };
+  });
+  pi.on('context_with_system', ({ messages }, ctx) => {
+    const attempt = scheduleInput.getStore();
+    if (!attempt?.fit || attempt !== scheduledAttempt || ctx.signal?.aborted || !ctx.model) return;
+    // The idle preflight already checked the first request. For the next
+    // request, measure the live batch, not yesterday's recorded usage.
+    if (!attempt.requestStarted) {
+      attempt.requestStarted = true;
+      return;
+    }
+    if (!attempt.fit.request(messages, ctx.model.contextWindow)) {
+      attempt.contextTooLarge = true;
+      ctx.abort();
+    }
   });
   pi.on('agent_settled', async (event, ctx) => {
     const attempt = scheduleInput.getStore();
@@ -2971,7 +2985,7 @@ export default function (pi) {
           const sample = attempt.measurable && !event.aborted && measuredScheduleRun(branch, start, attempt.preparation);
           pi.appendEntry('oh-schedule-settled', { ...attempt.key, start_entry: start.id, aborted: event.aborted,
             ...(sample ? { memory_sample: sample } : {}),
-            ...(attempt.preparation?.firstOverflow?.(branch) ? { first_request_overflow: true } : {}) });
+            ...(attempt.contextTooLarge || (!event.aborted && attempt.fit?.overflow(branch)) ? { context_too_large: true } : {}) });
         }
       } finally {
         if (attempt.restoreSelection && !await attempt.restoreSelection(ctx).catch(() => false)) {
