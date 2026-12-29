@@ -1312,7 +1312,7 @@ function QuestionThread({ thread }: { thread?: readonly QuestionExchange[] }) {
         const { text, attachments } = splitAttachments(exchange.text);
         return (
           <details key={exchange.id} open={index === thread.length - 1}>
-            <summary>
+            <summary data-testid="open-question-thread-entry">
               {text ||
                 attachments
                   .map((attachment) => attachment.name)

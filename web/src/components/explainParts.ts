@@ -1031,7 +1031,7 @@ export const parts: Record<CardId, Part> = {
   P37: { kind: "nav", sel: '[data-testid="open-question-return-to-message"]' },
   P38: {
     kind: "nav",
-    sel: '[data-testid="open-question-thread"] summary',
+    sel: '[data-testid="open-question-thread-entry"]',
     opens: true,
   },
   R01: {
