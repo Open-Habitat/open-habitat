@@ -172,7 +172,8 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
   ).toBe(true);
   await expect
     .poll(
-      async () => (await (await page.request.get(conversation)).json()).state,
+      async () =>
+        (await (await page.request.get(`${conversation}/status`)).json()).state,
     )
     .toBe("stopped");
   expect((await page.request.get(`${control}expire-assigned`)).status()).toBe(
