@@ -9,6 +9,91 @@ One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
 This work changes no running product.
 
+## Slice 4 · the administrator’s additional read
+
+### All programs, not just account totals · @jari
+
+On 29 December 2026 the maintainer chose the account-grouped table in round 3,
+*Yksi sivu*, and approved the separate reader and the daemons’ own reports
+under ADR 0060’s conditions. The Server page remains administrator-only.
+
+The reader is optional, separate and non-root. `server_census: true` in
+`site.json` is the operator’s opt-in; omission installs nothing. A deliberate
+opt-out stops and removes the units without unreserving the non-login UID.
+The gateway and tenant units gain no `hidepid` exemption. The reader sends
+only fixed labels, numeric readings and internal join identity. The gateway
+joins the current committed bindings, rechecks authority before returning
+each bounded page, and never sends raw process names, commands, titles, Unix
+names, UIDs, PIDs or a control for other people’s work. Tenant reports supply
+only matching live measurements and anonymous work groups. Missing figures
+are not zero; per-program RSS is approximate and overlapping disk counters
+are not added into a total.
+
+On Server, the all-programs table is grouped by account under the gauges,
+with search and separate account and program sorting. Work grouping uses
+anonymous names. If the reader is off or cannot answer, the administrator
+sees what to check and can still use their own work and history. Everybody
+gets the same disclosure before sign-in and in Settings → Account when the
+operator has enabled the read; an ordinary account never gets the table.
+The Finnish phone heading, dot, time, Historia and return stay in one row at
+390 CSS pixels; tighter widths wrap between controls, not through the title.
+
+### Independent review
+
+Astra (`bc01f3d2e5ca43cc88d025e2f7feeebe`) found that an old reader could
+survive an upgrade. Fable (`23dd56a2bc634de684f1b473df5f533d`) verified retirement
+and found a successor-template trap, a missing-reader state labelled off, and
+a timing gap between the reader and gateway caches. Checked locally and
+fixed: quiesce the service and socket, confirm any active binary at adoption,
+verify the old generation’s archived bytes before closing entry, distinguish
+failure from off, and keep a still-valid snapshot without changing its age.
+A hypothetical blocking descriptor close had no demonstrated trigger on the
+qualified host and was not filed. Verified assessment receipt:
+`2026-12-29-llm-review-server-census`.
+
+### Verification
+
+- Race-enabled focused Go tests cover same-session authorization before and
+  after acquisition, revocation and restoration between pages, binding
+  changes, stale and foreign claims, kernel datagram credentials, own-work
+  and Stop regressions, site-schema parity and archived predecessor policy.
+- Contracts and generated clients passed (158 schemas, 257 fixtures, 61
+  scenarios). The UI reference is current and Japanese, Simplified Chinese
+  and Traditional Chinese have no untranslated or stale messages.
+- The isolated Ubuntu 24.04 systemd guest ran the shipped reader service
+  and socket with two synthetic UIDs and a system service. The gateway had
+  socket access but still could not read foreign proc entries; ordinary users
+  could not connect, and a wrong UID in the gateway group was also rejected.
+  The reader returned fixed labels without canary strings, stopped without
+  stopping the unrelated service, and refused drift in the exemption group.
+  This is unit and kernel evidence, not an installed-host upgrade trial.
+- The synthetic amd64 archive passed the release verifier, including the
+  optional reader unit, socket and separate account template.
+- `scripts/test-web-fast.sh` passed (362 files, 3,222 tests).
+- Five focused Chromium cases passed under 4× CPU throttling and up to
+  250 ms response jitter. Role loss and the phone heading passed two further
+  repeats under the same load. Device-scale-2 pictures show three accounts
+  plus system services, the off state and the ordinary account disclosure
+  before sign-in and in Settings, in both themes at 1280 and 390 CSS pixels.
+  The Explain card was opened on the controls and visually checked in Finnish
+  and English at 1440 and 390 CSS pixels.
+
+### What to try on a test server
+
+Upgrade normally with the setting omitted, verify the site, then set the
+top-level `"server_census": true` and run the approved host apply. Open Server
+as an administrator and Settings → Account as an ordinary person. Stop the
+optional reader socket in the test window and verify that own work still
+answers. To remove the reader, set the value to false and apply again. No
+installation was changed in this worker.
+
+### Changelog
+
+Server state: operators can opt in to an administrator-only list of programs
+across accounts. It shows fixed program names, available readings and
+anonymous work groups; it adds no controls over other people’s work. The
+site explains the additional visibility at sign-in and in account settings.
+
 ## Browser half of slice 5 · implemented
 
 Administrators now have **Historia** in the `/server` heading; it opens the
