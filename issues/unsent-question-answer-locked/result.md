@@ -14,6 +14,7 @@ The conductor chose to keep existing daemon idempotency and not add a wire opera
 - 32 focused browser cases passed: own answer, choice, clarification and ordinary message under dropped POSTs, delayed admission, lost HTTP reply after admission, and complete disconnection. Existing question writing, Stop and restart recovery cases also passed.
 - Eight fault and reconciliation cases each passed three times with 2× CPU throttling and up to 250 ms reply jitter (24 passes). Both blackout cases and all four Finnish/English desktop/phone Explain checks also passed at 4×. An earlier broader 4× run was stopped after two existing writing/layout specs reached their unchanged 30-second budget; both passed in the normal focused run.
 - `scripts/test-web-fast.sh` passed (3,238 tests); final type check, UI reference check and Project View validation passed.
+- The return-to-panel regression failed on desktop and phone after `6f947714f`. Both sizes passed two isolated repeats just before it, and both passed three repeats after the fix with 2× CPU throttling and up to 250 ms reply jitter. The last-question notice test also passed with a reachable unsent draft and no open questions.
 
 ## Changelog
 
