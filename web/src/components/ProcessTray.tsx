@@ -859,9 +859,11 @@ function joinProcess(
 export function ProcessWaitingChip({
   wait,
   now,
+  rechecking,
 }: {
   wait: BackgroundWait;
   now: number;
+  rechecking?: boolean;
 }) {
   const openSpinoff = useOpenSpinoff();
   const context = useContext(Context);
@@ -875,6 +877,7 @@ export function ProcessWaitingChip({
       size="row"
       variant="quiet"
       title={waitCaption(wait, now)}
+      isPending={rechecking}
       onPress={() => {
         if (first.run_ids.some((id) => openSpinoff(id))) return;
         const record = context?.inventory?.processes.find(

@@ -626,6 +626,7 @@ function BrowserConversationContent({
     current,
     statusStale,
     statusLost,
+    readingStatusAfterSend,
     opened,
     setOpenAttempt,
     entries,
@@ -1274,9 +1275,21 @@ function BrowserConversationContent({
   const [questionOutcome, setQuestionOutcome] = useState<
     "uncertain" | "stale" | null
   >(null);
+  // Only the header may keep drawing the last observation during a normal
+  // send reread. The composer and question actions still require fresh status.
+  const headerStatusUnknown =
+    statusStale &&
+    (!readingStatusAfterSend ||
+      statusLost ||
+      connectionQuiet ||
+      journalOffline ||
+      serverUnavailable);
   // The permission question replaces the composer while it is open (2 Kenttä).
   const permission = usePermissionQuestion({
     question: statusStale ? undefined : current?.pending_question,
+    questionForHeader: headerStatusUnknown
+      ? undefined
+      : current?.pending_question,
     agentId: current?.agent_id,
     identity,
     csrf,
@@ -3440,14 +3453,27 @@ function BrowserConversationContent({
     waitingOn: archive?.waiting_on,
     pendingQuestion: !statusStale && !!current?.pending_question,
   });
+  // Pending is a command acknowledgement, not a change in agent activity.
+  // In particular a wake is still scheduled while the send is admitted.
+  const headerPresentation = agentPresentation({
+    process: headerStatusUnknown ? "stale" : "daemon_managed_live",
+    command: headerStatusUnknown
+      ? undefined
+      : current?.state === "pending"
+        ? "idle"
+        : current?.state,
+    runActive: headerStatusUnknown ? undefined : current?.run_active,
+    waitingOn: archive?.waiting_on,
+    pendingQuestion: !headerStatusUnknown && !!current?.pending_question,
+  });
   // The header's mark: a stop in progress, then the live turn's phase where
   // it is known, then a failure the rail would show too, then the activity.
   // As railNow: a failed turn, a crash, or a turn cut off (a daemon restart,
   // say) that nobody has continued; a stop the person asked for is not one.
   const snapshotRest = archive?.rest;
   const failedTurn =
-    presentation.activity !== "working" &&
-    !statusStale &&
+    headerPresentation.activity !== "working" &&
+    !headerStatusUnknown &&
     (archive?.failure !== undefined ||
       (!!snapshotRest &&
         !snapshotRest.awake &&
@@ -3456,7 +3482,7 @@ function BrowserConversationContent({
   const nextWake = archive?.wakes?.find(
     (wake) => Date.parse(wake.at) > recapNow,
   );
-  const headerWaitTarget = statusStale
+  const headerWaitTarget = headerStatusUnknown
     ? undefined
     : waitTargetOf({
         waitingOn: archive?.waiting_on,
@@ -3466,13 +3492,12 @@ function BrowserConversationContent({
       });
   const headerWake =
     nextWake &&
-    !statusStale &&
+    !headerStatusUnknown &&
     !failedTurn &&
-    !permission.open &&
     !current?.pending_question &&
-    !presentation.operationLabel &&
-    presentation.activity !== "working" &&
-    !presentation.backgroundWait
+    !headerPresentation.operationLabel &&
+    headerPresentation.activity !== "working" &&
+    !headerPresentation.backgroundWait
       ? nextWake
       : undefined;
   const headerMark: MarkState =
@@ -3480,13 +3505,13 @@ function BrowserConversationContent({
       ? "stopping"
       : failedTurn
         ? "error"
-        : !statusStale && current?.pending_question
+        : !headerStatusUnknown && current?.pending_question
           ? "waiting"
-          : presentation.activity === "working"
+          : headerPresentation.activity === "working"
             ? "working"
             : headerWaitTarget
               ? "background"
-              : activityMark(presentation.activity);
+              : activityMark(headerPresentation.activity);
   useEditorActivity(
     presentation.activity === "working",
     presentation.activityShortLabel,
@@ -5151,7 +5176,7 @@ function BrowserConversationContent({
                 // bubble says it (Jari 16.10.2026).
                 notStarted && held.waiting.length
                   ? ""
-                  : permission.open
+                  : permission.headerOpen
                     ? permissionTxt.headerWaiting
                     : headerWake
                       ? textNow(scheduledWakeText).waitsWake(
@@ -5159,23 +5184,25 @@ function BrowserConversationContent({
                         )
                       : restCard && rest.wake !== "awake"
                         ? txt.rests
-                        : (presentation.operationLabel ??
-                          presentation.activityLabel)
+                        : (headerPresentation.operationLabel ??
+                          headerPresentation.activityLabel)
               }
               activityControl={
-                presentation.backgroundWait && !permission.open ? (
+                headerPresentation.backgroundWait && !permission.headerOpen ? (
                   <ProcessWaitingChip
-                    wait={presentation.backgroundWait}
+                    wait={headerPresentation.backgroundWait}
                     now={recapNow}
+                    rechecking={statusStale}
                   />
                 ) : undefined
               }
               activityDetail={
-                permission.open
-                  ? permission.open.action
+                permission.headerOpen
+                  ? permission.headerOpen.action
                   : headerWake
                     ? waitSinceCaption(Date.parse(headerWake.set_at), recapNow)
-                    : presentation.activity === "working" && liveTurn?.working
+                    : headerPresentation.activity === "working" &&
+                        liveTurn?.working
                       ? [
                           liveTurn.activity,
                           elapsed === undefined ? "" : elapsedLabel(elapsed),
@@ -5185,9 +5212,9 @@ function BrowserConversationContent({
                       : undefined
               }
               activityKind={
-                presentation.activity === "working"
+                headerPresentation.activity === "working"
                   ? "working"
-                  : presentation.activity === "unknown"
+                  : headerPresentation.activity === "unknown"
                     ? "unknown"
                     : "neutral"
               }

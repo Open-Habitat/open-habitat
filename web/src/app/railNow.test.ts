@@ -62,6 +62,7 @@ function run(
     agents: new Map(),
     statuses: new Map(statuses.map(([id, s]) => [id, s as Status])),
     staleStatuses: new Set(),
+    sendStatusReads: new Set(),
     lostStatuses: new Set(),
     historyReadFailures: new Set(),
     attention: new Map(attention),

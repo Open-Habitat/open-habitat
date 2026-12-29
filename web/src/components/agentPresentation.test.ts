@@ -52,6 +52,29 @@ it("names the awaited run once and dates the wait, not an older service", () => 
   ).toBeUndefined();
 });
 
+it("a process wait uses the agent's name and never falls back to the command", () => {
+  const facts = { process: "daemon_managed_live", runActive: false };
+  const process: WaitingOn = {
+    kind: "process",
+    process_id: "example",
+    name: "Count the tiles",
+    command_preview: "sleep 99",
+    run_ids: [],
+  };
+  const named = agentPresentation({
+    ...facts,
+    waitingOn: [process],
+  }).backgroundWait;
+  expect(named?.label).toContain(process.name);
+  expect(named?.label).not.toContain(process.command_preview);
+  const unnamed = agentPresentation({
+    ...facts,
+    waitingOn: [{ ...process, name: " " }],
+  }).backgroundWait;
+  expect(unnamed?.label).not.toContain(process.command_preview);
+  expect(unnamed?.label).not.toBe(named?.label);
+});
+
 describe("agent presentation", () => {
   it("distinguishes an open idle controller from an unexplained exit", () => {
     expect(

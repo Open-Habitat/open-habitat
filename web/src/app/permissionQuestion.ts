@@ -23,6 +23,7 @@ type Line = {
  * the agent read) as the lasting record. */
 export function usePermissionQuestion({
   question,
+  questionForHeader = question,
   agentId,
   identity,
   csrf,
@@ -31,6 +32,8 @@ export function usePermissionQuestion({
   onLogin,
 }: {
   question: Status["pending_question"] | undefined;
+  /** Display only: a status reread must not keep an old answer actionable. */
+  questionForHeader?: Status["pending_question"];
   agentId: string | undefined;
   identity: string;
   csrf?: string;
@@ -120,5 +123,10 @@ export function usePermissionQuestion({
       void refresh(); // the next question, if Pi asks one
     }
   };
-  return { open, requestId, lines: shown, notice, answer };
+  const headerOpen =
+    questionForHeader?.question_kind === "permission" &&
+    !sessionStorage.getItem(key(questionForHeader.request_id))
+      ? questionForHeader.permission
+      : undefined;
+  return { open, headerOpen, requestId, lines: shown, notice, answer };
 }

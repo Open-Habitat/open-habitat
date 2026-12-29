@@ -2378,6 +2378,102 @@ describe("status reads that come back in either order", () => {
       run_active: state === "accepted",
       journal_cursor: `ev1:${instance}:${sequence}`,
     }) as never;
+  const pending = (sequence: number) =>
+    ({
+      resource: { agent_id: agent },
+      kind: "command.changed",
+      payload: { acceptance: "pending" },
+      cursor: `ev1:${life}:${sequence}`,
+      server_instance_id: life,
+      sequence,
+      event_id: `cmd_${sequence}`,
+    }) as never;
+
+  it("keeps write gates stale until a read includes the send, and never revives older idle facts", async () => {
+    const replies = [
+      read("pending", 5),
+      read("idle", 6),
+      read("accepted", 7),
+      read("idle", 3),
+    ];
+    function* orders(indices: number[]): Generator<number[]> {
+      if (!indices.length) yield [];
+      for (const index of indices) {
+        for (const rest of orders(indices.filter((i) => i !== index)))
+          yield [index, ...rest];
+      }
+    }
+    for (const order of orders([0, 1, 2, 3])) {
+      // The store's own reread is held while other status readers cross it.
+      let answer!: (status: never) => void;
+      const store = new ConversationStore(
+        "person",
+        setup().pager,
+        50,
+        () =>
+          new Promise<never>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      store.applyStatus(agent, read("idle", 4));
+      let sawWork = false;
+      const observations: string[] = [];
+      const check = () => {
+        const status = store.status(agent);
+        const marks = store.readMetadata();
+        observations.push(
+          marks.staleStatuses.has(agent) && !marks.sendStatusReads.has(agent)
+            ? "unknown"
+            : status?.run_active
+              ? "working"
+              : "waiting",
+        );
+      };
+      const unsubscribe = store.subscribeMetadata(check);
+      store.routeEvent(pending(5), agent);
+      expect(store.statusStale(agent)).toBe(true);
+      for (const index of order) {
+        store.applyStatus(agent, replies[index]);
+        if (index === 2) sawWork = true;
+        if (sawWork) expect(store.status(agent)?.run_active).toBe(true);
+        if (order[0] === 3 && index === 3)
+          expect(store.statusStale(agent)).toBe(true);
+      }
+      answer(replies[0]);
+      await flush();
+      expect(
+        observations.filter((value, i, all) => value !== all[i - 1]),
+      ).toEqual(["waiting", "working"]);
+      unsubscribe();
+      store.dispose();
+    }
+  });
+
+  it("stops displaying the old header status on the first failed send reread", async () => {
+    let fail!: (reason: Error) => void;
+    const store = new ConversationStore(
+      "person",
+      setup().pager,
+      50,
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    store.applyStatus(agent, read("idle", 4));
+    store.routeEvent(pending(5), agent);
+    expect(store.readMetadata().sendStatusReads.has(agent)).toBe(true);
+    fail(new Error("unavailable"));
+    await flush();
+    expect(store.readMetadata().sendStatusReads.has(agent)).toBe(false);
+    expect(store.readMetadata().lostStatuses.has(agent)).toBe(true);
+    expect(store.statusStale(agent)).toBe(true);
+    // A second send notification on its own does not make the expired view fresh.
+    store.routeEvent(pending(6), agent);
+    expect(store.readMetadata().sendStatusReads.has(agent)).toBe(false);
+    store.dispose();
+  });
+
   // A read taken while the turn ran and one taken after it ended, applied
   // in each order: the conversation always ends idle.
   for (const order of [
@@ -2409,16 +2505,6 @@ describe("status reads that come back in either order", () => {
       50,
       statusReader,
     );
-    const pending = (sequence: number) =>
-      ({
-        resource: { agent_id: agent },
-        kind: "command.changed",
-        payload: { acceptance: "pending" },
-        cursor: `ev1:${life}:${sequence}`,
-        server_instance_id: life,
-        sequence,
-        event_id: `cmd_${sequence}`,
-      }) as never;
     store.applyStatus(agent, read("accepted", 4));
     store.routeEvent(pending(5), agent);
     expect(store.statusStale(agent)).toBe(true);
@@ -2444,6 +2530,16 @@ describe("status reads that come back in either order", () => {
     await flush();
     expect(store.statusStale(agent)).toBe(false);
     expect(store.status(agent)?.journal_cursor).toBe(`ev1:${life}:8`);
+    // The later notification is already covered by the view's reply when
+    // the in-flight store read sees it crossed. No redundant invalidation.
+    store.routeEvent(pending(9), agent);
+    store.routeEvent(pending(10), agent);
+    store.applyStatus(agent, read("accepted", 11));
+    finishes.shift()?.(read("idle", 9));
+    await flush();
+    expect(statusReader).toHaveBeenCalledTimes(4);
+    expect(store.statusStale(agent)).toBe(false);
+    expect(store.status(agent)?.journal_cursor).toBe(`ev1:${life}:11`);
     store.dispose();
   });
 

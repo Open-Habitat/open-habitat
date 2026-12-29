@@ -324,7 +324,8 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await refresh();
   const process = header.getByTestId("process-waiting");
   await expect(process).toBeVisible();
-  await expectNativeContent(process, record.command_preview, {});
+  await expectNativeContent(process, record.name, {});
+  await expect(process).not.toContainText(record.command_preview);
   await expect(process.locator("time")).toHaveAttribute("datetime", started);
   await expect
     .poll(() => runningRow.getAttribute("title"))
@@ -339,6 +340,7 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await header.getByTestId("process-waiting").click();
   const window = page.getByTestId("process-dialog");
   await expectNativeContent(window, "Synthetic output", { exact: true });
+  await expectNativeContent(window, record.command_preview, {});
   await window.getByTestId(/^(close|dialog-close|process-close)$/).click();
   await expect(window).toHaveCount(0);
   phase = "spinoff";

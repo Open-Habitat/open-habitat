@@ -151,7 +151,7 @@ function summarizeWaits(
   if (!first) return;
 
   const workers = new Map<string, string>();
-  const processes: string[] = [];
+  const processNames: string[] = [];
   let since: number | undefined;
   for (const wait of waiting) {
     if (
@@ -166,7 +166,7 @@ function summarizeWaits(
         if (title || !workers.has(id)) workers.set(id, title || "");
       }
     } else {
-      processes.push(wait.command_preview || wait.name);
+      processNames.push(wait.name.trim());
     }
   }
   const workerLabel =
@@ -175,7 +175,11 @@ function summarizeWaits(
       : workers.values().next().value ||
         (first.kind === "taskfleet_wait" ? txt.wait.worker : "");
   const processLabel =
-    processes.length > 1 ? txt.wait.processes(processes.length) : processes[0];
+    processNames.length > 1
+      ? txt.wait.processes(processNames.length)
+      : processNames.length === 1
+        ? processNames[0] || txt.wait.process
+        : undefined;
   return {
     label: txt.wait.for(
       [workerLabel, processLabel].filter(Boolean).join(factSeparator()),

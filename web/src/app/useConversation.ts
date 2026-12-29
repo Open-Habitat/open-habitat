@@ -842,6 +842,7 @@ export function useConversation({
     current,
     statusStale: id ? metadata.staleStatuses.has(id) : false,
     statusLost: id ? metadata.lostStatuses.has(id) : false,
+    readingStatusAfterSend: !!id && metadata.sendStatusReads.has(id),
     opened: id
       ? !!current && !!windowView && windowView.state !== "loading"
       : opened,

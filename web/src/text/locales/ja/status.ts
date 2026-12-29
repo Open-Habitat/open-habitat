@@ -82,6 +82,7 @@ export default locale("ja", statusText, {
     workers: (n) => `ワーカー${formatNumber(n)}件`,
     processes: (n) => `プロセス${formatNumber(n)}件`,
     worker: "ワーカー",
+    process: "バックグラウンドプロセス",
   },
   operation: {
     disconnected: "切断",

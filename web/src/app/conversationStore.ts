@@ -158,10 +158,15 @@ export function unreadableHistory(
 }
 
 export type ConversationMetadata = Metadata;
+type StatusPosition = { instance: string; sequence: number };
+
 type Metadata = Readonly<{
   agents: ReadonlyMap<string, Agent>;
   statuses: ReadonlyMap<string, Status>;
   staleStatuses: ReadonlySet<string>;
+  /** Stale for writes, but the header can still show the last observation
+   * during the ordinary reread triggered by an active conversation's send. */
+  sendStatusReads: ReadonlySet<string>;
   /** Stale statuses whose re-read failed: no fresh observation is on its
    * way until something reads again. */
   lostStatuses: ReadonlySet<string>;
@@ -341,6 +346,7 @@ export class ConversationStore {
     agents: new Map(),
     statuses: new Map(),
     staleStatuses: new Set(),
+    sendStatusReads: new Set(),
     lostStatuses: new Set(),
     historyReadFailures: new Set(),
     attention: new Map(),
@@ -1190,7 +1196,7 @@ export class ConversationStore {
   // Counts invalidations of the cached status. A pending read compares this
   // to tell a notification that crossed it from a newer status applied by
   // another reader, which is fresher rather than stale.
-  private statusInvalidations = new Map<string, number>();
+  private statusInvalidations = new Map<string, { sendAt?: StatusPosition }>();
   private epoch = 0;
   private snapshotCursor?: string;
   private routed?: { cursor: string; instance: string; sequence: number };
@@ -1258,14 +1264,13 @@ export class ConversationStore {
   // The next view must read the daemon again, not replay the pre-login error.
   discardStatus(id: string) {
     this.statusVersions.set(id, (this.statusVersions.get(id) ?? 0) + 1);
-    this.statusInvalidations.set(
-      id,
-      (this.statusInvalidations.get(id) ?? 0) + 1,
-    );
+    this.statusInvalidations.set(id, {});
     this.statusPositions.delete(id);
     const statuses = new Map(this.metadata.statuses);
     statuses.delete(id);
-    this.metadata = { ...this.metadata, statuses };
+    const sendStatusReads = new Set(this.metadata.sendStatusReads);
+    sendStatusReads.delete(id);
+    this.metadata = { ...this.metadata, statuses, sendStatusReads };
     this.metaListeners.forEach((listener) => {
       listener();
     });
@@ -1530,10 +1535,7 @@ export class ConversationStore {
   // was read at (journal_cursor). Two reads in flight come back in either
   // order, and on a slow link the event stream runs ahead of both, so a read
   // applied in arrival order can bring back a turn that has ended.
-  private statusPositions = new Map<
-    string,
-    { instance: string; sequence: number }
-  >();
+  private statusPositions = new Map<string, StatusPosition>();
   private statusPosition(status: Status) {
     try {
       return status.journal_cursor
@@ -1558,11 +1560,12 @@ export class ConversationStore {
     if (!at) return false;
     if (this.retiredInstances.has(at.instance)) return true;
     const held = this.statusPositions.get(id);
+    const send = this.statusInvalidations.get(id)?.sendAt;
     return (
-      !!held &&
-      held.instance === at.instance &&
-      at.sequence < held.sequence &&
-      this.metadata.statuses.has(id)
+      (send?.instance === at.instance && at.sequence < send.sequence) ||
+      (held?.instance === at.instance &&
+        at.sequence < held.sequence &&
+        this.metadata.statuses.has(id))
     );
   }
   /** Applies a status unless it is older than the one held (see
@@ -1584,6 +1587,9 @@ export class ConversationStore {
       ),
       lostStatuses: new Set(
         [...this.metadata.lostStatuses].filter((key) => key !== id),
+      ),
+      sendStatusReads: new Set(
+        [...this.metadata.sendStatusReads].filter((key) => key !== id),
       ),
     };
     this.metaListeners.forEach((listener) => {
@@ -2105,14 +2111,22 @@ export class ConversationStore {
     const record = this.windows.get(id);
     if (record) this.publish(id, { ...record.value, live });
   }
-  private notifyStatus(id: string) {
+  private notifyStatus(id: string, sendAt?: StatusPosition) {
     if (!this.metadata.statuses.has(id)) return;
-    const invalidation = (this.statusInvalidations.get(id) ?? 0) + 1;
+    const stale = this.metadata.staleStatuses.has(id);
+    const invalidation = { sendAt };
     this.statusInvalidations.set(id, invalidation);
     this.statusVersions.set(id, (this.statusVersions.get(id) ?? 0) + 1);
-    if (!this.metadata.staleStatuses.has(id)) {
+    const wasSendRead = this.metadata.sendStatusReads.has(id);
+    // A send cannot make a status already lost for another reason displayable.
+    const showWhileReading = !!sendAt && (!stale || wasSendRead);
+    if (!stale || wasSendRead !== showWhileReading) {
+      const sendStatusReads = new Set(this.metadata.sendStatusReads);
+      if (showWhileReading) sendStatusReads.add(id);
+      else sendStatusReads.delete(id);
       this.metadata = {
         ...this.metadata,
+        sendStatusReads,
         staleStatuses: new Set(this.metadata.staleStatuses).add(id),
       };
       this.metaListeners.forEach((listener) => {
@@ -2126,13 +2140,28 @@ export class ConversationStore {
       try {
         const value = await this.statusReader(id);
         if (this.disposed || this.epoch !== epoch) return;
-        if (this.statusInvalidations.get(id) !== invalidation) {
-          // A notification crossed the read. Take one fresh observation.
+        const latest = this.statusInvalidations.get(id);
+        if (latest !== invalidation) {
+          // The view's independent read may already cover the crossed send.
+          // Don't invalidate that fresh observation just to repeat our read.
+          const held = this.statusPositions.get(id);
+          const send = latest?.sendAt;
+          if (
+            !this.metadata.staleStatuses.has(id) &&
+            send &&
+            held?.instance === send.instance &&
+            held.sequence >= send.sequence
+          )
+            return;
           this.statusRequests.delete(id);
-          this.notifyStatus(id);
+          this.notifyStatus(id, send);
           return;
         }
-        this.applyStatus(id, value);
+        if (
+          !this.applyStatus(id, value) &&
+          this.metadata.sendStatusReads.has(id)
+        )
+          this.markStatusLost(id, true);
       } catch {
         // Keep the cached status explicitly stale; an explicit check can retry.
         // A failure a successful status has since replaced loses nothing.
@@ -2157,7 +2186,9 @@ export class ConversationStore {
     const lostStatuses = new Set(this.metadata.lostStatuses);
     if (lost) lostStatuses.add(id);
     else lostStatuses.delete(id);
-    this.metadata = { ...this.metadata, lostStatuses };
+    const sendStatusReads = new Set(this.metadata.sendStatusReads);
+    if (lost) sendStatusReads.delete(id);
+    this.metadata = { ...this.metadata, lostStatuses, sendStatusReads };
     this.metaListeners.forEach((listener) => {
       listener();
     });
@@ -2262,7 +2293,12 @@ export class ConversationStore {
       event.kind === "command.changed" &&
       event.payload.acceptance === "pending"
     )
-      this.notifyStatus(event.resource.agent_id);
+      this.notifyStatus(
+        event.resource.agent_id,
+        event.resource.agent_id === activeId
+          ? { instance: event.server_instance_id, sequence: event.sequence }
+          : undefined,
+      );
     else if (
       event.resource.agent_id &&
       event.resource.agent_id !== activeId &&
@@ -2637,6 +2673,7 @@ export class ConversationStore {
       agents: new Map(),
       statuses: new Map(),
       staleStatuses: new Set(),
+      sendStatusReads: new Set(),
       lostStatuses: new Set(),
       historyReadFailures: new Set(),
       attention: new Map(),
@@ -2670,6 +2707,7 @@ const emptyMetadata: Metadata = {
   agents: new Map(),
   statuses: new Map(),
   staleStatuses: new Set(),
+  sendStatusReads: new Set(),
   lostStatuses: new Set(),
   historyReadFailures: new Set(),
   attention: new Map(),

@@ -81,6 +81,7 @@ export default locale("zh-CN", statusText, {
     workers: (n) => `${formatNumber(n)}个工作智能体`,
     processes: (n) => `${formatNumber(n)}个进程`,
     worker: "一个工作智能体",
+    process: "一个后台进程",
   },
   operation: {
     disconnected: "连接已断开",

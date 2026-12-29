@@ -96,6 +96,7 @@ const fi = {
     workers: (n: number) => `${formatNumber(n)} workeria`,
     processes: (n: number) => `${formatNumber(n)} prosessia`,
     worker: "workeria",
+    process: "taustaprosessia",
   },
   operation: {
     disconnected: "Yhteys poikki",
@@ -244,6 +245,7 @@ export const statusText = catalog(fi, {
     processes: (n) =>
       `${formatNumber(n)} ${plural("en", n, { one: "process", other: "processes" })}`,
     worker: "a worker",
+    process: "a background process",
   },
   operation: {
     disconnected: "Disconnected",

@@ -81,6 +81,7 @@ export default locale("zh-TW", statusText, {
     workers: (n) => `${formatNumber(n)}個工作代理`,
     processes: (n) => `${formatNumber(n)}個處理程序`,
     worker: "一個工作代理",
+    process: "一個背景程序",
   },
   operation: {
     disconnected: "連線已中斷",
