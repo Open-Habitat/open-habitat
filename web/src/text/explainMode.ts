@@ -632,7 +632,7 @@ const fi = {
     },
     J33: {
       name: "Ohjelmat palvelimella",
-      lead: "Vertaa ohjelmien kuormaa tileittäin. Voit hakea nimellä, lajitella tilit tai ryhmitellä ohjelmat töittäin.",
+      lead: "Vertaa tilejä painamalla sarakkeen otsikkoa. Avaa tili, niin näet sen ohjelmat ja niiden määrät.",
       know: "Muiden töitä voi vain katsoa. Viiva tarkoittaa, ettei lukemaa saatu.",
     },
     J01: {
@@ -4321,7 +4321,7 @@ export const explainModeText = catalog(
       },
       J33: {
         name: "Programs on the server",
-        lead: "Compare how much programs use by account. Search by name, sort accounts or group programs by work.",
+        lead: "Press a column heading to compare accounts. Open an account to see its programs and their counts.",
         know: "You can look at other people’s work but cannot stop it. A dash means no reading.",
       },
       J01: {

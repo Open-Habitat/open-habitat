@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import exampleSnapshot from "../../contracts/v1/examples/snapshot.json";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -30,13 +32,15 @@ async function pictures(page: Page, name: string, anchor: string) {
   if (process.env.OH_CENSUS_PICTURES !== "1") return;
   const out = join(homedir(), ".local/state/oh-conductor/proto/server-all");
   await mkdir(out, { recursive: true });
-  for (const width of [1280, 390]) {
+  for (const width of name === "account-open" ? [1280] : [1280, 390]) {
     await page.setViewportSize({
       width,
       height:
         name === "accounts" && width === 390 ? 1120 : width === 390 ? 844 : 960,
     });
-    for (const theme of ["light", "dark"] as const) {
+    for (const theme of name === "account-open"
+      ? (["light"] as const)
+      : (["light", "dark"] as const)) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.getByTestId(anchor).scrollIntoViewIfNeeded();
@@ -48,43 +52,147 @@ async function pictures(page: Page, name: string, anchor: string) {
   }
 }
 
-test("@census administrator can compare and filter three accounts without foreign controls", async ({
+test("@census compares two busy accounts in one table and keeps named own work separate", async ({
   page,
 }) => {
   await state(page, "accounts");
   await page.goto("/workspaces");
   await enter(page, "42");
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    const base = exampleSnapshot.agents[0];
+    await route.fulfill({
+      response,
+      json: {
+        ...data,
+        agents: [
+          ...data.agents,
+          ...["Kuvien käsittely", "Mittauskooste"].map((display, i) => ({
+            ...base,
+            agent_id: `pi:a1a1a1a1-0000-4000-8000-00000000000${i + 1}`,
+            workspace_id: data.workspaces[0].workspace_id,
+            title: { source: "first_message_fallback", display },
+          })),
+        ],
+      },
+    });
+  });
+  await page.route("**/api/v1/account/resources", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.groups[0].processes[1].stop_target = `${"A".repeat(26)}.${"a".repeat(64)}`;
+    await route.fulfill({ response, json: data });
+  });
   await page.goto("/server");
   const panel = page.getByTestId("server-process-census");
   const accounts = panel.getByTestId("server-process-account");
-  await expect(accounts).toHaveCount(4); // Three people and one system group.
-  await expect(panel.getByRole("button")).toHaveCount(0);
+  const programs = panel.getByTestId("server-process-program");
+  await expect(panel.getByRole("table")).toHaveCount(1);
+  await expect(accounts).toHaveCount(3);
+  await expect(accounts.first()).toContainText("GitHub 43"); // Largest first, by memory.
   await expect(
-    panel.getByRole("rowheader", { name: "chromium", exact: true }),
+    panel.getByRole("columnheader", { name: "Järjestä: Muisti" }),
+  ).toHaveAttribute("aria-sort", "descending");
+  await expect(programs).toHaveCount(0);
+  const expand = accounts.first().getByRole("button");
+  await expand.focus();
+  await expand.press("Enter");
+  await expect(expand).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    panel.getByRole("rowheader", { name: "bash · 36" }),
   ).toBeVisible();
-  await panel
-    .getByRole("combobox", { name: "Lajittele tilit" })
-    .selectOption("memory");
-  await expect(accounts.first()).toContainText("chromium");
+  await expect(programs).toHaveCount(7);
+  await expect(panel.getByRole("button", { name: /Pysäytä/ })).toHaveCount(0);
+  await expect(programs.first()).toContainText("node · 40");
+  await pictures(page, "account-open", "server-process-census");
+  await expand.click();
+  await panel.getByRole("button", { name: "Järjestä: Tili" }).click();
+  await expect(accounts.first()).toContainText("Alice Example");
+  await panel.getByRole("button", { name: "Järjestä: Muisti" }).click();
   await panel.getByRole("searchbox").fill("rustc");
   await expect(accounts).toHaveCount(1);
-  await expect(accounts.first()).toContainText("rustc");
+  await expect(accounts.first()).toContainText("Alice Example");
   await panel.getByRole("searchbox").fill("");
   await panel.getByRole("searchbox").blur();
-  await expect(accounts).toHaveCount(4);
-  await panel
-    .getByRole("combobox", { name: "Lajittele tilit" })
-    .selectOption("account");
-  await panel.getByRole("combobox", { name: "Näytä" }).selectOption("groups");
-  await expect(panel.getByText(/Työntekijä \d+/)).toBeVisible();
-  await panel.getByRole("combobox", { name: "Näytä" }).selectOption("programs");
+  await expect(accounts).toHaveCount(3);
+  await page.getByTestId("own-work-grouping").selectOption("conversations");
+  await expect(page.getByTestId("own-work")).toContainText("Kuvien käsittely");
   await pictures(page, "accounts", "server-process-census");
+  await panel.getByRole("button", { name: "Siirry omiin töihin" }).click();
+  await expect(page.getByRole("heading", { name: "Omat työt" })).toBeFocused();
+  await page
+    .getByTestId("own-work-row-3412")
+    .getByTestId("own-work-open-process")
+    .click();
+  await expect(page.getByTestId("own-work-stop")).toBeVisible();
+});
+
+test("@census off tells the operator how to enable it and keeps own work", async ({
+  page,
+}) => {
   await state(page, "off");
-  await page.reload();
+  await page.goto("/workspaces");
+  await enter(page, "42");
+  await page.goto("/server");
+  const panel = page.getByTestId("server-process-census");
   await expect(panel).toContainText("Muiden töitä ei lueta täällä");
-  await expect(accounts).toHaveCount(0);
+  await expect(panel.getByTestId("server-process-account")).toHaveCount(0);
   await expect(page.getByTestId("own-work")).toBeVisible();
   await pictures(page, "off", "server-process-census");
+});
+
+test("@census captures the chosen round for comparison", async ({ page }) => {
+  const round = new URL(
+    "../../design-system/prototypes/dist/2026-12-28-server-resources-3/offline.html",
+    import.meta.url,
+  );
+  test.skip(
+    process.env.OH_CENSUS_PICTURES !== "1" || !existsSync(round),
+    "optional local prototype comparison",
+  );
+  await page.setViewportSize({ width: 1280, height: 960 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(
+    `${round.href}?v=1&open&full&at=other&role=admin#ah-theme=light`,
+  );
+  await page.waitForFunction(() => "resources" in window);
+  await page.evaluate(async () => {
+    const prototype = (
+      window as unknown as {
+        resources: {
+          show: (config: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).resources;
+    await prototype.show({
+      v: 1,
+      open: true,
+      at: "other",
+      admin: true,
+      group: "accounts",
+      direct: true,
+      sort: "memory",
+      asc: false,
+      live: false,
+    });
+    await document.fonts.ready;
+  });
+  await page.screenshot({
+    path: join(
+      homedir(),
+      ".local/state/oh-conductor/proto/server-all/round-reference-1280-light.png",
+    ),
+  });
+});
+
+test("@census captures the three-account example", async ({ page }) => {
+  await state(page, "three");
+  await page.goto("/workspaces");
+  await enter(page, "42");
+  await page.goto("/server");
+  await expect(page.getByTestId("server-process-account")).toHaveCount(4);
+  await pictures(page, "three-accounts", "server-process-census");
 });
 
 test("@census an ordinary account sees the disclosure but never reads the table", async ({
@@ -101,6 +209,9 @@ test("@census an ordinary account sees the disclosure but never reads the table"
   await pictures(page, "sign-in-disclosure", "server-process-disclosure");
   await enter(page, "43");
   await page.goto("/settings/tili");
+  await expect(
+    notice.getByRole("heading", { name: "Mitä ylläpitäjä näkee" }),
+  ).toBeVisible();
   await expect(notice).toContainText(
     "ei näe otsikoita, komentoja, tiedostoja tai viestejä",
   );
@@ -203,7 +314,7 @@ test("@census role loss clears visible rows and stops polls", async ({
   await page.goto("/workspaces");
   await enter(page, "42");
   await page.goto("/server");
-  await expect(page.getByTestId("server-process-account")).toHaveCount(4);
+  await expect(page.getByTestId("server-process-account")).toHaveCount(3);
   lost = true;
   await page.clock.runFor(6000);
   await expect(page.getByTestId("server-process-account")).toHaveCount(0);

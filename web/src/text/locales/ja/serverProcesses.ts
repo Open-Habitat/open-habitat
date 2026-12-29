@@ -3,6 +3,7 @@ import { serverProcessesText } from "../../serverProcesses";
 
 export default locale("ja", serverProcessesText, {
   title: "サーバー上のプログラム",
+  disclosureTitle: "管理者が確認できる情報",
   disclosure:
     "管理者はプログラム名、メモリ・プロセッサ・ディスクの使用状況、実行中の作業数を確認できます。タイトル、コマンド、ファイル、メッセージは見られません。",
   off: "他の利用者の作業はここでは読み取られません。サーバーの運用担当者は「site.json」で「server_census: true」を設定し、変更を適用すると有効にできます。",
@@ -14,27 +15,19 @@ export default locale("ja", serverProcessesText, {
   empty: "表示できるプログラムはありません。",
   noMatch: "検索に一致するプログラムはありません。",
   search: "プログラムまたはアカウントを検索",
-  sort: "アカウントの並べ替え",
-  sortPrograms: "プログラムの並べ替え",
-  total: "合計",
   account: "アカウント",
-  program: "プログラム",
-  memory: "メモリ",
-  cpu: "コア数",
-  disk: "ディスク",
   work: "作業",
-  mode: "表示",
-  programs: "プログラム一覧",
-  groups: "作業別",
   unknown: "その他のプログラム",
+  shellTools: "シェルツール",
   missing: "測定値なし",
   service: "システムサービス",
   unbound: "その他のアカウント",
   unnamed: "名前のないアカウント",
   other: "その他のプログラム",
-  conversation: "会話",
-  worker: "ワーカー",
-  managed_process: "管理対象のプログラム",
-  unassociated: "作業への関連付けなし",
-  note: "アカウントのメモリやディスクの合計値が分からない場合は、そのアカウント内で最も大きいプログラムの測定値で並べ替えます。プログラム間で同じメモリが重複して数えられることがあります。ディスクの数値は毎秒の読み書き量で、使用済み容量ではありません。",
+  estimate: "推定値",
+  memoryNote:
+    "≈ メモリの推定値では、共有メモリを重複して数えることがあります。",
+  diskNote:
+    "ディスクの数値は、プロセスごとの測定値のうち最大の値です。合計ではありません。",
+  ownLink: "自分の作業に移動",
 });

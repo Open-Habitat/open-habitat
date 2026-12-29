@@ -8,6 +8,11 @@ import type {
 import { formatDate, formatNumber, useText } from "../i18n";
 import { serverResourcesText } from "../text/serverResources";
 import { NativeSelect } from "./Primitives";
+import {
+  workDecimal as oneDecimal,
+  ServerWorkTable,
+  WorkTableHeading,
+} from "./ServerWorkTable";
 import "./ServerResources.css";
 
 export type ConversationTitle = { title: string; href?: string };
@@ -66,12 +71,6 @@ const clock = (value: number | string) =>
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-  });
-
-const oneDecimal = (value: number) =>
-  formatNumber(value, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
   });
 
 const sumNullable = (
@@ -491,21 +490,16 @@ export function ServerOwnWork({
     className: string,
     ariaLabel = label,
   ) => (
-    <th
-      scope="col"
-      aria-sort={sort === key ? (asc ? "ascending" : "descending") : "none"}
-      className={`srv-head ${className}${["srv-topic", "srv-program", "srv-pid", "srv-elapsed"].includes(className) ? " wide" : ""}`}
-    >
-      <button
-        type="button"
-        className={className}
-        aria-label={txt.sort(ariaLabel)}
-        aria-pressed={sort === key}
-        onClick={() => sortNow(key)}
-      >
-        {label}
-      </button>
-    </th>
+    <WorkTableHeading
+      label={label}
+      accessibleLabel={txt.sort(ariaLabel)}
+      className={className}
+      direction={sort === key ? (asc ? "ascending" : "descending") : "none"}
+      wide={["srv-topic", "srv-program", "srv-pid", "srv-elapsed"].includes(
+        className,
+      )}
+      onSort={() => sortNow(key)}
+    />
   );
 
   const cells = (row: WorkRow, depth: number) => {
@@ -701,89 +695,78 @@ export function ServerOwnWork({
         </div>
       ) : null}
       {data ? (
-        <div className="srv-roster-wrap">
-          <table
-            className="srv-roster"
-            aria-label={txt.pageLabel}
-            data-testid="own-work-table"
-          >
-            <thead>
-              <tr className="srv-usage srv-heads">
-                {header(
-                  "conversation",
-                  txt.columns.conversation,
-                  "srv-topic",
-                  txt.columns.conversation,
-                )}
-                {header(
-                  "program",
-                  txt.columns.program,
-                  "srv-program",
-                  txt.columns.program,
-                )}
-                {header("pid", txt.columns.pid, "srv-pid", txt.columns.pid)}
-                {header("age", txt.columns.age, "srv-elapsed", txt.columns.age)}
-                <th scope="col" className="srv-head srv-spark-cell">
-                  {txt.columns.processor}
-                </th>
-                {header(
-                  "memory",
-                  txt.memoryUnit,
-                  "srv-memory-cell",
-                  txt.columns.memory,
-                )}
-                {header(
-                  "cpu",
-                  txt.threadsUnit,
-                  "srv-cpu-cell",
-                  txt.columns.threads,
-                )}
-                {header("disk", txt.diskUnit, "srv-io-cell", txt.columns.disk)}
+        <ServerWorkTable label={txt.pageLabel} testId="own-work-table">
+          <thead>
+            <tr className="srv-usage srv-heads">
+              {header(
+                "conversation",
+                txt.columns.conversation,
+                "srv-topic",
+                txt.columns.conversation,
+              )}
+              {header(
+                "program",
+                txt.columns.program,
+                "srv-program",
+                txt.columns.program,
+              )}
+              {header("pid", txt.columns.pid, "srv-pid", txt.columns.pid)}
+              {header("age", txt.columns.age, "srv-elapsed", txt.columns.age)}
+              <th scope="col" className="srv-head srv-spark-cell">
+                {txt.columns.processor}
+              </th>
+              {header(
+                "memory",
+                txt.memoryUnit,
+                "srv-memory-cell",
+                txt.columns.memory,
+              )}
+              {header(
+                "cpu",
+                txt.threadsUnit,
+                "srv-cpu-cell",
+                txt.columns.threads,
+              )}
+              {header("disk", txt.diskUnit, "srv-io-cell", txt.columns.disk)}
+            </tr>
+          </thead>
+          <tbody>
+            {grouping === "conversations"
+              ? groups.map((group) => groupRow(group))
+              : flatRows.map((row) => workRow(row, 0))}
+            {!visible.length && query ? (
+              <tr>
+                <td className="srv-empty" colSpan={8}>
+                  {txt.noMatches}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {grouping === "conversations"
-                ? groups.map((group) => groupRow(group))
-                : flatRows.map((row) => workRow(row, 0))}
-              {!visible.length && query ? (
-                <tr>
-                  <td className="srv-empty" colSpan={8}>
-                    {txt.noMatches}
-                  </td>
-                </tr>
-              ) : null}
-              <tr
-                className="srv-usage srv-rest"
-                data-testid="own-work-other-use"
+            ) : null}
+            <tr className="srv-usage srv-rest" data-testid="own-work-other-use">
+              <td className="srv-cell srv-topic wide">
+                <span className="srv-conversation">
+                  <strong>{txt.otherUse}</strong>
+                </span>
+              </td>
+              <td className="srv-cell srv-program wide" />
+              <td className="srv-cell srv-pid wide" />
+              <td className="srv-cell srv-elapsed wide" />
+              <td className="srv-cell srv-spark-cell" />
+              <td
+                className="srv-cell srv-memory-cell"
+                data-testid="own-work-remainder"
+                data-unknown={
+                  remainder === null || remainder === undefined ? "" : undefined
+                }
               >
-                <td className="srv-cell srv-topic wide">
-                  <span className="srv-conversation">
-                    <strong>{txt.otherUse}</strong>
-                  </span>
-                </td>
-                <td className="srv-cell srv-program wide" />
-                <td className="srv-cell srv-pid wide" />
-                <td className="srv-cell srv-elapsed wide" />
-                <td className="srv-cell srv-spark-cell" />
-                <td
-                  className="srv-cell srv-memory-cell"
-                  data-testid="own-work-remainder"
-                  data-unknown={
-                    remainder === null || remainder === undefined
-                      ? ""
-                      : undefined
-                  }
-                >
-                  {remainder === null || remainder === undefined
-                    ? unknownFigure
-                    : oneDecimal(remainder / 1024 ** 3)}
-                </td>
-                <td className="srv-cell srv-cpu-cell" />
-                <td className="srv-cell srv-io-cell" />
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                {remainder === null || remainder === undefined
+                  ? unknownFigure
+                  : oneDecimal(remainder / 1024 ** 3)}
+              </td>
+              <td className="srv-cell srv-cpu-cell" />
+              <td className="srv-cell srv-io-cell" />
+            </tr>
+          </tbody>
+        </ServerWorkTable>
       ) : null}
       {data ? (
         <div className="srv-work-legend">

@@ -605,6 +605,15 @@ export function ServerResourcesPageView({
                   />
                 ) : null}
                 {census}
+                {census && ownWork ? (
+                  <h2
+                    className="s-h3"
+                    id="server-own-work-heading"
+                    tabIndex={-1}
+                  >
+                    {txt.ownWork.pageLabel}
+                  </h2>
+                ) : null}
                 {ownWork ? (
                   <ServerOwnWork
                     state={ownWork.state}

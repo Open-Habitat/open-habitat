@@ -1139,7 +1139,7 @@ export function AccountSettings({
             <GitIdentity csrf={csrf} />
           </Surface>
         )}
-        {section === "tili" && <CensusDisclosure />}
+        {section === "tili" && <CensusDisclosure inSettings />}
         {section === "tili" && signInProvider === "local" && csrf && (
           <PasskeySettings key={csrf} csrf={csrf} />
         )}

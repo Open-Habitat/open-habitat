@@ -1,0 +1,88 @@
+.srv-work.srv-census .srv-usage {
+  grid-template-areas: "name count memory cpu";
+  grid-template-columns: minmax(0, 1fr) 44px 60px 62px;
+  column-gap: 6px;
+}
+.srv-work.srv-census[data-disk] .srv-usage {
+  grid-template-areas: "name count memory cpu io";
+  grid-template-columns: minmax(0, 1fr) 44px 60px 62px 60px;
+}
+.srv-work.srv-census .srv-census-name {
+  grid-area: name;
+  text-align: start;
+}
+.srv-work.srv-census .srv-census-count {
+  grid-area: count;
+  text-align: end;
+}
+.srv-work.srv-census .srv-usage > .srv-memory-cell {
+  grid-area: memory;
+}
+.srv-work.srv-census .srv-usage > .srv-cpu-cell {
+  grid-area: cpu;
+}
+.srv-work.srv-census .srv-usage > .srv-io-cell {
+  grid-area: io;
+}
+.srv-census-figure {
+  font-family: var(--ah-mono);
+}
+.srv-census .srv-census-account th,
+.srv-census .srv-census-program th {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srv-census-expand {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.srv-census-expand svg {
+  flex: none;
+}
+.srv-census-expand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srv-census-jump {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ah-accent-ink);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.srv-census .srv-census-program .srv-census-name {
+  padding-inline-start: 20px;
+  font-family: var(--ah-mono);
+}
+.srv-work.srv-census .srv-work-controls input {
+  width: min(100%, 22rem);
+  max-width: 100%;
+}
+@container (max-width: 680px) {
+  .srv-work.srv-census .srv-usage {
+    min-height: 38px;
+    grid-template-columns: minmax(0, 1fr) 36px 46px 53px;
+    column-gap: 3px;
+  }
+  .srv-work.srv-census[data-disk] .srv-usage {
+    grid-template-columns: minmax(0, 1fr) 36px 46px 53px 53px;
+  }
+  .srv-work.srv-census .srv-usage > .srv-census-figure {
+    grid-row: 1;
+  }
+}
