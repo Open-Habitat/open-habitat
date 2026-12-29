@@ -15,7 +15,7 @@ originating_run_kind: spinoff
 
 ## Description
 
-On a question page, write an answer and send it while its POSTs cannot reach the host. Restore the link. The server still has an open question and no receipt; the draft remains visible, but Send Answer stays disabled after checking the conversation. Reproduced on the v0.4.0 synthetic browser host after both the original and a same-ID repeat missed the server. The conversation remains usable otherwise. A complete outage and a lost reply after admission recovered in the same trial; the lock followed failures on the send route alone, after the automatic replays were spent.
+On a question page, write an answer and send it while its POSTs cannot reach the host. Restore the link. The server still has an open question and no receipt; the draft remains visible, but Send Answer stays disabled after checking the conversation. Reproduced on the v0.4.0 synthetic browser host after both the original and a same-ID repeat missed the server. The conversation’s main field still accepts typing, but its Send button is disabled too. A complete outage and a lost reply after admission recovered in the same trial; the lock followed failures on the send route alone, after the automatic replays were spent. The same recovery must make the whole conversation usable whether the original send came from the question page or the main field.
 
 Expected: show uncertainty until the host can be checked; reconcile an admitted reply without duplicating it, or return the unchanged answer and attachments to an actionable draft when the command never reached the host. Recheck and reconnect should use the same path.
 

@@ -1530,6 +1530,65 @@ test("@question-send-receipt a late refused answer stays reachable after another
   await other.close();
 });
 
+for (const kind of ["own", "message"] as const) {
+  test(`@send-only-blackout a 32-second ${kind} POST outage frees both composers`, async ({
+    page,
+  }) => {
+    const { button, field, text, receiptPath } = await prepareRecoverySend(
+      page,
+      kind,
+      false,
+    );
+    const posts: RecoveryPost[] = [];
+    const missing: string[] = [];
+    let blackout = true;
+    await page.route(recoverySendRoute, async (route) => {
+      posts.push(route.request().postDataJSON());
+      if (blackout)
+        await route.fulfill({ status: posts.length === 1 ? 502 : 503 });
+      else await route.continue();
+    });
+    await page.route("**/api/v1/conversations/*/receipt?*", async (route) => {
+      const response = await route.fetch();
+      if (response.status() === 404)
+        missing.push(
+          new URL(route.request().url()).searchParams.get("command_id") ?? "",
+        );
+      await route.fulfill({ response });
+    });
+    await page.clock.install();
+    await button.click();
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts[1]).toEqual(posts[0]);
+    const command = posts[0].command_id;
+    await expect
+      .poll(() => missing.filter((id) => id === command).length)
+      .toBeGreaterThanOrEqual(2);
+    await page.clock.fastForward(32_000);
+    blackout = false;
+    expect((await page.request.get(receiptPath(command))).status()).toBe(404);
+
+    if (await panel(page).isVisible()) await notice(page).click();
+    const chat = page.getByTestId("message-input");
+    await expect(chat).toBeEditable();
+    if (kind === "own") await chat.fill("A separate conversation draft.");
+    else await expect(chat).toHaveValue(text);
+    await expect(page.getByTestId("send")).toBeEnabled();
+    const question = await recoveryQuestionPage(page);
+    if (kind === "own") {
+      if (!(await field.isVisible()))
+        await question.getByTestId("open-question-own").click();
+      await expect(field).toHaveValue(text);
+      await expect(button).toBeEnabled();
+      await expect(chat).toHaveValue("A separate conversation draft.");
+    } else
+      await expect(
+        question.getByTestId("open-question-choice").first(),
+      ).toBeEnabled();
+    expect(posts).toHaveLength(2);
+  });
+}
+
 test("a blocking Pi question is named and opens the existing response control", async ({
   page,
 }) => {
