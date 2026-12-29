@@ -136,6 +136,20 @@ test("@server-resources missing reading, 503 and silence are different states", 
   page,
 }) => {
   await page.clock.install();
+  let phase: "fixture" | "unavailable" | "silent" = "fixture";
+  let endSilence = () => {};
+  const silence = new Promise<void>((resolve) => {
+    endSilence = resolve;
+  });
+  await page.route("**/api/v1/server/resources", async (route) => {
+    // Browser-clock seconds elapse inside one gateway rate-limit window.
+    // Supply these transport outcomes without burning the real gateway quota.
+    if (phase === "unavailable") await route.fulfill({ status: 503 });
+    else if (phase === "silent") {
+      await silence;
+      await route.abort().catch(() => undefined);
+    } else await route.continue();
+  });
   await signIn(page);
   await fixture(page, "normal");
   await page.goto("/server");
@@ -157,23 +171,30 @@ test("@server-resources missing reading, 503 and silence are different states", 
   );
 
   // 503 is an answer: service unavailable, last reading kept, contact timer reset.
-  await fixture(page, "unavailable");
-  await page.clock.runFor(2000);
-  await expect(server).toHaveAttribute("data-state", "unavailable");
+  phase = "unavailable";
+  for (let i = 0; i < 9; i++) {
+    const lastContact = await server.getAttribute("data-last-contact");
+    await page.clock.runFor(2000);
+    await expect(server).not.toHaveAttribute(
+      "data-last-contact",
+      lastContact ?? "",
+    );
+    await expect(server).toHaveAttribute("data-state", "unavailable");
+  }
   await expect(page.getByTestId("server-memory")).toBeVisible();
-  for (let i = 0; i < 8; i++) await page.clock.runFor(2000);
-  await expect(server).toHaveAttribute("data-state", "unavailable");
-
-  await fixture(page, "normal");
-  await page.clock.runFor(2000);
-  await expect(server).toHaveAttribute("data-state", "ok");
   const before = await page.getByTestId("server-stamp").innerText();
   expect(before.length).toBeGreaterThan(0);
+  const lastContact = (await server.getAttribute("data-last-contact")) ?? "";
 
-  // Silence: no reply for 15 seconds, with last contact, last reading kept.
-  await fixture(page, "silence");
-  await page.clock.runFor(20000);
-  await expect(server).toHaveAttribute("data-state", "silent");
+  // Silence after 503: no reply for 15 seconds, with last contact and reading kept.
+  phase = "silent";
+  try {
+    await page.clock.runFor(20000);
+    await expect(server).toHaveAttribute("data-state", "silent");
+    await expect(server).toHaveAttribute("data-last-contact", lastContact);
+  } finally {
+    endSilence();
+  }
   await expect(page.getByTestId("server-memory")).toBeVisible();
   expect(await page.getByTestId("server-stamp").innerText()).not.toBe(before);
   expect(await page.getByTestId("server-notice-body").innerText()).toMatch(

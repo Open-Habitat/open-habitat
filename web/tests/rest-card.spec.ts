@@ -257,11 +257,25 @@ test("@rest-card-upgrade an open page keeps the cut turn and corrects an unread 
     );
   };
   await expect.poll(waiting).toBeGreaterThan(0);
+  expect(
+    (await page.request.get("/fixture/scenario?value=pi-visual-hold")).status(),
+  ).toBe(204);
   await editor(page).fill("hidas työ");
+  const submitted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/conversations/${id.slice(3)}/send`) &&
+      response.ok(),
+  );
   await send(page).click();
-  await expect(
-    page.getByTestId("workspace-navigation").getByTestId(`agent-item-${id}`),
-  ).toHaveAttribute("data-ball", "work", { timeout: 25000 });
+  const { command_id } = await (await submitted).json();
+  // The old wait already puts the rail in Running; only the new native
+  // turn can be interrupted by this restart.
+  await expect
+    .poll(() => status(page, id), { timeout: 25000 })
+    .toMatchObject({
+      command_id,
+      run_active: true,
+    });
   let restReads = 0;
   await page.route(`**/conversations/${id.slice(3)}/rest`, async (route) => {
     restReads++;
