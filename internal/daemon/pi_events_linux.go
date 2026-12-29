@@ -293,8 +293,14 @@ func (c *ConversationController) drain(s *conversation) {
 					if c.journal != nil {
 						c.journal.reset("pi:"+s.id, "unknown")
 					}
-				} else if modelUnsupported(result.Message.ErrorMessage) {
+				} else if modelUnsupported(errorText) {
 					s.authError = "pi_model_unsupported"
+				} else if s.rpc.assigned {
+					if providerHTTPStatus(errorText) == "429" {
+						s.authError = "subscription_quota_exhausted"
+					} else {
+						s.authError = "subscription_request_failed"
+					}
 				}
 				e = []byte(`{"type":"message_end","message":{"role":"assistant","stopReason":"error"}}`)
 			}

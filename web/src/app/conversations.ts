@@ -110,7 +110,12 @@ export type Status = Session & {
   journal_cursor?: string;
   events: unknown[];
   event_loss: boolean;
-  auth_error?: "" | "pi_auth_failed" | "pi_model_unsupported";
+  auth_error?:
+    | ""
+    | "pi_auth_failed"
+    | "pi_model_unsupported"
+    | "subscription_quota_exhausted"
+    | "subscription_request_failed";
   native_history: string;
   continuation:
     | "eligible"
@@ -834,7 +839,9 @@ export function parseStatus(v: unknown, id: string): Status {
     (v.auth_error !== undefined &&
       v.auth_error !== "" &&
       v.auth_error !== "pi_auth_failed" &&
-      v.auth_error !== "pi_model_unsupported") ||
+      v.auth_error !== "pi_model_unsupported" &&
+      v.auth_error !== "subscription_quota_exhausted" &&
+      v.auth_error !== "subscription_request_failed") ||
     !["missing", "unavailable", "present"].includes(String(v.native_history)) ||
     ![
       "eligible",

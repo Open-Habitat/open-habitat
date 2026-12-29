@@ -27,6 +27,9 @@ const fi = {
   mismatch: "Kirjauduit eri ChatGPT-tilille. Aiempi kirjautuminen säilyi.",
   duplicate: "Tämä ChatGPT-tili on jo käytössä.",
   blocked: "Tarkista työtilan kirjautuminen asetuksissa.",
+  quota: "Tämän kirjautumisen käyttöraja tuli vastaan. Luonnos säilyi.",
+  requestFailed:
+    "Pyyntö epäonnistui tällä kirjautumisella. Tarkista luonnos ennen uutta lähetystä.",
   readOnly:
     "Keskustelu kuuluu aiempaan kirjautumiseen. Voit lukea sen tai avata uuden keskustelun.",
   unavailable:
@@ -60,6 +63,9 @@ export const workspaceSubscriptionsText = catalog(fi, {
     "You signed in to a different ChatGPT account. The old sign-in was kept.",
   duplicate: "This ChatGPT account is already in use.",
   blocked: "Check the workspace sign-in in Settings.",
+  quota: "This sign-in reached a usage limit. Your draft was kept.",
+  requestFailed:
+    "The request failed on this sign-in. Review the draft before sending it again.",
   readOnly:
     "This conversation belongs to a previous sign-in. You can read it or start a new one.",
   unavailable:

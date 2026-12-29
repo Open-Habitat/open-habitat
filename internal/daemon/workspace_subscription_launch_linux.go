@@ -133,6 +133,10 @@ func (c *ConversationController) reserveSubscriptionHelper(workspace string) (fu
 	if problem := c.subscriptionWorkspaceFeature(workspace); problem != "" {
 		return nil, workspaceSubscriptionRefusal(problem)
 	}
+	return c.reserveSubscriptionHelperLocked(workspace), nil
+}
+
+func (c *ConversationController) reserveSubscriptionHelperLocked(workspace string) func() {
 	if c.subscriptionHelperWork == nil {
 		c.subscriptionHelperWork = map[string]int{}
 	}
@@ -143,7 +147,7 @@ func (c *ConversationController) reserveSubscriptionHelper(workspace string) (fu
 		if c.subscriptionHelperWork[workspace]--; c.subscriptionHelperWork[workspace] == 0 {
 			delete(c.subscriptionHelperWork, workspace)
 		}
-	}, nil
+	}
 }
 
 func (c *ConversationController) subscriptionTransfer(from, to string) string {

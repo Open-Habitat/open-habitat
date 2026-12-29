@@ -11599,6 +11599,8 @@
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.mismatch": "30962d2f3105ee11",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.duplicate": "95555fce3649f983",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.blocked": "8567e953a13e5ca2",
+  "workspaceSubscriptions.ts#workspaceSubscriptionsText.quota": "4d8efbef58543103",
+  "workspaceSubscriptions.ts#workspaceSubscriptionsText.requestFailed": "21392cbd03ec7535",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.readOnly": "000454df5f6427bf",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.unavailable": "9a495078e2616611",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.restricted": "273e15a2baea84a8",

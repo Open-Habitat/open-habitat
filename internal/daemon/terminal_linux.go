@@ -839,12 +839,15 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 	helper := h.browserHelper(socket)
 	shell := target.shell
 	var assignedEnv []string
-	unlock := func() {}
+	release := func() {}
+	defer func() { release() }()
 	if c := h.controller; c != nil {
 		c.mu.Lock()
-		unlock = func() { c.mu.Unlock(); unlock = func() {} }
-		defer func() { unlock() }()
 		route, problem := c.subscriptionRouteForWorkspace(target.workspace)
+		if problem == "" {
+			release = c.reserveSubscriptionHelperLocked(target.workspace)
+		}
+		c.mu.Unlock()
 		if problem == "" && route.assigned() {
 			var dir string
 			dir, problem = c.subscriptionAgent(ctx, route)
@@ -919,7 +922,8 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 			return
 		}
 	}
-	unlock()
+	release()
+	release = func() {}
 	h.prepareSession(ctx, socket, name, helper)
 	cmd = h.command(ctx, socket, "attach-session", "-t", "="+name)
 	pty, err := startOnPTY(cmd, size.Cols, size.Rows)

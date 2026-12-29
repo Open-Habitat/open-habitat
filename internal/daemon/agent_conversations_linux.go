@@ -61,6 +61,16 @@ func (c *ConversationController) agentConversations(w http.ResponseWriter, r *ht
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		if action == "recap" || action == "status" {
+			admits, problem := c.subscriptionReadScope(r)
+			if problem == "" {
+				problem = admits(id)
+			}
+			if problem != "" {
+				snapshotError(w, 409, problem)
+				return
+			}
+		}
 		switch action {
 		case "status":
 			c.observe(w, r, id)

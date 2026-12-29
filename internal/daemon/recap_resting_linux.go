@@ -49,9 +49,18 @@ func (c *ConversationController) owedRecaps(now time.Time, delay time.Duration, 
 	if settings.Level == "off" {
 		return nil
 	}
+	subscriptions, err := readWorkspaceSubscriptionRecords(c.home)
+	if err != nil {
+		return nil
+	}
 	var owed []owedRecap
 	for _, n := range sessions {
 		if only != "" && n.id != only || n.state != "readable" || archiveFact(visibility, visibilityErr, "pi:"+n.id) != "active" {
+			continue
+		}
+		// A refused route must not use a place in the bounded queue that
+		// belongs to a personal conversation.
+		if len(subscriptions.SignIns) != 0 && c.subscriptionConversationFeature(n.id) != "" {
 			continue
 		}
 		// A terminal Pi's conversation was never the browser's to recap.

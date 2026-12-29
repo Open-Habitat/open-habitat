@@ -38,8 +38,16 @@ async function screen(page: Page, view: string) {
   mkdirSync(dir, { recursive: true });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
+    if (view === "settings" && width === 390) {
+      await page
+        .getByTestId("workspace-subscriptions")
+        .evaluate((card) => card.scrollIntoView({ block: "start" }));
+    }
     for (const theme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme: theme });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+        .toBe(theme);
       await page.screenshot({
         path: join(dir, `${view}-${width}-${theme}.png`),
         scale: "device",
@@ -57,7 +65,11 @@ async function send(page: Page, words: string) {
 test("@lab routes three browser turns to personal, assigned, personal", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await signIn(page);
+  expect((await page.request.get("/fixture/worktrees?beside=1")).status()).toBe(
+    204,
+  );
   const personal = await workspaceId(page, "kotisivu");
   const assigned = await workspaceId(page, "aurinkokello");
   await page.goto(`/workspaces/${personal}`);
@@ -100,7 +112,9 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const linked = snapshot.workspaces
     .find((w: { workspace_id: string }) => w.workspace_id === assigned)
-    .worktrees.find((p: { entry: string }) => p.entry === "kesken").worktree_id;
+    .worktrees.find(
+      (p: { name: string }) => p.name === "aurinkokello__feature",
+    ).worktree_id;
   const session = await (await page.request.get("/auth/session")).json();
   const headers = {
     "X-Agent-Host-CSRF": session.csrf,
@@ -150,9 +164,21 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
     { event: "turn", account: "fixture-personal" },
   ]);
 
+  // A fresh Pi process loads the expired auth file; writing the fixture file
+  // is not a request to reload the running Pi's in-memory credentials.
+  const conversation = `/api/v1/conversations/${b.replace(/^pi:/, "")}`;
+  expect(
+    (await page.request.post(`${conversation}/stop`, { headers })).ok(),
+  ).toBe(true);
+  await expect
+    .poll(
+      async () => (await (await page.request.get(conversation)).json()).state,
+    )
+    .toBe("stopped");
   expect((await page.request.get(`${control}expire-assigned`)).status()).toBe(
     204,
   );
+  await page.reload();
   const draft = "Keep this atelier draft after expiry";
   await send(page, draft);
   await expect(page.getByTestId("message-input")).toHaveValue(draft);
@@ -163,4 +189,23 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
   });
   expect(calls.filter((call) => call.event === "turn")).toHaveLength(3);
   expect(a).not.toBe(b);
+});
+
+test("@lab a different account cannot replace a saved workspace sign-in", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/ai");
+  const settings = page.getByTestId("workspace-subscriptions");
+  await settings.locator("input").fill(label);
+  await settings.locator('button[type="submit"]').click();
+  await expect(settings.getByRole("heading", { name: label })).toBeVisible();
+  const before = await (await page.request.get(path)).json();
+  await settings.getByRole("button", { name: "Yhdistä uudelleen" }).click();
+  await expect(settings.getByRole("alert")).toHaveText(
+    /Kirjauduit eri ChatGPT-tilille/,
+  );
+  const after = await (await page.request.get(path)).json();
+  expect(after).toEqual(before);
+  expect((await trace(page)) ?? []).toHaveLength(0);
 });

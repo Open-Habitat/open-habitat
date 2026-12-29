@@ -8,6 +8,11 @@ import (
 )
 
 func (c *ConversationController) listNativeConversations(w http.ResponseWriter, r *http.Request) {
+	admits, problem := c.subscriptionReadScope(r)
+	if problem != "" {
+		snapshotError(w, 409, problem)
+		return
+	}
 	read := nativeSessions
 	title := func(s nativeSession) (string, string) {
 		return firstPrompt(s, c.cfg.UID), nativeNameDisplay(s, c.cfg.UID)
@@ -98,7 +103,10 @@ func (c *ConversationController) listNativeConversations(w http.ResponseWriter, 
 	}
 	c.mu.Unlock()
 	items := make([]map[string]any, 0, len(rows))
-	for _, row := range rows {
+	for id, row := range rows {
+		if admits(id) != "" {
+			continue
+		}
 		if archiveFact(visibility, nil, row["agent_id"].(string)) == "archived" {
 			row["lifecycle"] = "archived"
 		}

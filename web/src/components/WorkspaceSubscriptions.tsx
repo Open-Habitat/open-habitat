@@ -26,8 +26,11 @@ export function workspaceSubscriptionReason(code: string | undefined) {
     case "subscription_identity_duplicate":
       return t.duplicate;
     case "subscription_reconnect_required":
-    case "subscription_quota_exhausted":
       return t.blocked;
+    case "subscription_quota_exhausted":
+      return t.quota;
+    case "subscription_request_failed":
+      return t.requestFailed;
     case "subscription_history_read_only":
       return t.readOnly;
     case "subscription_feature_unavailable":

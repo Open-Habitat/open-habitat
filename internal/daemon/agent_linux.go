@@ -76,7 +76,7 @@ func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *Con
 	if controller != nil && controller.home != "" {
 		native = controller.nativeCfg()
 	}
-	history := agentHistoryHandler(native)
+	history := agentHistoryHandler(native, controller)
 	attachments := attachmentsHandlerAt(cfg, transport.AgentPeer, AgentAttachmentsPath)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

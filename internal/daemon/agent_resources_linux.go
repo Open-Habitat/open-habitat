@@ -15,7 +15,7 @@ const AgentAttachmentsPath = "/agent/v1/attachments"
 
 // This adapter admits only history/block reads, never the shared handler's
 // spinoff/recap routes or a browser mux. Peer authority stays AgentPeer.
-func agentHistoryHandler(cfg transport.Config) http.Handler {
+func agentHistoryHandler(cfg transport.Config, controller ...*ConversationController) http.Handler {
 	shared := HistoryHandler(cfg, transport.AgentPeer)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, err := url.ParseQuery(r.URL.RawQuery); err != nil {
@@ -25,6 +25,15 @@ func agentHistoryHandler(cfg transport.Config) http.Handler {
 		if r.Method != "GET" || r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 			snapshotError(w, 400, "invalid_request")
 			return
+		}
+		admits := func(string) string { return "" }
+		if len(controller) != 0 && controller[0] != nil {
+			var problem string
+			admits, problem = controller[0].subscriptionReadScope(r)
+			if problem != "" {
+				snapshotError(w, 409, problem)
+				return
+			}
 		}
 		if r.URL.Path == AgentHistoryPath {
 			if r.URL.RawQuery != "" {
@@ -38,6 +47,9 @@ func agentHistoryHandler(cfg transport.Config) http.Handler {
 			}
 			rows := make([]map[string]any, 0, len(sessions))
 			for _, s := range sessions {
+				if admits(s.id) != "" {
+					continue
+				}
 				rows = append(rows, map[string]any{"agent_id": "pi:" + s.id, "cwd": s.cwd, "state": s.state, "native_revision": s.revision, "started_at": s.startedAt})
 			}
 			historyJSON(w, map[string]any{"schema_version": 1, "sessions": rows})
@@ -54,6 +66,10 @@ func agentHistoryHandler(cfg transport.Config) http.Handler {
 			path += "/history"
 		} else if !blockReadPath.MatchString(path) {
 			snapshotError(w, 404, "route_not_found")
+			return
+		}
+		if problem := admits(parts[0]); problem != "" {
+			snapshotError(w, 409, problem)
 			return
 		}
 		// Preserve query/context and kernel peer, replace only the explicitly admitted path.

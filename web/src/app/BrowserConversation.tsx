@@ -2112,22 +2112,29 @@ function BrowserConversationContent({
   useOpenConversation(id);
   const [, signedInTick] = useState(0);
   const chatProvider = conversationProvider(entries, current?.startup_choice);
+  const assignedFailure =
+    subscriptionLabel && current?.auth_error ? current.auth_error : undefined;
   const refusedCommand =
-    current?.auth_error === "pi_auth_failed" && current.command_id
+    (current?.auth_error === "pi_auth_failed" || assignedFailure) &&
+    current?.command_id
       ? `cmd:${current.command_id}`
       : undefined;
   const openingWords = refusedCommand
     ? held.local.find((entry) => entry.command_id === current?.command_id)?.text
     : undefined;
   const ownFailure = useMemo(() => {
-    const turn = refusedTurn(entries);
+    const turn = assignedFailure ? undefined : refusedTurn(entries);
     if (turn)
       return {
         ...turn,
         at: entries.find((e) => e.entry_key === turn.key)?.timestamp,
       };
     // The daemon's own classification, before or without a saved reply.
-    if (current?.auth_error !== "pi_auth_failed") return undefined;
+    if (
+      !current ||
+      (current.auth_error !== "pi_auth_failed" && !assignedFailure)
+    )
+      return undefined;
     // A status that still names the command this tab's newer send replaced
     // was read before the host took that send; the send's own message is
     // not the refused one. A refusal of any later command still counts.
@@ -2150,7 +2157,14 @@ function BrowserConversationContent({
       text: asked.trim(),
       at: undefined,
     };
-  }, [entries, current, sendObservation, chatProvider, openingWords]);
+  }, [
+    entries,
+    current,
+    sendObservation,
+    chatProvider,
+    openingWords,
+    assignedFailure,
+  ]);
   useEffect(() => {
     if (id && ownFailure)
       failuresSeen.set(id, {
@@ -2345,9 +2359,19 @@ function BrowserConversationContent({
   const aiNotice =
     !statusStale && subscriptionLabel && ownRefused ? (
       <WarningBanner subject="workspace-subscription" tone="warning">
-        <Link to={settingsHref("tekoaly")}>
-          {workspaceSubscriptionReason("subscription_reconnect_required")}
-        </Link>
+        {assignedFailure === "subscription_quota_exhausted" ||
+        assignedFailure === "subscription_request_failed" ||
+        assignedFailure === "pi_model_unsupported" ? (
+          workspaceSubscriptionReason(
+            assignedFailure === "pi_model_unsupported"
+              ? "subscription_request_failed"
+              : assignedFailure,
+          )
+        ) : (
+          <Link to={settingsHref("tekoaly")}>
+            {workspaceSubscriptionReason("subscription_reconnect_required")}
+          </Link>
+        )}
       </WarningBanner>
     ) : !statusStale && refusedHere ? (
       <AISignInWarning

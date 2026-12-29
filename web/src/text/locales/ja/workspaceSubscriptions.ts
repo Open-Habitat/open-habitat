@@ -24,6 +24,9 @@ export default locale("ja", workspaceSubscriptionsText, {
     "別のChatGPTアカウントでサインインしました。以前のサインインは変更していません。",
   duplicate: "このChatGPTアカウントはすでに使われています。",
   blocked: "設定でワークスペースのサインインを確認してください。",
+  quota: "このサインインの利用上限に達しました。下書きは残っています。",
+  requestFailed:
+    "このサインインでのリクエストに失敗しました。再送信する前に下書きを確認してください。",
   readOnly:
     "これは以前のサインインでの会話です。読むか、新しい会話を始められます。",
   unavailable:

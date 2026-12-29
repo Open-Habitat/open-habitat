@@ -150,6 +150,42 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	if route, reason := c.subscriptionRouteForWorkspace(fresh); reason != "" || route.assigned() || route.choice.Revision != 0 {
 		t.Fatalf("personal choice should keep the original route: %s", reason)
 	}
+	t.Run("proven transfers", func(t *testing.T) {
+		origin := func(ws, name string, choice workspaceSignInAssignment) string {
+			t.Helper()
+			id, ok := uuid()
+			if !ok {
+				t.Fatal("generate conversation ID")
+			}
+			owner, err := acquirePiOwnership(home, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer owner.release()
+			if err := owner.writeOrigin(browserOrigin{Workspace: ws, Cwd: filepath.Join(home, "src", name), SubscriptionID: choice.SubscriptionID, AssignmentRevision: choice.Revision}); err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		a := origin(workspace, "asteroid", assigned.choice)
+		b := origin(workspace, "asteroid", assigned.choice)
+		personal := origin(fresh, "new-observatory", workspaceSignInAssignment{})
+		previous := origin(workspace, "asteroid", workspaceSignInAssignment{})
+		if reason := c.subscriptionTransfer(a, b); reason != "" {
+			t.Fatalf("same sign-in refused: %q", reason)
+		}
+		for _, test := range []struct{ from, to, reason string }{
+			{a, personal, "subscription_transfer_unavailable"}, {personal, a, "subscription_transfer_unavailable"},
+			{previous, a, "subscription_history_read_only"}, {a, previous, "subscription_history_read_only"},
+		} {
+			if reason := c.subscriptionTransfer(test.from, test.to); reason != test.reason {
+				t.Fatalf("transfer returned %q; want %q", reason, test.reason)
+			}
+		}
+		if _, reason := c.subscriptionReadScope(httptest.NewRequest("GET", AgentHistoryPath, nil)); reason != "subscription_history_read_only" {
+			t.Fatalf("history read without proven caller: %q", reason)
+		}
+	})
 	t.Run("nested tools", func(t *testing.T) { testSubscriptionNestedTools(t, device, home, dir) })
 	t.Setenv("MOCK_ACCOUNT", "work-nebula")
 	if _, err := device.run(context.Background(), "login", func(PiDeviceEvent) {}); err != nil {

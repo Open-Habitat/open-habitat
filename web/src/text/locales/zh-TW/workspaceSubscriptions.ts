@@ -21,6 +21,8 @@ export default locale("zh-TW", workspaceSubscriptionsText, {
   mismatch: "你登入了另一個 ChatGPT 帳號。原有登入未變更。",
   duplicate: "此 ChatGPT 帳號已在使用中。",
   blocked: "請在設定中檢查此工作區的登入。",
+  quota: "此登入已達用量上限。草稿已保留。",
+  requestFailed: "使用此登入的要求失敗。請在重新傳送前檢查草稿。",
   readOnly: "此對話屬於先前的登入。你可以閱讀它，也可以開始新對話。",
   unavailable: "無法確認工作區的登入。未傳送任何內容。",
   restricted: "使用個別登入時無法執行此操作。",
