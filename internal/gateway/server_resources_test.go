@@ -310,6 +310,9 @@ func newSRHarness(t *testing.T) *srHarness {
 	h := &srHarness{t: t, clock: clock, procRoot: procRoot, broker: broker, daemon: d, auth: a, handler: NewWithAuth("", a), server: srv}
 	t.Cleanup(func() {
 		h.stopSampler()
+		if h.auth.resources != nil {
+			h.auth.resources.history.closeMaintenance()
+		}
 		clock.Close()
 		if h.auth.resources != nil {
 			h.auth.resources.wg.Wait()

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -667,4 +668,189 @@ func BenchmarkSRHistoryDayWrite(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		h.persistLocked(start.Add(24 * time.Hour))
 	}
+}
+
+type srHistoryRuleHookBroker struct {
+	*srBroker
+	calls atomic.Int32
+	hook  func()
+}
+
+func (b *srHistoryRuleHookBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
+	b.calls.Add(1)
+	if h := b.hook; h != nil {
+		h()
+	}
+	return b.srBroker.ReadSiteRulesSnapshot()
+}
+
+func TestSRHistoryCommitOrder(t *testing.T) {
+	// F1 regression: the final policy read happens before the last session and
+	// administrator check, so revoking during that read still refuses the body.
+	valid := []byte(`{"schema_version":1,"range":"hour","resolution_seconds":2,"from":"2026-01-01T09:00:00.000Z","to":"2026-01-01T10:00:00.000Z","collection":"off","buckets":[],"gaps":[],"warnings":[]}`)
+	for _, tc := range []struct {
+		name   string
+		status int
+		code   string
+		hook   func(h *srHarness, b *srHistoryRuleHookBroker)
+	}{
+		{"revoked", 401, "authentication_required", func(h *srHarness, _ *srHistoryRuleHookBroker) {
+			h.auth.mu.Lock()
+			delete(h.auth.sessions, "browser")
+			h.auth.mu.Unlock()
+		}},
+		{"role", 403, "admin_required", func(h *srHarness, _ *srHistoryRuleHookBroker) {
+			h.auth.mu.Lock()
+			h.auth.settings.Administrators = nil
+			h.auth.mu.Unlock()
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newSRHarness(t)
+			srHistorySetWithheld(t, false)
+			h.auth.settings.Administrators = []string{"42"}
+			hb := &srHistoryRuleHookBroker{srBroker: h.broker}
+			h.auth.broker = hb
+			h.auth.historyFixture = srHistoryFixtureFunc(func(time.Time, string) ServerResourcesFixtureReply {
+				return ServerResourcesFixtureReply{Body: valid}
+			})
+			// The first snapshot read is the route's initial feature check;
+			// the second is the one made before the final session/role check.
+			hb.hook = func() {
+				if hb.calls.Load() == 2 {
+					tc.hook(h, hb)
+				}
+			}
+			w := h.historyRequest(h.clock.Now(), "hour")
+			srError(t, w, tc.status, tc.code)
+		})
+	}
+}
+
+func TestSRHistoryMaintenanceExpiresWithoutReadsOrSampling(t *testing.T) {
+	dir := t.TempDir()
+	h := newSRHarness(t)
+	srHistorySetWithheld(t, false)
+	h.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
+	s := h.auth.serverResources()
+	base := h.clock.Now()
+	for i := 0; i < 31; i++ {
+		s.history.record(srHistoryTick(base.Add(time.Duration(i)*2*time.Second), 7<<30, 1000, serverResourcesWarning{}), false)
+	}
+	h.clock.Advance(2 * time.Second)
+	data, err := os.ReadFile(s.history.path)
+	if err != nil {
+		t.Fatalf("minute not written: %v", err)
+	}
+	var disk serverHistoryDisk
+	if err := json.Unmarshal(data, &disk); err != nil || len(disk.Minutes) != 1 {
+		t.Fatalf("minute before expiry: %s %v", data, err)
+	}
+	// Collection is off and no reply or restart happens; the independent
+	// retention timer must still prune the file.
+	h.clock.Advance(25 * time.Hour)
+	srWait(t, "day file expired without a read", func() bool {
+		data, err := os.ReadFile(s.history.path)
+		if err != nil {
+			return false
+		}
+		var disk serverHistoryDisk
+		return json.Unmarshal(data, &disk) == nil && len(disk.Minutes) == 0
+	})
+}
+
+func TestSRHistoryDirtyWriteRetriesWhenSpaceReturns(t *testing.T) {
+	dir := t.TempDir()
+	stateDir := filepath.Join(dir, "state")
+	h := newSRHarness(t)
+	srHistorySetWithheld(t, false)
+	h.auth.resourcesHistoryPath = filepath.Join(stateDir, serverHistoryStoreName)
+	s := h.auth.serverResources()
+	base := h.clock.Now()
+	for i := 0; i < 31; i++ {
+		s.history.record(srHistoryTick(base.Add(time.Duration(i)*2*time.Second), 7<<30, 1000, serverResourcesWarning{}), false)
+	}
+	h.clock.Advance(2 * time.Second)
+	if _, err := os.Stat(s.history.path); err == nil {
+		t.Fatal("write unexpectedly succeeded without state directory")
+	}
+	s.history.mu.Lock()
+	dirty := s.history.dirty
+	s.history.mu.Unlock()
+	if !dirty {
+		t.Fatal("failed write did not keep a dirty trigger")
+	}
+	// Wait until the short retry timer exists before advancing the synthetic clock.
+	srWait(t, "maintenance retry timer", func() bool {
+		h.clock.mu.Lock()
+		defer h.clock.mu.Unlock()
+		for _, ft := range h.clock.timers {
+			if !ft.stopped && !ft.fired && ft.at.Sub(h.clock.t).Abs() <= 2*serverHistoryWriteRetry {
+				return true
+			}
+		}
+		return false
+	})
+	if err := os.MkdirAll(stateDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	h.clock.Advance(2 * serverHistoryWriteRetry)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		s.history.mu.Lock()
+		dirty = s.history.dirty
+		s.history.mu.Unlock()
+		_, statErr := os.Stat(s.history.path)
+		if !dirty && statErr == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("dirty day file was not written after space returned")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestSRHistoryNormalizesMonotonicWallTime(t *testing.T) {
+	// F3 regression: a production time.Now carries a monotonic reading, which
+	// would hide a wall-clock step from Before/Sub unless stripped.
+	a := &Auth{log: slog.New(slog.DiscardHandler)}
+	clock := realServerResourcesClock{now: func() time.Time { return time.Now() }}
+	h := newServerResourcesHistory(a, clock)
+	if h.path != "" {
+		t.Fatal("unexpected history path in synthetic test")
+	}
+	h.record(srHistoryTick(time.Now(), 8<<30, 1000, serverResourcesWarning{}), false)
+	if strings.Contains(h.lastTick.String(), " m=") || len(h.ring) != 1 || strings.Contains(h.ring[0].at.String(), " m=") {
+		t.Fatalf("monotonic component kept: last=%q ring=%q", h.lastTick, h.ring[0].at)
+	}
+}
+
+func TestSRHistoryDayResponseCapsCombinedBuckets(t *testing.T) {
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	now := base.Add(24*time.Hour + 2*time.Second)
+	h := &serverResourcesHistory{}
+	for i := 0; i < 1440; i++ {
+		start := base.Add(time.Duration(i) * time.Minute)
+		h.minutes = append(h.minutes, serverHistoryMinute{
+			start: start, samples: 30,
+			memory: serverHistorySummary{valid: true, last: 1, min: 1, max: 1, observedAt: start.Add(58 * time.Second), samples: 30},
+		})
+	}
+	h.current = &serverHistoryMinute{
+		start: now.Truncate(time.Minute), samples: 1,
+		memory: serverHistorySummary{valid: true, last: 1, min: 1, max: 1, observedAt: now, samples: 1},
+	}
+	reply := h.dayReply(now, false)
+	if len(reply.Buckets) != serverHistoryMaxDayBuckets {
+		t.Fatalf("day reply buckets = %d", len(reply.Buckets))
+	}
+	if reply.Buckets[0].At != formatServerTimestamp(base.Add(time.Minute)) || reply.Buckets[len(reply.Buckets)-1].At != formatServerTimestamp(now.Truncate(time.Minute)) {
+		t.Fatalf("day cap kept wrong buckets: first=%s last=%s", reply.Buckets[0].At, reply.Buckets[len(reply.Buckets)-1].At)
+	}
+	body, err := json.Marshal(reply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srHistoryMatchSchema(t, string(body))
 }

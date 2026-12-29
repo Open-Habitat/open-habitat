@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/testpython"
 )
 
 func TestServerResourcesHistoryLabStates(t *testing.T) {
@@ -40,6 +44,15 @@ func TestServerResourcesHistoryLabStates(t *testing.T) {
 			}
 			if rangeName == "hour" && root.ResolutionSeconds != 2 || rangeName == "day" && root.ResolutionSeconds != 60 {
 				t.Fatalf("%s/%s: resolution %d", state, rangeName, root.ResolutionSeconds)
+			}
+			python := testpython.Validator(t)
+			cmd := exec.Command(python, "-c", `import sys,runpy,json
+m=runpy.run_path('../../scripts/validate-contracts.py')
+schema=m['schemas']['server-resources-history.schema.json']
+m['Draft202012Validator'](schema,registry=m['registry'],format_checker=m['format_checker']).validate(json.load(sys.stdin))`)
+			cmd.Stdin = strings.NewReader(string(reply.Body))
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%s/%s schema: %v %s", state, rangeName, err, out)
 			}
 			switch state {
 			case "nothing_measured", "collection_off":

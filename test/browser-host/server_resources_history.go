@@ -177,6 +177,9 @@ func (f *serverResourcesHistoryFixture) ServerResourcesHistoryReply(now time.Tim
 			}
 			return uint64(v)
 		}
+		if !at.After(gapEnd) {
+			return uint64(1) << 30
+		}
 		after := at.Sub(gapEnd)
 		v := int64(1)<<30 + int64(after/time.Minute)*(int64(256)<<20)
 		if v > int64(5)<<30 {

@@ -194,7 +194,7 @@ func newServerResourcesSampler(a *Auth) *serverResourcesSampler {
 		callers: map[string]serverResourcesCaller{},
 		waiters: map[chan struct{}]struct{}{},
 		rate:    map[string]*serverResourcesBucket{},
-		history: newServerResourcesHistory(a),
+		history: newServerResourcesHistory(a, clock),
 	}
 	s.history.load(clock.Now())
 	return s

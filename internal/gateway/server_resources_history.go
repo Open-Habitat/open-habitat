@@ -37,6 +37,7 @@ const (
 	serverHistoryMaxReply            = 2 << 20
 	serverHistoryMinGap              = time.Second
 	serverHistoryWriteLogEvery       = 10 * time.Minute
+	serverHistoryWriteRetry          = time.Minute
 	serverHistoryRejectedSuffix      = ".rejected"
 	serverHistoryExpectedDaySamples  = 30
 	serverHistoryMaxMetricValue      = int64(9007199254740991)
@@ -110,6 +111,7 @@ type serverHistoryWarningEdge struct {
 type serverResourcesHistory struct {
 	mu       sync.Mutex
 	log      *slog.Logger
+	clock    serverResourcesClock
 	path     string
 	fileOff  bool
 	loaded   bool
@@ -126,6 +128,13 @@ type serverResourcesHistory struct {
 	lastWarning  serverResourcesWarning
 	warningKnown bool
 	lastWriteLog time.Time
+
+	dirty        bool
+	maintRunning bool
+	maintClosed  bool
+	maintClose   chan struct{}
+	maintWake    chan struct{}
+	maintDone    chan struct{}
 }
 
 func (a *Auth) serverHistoryFile() string {
@@ -138,11 +147,14 @@ func (a *Auth) serverHistoryFile() string {
 	return filepath.Join(filepath.Dir(a.sessionFile), serverHistoryStoreName)
 }
 
-func newServerResourcesHistory(a *Auth) *serverResourcesHistory {
+func newServerResourcesHistory(a *Auth, clock serverResourcesClock) *serverResourcesHistory {
 	return &serverResourcesHistory{
 		log:        a.log,
+		clock:      clock,
 		path:       a.serverHistoryFile(),
 		runPending: true,
+		maintClose: make(chan struct{}),
+		maintWake:  make(chan struct{}, 1),
 	}
 }
 
@@ -259,23 +271,27 @@ func (h *serverResourcesHistory) addGapLocked(from, to time.Time, reason string)
 
 func (h *serverResourcesHistory) addWarningLocked(at time.Time, w serverResourcesWarning) {
 	reasons := append([]string{}, w.reasons...)
+	since := w.since
+	if !since.IsZero() {
+		since = since.Round(0).UTC()
+	}
 	changed := !h.warningKnown || !stringsSliceEqual(h.lastWarning.reasons, reasons) ||
-		(h.lastWarning.since.IsZero() != w.since.IsZero()) ||
-		(!w.since.IsZero() && !h.lastWarning.since.Equal(w.since))
+		(h.lastWarning.since.IsZero() != since.IsZero()) ||
+		(!since.IsZero() && !h.lastWarning.since.Equal(since))
 	if changed {
 		// The first observation of an empty warning is not an edge: a state
 		// that was already clear has not changed. The first active state and
 		// every later transition are recorded with their time.
 		if h.warningKnown || len(reasons) > 0 {
 			h.warnings = append(h.warnings, serverHistoryWarningEdge{
-				at: at, since: w.since, hasSince: !w.since.IsZero(), reasons: reasons,
+				at: at, since: since, hasSince: !since.IsZero(), reasons: reasons,
 			})
 			if len(h.warnings) > serverHistoryMaxWarnings {
 				h.warnings = h.warnings[len(h.warnings)-serverHistoryMaxWarnings:]
 			}
 		}
 	}
-	h.lastWarning = serverResourcesWarning{since: w.since, reasons: reasons}
+	h.lastWarning = serverResourcesWarning{since: since, reasons: reasons}
 	h.warningKnown = true
 }
 
@@ -503,7 +519,7 @@ func (h *serverResourcesHistory) record(t *serverResourcesTick, gap bool) {
 	if t == nil {
 		return
 	}
-	now := t.sampledAt
+	now := t.sampledAt.Round(0).UTC()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	pruned := h.pruneLocked(now)
@@ -597,8 +613,10 @@ func (h *serverResourcesHistory) record(t *serverResourcesTick, gap bool) {
 	h.lastTick = now
 
 	if rolled || pruned {
+		h.dirty = true
 		h.persistLocked(now)
 	}
+	h.ensureMaintenanceLocked()
 }
 
 // Internal storage form. Field names are short because the whole rolling day
@@ -677,16 +695,19 @@ func (h *serverResourcesHistory) toDiskLocked() serverHistoryDisk {
 
 func (h *serverResourcesHistory) persistLocked(now time.Time) {
 	if h.path == "" || h.fileOff {
+		h.dirty = false
 		return
 	}
 	data, err := json.Marshal(h.toDiskLocked())
 	if err != nil || len(data) > serverHistoryFileMaxBytes {
+		h.dirty = true
 		h.logWriteFailure(now, "state_too_large")
 		return
 	}
 	dir := filepath.Dir(h.path)
 	f, err := os.CreateTemp(dir, ".server-history-*")
 	if err != nil {
+		h.dirty = true
 		h.logWriteFailure(now, "state_write_failed")
 		return
 	}
@@ -701,16 +722,150 @@ func (h *serverResourcesHistory) persistLocked(now time.Time) {
 		err = closeErr
 	}
 	if err != nil {
+		h.dirty = true
 		h.logWriteFailure(now, "state_write_failed")
 		return
 	}
 	if err = os.Rename(f.Name(), h.path); err != nil {
+		h.dirty = true
 		h.logWriteFailure(now, "state_write_failed")
 		return
 	}
 	// The rename is authoritative even if directory sync fails.
+	h.dirty = false
 	if err := syncDir(dir); err != nil {
 		h.logWriteFailure(now, "state_write_failed")
+	}
+}
+
+func (h *serverResourcesHistory) nextExpiryLocked(now time.Time) (time.Time, bool) {
+	var next time.Time
+	consider := func(at time.Time) {
+		if !at.After(now) {
+			at = now.Add(time.Millisecond)
+		}
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+	for _, m := range h.minutes {
+		consider(m.start.Add(serverHistoryDayInterval + serverHistoryDayWindow))
+	}
+	for _, g := range h.gaps {
+		consider(g.to.Add(serverHistoryDayWindow))
+	}
+	for _, r := range h.restarts {
+		consider(r.Add(serverHistoryDayWindow + time.Millisecond))
+	}
+	if len(h.warnings) > 1 {
+		consider(h.warnings[1].at.Add(serverHistoryDayWindow))
+	}
+	return next, !next.IsZero()
+}
+
+func (h *serverResourcesHistory) wakeMaintenanceLocked() {
+	if !h.maintRunning || h.maintClosed {
+		return
+	}
+	select {
+	case h.maintWake <- struct{}{}:
+	default:
+	}
+}
+
+func (h *serverResourcesHistory) ensureMaintenanceLocked() {
+	if h.path == "" || h.maintClosed || h.clock == nil {
+		return
+	}
+	if h.maintRunning {
+		if h.dirty {
+			h.wakeMaintenanceLocked()
+		}
+		return
+	}
+	if !h.dirty {
+		if _, ok := h.nextExpiryLocked(h.clock.Now().Round(0)); !ok {
+			return
+		}
+	}
+	h.maintRunning = true
+	done := make(chan struct{})
+	h.maintDone = done
+	go h.maintenanceLoop(done)
+}
+
+func (h *serverResourcesHistory) maintenanceLoop(done chan struct{}) {
+	defer close(done)
+	for {
+		h.mu.Lock()
+		if h.maintClosed {
+			h.maintRunning, h.maintDone = false, nil
+			h.mu.Unlock()
+			return
+		}
+		now := h.clock.Now().Round(0)
+		delay := time.Duration(-1)
+		if h.dirty {
+			delay = serverHistoryWriteRetry
+		} else if next, ok := h.nextExpiryLocked(now); ok {
+			delay = next.Sub(now)
+			if delay < time.Millisecond {
+				delay = time.Millisecond
+			}
+		} else {
+			h.maintRunning, h.maintDone = false, nil
+			h.mu.Unlock()
+			return
+		}
+		h.mu.Unlock()
+		ch, stop := h.clock.NewTimer(delay)
+		select {
+		case <-ch:
+		case <-h.maintWake:
+			stop()
+			continue
+		case <-h.maintClose:
+			stop()
+			h.mu.Lock()
+			h.maintRunning, h.maintDone = false, nil
+			h.mu.Unlock()
+			return
+		}
+		stop()
+		after := h.clock.Now().Round(0)
+		h.mu.Lock()
+		if h.maintClosed {
+			h.maintRunning, h.maintDone = false, nil
+			h.mu.Unlock()
+			return
+		}
+		if !after.After(now) {
+			// A closed synthetic clock returns already-due timers; stop instead
+			// of spinning.
+			h.maintRunning, h.maintDone = false, nil
+			h.mu.Unlock()
+			return
+		}
+		if h.pruneLocked(after) {
+			h.dirty = true
+		}
+		if h.dirty {
+			h.persistLocked(after)
+		}
+		h.mu.Unlock()
+	}
+}
+
+func (h *serverResourcesHistory) closeMaintenance() {
+	h.mu.Lock()
+	if !h.maintClosed {
+		h.maintClosed = true
+		close(h.maintClose)
+	}
+	done := h.maintDone
+	h.mu.Unlock()
+	if done != nil {
+		<-done
 	}
 }
 
@@ -745,7 +900,7 @@ func validHistorySummary(raw []int64, maxValue int64, bucketStart time.Time, max
 		return s, false
 	}
 	observed := time.UnixMilli(observedMS).UTC()
-	if observed.After(bucketStart.Add(serverHistoryDayInterval)) {
+	if observed.After(bucketStart.Add(serverHistoryDayInterval)) || observed.Before(bucketStart.Add(-2*time.Minute)) {
 		return s, false
 	}
 	s = serverHistorySummary{valid: true, last: last, min: min, max: max, observedAt: observed, samples: int(samples)}
@@ -832,7 +987,7 @@ func decodeHistoryDisk(data []byte) ([]serverHistoryMinute, []serverHistoryGap, 
 			}
 			lastRank = rank
 		}
-		if !ordered || (w.Since != nil) != (len(w.Reasons) > 0) || w.Since != nil && *w.Since <= 0 {
+		if !ordered || (w.Since != nil) != (len(w.Reasons) > 0) || w.Since != nil && (*w.Since <= 0 || *w.Since > w.At) {
 			return nil, nil, nil, nil, false
 		}
 		edge := serverHistoryWarningEdge{at: time.UnixMilli(w.At).UTC(), reasons: append([]string{}, w.Reasons...)}
@@ -855,6 +1010,7 @@ func (h *serverResourcesHistory) load(now time.Time) {
 	if h.loaded {
 		return
 	}
+	now = now.Round(0).UTC()
 	h.loaded = true
 	if h.path == "" {
 		return
@@ -900,8 +1056,10 @@ func (h *serverResourcesHistory) load(now time.Time) {
 	}
 	changed := h.pruneLocked(now)
 	if changed {
+		h.dirty = true
 		h.persistLocked(now)
 	}
+	h.ensureMaintenanceLocked()
 	h.mu.Unlock()
 }
 
@@ -1127,12 +1285,15 @@ func historyUncovered(from, to time.Time, covered []historyInterval) []historyIn
 }
 
 func (h *serverResourcesHistory) hourReply(now time.Time, collection bool) serverHistoryHourReply {
+	now = now.Round(0).UTC()
 	from := now.Add(-serverHistoryHourWindow)
 	h.mu.Lock()
 	changed := h.pruneLocked(now)
 	if changed {
+		h.dirty = true
 		h.persistLocked(now)
 	}
+	h.ensureMaintenanceLocked()
 	ring := append([]serverHistorySample{}, h.ring...)
 	stored := append([]serverHistoryGap{}, h.gaps...)
 	warnings := append([]serverHistoryWarningEdge{}, h.warnings...)
@@ -1190,12 +1351,15 @@ func (h *serverResourcesHistory) hourReply(now time.Time, collection bool) serve
 }
 
 func (h *serverResourcesHistory) dayReply(now time.Time, collection bool) serverHistoryDayReply {
+	now = now.Round(0).UTC()
 	from := now.Add(-serverHistoryDayWindow)
 	h.mu.Lock()
 	changed := h.pruneLocked(now)
 	if changed {
+		h.dirty = true
 		h.persistLocked(now)
 	}
+	h.ensureMaintenanceLocked()
 	minutes := append([]serverHistoryMinute{}, h.minutes...)
 	if h.current != nil && h.current.samples > 0 {
 		minutes = append(minutes, *h.current)
@@ -1237,6 +1401,11 @@ func (h *serverResourcesHistory) dayReply(now time.Time, collection bool) server
 		}
 		out.Buckets = append(out.Buckets, b)
 		coverage = append(coverage, historyInterval{m.start, m.start.Add(serverHistoryDayInterval)})
+	}
+	if len(out.Buckets) > serverHistoryMaxDayBuckets {
+		drop := len(out.Buckets) - serverHistoryMaxDayBuckets
+		out.Buckets = out.Buckets[drop:]
+		coverage = coverage[drop:]
 	}
 	if len(out.Buckets) == 0 {
 		return out
@@ -1404,10 +1573,13 @@ func (a *Auth) serverResourcesHistoryHTTP(w http.ResponseWriter, r *http.Request
 }
 
 func (a *Auth) serverHistoryCommitCheck(w http.ResponseWriter, r *http.Request, s session) bool {
+	// Resolve the site policy before the final session/role check so no policy
+	// I/O can race a revocation after that check.
+	permitted := a.serverHistoryFeaturePermitted()
 	if !a.siteRuleStillAdmin(w, r, s, false) {
 		return false
 	}
-	if !a.serverHistoryFeaturePermitted() {
+	if !permitted {
 		safe(w, 403, "experiment_disabled")
 		return false
 	}
