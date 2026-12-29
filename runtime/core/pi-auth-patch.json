@@ -123,5 +123,25 @@
     "path": "@earendil-works/pi-coding-agent/dist/bundle/chunks/chunk-HUTWQTHQ.js",
     "old": "writeFileSync(this.authPath,next,AUTH_FILE_WRITE_OPTIONS)",
     "new": "habitatReplaceAuth(file,next)"
+  },
+  {
+    "path": "@earendil-works/pi-coding-agent/dist/core/resolve-config-value.js",
+    "old": "function executeCommandUncached(commandConfig) {",
+    "new": "function executeCommandUncached(commandConfig) {\n    if (globalThis[Symbol.for('open-habitat.side-request')]?.getStore() === true) throw new Error('Shell-based model configuration is unavailable for side answers');"
+  },
+  {
+    "path": "@earendil-works/pi-coding-agent/dist/core/resolve-config-value.js",
+    "old": "function executeCommand(commandConfig) {",
+    "new": "function executeCommand(commandConfig) {\n    if (globalThis[Symbol.for('open-habitat.side-request')]?.getStore() === true) throw new Error('Shell-based model configuration is unavailable for side answers');"
+  },
+  {
+    "path": "@earendil-works/pi-coding-agent/dist/bundle/chunks/chunk-HUTWQTHQ.js",
+    "old": "function executeCommandUncached(commandConfig){",
+    "new": "function executeCommandUncached(commandConfig){if(globalThis[Symbol.for('open-habitat.side-request')]?.getStore()===true)throw new Error('Shell-based model configuration is unavailable for side answers');"
+  },
+  {
+    "path": "@earendil-works/pi-coding-agent/dist/bundle/chunks/chunk-HUTWQTHQ.js",
+    "old": "function executeCommand(commandConfig){",
+    "new": "function executeCommand(commandConfig){if(globalThis[Symbol.for('open-habitat.side-request')]?.getStore()===true)throw new Error('Shell-based model configuration is unavailable for side answers');"
   }
 ]

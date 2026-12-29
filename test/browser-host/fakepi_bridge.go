@@ -35,6 +35,7 @@ type fakeBridge struct {
 	// companion's list, stop and output ops report them.
 	procs       []*fakeProc
 	archiveFail bool
+	sideBusy    bool
 }
 
 type fakeProc struct {
@@ -65,6 +66,35 @@ func (b *fakeBridge) serve(path string) {
 	}
 }
 
+func (b *fakeBridge) answerSide(conn net.Conn, question string) map[string]any {
+	b.mu.Lock()
+	if b.sideBusy {
+		b.mu.Unlock()
+		return map[string]any{"failure": "side_answer_busy"}
+	}
+	b.sideBusy = true
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		b.sideBusy = false
+		b.mu.Unlock()
+	}()
+	if strings.Contains(question, "synthetic side slow") {
+		gone := make(chan struct{})
+		go func() { _, _ = conn.Read(make([]byte, 1)); close(gone) }()
+		select {
+		case <-gone:
+			return map[string]any{"failure": "side_answer_failed"}
+		case <-time.After(900 * time.Millisecond):
+		}
+	}
+	if strings.Contains(question, "synthetic side failure") {
+		return map[string]any{"failure": "side_answer_failed"}
+	}
+	st, err := os.Stat(b.s.path)
+	return map[string]any{"answer": "Sivuvastaus: 58 vastaajaa 412:sta.", "limited": err == nil && st.Size() > 120_000}
+}
+
 func (b *fakeBridge) handle(conn net.Conn) {
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
@@ -86,6 +116,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		Handoff       string         `json:"handoff_id"`
 		Title         string         `json:"title"`
 		Prompt        string         `json:"prompt"`
+		Question      string         `json:"question"`
 		Base          string         `json:"base"`
 		WorkerRuns    []string       `json:"worker_run_ids"`
 		From          string         `json:"from"`
@@ -132,6 +163,10 @@ func (b *fakeBridge) handle(conn net.Conn) {
 	}
 	var data map[string]any
 	switch q.Op {
+	case "side_answer":
+		if q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") {
+			data = b.answerSide(conn, q.Question)
+		}
 	case "schedule_memory_revise":
 		if q.Session == b.s.id && q.Generation == os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") {
 			data = b.reviseScheduleNote(q.Base, q.Change)

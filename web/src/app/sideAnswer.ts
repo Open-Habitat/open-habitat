@@ -4,8 +4,7 @@ import { LazyAjv } from "./lazyAjv";
 import { jsonWrite, writeOutcome } from "./mutations";
 
 // A side answer (ADR 0055): one question beside the running work. The daemon
-// runs a separate read-only Pi on a temporary copy of the session; nothing is
-// stored in the conversation.
+// asks the live Pi for a private answer outside its prompt queue and history.
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(common);
@@ -23,7 +22,7 @@ export type SideAnswerResult = {
 
 export class SideAnswerFailed extends Error {
   constructor(
-    readonly reason: "busy" | "unavailable" | "too_large" | "login" | "failed",
+    readonly reason: "busy" | "unavailable" | "login" | "failed",
   ) {
     super(`side answer ${reason}`);
   }
@@ -56,11 +55,9 @@ export async function requestSideAnswer(
     throw new SideAnswerFailed(
       outcome.code === "side_answer_busy"
         ? "busy"
-        : outcome.code === "side_answer_too_large"
-          ? "too_large"
-          : outcome.code === "resource_not_found"
-            ? "unavailable"
-            : "failed",
+        : outcome.code === "resource_not_found"
+          ? "unavailable"
+          : "failed",
     );
   }
   if (outcome.kind !== "ok") throw new SideAnswerFailed("failed");

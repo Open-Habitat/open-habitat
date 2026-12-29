@@ -127,6 +127,8 @@ func (p *piRPC) processRequest(ctx context.Context, request any, result any) err
 		return err
 	}
 	defer conn.Close()
+	stopClose := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stopClose()
 	deadline, ok := ctx.Deadline()
 	if !ok {
 		deadline = time.Now().Add(5 * time.Second)
@@ -235,6 +237,7 @@ func installProcessExtension(dir string) (string, error) {
 		_ = writePersonalFile(d, "schedule-model-scope.mjs", scheduleScopeExtension)
 		_ = writePersonalFile(d, "schedule-memory.mjs", scheduleMemoryExtension)
 		_ = writePersonalFile(d, "schedule-memory-admission.mjs", scheduleMemoryAdmissionExtension)
+		_ = writePersonalFile(d, "side-answer-extension.mjs", sideAnswerExtension)
 		_ = d.Close()
 	}
 	path := filepath.Join(dir, "process-extension.mjs")

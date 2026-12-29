@@ -84,9 +84,11 @@ Object.defineProperty(globalThis, 'fetch', { configurable: false, writable: fals
     }
     // These are server tools, not Pi functions. Only the provider executes
     // them, and it decides whether the current request needs a search.
-    (payload.tools ??= []).push(anthropic
-      ? {type: 'web_search_20250305', name: 'web_search', max_uses: 3}
-      : {type: 'web_search'});
+    if (globalThis[Symbol.for('open-habitat.side-request')]?.getStore() !== true) {
+      (payload.tools ??= []).push(anthropic
+        ? {type: 'web_search_20250305', name: 'web_search', max_uses: 3}
+        : {type: 'web_search'});
+    }
     const body = JSON.stringify(payload);
     return new Promise((resolve, reject) => {
       const outgoing = request({socketPath, method: 'POST', path, signal: req.signal,

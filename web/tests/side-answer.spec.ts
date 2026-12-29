@@ -6,7 +6,7 @@ import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
 // A side answer (ADR 0055) through the real gateway and daemon against the
 // synthetic Pi. The feature is off by default; when on, one question beside a
-// running turn makes a separate read-only run on a copy of the session.
+// running turn receives a private companion reply outside the prompt queue.
 test.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,

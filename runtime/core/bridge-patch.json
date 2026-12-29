@@ -6,6 +6,16 @@
   },
   {
     "path": "pi-claude-bridge/src/index.ts",
+    "old": "\t\tconst cwd = sessionCwdFor(summarySessionFor(options?.signal) ?? options?.sessionId);\n\t\tconst claudeExecutable = providerSettings.pathToClaudeCodeExecutable || bundledClaudeExecutable();",
+    "new": "\t\tconst sideAnswer = globalThis[Symbol.for(\"open-habitat.side-request\")]?.getStore() === true;\n\t\tconst cwd = sessionCwdFor(summarySessionFor(options?.signal) ?? options?.sessionId);\n\t\tconst claudeExecutable = (sideAnswer ? undefined : providerSettings.pathToClaudeCodeExecutable) || bundledClaudeExecutable();\n\t\tif (sideAnswer && !claudeExecutable) throw new Error(\"Bundled Claude Code is unavailable\");"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "\t\t\t\tsettingSources: [\"user\"] as SettingSource[],\n\t\t\t\tskills: [],\n\t\t\t\tpersistSession: false,",
+    "new": "\t\t\t\tsettingSources: (sideAnswer ? [] : [\"user\"]) as SettingSource[],\n\t\t\t\tskills: [],\n\t\t\t\tpersistSession: false,"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
     "old": "\t\t\ttools: [],\n\t\t\tpermissionMode: \"bypassPermissions\",\n",
     "new": "\t\t\ttools: globalThis[Symbol.for(\"open-habitat.turn-mode\")]?.webTools?.() === false ? [] : [\"WebSearch\", \"WebFetch\"],\n\t\t\tpermissionMode: \"bypassPermissions\",\n"
   },

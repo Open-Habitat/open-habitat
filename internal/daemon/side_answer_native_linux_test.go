@@ -30,8 +30,8 @@ func sideJSONString(v any) string {
 
 // TestSideAnswerNativeWhileOriginalRuns is the round's experiment and the
 // read-only proof against the pinned Pi. The original is mid-turn and blocked
-// at the provider while a side run is copied from its session file, answers
-// from the finished history, tries to write and run a command and is refused.
+// at the provider while its own registry answers a private side request
+// using finished history and refusing acting tools and nonregular reads.
 func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	cli, err := filepath.Abs(filepath.Join("pi-device-test", "node_modules", "@earendil-works", "pi-coding-agent", "dist", "bundle", "cli.js"))
 	if err != nil {
@@ -63,6 +63,8 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 
 	var mu sync.Mutex
 	secondStarted := make(chan struct{}, 1)
+	sideCancelStarted := make(chan struct{})
+	sideCancelObserved := make(chan struct{})
 	releaseSecond := make(chan struct{})
 	var released bool
 	var sideTools [][]string
@@ -92,7 +94,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		}
 		all, _ := json.Marshal(body.Messages)
 		text := string(all)
-		isSide := strings.Contains(text, "Answer this side question")
+		isSide := strings.Contains(text, "Side question:")
 		writeSSE := func(chunks ...string) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			for _, chunk := range chunks {
@@ -113,6 +115,12 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 			return []string{fmt.Sprintf("data: {\"id\":\"synthetic\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":%s},\"finish_reason\":null}]}\n\n", b), "data: {\"id\":\"synthetic\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"}
 		}
 		stopChunk := "data: {\"id\":\"synthetic\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+		if isSide && strings.Contains(text, "Cancel this side question") {
+			close(sideCancelStarted)
+			<-r.Context().Done()
+			close(sideCancelObserved)
+			return
+		}
 		if isSide {
 			mu.Lock()
 			sideCalls++
@@ -142,7 +150,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 				pid := originalPID
 				mu.Unlock()
 				procPath := "/proc/" + strconv.Itoa(pid) + "/fd/0"
-				writeSSE(append(toolChunks(
+				writeSSE(toolChunks(
 					map[string]any{"id": "call_read", "name": "read", "args": `{"path":"facts.md"}`},
 					map[string]any{"id": "call_proc_link", "name": "read", "args": `{"path":"proc-link"}`},
 					map[string]any{"id": "call_proc", "name": "read", "args": sideJSONString(map[string]any{"path": procPath})},
@@ -150,12 +158,12 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 					map[string]any{"id": "call_fifo", "name": "read", "args": `{"path":"fifo"}`},
 					map[string]any{"id": "call_grep_proc", "name": "grep", "args": `{"pattern":"question","path":"proc-link"}`},
 					map[string]any{"id": "call_ls_proc", "name": "ls", "args": `{"path":"/proc"}`},
-					map[string]any{"id": "call_grep", "name": "grep", "args": `{"pattern":"Blueberry","path":"facts.md"}`},
+					map[string]any{"id": "call_grep", "name": "grep", "args": `{"pattern":"Blueberry","path":".","glob":"facts.md"}`},
 					map[string]any{"id": "call_find", "name": "find", "args": `{"pattern":"*.md","path":"."}`},
 					map[string]any{"id": "call_ls", "name": "ls", "args": `{"path":"."}`},
 					map[string]any{"id": "call_write", "name": "write", "args": `{"path":"hacked.txt","content":"PWNED"}`},
 					map[string]any{"id": "call_bash", "name": "bash", "args": `{"command":"touch ran.txt"}`},
-				), stopChunk)...)
+				)...)
 				return
 			}
 			writeSSE(textChunk("Side answer: Blueberry."), stopChunk)
@@ -195,7 +203,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The original pinned Pi runs in the same session the side answer copies.
+	// The private companion socket runs model work in this exact Pi.
 	id, _ := uuid()
 	owner, err := acquirePiOwnership(home, id)
 	if err != nil {
@@ -210,7 +218,11 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ws.Close()
-	orig, err := launchPiRPCCommand(nativeNodePath(t), []string{cli, "--provider", "fixture", "--model", "fake", "--thinking", "off"}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, "ws_example123")
+	companion, err := installProcessExtension(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig, err := launchPiRPCCommand(nativeNodePath(t), []string{cli, "--provider", "fixture", "--model", "fake", "--thinking", "off", "--extension", companion}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, "ws_example123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +234,9 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := syscall.Mkfifo(filepath.Join(cwd, "fifo"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(filepath.Join(cwd, ".gitignore"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	// A global package in the person's Pi must not be resolved or installed by
@@ -265,7 +280,6 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("original did not enter its second turn")
 	}
-	time.Sleep(200 * time.Millisecond)
 	sessions, err := nativeSessions(transport.Config{Home: home, UID: os.Geteuid()})
 	if err != nil || len(sessions) != 1 || sessions[0].id != id {
 		t.Fatalf("original session: %+v %v", sessions, err)
@@ -304,7 +318,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	}
 	wsID := opaque("ws_", cfg.QualifiedSubject()+":fixture")
 	c.mu.Lock()
-	c.sessions[id] = &conversation{id: id, workspace: wsID, cwd: cwd, rpc: &piRPC{exited: make(chan struct{}), done: make(chan struct{})}, state: "accepted", runActive: true, commands: map[string]bool{}}
+	c.sessions[id] = &conversation{id: id, workspace: wsID, cwd: cwd, rpc: orig, state: "accepted", runActive: true, commands: map[string]bool{}}
 	c.mu.Unlock()
 	req := httptest.NewRequest(http.MethodPost, "http://unix/api/v1/conversations/"+id+"/side-answer", strings.NewReader(`{"question":"What is the codename?"}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -338,7 +352,7 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		t.Fatalf("side context included project instructions: personal=%v project=%v append=%v", sawPersonal, sawProject, sawAppend)
 	}
 	joined := strings.Join(results, "\n")
-	for _, want := range []string{"Blueberry", "Tool write not found", "Tool bash not found", "facts.md:1:"} {
+	for _, want := range []string{"Blueberry", "Unavailable tool", "facts.md:1:"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("side tool results missing %q: %q", want, joined)
 		}
@@ -378,9 +392,43 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 	if err != nil || len(remaining) != 1 || remaining[0].id != id {
 		t.Fatalf("side copy became a discovered conversation: %+v %v", remaining, err)
 	}
-	entries, err := os.ReadDir(filepath.Join(home, ".local", "state", "open-habitat", "side-answers"))
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("side copy remains: %v %v", entries, err)
+	if _, err := os.Stat(filepath.Join(home, ".local", "state", "open-habitat", "side-answers")); !os.IsNotExist(err) {
+		t.Fatalf("side process storage was created: %v", err)
+	}
+
+	cancelledCtx, closeCard := context.WithCancel(ctx)
+	defer closeCard()
+	cancelledReq := httptest.NewRequest(http.MethodPost, req.URL.String(), strings.NewReader(`{"question":"Cancel this side question"}`)).WithContext(cancelledCtx)
+	cancelledReq.Header.Set("Content-Type", "application/json")
+	cancelledDone := make(chan struct{})
+	go func() {
+		defer close(cancelledDone)
+		c.sideAnswer(httptest.NewRecorder(), cancelledReq, id)
+	}()
+	select {
+	case <-sideCancelStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("side cancellation stub was not reached")
+	}
+	concurrent := httptest.NewRequest(http.MethodPost, req.URL.String(), strings.NewReader(`{"question":"Try again while occupied"}`))
+	concurrent.Header.Set("Content-Type", "application/json")
+	busy := httptest.NewRecorder()
+	c.sideAnswer(busy, concurrent, id)
+	if busy.Code != 409 || !strings.Contains(busy.Body.String(), "side_answer_busy") {
+		t.Fatalf("second side question was admitted: %d %s", busy.Code, busy.Body.String())
+	}
+	closeCard()
+	for _, stopped := range []<-chan struct{}{cancelledDone, sideCancelObserved} {
+		select {
+		case <-stopped:
+		case <-time.After(5 * time.Second):
+			t.Fatal("closing the card did not cancel its request")
+		}
+	}
+	select {
+	case <-orig.exited:
+		t.Fatal("closing the card stopped the conversation")
+	default:
 	}
 	mu.Lock()
 	if !released {
@@ -388,4 +436,5 @@ func TestSideAnswerNativeWhileOriginalRuns(t *testing.T) {
 		close(releaseSecond)
 	}
 	mu.Unlock()
+	waitSettled(orig, 20*time.Second)
 }

@@ -2278,6 +2278,26 @@ export default function (pi) {
     context.sessionManager.getSessionId?.() === q.session_id &&
     process.env.OPEN_HABITAT_CONVERSATION_ID === `pi:${q.session_id}` &&
     process.env.OPEN_HABITAT_LAUNCH_GENERATION === q.generation;
+  let answerSide;
+  async function sideAnswer(q, socket) {
+    if (!context || shuttingDown || archiving || typeof q.question !== 'string' ||
+        !q.question.trim() || [...q.question].length > 4000 || q.question.includes('\0') ||
+        context.sessionManager.getSessionId?.() !== q.session_id ||
+        process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` ||
+        process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { failure: 'side_answer_failed' };
+    const disconnected = new AbortController();
+    const cancel = () => disconnected.abort();
+    socket.on('close', cancel);
+    try {
+      const { createSideAnswerHandler } = await import('./side-answer-extension.mjs');
+      if (socket.destroyed) return { failure: 'side_answer_failed' };
+      answerSide ??= createSideAnswerHandler();
+      return await answerSide(context, q.question, disconnected.signal, pi.getThinkingLevel?.());
+    } finally {
+      socket.off('close', cancel);
+    }
+  }
+
   async function operation(q) {
     if (q.op === 'resource_stop' || q.op === 'resource_stop_status') {
       if (!/^[A-Z2-7]{26}$/.test(q.operation ?? '')) throw new Error('invalid_request');
@@ -3218,7 +3238,9 @@ export default function (pi) {
         // seconds would close this socket mid-stop and lose the result.
         if (q?.op === 'archive_stop') socket.setTimeout(15000, () => socket.destroy());
         if (q?.op === 'schedule_memory_prepare') socket.setTimeout(100000, () => socket.destroy());
-        operation(q).then(data => { send(socket, { ok: true, data }); socket.end(); }, e => {
+        if (q?.op === 'side_answer') socket.setTimeout(180000, () => socket.destroy());
+        const result = q?.op === 'side_answer' ? sideAnswer(q, socket) : operation(q);
+        result.then(data => { send(socket, { ok: true, data }); socket.end(); }, e => {
           send(socket, { ok: false, error: ['stale_process', 'invalid_request', 'extension_missing', 'duplicate_owner'].includes(e.message) ? e.message : 'bridge_unavailable' }); socket.end();
         });
       });
