@@ -182,6 +182,28 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 				t.Fatalf("transfer returned %q; want %q", reason, test.reason)
 			}
 		}
+		// Check admission itself in both directions. A stopped destination
+		// must not start a Pi or accept a receipt for a refused transfer.
+		for _, pair := range [][2]string{{a, personal}, {personal, a}} {
+			key, ok := uuid()
+			if !ok {
+				t.Fatal("generate command ID")
+			}
+			body := `{"message":"Observatory notes","command_id":"` + key + `","from":{"agent_id":"pi:` + pair[0] + `"}}`
+			r := httptest.NewRequest("POST", AgentConversationsPath+"/"+pair[1]+"/send", strings.NewReader(body))
+			r.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			c.sendAgentMessage(w, r, pair[1], "send")
+			if w.Code != 409 || !strings.Contains(w.Body.String(), "subscription_transfer_unavailable") {
+				t.Fatalf("cross-sign-in admission: %d %s", w.Code, w.Body)
+			}
+			c.mu.Lock()
+			started := c.sessions[pair[1]] != nil
+			c.mu.Unlock()
+			if started {
+				t.Fatal("refused transfer started a conversation")
+			}
+		}
 		if _, reason := c.subscriptionReadScope(httptest.NewRequest("GET", AgentHistoryPath, nil)); reason != "subscription_history_read_only" {
 			t.Fatalf("history read without proven caller: %q", reason)
 		}
