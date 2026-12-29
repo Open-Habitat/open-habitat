@@ -24,7 +24,11 @@ func TestResourceStopNativeJob(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("resource Stop is unavailable to root")
 	}
-	out, err := exec.CommandContext(t.Context(), nativeNodePath(t), "--test", "process-resource-job.test.mjs").CombinedOutput()
+	setpriv, err := exec.LookPath("setpriv")
+	if err != nil {
+		t.Skip("setpriv is required to exercise the shipped service's NoNewPrivileges boundary")
+	}
+	out, err := exec.CommandContext(t.Context(), setpriv, "--no-new-privs", nativeNodePath(t), "--test", "process-resource-job.test.mjs").CombinedOutput()
 	if err != nil {
 		t.Fatalf("native job stop: %v\n%s", err, out)
 	}
@@ -109,7 +113,14 @@ wait "$cp"`, grandchildPID, childPID)
 		t.Fatal(err)
 	}
 	defer workspace.Close()
-	p, err := launchPiRPCCommand(nativeNodePath(t), []string{cli, "--provider", "fixture", "--model", "fake", "--extension", core, "--extension", companion}, home, home, []string{"PATH=/usr/bin:/bin"}, owner, workspace, "ws_example123")
+	node := nativeNodePath(t)
+	prefix := []string{cli, "--provider", "fixture", "--model", "fake", "--extension", core, "--extension", companion}
+	setpriv, sandboxErr := exec.LookPath("setpriv")
+	if sandboxErr == nil {
+		prefix = append([]string{"--no-new-privs", node}, prefix...)
+		node = setpriv
+	}
+	p, err := launchPiRPCCommand(node, prefix, home, home, []string{"PATH=/usr/bin:/bin"}, owner, workspace, "ws_example123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,8 +251,8 @@ wait "$cp"`, grandchildPID, childPID)
 	if got := answered("inventory after clear"); len(got.Processes) != 0 {
 		t.Fatal("clear did not remove native records", got)
 	}
-	if os.Geteuid() == 0 {
-		t.Log("native resource Stop is unavailable to root")
+	if os.Geteuid() == 0 || sandboxErr != nil {
+		t.Log("native resource Stop needs an unprivileged user and setpriv")
 		return
 	}
 	if ok, err := p.request("prompt", "Start a harmless command with a child", 10*time.Second); err != nil || !ok {

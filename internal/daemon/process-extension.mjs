@@ -1726,17 +1726,30 @@ const pinProc = pid => openSync(`/proc/${pid}`, constants.O_DIRECTORY | constant
 const resourceLive = stat => !['Z', 'X', 'x'].includes(stat.state);
 const resourceScanEntries = 8192;
 
+function resourceOwnUID(status, uid) {
+  const uids = status.match(/^Uid:[\t ]+(\d+)[\t ]+(\d+)[\t ]+(\d+)[\t ]+(\d+)$/m);
+  return uids?.slice(1).every(value => Number(value) === uid);
+}
+
+function resourceJobAuthority() {
+  const uid = process.getuid?.();
+  if (process.platform !== 'linux' || !uid || uid !== process.geteuid()) return;
+  try {
+    // The shipped daemon sets NoNewPrivileges. Require it rather than
+    // assuming a hand-started daemon's jobs cannot acquire another UID.
+    const status = readFileSync('/proc/self/status', 'utf8');
+    if (/^NoNewPrivs:\t1$/m.test(status) && /^CapPrm:\t0+$/m.test(status) && resourceOwnUID(status, uid)) return uid;
+  } catch { /* No authority proof. */ }
+}
+
 // The manager calls this at spawn and calls its synchronous group primitive
 // back in this same event loop. A helper process cannot hold that reaping fence.
 export function bindResourceJob(child, startTicks, signalGroup) {
   const pid = child.pid;
-  const uid = process.getuid?.();
-  if (process.platform !== 'linux' || !Number.isInteger(pid) || pid <= 1 || !uid || uid !== process.geteuid()) return;
+  const uid = resourceJobAuthority();
+  if (!Number.isInteger(pid) || pid <= 1 || !uid) return;
   const sameGroup = stat => stat.group === pid && stat.session === pid && stat.ticks >= startTicks;
-  const ownUID = dir => {
-    const uids = readFileSync(`${dir}/status`, 'utf8').match(/^Uid:[\t ]+(\d+)[\t ]+(\d+)[\t ]+(\d+)[\t ]+(\d+)$/m);
-    return uids?.slice(1).every(value => Number(value) === uid);
-  };
+  const ownUID = dir => resourceOwnUID(readFileSync(`${dir}/status`, 'utf8'), uid);
   let leader;
   try { leader = pinProc(pid); } catch { return; }
   const closeLeader = () => { if (leader !== undefined) { closeSync(leader); leader = undefined; } };

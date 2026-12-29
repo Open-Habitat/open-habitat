@@ -160,7 +160,10 @@ Linux 6.8 must work. The spawner pins the leader's proc directory at
 launch. In the **same spawning event loop**, the native owner checks the
 pinned leader's birth ticks, UID, direct parent, session and group, then
 calls its normal group-signal primitive synchronously, with no turn of the
-loop in between. An exited but unreaped leader still reserves the number.
+loop in between. Require the shipped daemon's unprivileged, capability-free
+`NoNewPrivileges` context: membership in a detached session is not by itself
+proof that a descendant cannot acquire another account's credentials.
+An exited but unreaped leader still reserves the number.
 Linux v6.8 `kernel/pid.c` (`__change_pid`, `free_pid`) retains that number
 until all PID-type attachments are gone. Pinned Node v22.24.0
 `deps/uv/src/unix/process.c` (`uv__chld`, `uv__wait_children`) waits on the
