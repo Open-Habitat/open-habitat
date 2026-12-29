@@ -456,11 +456,53 @@ moments and the A/C/D handoffs above.
   specs. This is the user-facing half; do not mark the issue testing until
   it is implemented.
 
+## Slice F: opening the opt-in
+
+**Continuing schedules** is available but off by default. Turning it on
+allows the person to choose **Continue in the same conversation** for a
+particular schedule. New schedules still start fresh. Sharing or archiving a
+conversation leaves its history in place; the next occurrence starts privately
+elsewhere. Turning off the experiment preserves the schedule's choice and
+does not interrupt an admitted occurrence. The synthetic browser lab uses the
+real switch now: start it with `BROWSER_HOST_SCHEDULE_CONTINUATION=1`, turn on
+Continuing schedules in Settings, and open the bicycle workshop example.
+
+Managed compaction **during a run** remains off. Old, settled history can
+be condensed by the idle writer before the next occurrence. During a run,
+Pi's threshold compaction does not substitute its own summary. After a
+cancelled cut, a fitting tool batch can still reach the next request intact;
+an oversized batch stops with the instruction to use fewer tools or a model
+with a larger window. An explicit provider context refusal has the same
+remedy and does not trigger a replay. The original conversation still has
+the prompt, call, result and any intervening replies; a person can resume on
+a route with room. This is safe enough to open the experiment without the
+managed in-turn writer.
+
+The synthetic week advances the scheduler one calendar day at a time, with
+real native Pi turns and a loopback provider. Seven daily occurrences settle
+once with distinct anchors in one conversation. The note is made under window
+pressure, and a later request uses the person's correction. After archiving,
+day eight starts in a new private conversation without the earlier reports
+or the correction. Rechecking that due time does not dispatch anything again.
+
+The existing v0.3.0 fixture upgrades from an ordinary v1 store. Its actual
+old reader still reads and round-trips the v1 bytes. It refuses to dispatch
+from either of the v2 snapshots (waiting occurrence or a reserved fallback
+with a durable primary outcome) and leaves them byte-for-byte unchanged. An
+older binary cannot run a converted store; it is not a downgrade path.
+
+Astra's independent review found a correction could stop reaching the model
+if an ordinary owner turn or **Compact now** replaced the managed checkpoint.
+The guarded append now carries the note, exact corrections and removals beside
+the ordinary summary. The native API check reads that checkpoint and verifies
+both texts in the next request; the pinned writer also exercises a subsequent
+edit and managed condensation. The review found no other actionable candidate
+in lost or duplicated runs or history projection.
+
 ## Changelog
 
-For the release that enables the experiment: “Schedules can continue in the
-same open conversation. When it grows long, older history becomes a note you
-can read and correct.” No changelog entry while the experiment is withheld.
+“Schedules can continue in the same open conversation. When it grows long,
+older history becomes a note you can read and correct.”
 
 # Prototype round 2: a full conversation
 

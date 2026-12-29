@@ -207,7 +207,10 @@ A person who wants the agent to act now can also send a normal message.
 Raw speech can still disagree with the note; the note identifies the newer
 correction and a removal is not erasure of the raw conversation. Publish
 text and row metadata in the same native record so a failed save cannot
-leave the browser and the model with different revisions.
+leave the browser and the model with different revisions. An ordinary Pi
+compaction keeps its own summary but carries the managed note, corrections
+and removals in that same checkpoint. A later owner edit changes only the
+note; a later managed cut may use the ordinary summary as evidence.
 
 The pinned Pi 1.11 writer's `appendCompaction` can commit an exact cut even
 when manual `compact` exits before the hook with “Nothing to compact”. A

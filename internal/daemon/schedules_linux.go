@@ -27,11 +27,9 @@ import (
 // Scheduled agent runs: recurring work an agent does for the person without
 // anyone starting it. The person asks an agent in any conversation ("check
 // the README every Monday morning"); the agent writes the prompt and runs
-// `open-habitat agent schedule create`. Every run is a new conversation in
-// the schedule's workspace whose first message is the prompt, carried in a
-// scheduleblock that says who sent it. The person sees every schedule in the
-// Ajastukset place, pauses, resumes, runs now and deletes it there, and asks
-// an agent for any other change.
+// `open-habitat agent schedule create`. The scheduler's prompt starts each
+// occurrence, in a new conversation by default. Continued occurrences use
+// the admission path in schedule_continue_linux.go.
 //
 // Creating is an ordinary agent capability with no switch of its own (Jari
 // 29.11.2026): Pi already runs as the person with a shell and could write a

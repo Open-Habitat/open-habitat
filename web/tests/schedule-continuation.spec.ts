@@ -34,14 +34,8 @@ async function example(page: Page, device: string): Promise<Schedule> {
   await on.click();
   await expect(on).toHaveAttribute("aria-pressed", "true");
   await expect(card.locator(".ex-schedule-picture")).toBeVisible();
-  const directory = process.env.OH_CAPTURE_DIR;
-  if (directory) {
-    await mkdir(directory, { recursive: true });
-    await card.screenshot({
-      path: join(directory, `${device}-settings.png`),
-      animations: "disabled",
-    });
-  }
+  await card.scrollIntoViewIfNeeded();
+  await picture(page, device, "settings");
   const current = await read();
   expect(current.continuation_enabled).toBe(true);
   return current.schedules[0];

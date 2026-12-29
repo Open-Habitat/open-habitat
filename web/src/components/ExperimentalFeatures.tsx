@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ControlButton, Segmented } from "./ControlElements";
+import { Icon } from "./Icon";
 import { Surface } from "./Surface";
 import "./ExperimentalFeatures.css";
 import catalog from "../../../internal/experimental/catalog.json";
@@ -57,10 +58,19 @@ function Picture({ id, on }: { id: string; on: boolean }) {
   else if (id === "schedule-continuation")
     body = (
       <div className="ex-schedule-picture">
-        <b>{txt.features[id].caption}</b>
-        <span className="ex-ghost" />
-        <span className="ex-ghost" />
-        <span className="ex-ghost" />
+        <div>
+          <Icon name="clock" />
+          <span className="ex-ghost" />
+        </div>
+        <div>
+          <Icon name="clock" />
+          <span className="ex-ghost" />
+        </div>
+        <div>
+          <Icon name="file" />
+          <span className="ex-ghost" />
+          <Icon name="pencil" />
+        </div>
       </div>
     );
   else body = null;

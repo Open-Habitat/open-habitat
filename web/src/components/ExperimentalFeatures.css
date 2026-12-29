@@ -60,14 +60,29 @@
 }
 .ex-schedule-picture {
   display: grid;
-  gap: 6px;
-  padding: 8px;
+  gap: 3px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--ah-accent-line);
+  color: var(--ah-muted);
+}
+.ex-schedule-picture > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+}
+.ex-schedule-picture > :last-child {
   border: 1px solid var(--ah-accent-line);
   border-radius: var(--ah-r-md);
   background: var(--ah-accent-soft);
 }
-.ex-schedule-picture > :last-child {
-  width: 65%;
+.ex-schedule-picture .ex-ghost {
+  width: 60%;
+  height: 5px;
+  background: var(--ah-accent-line);
+}
+.ex-schedule-picture > :first-child .ex-ghost {
+  width: 44%;
 }
 .ex-next {
   display: flex;
