@@ -32,7 +32,7 @@ The desktop and phone captures were compared with *Ketju*. The production panel 
 
 Independent review checked the native record, experiment masking, reply path and offer resolution. It caught an unmasked duplicate-open result, wrong-typed details hiding the base question, repeatable queued answers, missing send guards, and draft loss on panel changes. Those were addressed in this slice. This earlier proof did not cover live clarifications.
 
-Reopening the panel after following an output or after reload starts from the list. Unsent drafts survive panel changes in the open conversation, but not a reload. A loaded page stays readable offline; no question text or clarification is saved in an offline cache.
+Reopening the panel after following an output starts from the list. Unsent drafts, the chosen question page, its open field and scroll position survive panel changes, conversation switches and a reload in the same tab, kept per identity and conversation in session storage with the message field's draft and cleared with the identity. A loaded page stays readable offline; no question text or clarification is saved in an offline cache.
 
 ## Decisions for later review
 
