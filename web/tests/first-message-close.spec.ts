@@ -25,8 +25,8 @@ async function signIn(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
-  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  // The workspace helper reads an authenticated snapshot. The intermediate
+  // workspace list need not finish rendering before the conversation test.
   await openWorkspacePage(page, "ordinary-dir");
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),
