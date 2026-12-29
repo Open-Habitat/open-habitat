@@ -14,17 +14,18 @@ preview boundaries are unchanged.
 
 ## Verification
 
-- `npx tsc --noEmit`, Biome check, the generated UI reference check
-  (`scripts/generate-ui-reference.py --check`) and `git diff --check` passed.
-- Go: the affected `internal/daemon` tests (show routes/history/offers,
-  experiment rules, account preferences), `internal/siterules` experiment rule
-  tests and `internal/cli` experimental/help tests passed.
-- Web: `accountPreferences.test.ts`, `settingsIndex.test.ts`,
-  `catalogs.test.ts`, `catalog-review.test.mjs` and `catalog-locales.test.mjs`
-  passed.
-- Focused browser specs `agent-show.spec.ts` and
-  `settings-experimental.spec.ts` (saved retired choices, no card or switch)
-  passed, along with `settings-search.spec.ts` and `site-rules-experiments.spec.ts`.
+- `./scripts/test-web-fast.sh` passed after the final rebase: Biome check,
+  TypeScript typecheck and all 362 test files (3215 tests), the generated UI
+  reference check and all catalog parity checks.
+- Focused Go checks passed after the final rebase: the affected
+  `internal/daemon` tests (show routes/history/offers, experiment rules,
+  account preferences), `internal/cli` experimental and help tests,
+  `internal/siterules` experiment rule tests and `internal/gateway` experiment
+  tests. Host contracts and contract generation were clean.
+- Focused browser specs `agent-show.spec.ts`, `settings-experimental.spec.ts`
+  (saved retired choices, no card or switch), `settings-search.spec.ts` and
+  `site-rules-experiments.spec.ts` passed with two workers: 38 passed, 12
+  opt-in frame capture cases skipped.
 
 ## Changelog
 

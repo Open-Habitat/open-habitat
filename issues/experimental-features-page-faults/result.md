@@ -25,22 +25,23 @@ picture, and browser checks keep the example present.
 
 ## Verification
 
-- Web unit/component checks: `ExperimentalFeatures.test.tsx`,
-  `settingsIndex.test.ts`, `SiteRulesSettings.test.tsx`,
-  `accountPreferences.test.ts`, `ExplainMode.test.tsx`,
-  `OrdinaryExplanations.test.tsx`, `catalogs.test.ts`, `finnishScan.test.ts`,
-  `catalog-review.test.mjs` and `catalog-locales.test.mjs` passed.
-- `npx tsc --noEmit`, Biome check on the changed web files, the generated UI
-  reference check and `git diff --check` passed.
-- Focused Go runs passed: `internal/siterules` experiment rules and the affected
-  `internal/daemon` tests (show routes, experiment rules, account preferences).
-- Focused browser specs: `settings-experimental.spec.ts`,
-  `settings-search.spec.ts` and `agent-show.spec.ts` passed (34 passed, 12
-  skipped), and `site-rules-experiments.spec.ts` passed 4/4 after the
-  off-state picture contrast fix, with two workers each.
-- Pictures at 1280 and 390 px, light and dark, at device scale 2 are written by
+- `./scripts/test-web-fast.sh` passed after the final rebase: Biome check,
+  TypeScript typecheck and all 362 test files (3215 tests), including the new
+  catalogue-picture and withheld-search checks and all catalog parity checks.
+  The generated UI reference check and `git diff --check` passed.
+- Focused Go checks passed after the final rebase: the affected
+  `internal/daemon` tests (show routes, experiment rules, account preferences),
+  `internal/cli`, `internal/siterules` and `internal/gateway` experiment tests.
+  Host contracts validated (157 schemas, 255 fixture files, 60 scenarios) and
+  contract generation was clean.
+- Focused browser specs `settings-experimental.spec.ts`,
+  `settings-search.spec.ts`, `site-rules-experiments.spec.ts` and
+  `agent-show.spec.ts` passed with two workers: 38 passed, 12 opt-in frame
+  capture cases skipped.
+- Pictures at 1280 and 390 px, light and dark, at device scale 2 were written by
   `web/lab/capture-experiment-cards.mjs` into
-  `~/.local/state/oh-conductor/proto/experiment-cards/`.
+  `~/.local/state/oh-conductor/proto/experiment-cards/` (four PNGs with their
+  inert HTML twins); the 1280 light and 390 dark captures were inspected.
 
 ## Changelog
 
