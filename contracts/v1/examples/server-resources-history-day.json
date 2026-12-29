@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "range": "day",
+  "resolution_seconds": 60,
+  "from": "2025-12-31T13:00:00.000Z",
+  "to": "2026-01-01T13:00:00.000Z",
+  "collection": "on",
+  "buckets": [
+    {
+      "at": "2026-01-01T12:40:00.000Z",
+      "coverage": "complete",
+      "samples": 30,
+      "memory_total_bytes": 17179869184,
+      "memory": {"observed_at": "2026-01-01T12:40:58.000Z", "last": 2147483648, "min": 2147483648, "max": 2360000000, "samples": 30},
+      "cpu": {"observed_at": "2026-01-01T12:40:58.000Z", "last": 6200, "min": 4000, "max": 6800, "samples": 30},
+      "memory_pressure": {"observed_at": "2026-01-01T12:40:58.000Z", "last": 1600, "min": 200, "max": 1800, "samples": 30},
+      "cpu_pressure": {"observed_at": "2026-01-01T12:40:58.000Z", "last": 300, "min": 100, "max": 350, "samples": 30},
+      "disk_capacity_bytes": 107374182400,
+      "disk": {"observed_at": "2026-01-01T12:40:05.000Z", "last": 53687091200, "min": 53687091200, "max": 53737091200, "samples": 1}
+    },
+    {
+      "at": "2026-01-01T12:41:00.000Z",
+      "coverage": "partial",
+      "samples": 4,
+      "memory_total_bytes": 17179869184,
+      "memory": {"observed_at": "2026-01-01T12:41:06.000Z", "last": 1800000000, "min": 1800000000, "max": 1900000000, "samples": 4},
+      "cpu": {"observed_at": "2026-01-01T12:41:06.000Z", "last": 7000, "min": 6500, "max": 7200, "samples": 4},
+      "memory_pressure": {"observed_at": "2026-01-01T12:41:06.000Z", "last": 1800, "min": 1700, "max": 1800, "samples": 4},
+      "cpu_pressure": null,
+      "disk_capacity_bytes": null,
+      "disk": null
+    }
+  ],
+  "gaps": [
+    {"from": "2026-01-01T12:41:10.000Z", "to": "2026-01-01T12:52:00.000Z", "reason": "stopped"}
+  ],
+  "warnings": [
+    {"at": "2026-01-01T12:40:00.000Z", "since": "2026-01-01T12:39:58.000Z", "reasons": ["memory_low"]},
+    {"at": "2026-01-01T12:41:08.000Z", "since": null, "reasons": []}
+  ]
+}

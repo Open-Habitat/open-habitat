@@ -150,6 +150,8 @@ checks = {
     "server-conversations.json": "server-conversations.schema.json",
     "server-resources.json": "server-resources.schema.json",
     "server-resources-unavailable.json": "server-resources.schema.json",
+    "server-resources-history-hour.json": "server-resources-history.schema.json",
+    "server-resources-history-day.json": "server-resources-history.schema.json",
     "account-resources.json": "account-resources.schema.json",
     "account-resources-partial.json": "account-resources.schema.json",
     "conversation-capacity.json": "conversation-capacity.schema.json",
@@ -1427,6 +1429,42 @@ for change in (
     {"warning": {"since": "2026-01-01T10:00:02.000Z", "reasons": ["memory_low"], "extra": True}},
 ):
     must_reject("server-resources.schema.json", {**resources, **change})
+
+# Machine history: the two ranges have distinct closed bucket shapes, gaps
+# name only the three causes, and no account or process field may appear.
+history_hour = json.loads((BASE / "examples" / "server-resources-history-hour.json").read_text())
+history_day = json.loads((BASE / "examples" / "server-resources-history-day.json").read_text())
+must_accept("server-resources-history.schema.json", history_day)
+for change in (
+    {"schema_version": 2},
+    {"range": "week"},
+    {"resolution_seconds": 60},
+    {"from": "2026-01-01T12:00:00Z"},
+    {"to": "2026-01-01T13:00:00.000+00:00"},
+    {"collection": "unknown"},
+    {"extra": True},
+    {"account": "alice"},
+    {"buckets": history_day["buckets"]},
+    {"buckets": [{**history_hour["buckets"][0], "samples": 2}]},
+    {"buckets": [{**history_hour["buckets"][0], "memory": {**history_hour["buckets"][0]["memory"], "total_bytes": 0}}]},
+    {"buckets": [{**history_hour["buckets"][0], "cpu": {**history_hour["buckets"][0]["cpu"], "busy_bp": 10001}}]},
+    {"buckets": [{**history_hour["buckets"][0], "extra": True}]},
+    {"gaps": [{**history_hour["gaps"][0], "reason": "explicit"}]},
+    {"warnings": [{"at": "2026-01-01T12:40:00.000Z", "since": None, "reasons": ["memory_low"]}]},
+    {"warnings": [{"at": "2026-01-01T12:40:00.000Z", "since": "2026-01-01T12:40:00.000Z", "reasons": []}]},
+    {"warnings": [{"at": "2026-01-01T12:40:00.000Z", "since": "2026-01-01T12:40:00.000Z", "reasons": ["memory_low"], "extra": True}]},
+):
+    must_reject("server-resources-history.schema.json", {**history_hour, **change})
+for change in (
+    {"resolution_seconds": 2},
+    {"buckets": history_hour["buckets"]},
+    {"buckets": [{**history_day["buckets"][0], "samples": 31}]},
+    {"buckets": [{**history_day["buckets"][0], "cpu": {**history_day["buckets"][0]["cpu"], "max": 10001}}]},
+    {"buckets": [{**history_day["buckets"][0], "disk_capacity_bytes": 0}]},
+    {"buckets": [{**history_day["buckets"][0], "extra": True}]},
+):
+    must_reject("server-resources-history.schema.json", {**history_day, **change})
+must_reject("server-resources-history.schema.json", {k: v for k, v in history_hour.items() if k != "warnings"})
 
 # Account resources: every process measurement is independently nullable,
 # the remainder is null or a multiple of 64 MiB, groups are tied to work only

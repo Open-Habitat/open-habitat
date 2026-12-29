@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/server-resources-history.schema.json",
+  "title": "Machine readings over the last hour or day",
+  "description": "Administrator only. GET /api/v1/server/resources/history?range=hour|day answers machine figures only, never an account, process, conversation or path. Buckets are ascending and bounded by the range's resolution; time without a bucket is covered by an explicit gap and never interpolated. Collection is off when unattended collection is not enabled, and says nothing about the last observation. The first warning entry is the state in force at from (its at is from and its since may be earlier), followed by each change.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "range", "resolution_seconds", "from", "to", "collection", "buckets", "gaps", "warnings"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "range": {"enum": ["hour", "day"]},
+    "resolution_seconds": {"enum": [2, 60]},
+    "from": {"$ref": "#/$defs/timestamp"},
+    "to": {"$ref": "#/$defs/timestamp"},
+    "collection": {"enum": ["on", "off"]},
+    "buckets": {"type": "array"},
+    "gaps": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {"$ref": "#/$defs/gap"}
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {"$ref": "#/$defs/warningEdge"}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"range": {"const": "hour"}}},
+      "then": {
+        "properties": {
+          "resolution_seconds": {"const": 2},
+          "buckets": {
+            "maxItems": 1800,
+            "items": {"$ref": "#/$defs/hourBucket"}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"range": {"const": "day"}}},
+      "then": {
+        "properties": {
+          "resolution_seconds": {"const": 60},
+          "buckets": {
+            "maxItems": 1440,
+            "items": {"$ref": "#/$defs/dayBucket"}
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "positiveBytes": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "basisPoints": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "bytesSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed_at", "last", "min", "max", "samples"],
+      "properties": {
+        "observed_at": {"$ref": "#/$defs/timestamp"},
+        "last": {"$ref": "#/$defs/bytes"},
+        "min": {"$ref": "#/$defs/bytes"},
+        "max": {"$ref": "#/$defs/bytes"},
+        "samples": {"type": "integer", "minimum": 1, "maximum": 30}
+      }
+    },
+    "basisPointsSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed_at", "last", "min", "max", "samples"],
+      "properties": {
+        "observed_at": {"$ref": "#/$defs/timestamp"},
+        "last": {"$ref": "#/$defs/basisPoints"},
+        "min": {"$ref": "#/$defs/basisPoints"},
+        "max": {"$ref": "#/$defs/basisPoints"},
+        "samples": {"type": "integer", "minimum": 1, "maximum": 30}
+      }
+    },
+    "hourBucket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "coverage", "samples", "memory", "cpu", "memory_pressure", "cpu_pressure", "disk"],
+      "properties": {
+        "at": {"$ref": "#/$defs/timestamp"},
+        "coverage": {"enum": ["complete", "partial"]},
+        "samples": {"const": 1},
+        "memory": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["observed_at", "total_bytes", "available_bytes"],
+              "properties": {
+                "observed_at": {"$ref": "#/$defs/timestamp"},
+                "total_bytes": {"$ref": "#/$defs/positiveBytes"},
+                "available_bytes": {"$ref": "#/$defs/bytes"}
+              }
+            }
+          ]
+        },
+        "cpu": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["observed_at", "busy_bp"],
+              "properties": {
+                "observed_at": {"$ref": "#/$defs/timestamp"},
+                "busy_bp": {"$ref": "#/$defs/basisPoints"}
+              }
+            }
+          ]
+        },
+        "memory_pressure": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["observed_at", "some_avg10_bp"],
+              "properties": {
+                "observed_at": {"$ref": "#/$defs/timestamp"},
+                "some_avg10_bp": {"$ref": "#/$defs/basisPoints"}
+              }
+            }
+          ]
+        },
+        "cpu_pressure": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["observed_at", "some_avg10_bp"],
+              "properties": {
+                "observed_at": {"$ref": "#/$defs/timestamp"},
+                "some_avg10_bp": {"$ref": "#/$defs/basisPoints"}
+              }
+            }
+          ]
+        },
+        "disk": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["observed_at", "capacity_bytes", "free_bytes"],
+              "properties": {
+                "observed_at": {"$ref": "#/$defs/timestamp"},
+                "capacity_bytes": {"$ref": "#/$defs/positiveBytes"},
+                "free_bytes": {"$ref": "#/$defs/bytes"}
+              }
+            }
+          ]
+        }
+      }
+    },
+    "dayBucket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "coverage", "samples", "memory_total_bytes", "memory", "cpu", "memory_pressure", "cpu_pressure", "disk_capacity_bytes", "disk"],
+      "properties": {
+        "at": {"$ref": "#/$defs/timestamp"},
+        "coverage": {"enum": ["complete", "partial"]},
+        "samples": {"type": "integer", "minimum": 1, "maximum": 30},
+        "memory_total_bytes": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/positiveBytes"}]},
+        "memory": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/bytesSummary"}]},
+        "cpu": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/basisPointsSummary"}]},
+        "memory_pressure": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/basisPointsSummary"}]},
+        "cpu_pressure": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/basisPointsSummary"}]},
+        "disk_capacity_bytes": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/positiveBytes"}]},
+        "disk": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/bytesSummary"}]}
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "reason"],
+      "properties": {
+        "from": {"$ref": "#/$defs/timestamp"},
+        "to": {"$ref": "#/$defs/timestamp"},
+        "reason": {"enum": ["missed", "stopped", "clock"]}
+      }
+    },
+    "warningEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "since", "reasons"],
+      "properties": {
+        "at": {"$ref": "#/$defs/timestamp"},
+        "since": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/timestamp"}]},
+        "reasons": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {"enum": ["memory_low", "disk_low", "cpu_wait"]}
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"reasons": {"maxItems": 0}}}, "then": {"properties": {"since": {"type": "null"}}}},
+        {"if": {"properties": {"reasons": {"minItems": 1}}}, "then": {"properties": {"since": {"$ref": "#/$defs/timestamp"}}}}
+      ]
+    }
+  }
+}

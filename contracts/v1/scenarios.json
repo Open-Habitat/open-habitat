@@ -1106,5 +1106,18 @@
       "no other account's names, counts, identifiers or numbers appear in the reply, errors or logs"
     ],
     "fixtures": ["examples/account-resources.json", "examples/account-resources-partial.json"]
+  },
+  {
+    "id": "CT-063",
+    "covers": ["machine history over the hour and the day"],
+    "given": ["a gateway has sampled machine readings, possibly across a restart, with an explicit site collection opt-in and the Server state and Server history experiments allowed"],
+    "when": ["an administrator reads GET /api/v1/server/resources/history with range=hour or range=day"],
+    "then": [
+      "only an authenticated current administrator whose session and role still hold at commitment receives the reply; everyone else is refused",
+      "the hour is bounded two-second buckets from gateway memory and the day is bounded minute summaries from a private atomic gateway file that survives a restart",
+      "each bucket carries source times and coverage, gaps are explicit and never interpolated, and warning entries carry the changes and their times",
+      "no account, process, conversation or path appears on disk or in the reply, and broken state is set aside without stopping the gateway"
+    ],
+    "fixtures": ["examples/server-resources-history-hour.json", "examples/server-resources-history-day.json"]
   }
 ]

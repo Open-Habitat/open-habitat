@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "range": "hour",
+  "resolution_seconds": 2,
+  "from": "2026-01-01T12:00:00.000Z",
+  "to": "2026-01-01T13:00:00.000Z",
+  "collection": "on",
+  "buckets": [
+    {
+      "at": "2026-01-01T12:40:00.000Z",
+      "coverage": "complete",
+      "samples": 1,
+      "memory": {"observed_at": "2026-01-01T12:40:00.000Z", "total_bytes": 17179869184, "available_bytes": 4294967296},
+      "cpu": {"observed_at": "2026-01-01T12:40:00.000Z", "busy_bp": 4200},
+      "memory_pressure": {"observed_at": "2026-01-01T12:40:00.000Z", "some_avg10_bp": 30},
+      "cpu_pressure": {"observed_at": "2026-01-01T12:40:00.000Z", "some_avg10_bp": 100},
+      "disk": {"observed_at": "2026-01-01T12:39:05.000Z", "capacity_bytes": 107374182400, "free_bytes": 53687091200}
+    },
+    {
+      "at": "2026-01-01T12:40:02.000Z",
+      "coverage": "complete",
+      "samples": 1,
+      "memory": {"observed_at": "2026-01-01T12:40:02.000Z", "total_bytes": 17179869184, "available_bytes": 4131389440},
+      "cpu": {"observed_at": "2026-01-01T12:40:02.000Z", "busy_bp": 4300},
+      "memory_pressure": {"observed_at": "2026-01-01T12:40:02.000Z", "some_avg10_bp": 40},
+      "cpu_pressure": {"observed_at": "2026-01-01T12:40:02.000Z", "some_avg10_bp": 110},
+      "disk": {"observed_at": "2026-01-01T12:39:05.000Z", "capacity_bytes": 107374182400, "free_bytes": 53687091200}
+    }
+  ],
+  "gaps": [
+    {"from": "2026-01-01T12:40:04.000Z", "to": "2026-01-01T12:51:00.000Z", "reason": "stopped"}
+  ],
+  "warnings": [
+    {"at": "2026-01-01T12:40:00.000Z", "since": "2026-01-01T12:39:58.000Z", "reasons": ["memory_low"]},
+    {"at": "2026-01-01T12:40:02.000Z", "since": null, "reasons": []}
+  ]
+}
