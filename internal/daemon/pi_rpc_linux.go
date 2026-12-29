@@ -1136,7 +1136,9 @@ func (p *piRPC) closeMode(requireProcessesStopped bool) error {
 	}
 	select {
 	case <-p.exited:
-	case <-time.After(4 * time.Second):
+	// Pinned Pi drains credential writes on shutdown. Once refresh starts,
+	// Pi allows it 15 seconds independent of the cancelled request.
+	case <-time.After(17 * time.Second):
 		if p.cmd != nil && p.cmd.Process != nil {
 			_ = p.cmd.Process.Kill()
 		}

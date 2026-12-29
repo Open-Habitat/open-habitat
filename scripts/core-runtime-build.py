@@ -37,11 +37,13 @@ def digest(p):
 # extension's Taskfleet wait notices. Each must apply exactly once, so a pin
 # bump that moves the code fails the build instead of shipping unpatched.
 def patch_bridge(modules, inputs):
-    for patch in json.loads((inputs / 'bridge-patch.json').read_text()):
-        path = modules / patch['path']
-        text = path.read_text()
-        assert text.count(patch['old']) == 1, f'bridge patch does not apply exactly once: {path}'
-        path.write_text(text.replace(patch['old'], patch['new']))
+    # Patch both Pi's SDK module and the bundled CLI's independent copy.
+    for name in ('bridge-patch.json', 'pi-auth-patch.json'):
+        for patch in json.loads((inputs / name).read_text()):
+            path = modules / patch['path']
+            text = path.read_text()
+            assert text.count(patch['old']) == 1, f'{name} does not apply exactly once: {path}'
+            path.write_text(text.replace(patch['old'], patch['new']))
 
 
 def build(work, out, release_target, inputs=Path('/inputs')):
