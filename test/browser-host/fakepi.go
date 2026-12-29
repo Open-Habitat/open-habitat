@@ -486,7 +486,8 @@ func runFakePi(args []string) {
 					})
 					return
 				}
-				if prompt == "fixture rail wake wait" || prompt == "fixture taskfleet wait" {
+				if prompt == "fixture rail wake wait" || prompt == "fixture taskfleet wait" ||
+					prompt == "fixture rail wrapped wait" || prompt == "fixture rail wait then work" {
 					bridge.startRailWait(prompt)
 				} else if prompt == "fixture archive processes" ||
 					prompt == "fixture archive stubborn processes" ||

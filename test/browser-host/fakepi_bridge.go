@@ -46,6 +46,7 @@ type fakeProc struct {
 	lastOutput             int64
 	wakes                  bool
 	wait                   string
+	runIDs                 []string
 }
 
 func (b *fakeBridge) serve(path string) {
@@ -511,7 +512,11 @@ func (b *fakeBridge) list() map[string]any {
 		wait := p.waitKind()
 		runIDs := []string{}
 		if wait == "own" {
-			runIDs = fakeWaitRunIDs(p.command)
+			if p.runIDs != nil {
+				runIDs = p.runIDs
+			} else {
+				runIDs = fakeWaitRunIDs(p.command)
+			}
 		}
 		records = append(records, map[string]any{
 			"id": p.id, "name": p.name, "command": p.command, "cwd": p.cwd, "startTime": p.start, "endTime": p.end,
@@ -625,12 +630,21 @@ func (b *fakeBridge) startRailWait(prompt string) {
 	b.s.append(message("user", prompt, nil))
 	b.emit(map[string]any{"type": "agent_start"})
 	start := time.Now().UnixMilli()
-	b.mu.Lock()
-	command := "sleep 90"
-	if prompt == "fixture taskfleet wait" {
-		command = "taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
+	proc := &fakeProc{id: "proc_a11a", name: "rail wait", command: "sleep 90", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true}
+	switch prompt {
+	case "fixture taskfleet wait":
+		proc.command = "taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
+	case "fixture rail wrapped wait":
+		proc.command = "while true; do taskfleet run wait " + fakeTaskfleetRunID + " --output json; sleep 1; done"
+		proc.wait = "own"
+		proc.runIDs = []string{fakeTaskfleetRunID}
+		proc.start = start - 10*60*1000
+	case "fixture rail wait then work":
+		proc.command = "taskfleet run wait " + fakeTaskfleetRunID + " --output json && ./deploy.sh"
+		proc.start = start - 10*60*1000
 	}
-	b.procs = append(b.procs, &fakeProc{id: "proc_a11a", name: "rail wait", command: command, cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true})
+	b.mu.Lock()
+	b.procs = append(b.procs, proc)
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Fixture progress reply")
 }
