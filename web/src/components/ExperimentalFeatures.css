@@ -58,6 +58,17 @@
   border-radius: 5px;
   background: var(--ah-line-soft);
 }
+.ex-schedule-picture {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-accent-soft);
+}
+.ex-schedule-picture > :last-child {
+  width: 65%;
+}
 .ex-next {
   display: flex;
   align-items: center;

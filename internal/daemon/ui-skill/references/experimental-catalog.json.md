@@ -33,7 +33,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
     },
     {
       "id": "schedule-continuation",
-      "landed": false
+      "landed": true
     },
     {
       "id": "agent-show",

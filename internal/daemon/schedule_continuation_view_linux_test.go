@@ -6,22 +6,22 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestScheduleContinuationMaskAndWaitingStop(t *testing.T) {
+func TestScheduleContinuationOptInAndWaitingStop(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
 	s := continuedFixtureSchedule(t, h, "11111111-1111-4111-8111-111111111111", time.Now().Add(time.Hour))
-	if err := os.MkdirAll(filepath.Join(h.root, ".config", "open-habitat"), 0700); err != nil {
-		t.Fatal(err)
+	choose := func(on bool) {
+		t.Helper()
+		if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"schedule-continuation": on}}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	h.setFile(".config/open-habitat/preferences.json", `{"engine":"codemirror6","experimental":{"schedule-continuation":true}}`)
 	write := func(mode string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "http://unix/api/v1/schedules/"+s.ID,
 			strings.NewReader(`{"action":"set_conversation_mode","conversation_mode":`+mode+`}`))
@@ -32,7 +32,7 @@ func TestScheduleContinuationMaskAndWaitingStop(t *testing.T) {
 		return w
 	}
 	if w := write(`"continue"`); w.Code != 409 || !strings.Contains(w.Body.String(), "experiment_off") {
-		t.Fatalf("edited preference bypassed the mask: %d %s", w.Code, w.Body)
+		t.Fatalf("continued without opt-in: %d %s", w.Code, w.Body)
 	}
 	read := func() schedulesFile {
 		t.Helper()
@@ -43,14 +43,14 @@ func TestScheduleContinuationMaskAndWaitingStop(t *testing.T) {
 		return v
 	}
 	if v := read(); v.SchemaVersion != 1 || v.Schedules[0].ConversationMode != "" {
-		t.Fatalf("mask changed the legacy store: %+v", v)
+		t.Fatalf("refusal changed the legacy store: %+v", v)
 	}
-	c.FixtureEnableScheduleContinuation()
+	choose(true)
 	if w := write(`null`); w.Code != 400 {
 		t.Fatalf("null is not a conversation mode: %d %s", w.Code, w.Body)
 	}
 	if w := write(`"continue"`); w.Code != 200 {
-		t.Fatalf("lab choice was refused: %d %s", w.Code, w.Body)
+		t.Fatalf("opt-in choice was refused: %d %s", w.Code, w.Body)
 	}
 	if v := read(); v.SchemaVersion != 2 || v.Schedules[0].ConversationMode != "continue" {
 		t.Fatalf("opt-in must upgrade the schedule store before a dispatch: %+v", v)
@@ -73,7 +73,7 @@ func TestScheduleContinuationMaskAndWaitingStop(t *testing.T) {
 	if view := runView(pending); view["state"] != "waiting" || view["start_entry_key"] != nil {
 		t.Fatalf("an unstarted run was projected as native: %+v", view)
 	}
-	c.fixtureScheduleContinuation.Store(false)
+	choose(false)
 	if !c.startContinuedRun(t.Context(), s, pending) {
 		t.Fatal("turned-off reservation was not settled")
 	}

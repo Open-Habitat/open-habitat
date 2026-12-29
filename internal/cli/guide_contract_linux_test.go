@@ -428,6 +428,9 @@ func TestScheduleGuideTellsBrowserControlsAndPersonZone(t *testing.T) {
 		"delete",
 		"not guessed from their language",
 		"say which zone you used",
+		"starts a new conversation by default",
+		"`agent experimental list --json`. Only when `schedule-continuation` is available and enabled",
+		"`--conversation-mode continue`",
 	} {
 		if !strings.Contains(section, want) {
 			t.Errorf("schedule guide lacks %q", want)

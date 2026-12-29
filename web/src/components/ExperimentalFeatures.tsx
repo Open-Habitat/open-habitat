@@ -54,6 +54,15 @@ function Picture({ id, on }: { id: string; on: boolean }) {
         <span className="ex-ghost" style={{ width: "70%" }} />
       </>
     );
+  else if (id === "schedule-continuation")
+    body = (
+      <div className="ex-schedule-picture">
+        <b>{txt.features[id].caption}</b>
+        <span className="ex-ghost" />
+        <span className="ex-ghost" />
+        <span className="ex-ghost" />
+      </div>
+    );
   else body = null;
   return (
     <div className="ex-pic" data-off={on ? undefined : ""} aria-hidden="true">

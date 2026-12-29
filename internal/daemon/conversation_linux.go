@@ -15,7 +15,6 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -159,8 +158,7 @@ type ConversationController struct {
 	// unit tests.
 	scheduleFire sync.Mutex
 	// Only synthetic tests select continuation until its public option is ready.
-	scheduleContinues           func(schedule) bool
-	fixtureScheduleContinuation atomic.Bool
+	scheduleContinues func(schedule) bool
 	// Serialize selection edits while native model validation runs outside the file lock.
 	scheduleEdit sync.Mutex
 	// scheduleStarting holds the runs reserved and still being started

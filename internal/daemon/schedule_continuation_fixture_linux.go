@@ -17,7 +17,7 @@ import (
 // the browser lab. Preparing real notes and sending real runs are covered by
 // the pinned-Pi tests, not by the lab's synthetic Pi.
 func (c *ConversationController) FixtureSeedScheduleContinuation() (string, error) {
-	if !c.fixture || !c.fixtureScheduleContinuation.Load() {
+	if !c.fixture {
 		return "", errors.New("continuation fixture unavailable")
 	}
 	workspace := ""

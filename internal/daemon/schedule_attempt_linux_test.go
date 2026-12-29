@@ -175,8 +175,14 @@ func TestScheduleAdmissionRestarts(t *testing.T) {
 		for _, boundary := range []string{"reserved", "dispatched", "start_written", "start_recorded", "reply_written", "torn_settlement", "settlement_written", "outcome_recorded"} {
 			t.Run(fmt.Sprintf("attempt_%d/%s", ordinal, boundary), func(t *testing.T) {
 				home := t.TempDir()
-				if dir := os.Getenv("OH_SCHEDULE_COMPAT_V2"); dir != "" && ordinal == 1 && boundary == "reserved" {
-					home = dir
+				if boundary == "reserved" {
+					env := "OH_SCHEDULE_COMPAT_V2"
+					if ordinal == 2 {
+						env = "OH_SCHEDULE_COMPAT_V2_RETRY"
+					}
+					if dir := os.Getenv(env); dir != "" {
+						home = dir
+					}
 				}
 				scheduleAdmissionTestHome(t, home)
 				v := readScheduleTestFile(t, home)

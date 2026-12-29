@@ -16,18 +16,11 @@ import (
 )
 
 func (c *ConversationController) scheduleContinuationEnabled() bool {
-	return c.fixtureScheduleContinuation.Load() || scheduleContinuationChosen(c.home)
+	return scheduleContinuationChosen(c.home)
 }
 
 func scheduleContinuationChosen(home string) bool {
 	return experimentOn(home, experimental.ScheduleContinuationID)
-}
-
-// Only the synthetic browser host can bypass the release's experiment mask.
-func (c *ConversationController) FixtureEnableScheduleContinuation() {
-	if c.fixture {
-		c.fixtureScheduleContinuation.Store(true)
-	}
 }
 
 func (c *ConversationController) scheduleConversationMode(mode *string) (string, int, string) {

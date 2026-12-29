@@ -280,9 +280,17 @@ person's, not guessed from their language; when you do not know it, say which
 zone you used. On the Schedules page the person can pause, resume, run now or
 delete a schedule; asked how, tell them that, not a command.
 
-**The prompt.** At each due time Habitat starts a new conversation whose first
-message is your prompt; you are not in that conversation. So the prompt is for
-an agent who knows nothing of this one and works unattended: what to do, in
+**Where it runs.** Each run starts a new conversation by default. If the person
+asks for runs to stay together, check `agent experimental list --json`. Only
+when `schedule-continuation` is available and enabled, add
+`--conversation-mode continue` to `agent schedule create` or `agent schedule update`.
+Otherwise tell them where to turn on Continuing schedules in Settings; do not
+turn it on yourself. The schedule continues its own latest eligible conversation,
+not the one where it was created. After sharing or archiving it, the next run
+starts privately in a new conversation.
+
+**The prompt.** Write for an agent working unattended, without assuming it
+knows anything about the conversation that created the schedule: what to do, in
 which files or commands, what to leave alone (say "on a branch of its own"
 rather than letting it merge), what to report, and whether to compare with the
 previous run. The person sees it in Schedules.

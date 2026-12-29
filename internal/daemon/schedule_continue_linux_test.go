@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,10 +66,16 @@ func continuedReplyJitter(n int) time.Duration {
 }
 
 func TestContinuedScheduleNativeRestoresAndDrains(t *testing.T) {
-	for _, mode := range []string{"success", "fallback", "abort", "restart", "owner-unavailable", "owner-replacement", "shared", "rewind", "memory", "note-failed", "overflow"} {
+	for _, mode := range []string{"success", "fallback", "abort", "restart", "owner-unavailable", "owner-replacement", "shared", "rewind", "memory", "note-failed", "overflow", "live-fit", "live-oversize", "week"} {
 		t.Run(mode, func(t *testing.T) {
 			h := newHeldHarness(t)
 			ownerUnavailable := mode == "owner-unavailable" || mode == "owner-replacement"
+			liveBatch := mode == "live-fit" || mode == "live-oversize"
+			week := mode == "week"
+			batch := strings.Repeat("Fixture tool data. ", 950)
+			if mode == "live-oversize" {
+				batch = strings.Repeat("Fixture tool data. ", 6500)
+			}
 			pkg, _ := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent")
 			if _, err := os.Stat(filepath.Join(pkg, "dist/bundle/cli.js")); err != nil {
 				t.Fatalf("pinned Pi test dependency unavailable: %v; run scripts/prepare-pi-test-deps.sh", err)
@@ -116,17 +124,35 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}
 				args += fmt.Sprintf(" --extension '%s'", ext)
 			}
+			if liveBatch {
+				tool := filepath.Join(h.root, "batch-tool.mjs")
+				fixture := fmt.Sprintf(`export default pi => {
+  pi.registerTool({name: 'fixture_batch', label: 'Fixture batch',
+    description: 'Return synthetic data', parameters: {type: 'object', properties: {}},
+    execute: async () => ({content: [{type: 'text', text: %q}], details: {}}),
+  });
+  // Require a real Pi compaction cancellation, not a cut never attempted.
+  pi.on('session_compact_failed', event => {
+    if (event.reason === 'threshold' && event.aborted) pi.appendEntry('fixture-cut-cancelled', {});
+  });
+};`, batch)
+				if err := os.WriteFile(tool, []byte(fixture), 0600); err != nil {
+					t.Fatal(err)
+				}
+				args += fmt.Sprintf(" --extension '%s'", tool)
+			}
 			if err := os.WriteFile(wrapper, []byte(args+"\n"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			h.runtime = &core.PiRuntimeConfig{Node: wrapper, Entry: filepath.Join(pkg, "dist/index.js"), Manifest: filepath.Join(pkg, "package.json")}
+			type message struct {
+				Role    string          `json:"role"`
+				Content json.RawMessage `json:"content"`
+			}
 			type request struct {
-				Model    string `json:"model"`
-				Thinking string `json:"reasoning_effort"`
-				Messages []struct {
-					Role    string          `json:"role"`
-					Content json.RawMessage `json:"content"`
-				} `json:"messages"`
+				Model    string    `json:"model"`
+				Thinking string    `json:"reasoning_effort"`
+				Messages []message `json:"messages"`
 			}
 			isNote := func(body request) bool {
 				for _, msg := range body.Messages {
@@ -149,12 +175,13 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					return
 				}
 				requests <- body
-				time.Sleep(continuedReplyJitter(int(providerCalls.Add(1))))
-				if body.Model == "scheduled" && (mode == "memory" || mode == "note-failed") && isNote(body) {
+				n := providerCalls.Add(1)
+				time.Sleep(continuedReplyJitter(int(n)))
+				if body.Model == "scheduled" && (mode == "memory" || mode == "note-failed" || week) && isNote(body) {
 					// The isolated note call uses the provider without start hooks
 					// or tools, and receives the old native source key as data.
 					content := `{"invalid":true}`
-					if mode == "memory" {
+					if mode == "memory" || week {
 						var input string
 						var evidence struct{ Evidence []struct{ Key string } }
 						last := body.Messages[len(body.Messages)-1].Content
@@ -188,6 +215,12 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					case <-r.Context().Done():
 						return
 					}
+					if liveBatch && n == 2 {
+						w.Header().Set("Content-Type", "text/event-stream")
+						fmt.Fprint(w, `data: {"id":"batch","object":"chat.completion.chunk","created":0,"model":"scheduled","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_batch","type":"function","function":{"name":"fixture_batch","arguments":"{}"}}]},"finish_reason":null}]}`+"\n\n")
+						fmt.Fprint(w, `data: {"id":"batch","object":"chat.completion.chunk","created":0,"model":"scheduled","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":240,"completion_tokens":8,"total_tokens":248}}`+"\n\ndata: [DONE]\n\n")
+						return
+					}
 					if mode == "overflow" {
 						w.Header().Set("Content-Type", "application/json")
 						w.WriteHeader(http.StatusBadRequest)
@@ -202,7 +235,11 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 					}
 				}
 				w.Header().Set("Content-Type", "text/event-stream")
-				for i, delta := range []map[string]string{{"role": "assistant", "content": "fixture answer from " + body.Model}, {}} {
+				answer := "fixture answer from " + body.Model
+				if week && body.Model == "scheduled" {
+					answer += strings.Repeat(" Inspected another blue bicycle.", 360)
+				}
+				for i, delta := range []map[string]string{{"role": "assistant", "content": answer}, {}} {
 					var finish any
 					if i == 1 {
 						finish = "stop"
@@ -220,10 +257,14 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				t.Fatal(err)
 			}
 			h.setFile(".pi/agent/auth.json", `{"openai":{"type":"api_key","key":"sk-fixture-not-a-key"}}`)
-			h.setFile(".pi/agent/settings.json", `{"defaultProvider":"openai","defaultModel":"owner","defaultThinkingLevel":"low","retry":{"enabled":false}}`)
+			settings := `{"defaultProvider":"openai","defaultModel":"owner","defaultThinkingLevel":"low","retry":{"enabled":false}}`
+			if liveBatch {
+				settings = strings.TrimSuffix(settings, "}") + `,"compaction":{"reserveTokens":22000,"keepRecentTokens":1000}}`
+			}
+			h.setFile(".pi/agent/settings.json", settings)
 			const ownerCatalog = `{"id":"owner","name":"Owner","reasoning":true},`
 			window := 128_000
-			if mode == "memory" || mode == "note-failed" {
+			if mode == "memory" || mode == "note-failed" || liveBatch || week {
 				window = 26_000
 			}
 			modelJSON := fmt.Sprintf(`{"providers":{"openai":{"baseUrl":%q,"api":"openai-completions","authHeader":true,"models":[%s{"id":"scheduled","name":"Scheduled","reasoning":true,"contextWindow":%d},{"id":"alternate","name":"Alternate","reasoning":true}]}}}`, provider.URL+"/v1", ownerCatalog, window)
@@ -231,9 +272,12 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 			c, stop := h.daemon()
 			defer stop()
 			c.FixtureSetCatalogModel(func(_, _, _ string) (string, bool, error) { return "available", true, nil })
-			c.scheduleContinues = func(schedule) bool { return true }
-			c.FixtureEnableScheduleContinuation()
-			id := h.create(c)
+			if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"schedule-continuation": true}}); err != nil {
+				t.Fatal(err)
+			}
+			if !week {
+				c.scheduleContinues = func(schedule) bool { return true }
+			}
 			readProvider := func(want string) request {
 				t.Helper()
 				select {
@@ -251,6 +295,20 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}
 				return request{}
 			}
+			if week {
+				end()
+				qualifyContinuedWeek(t, h, c, func() (note, corrected, priorReport bool) {
+					got := readProvider("scheduled")
+					for _, m := range got.Messages {
+						text := string(m.Content)
+						corrected = corrected || strings.Contains(text, "The owner corrected the weekly report.")
+						priorReport = priorReport || strings.Contains(text, "Inspected another blue bicycle.")
+					}
+					return isNote(got), corrected, priorReport
+				})
+				return
+			}
+			id := h.create(c)
 			h.eventually("initial Pi ready", func() bool { _, s := h.status(c, id); return s.State == "idle" })
 			seedText := "Personal seed message."
 			if mode == "memory" || mode == "note-failed" {
@@ -268,7 +326,7 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				}()
 			})
 			s := continuedFixtureSchedule(t, h, id, time.Now().Add(time.Hour))
-			if mode == "fallback" {
+			if mode == "fallback" || mode == "live-oversize" {
 				if err := changeSchedules(h.root, func(v *schedulesFile) (bool, error) {
 					v.Schedules[0].FallbackModel, v.Schedules[0].FallbackThinking = "openai/alternate", "medium"
 					return true, nil
@@ -303,6 +361,48 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 				if err := json.Unmarshal(w.Body.Bytes(), &models); err != nil || models.Active == nil || models.Active.Model != "scheduled" || models.Active.Thinking != "high" || models.Owner == nil || models.Owner.Model != "owner" {
 					t.Fatalf("scoped status changed the owner choice or hid the working model: %s (%v)", w.Body, err)
 				}
+			}
+			if liveBatch {
+				end()
+				if mode == "live-fit" {
+					next := readProvider("scheduled")
+					if !slices.ContainsFunc(next.Messages, func(m message) bool { return m.Role == "tool" && strings.Contains(string(m.Content), batch) }) {
+						t.Fatal("next request lost the live tool result after the cancelled cut")
+					}
+				}
+				h.eventually("live batch settled", func() bool { return latestContinued(t, h).State != "running" })
+				run := latestContinued(t, h)
+				if mode == "live-fit" && (run.State != "done" || providerCalls.Load() != 3) ||
+					mode == "live-oversize" && (run.State != "failed" || run.Reason != scheduleContextTooLarge || providerCalls.Load() != 2) {
+					t.Fatalf("live batch delivery or fit refusal: %+v; calls=%d", run, providerCalls.Load())
+				}
+				sessions, err := nativeSessions(c.nativeCfg())
+				if err != nil {
+					t.Fatal(err)
+				}
+				i := slices.IndexFunc(sessions, func(s nativeSession) bool { return s.id == strings.TrimPrefix(id, "pi:") })
+				if i < 0 {
+					t.Fatalf("no native history for %s", id)
+				}
+				raw, err := os.ReadFile(sessions[i].path)
+				if err != nil || !bytes.Contains(raw, []byte(batch)) || !bytes.Contains(raw, []byte(`"customType":"fixture-cut-cancelled"`)) || bytes.Contains(raw, []byte(`"type":"compaction"`)) {
+					t.Fatalf("live batch missing from raw history or unexpectedly compacted: %v", err)
+				}
+				if mode == "live-oversize" {
+					h.eventually("owner route returned", func() bool {
+						c.mu.Lock()
+						defer c.mu.Unlock()
+						return c.continuedIdleLocked(c.sessions[id])
+					})
+					if w := h.send(c, id, "Continue helping at the owner's larger window.", heldB); w.Code != 200 {
+						t.Fatal(w.Body.String())
+					}
+					next := readProvider("owner")
+					if !slices.ContainsFunc(next.Messages, func(m message) bool { return m.Role == "tool" && strings.Contains(string(m.Content), batch) }) {
+						t.Fatal("owner could not continue with the original live tool result")
+					}
+				}
+				return
 			}
 			if mode == "overflow" || mode == "memory" || mode == "note-failed" {
 				end()
@@ -661,6 +761,101 @@ func readyContinuedFixture(t *testing.T, beforeLaunch ...func(*heldHarness)) (*h
 func fixtureScheduleLease() *continuedScheduleLease {
 	id, _ := uuid()
 	return &continuedScheduleLease{id: id, done: make(chan struct{})}
+}
+
+// Advance only the scheduler's wall clock; each due occurrence still uses
+// the controller, scoped admission, native writer and a real Pi request.
+func qualifyContinuedWeek(t *testing.T, h *heldHarness, c *ConversationController, request func() (note, corrected, priorReport bool)) {
+	t.Helper()
+	var clock atomic.Int64
+	base := time.Now().UTC().Truncate(24 * time.Hour).Add(6 * time.Hour)
+	clock.Store(base.Add(-time.Hour).Unix())
+	c.wakeClock = func() time.Time { return time.Unix(clock.Load(), 0).UTC() }
+	scheduleAdmissionTestHome(t, h.root)
+	var s schedule
+	if err := changeSchedules(h.root, func(file *schedulesFile) (bool, error) {
+		v := &file.Schedules[0]
+		v.WorkspaceID, v.Model, v.Thinking = h.workspace, "openai/scheduled", "high"
+		v.Every, v.Time, v.Zone, v.ConversationMode = "daily", "06:00", "UTC", "continue"
+		v.NextAt, v.Runs, v.RunCount = stamp(base), nil, 0
+		s = *v
+		return true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var target string
+	var corrected, correctionSeen bool
+	starts := map[string]bool{}
+	for day := range 8 {
+		due := base.AddDate(0, 0, day)
+		clock.Store(due.Add(s.spread() + time.Second).Unix())
+		if n := c.processDueSchedules(t.Context()); n != 1 {
+			t.Fatalf("day %d: reserved %d runs, want one", day+1, n)
+		}
+		note, usesCorrection, priorReport := request()
+		if note {
+			note, usesCorrection, priorReport = request()
+		}
+		if note || usesCorrection != (corrected && day < 7) || day == 7 && priorReport {
+			t.Fatalf("day %d: unexpected request note=%v correction=%v prior report=%v", day+1, note, usesCorrection, priorReport)
+		}
+		correctionSeen = correctionSeen || usesCorrection
+		h.eventually("daily occurrence settled", func() bool {
+			r := latestContinued(t, h)
+			return r.N == day+1 && r.State != "running"
+		})
+		run := latestContinued(t, h)
+		attempt := run.Admission.latest()
+		if run.State != "done" || run.Trigger != "schedule" || run.DueAt != stamp(due) || attempt.Start == "" || attempt.Settle == "" || starts[attempt.Start] {
+			t.Fatalf("day %d: lost, repeated or unanchored occurrence: %+v %+v", day+1, run, attempt)
+		}
+		starts[attempt.Start] = true
+		if day == 0 {
+			target = run.AgentID
+		}
+		if (run.AgentID == target) != (day < 7) {
+			t.Fatalf("day %d: wrong destination %s", day+1, run.AgentID)
+		}
+		id := strings.TrimPrefix(run.AgentID, "pi:")
+		if live := c.liveSession(id); live != nil {
+			h.eventually("daily admission released", func() bool {
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				return live.scheduleLease == nil
+			})
+		}
+		if m := attempt.Memory; !corrected && m != nil && m.State == "condensed" && m.Checkpoint != "" {
+			if m.Before < m.WorkingLimit || m.After >= m.WorkingLimit {
+				t.Fatalf("compaction did not bring the week back under pressure: %+v", m)
+			}
+			view := c.scheduleNoteAt(id, m.Checkpoint)
+			if view == nil || len(view.Rows) != 1 || len(view.Rows[0].Sources) == 0 {
+				t.Fatalf("day %d: note has no report source: %+v", day+1, view)
+			}
+			body, _ := json.Marshal(map[string]string{"base_checkpoint": m.Checkpoint, "row": view.Rows[0].ID, "text": "The owner corrected the weekly report."})
+			w := h.post(func(w http.ResponseWriter, r *http.Request) { c.reviseScheduleNote(w, r, id) }, string(body))
+			if w.Code != 200 {
+				t.Fatalf("correct weekly note on day %d: %d %s", day+1, w.Code, w.Body)
+			}
+			corrected = true
+		}
+		if day == 6 {
+			if !correctionSeen {
+				t.Fatal("the week's later requests did not inherit the owner's correction")
+			}
+			source, err := c.noticeSource(id)
+			if err != nil || source == nil {
+				t.Fatalf("find archive observation: %v", err)
+			}
+			body, _ := json.Marshal(map[string]any{"workspace_id": h.workspace, "archived": true, "previous_archive": "active", "observation_token": archiveObservation(readNativeHeader(source.path, h.cfg.UID))})
+			if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.archive(w, r, id) }, string(body)); w.Code != 200 {
+				t.Fatalf("archive after the seventh run: %d %s", w.Code, w.Body)
+			}
+		}
+	}
+	if n := c.processDueSchedules(t.Context()); n != 0 {
+		t.Fatalf("recheck repeated day eight: %d", n)
+	}
 }
 
 func TestContinuedScheduleChoosesLatestStartedRunOnly(t *testing.T) {

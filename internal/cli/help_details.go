@@ -644,7 +644,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"--name, --prompt-file FILE|- (the prompt every run starts with, nonempty UTF-8 of at most 8000 bytes, written for an agent that knows nothing of this conversation and works unattended), --every with --days for weekly or --day for monthly, --time, --zone, optional --workspace (defaults to this conversation's), --model, --fallback-model, --notify and a fresh --idempotency-key. Without --model, each run takes the default at its launch: the workspace's default first, then Pi's own. --model PROVIDER/MODEL takes a provider and ID from agent model list --json; on update leaving --model out keeps the choice and --model '' returns to the default. Changing a schedule never changes past runs or the account's default.",
 		},
 		Reply: []string{
-			"Runs from the conversation where the person asked and records it as the maker. At each due time Habitat starts a new conversation in the schedule's workspace whose first message is the prompt, shown to the person as the Scheduler's message; you are not in that conversation. Habitat puts its own line under your reply saying what was created; your reply says it too, with the first run's time from next_run_at. If history_recorded is false the schedule changed but Habitat could not verify that line, and repeating the mutation does not repair history. A schedule is new until the person opens it and runs whether or not they do. Three failed runs in a row, or a missing workspace, pause it (state paused_after_failures).",
+			"Runs from the conversation where the person asked and records it as the maker. Each run starts with the prompt as the Scheduler's message. By default it opens a new conversation in the schedule's workspace. With Continuing schedules enabled, --conversation-mode continue instead reuses the schedule's latest eligible conversation, not the maker conversation. Habitat puts its own line under your reply saying what was created; your reply says it too, with the first run's time from next_run_at. If history_recorded is false the schedule changed but Habitat could not verify that line, and repeating the mutation does not repair history. A schedule is new until the person opens it and runs whether or not they do. Three failed runs in a row, or a missing workspace, pause it (state paused_after_failures).",
 		},
 		Lost: []string{
 			"Look at agent schedule list. The printed key returns the stored schedule and does not make a second one; a different schedule under the key is refused.",
@@ -655,7 +655,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent schedule update": {
 		Input: []string{
-			"Change any of the person's schedules when they ask, from any conversation: name, prompt, cadence, zone, workspace, model, fallback model, notify, or --state paused|active; the change records this conversation. In the browser the person can only run now, pause, resume and delete. Leaving --model out keeps the choice and --model '' returns to the default; changing a schedule never changes past runs or the account's default.",
+			"Change any of the person's schedules when they ask, from any conversation: name, prompt, cadence, zone, workspace, model, fallback model, notify, or --state paused|active; the change records this conversation. With Continuing schedules enabled, --conversation-mode fresh|continue changes where the next run opens. The person can also choose this on the schedule's page. Leaving --model out keeps the choice and --model '' returns to the default; changing a schedule never changes past runs or the account's default.",
 		},
 		Reply: []string{
 			"If history_recorded is false the schedule changed but Habitat could not verify its line in this conversation, and repeating the mutation does not repair history. Three failed runs in a row, or a missing workspace, pause the schedule (state paused_after_failures).",
@@ -684,7 +684,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent schedule-run list": {
 		Reply: []string{
-			"Lists a schedule's runs newest first with number, due and start time, state (running, done, asks, failed, skipped), reason, conversation and model facts; --current lists the runs of the schedule this conversation is a run of, to compare with earlier runs. A run's first message block names the schedule, the run's number and the previous run's conversation.",
+			"Lists a schedule's runs newest first with number, due and start time, state (waiting, running, done, asks, failed, skipped), reason, conversation and model facts; --current lists the runs of the schedule this conversation is a run of, to compare with earlier runs. A run's first message block names the schedule and run number. When present, start_entry_key identifies that run's native start, even in a conversation used by several runs.",
 		},
 	},
 	"agent workspace list": {

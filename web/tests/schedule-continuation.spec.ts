@@ -7,7 +7,7 @@ import { createHostTest, expect, type Page } from "./worker-host";
 const test = createHostTest(false, { BROWSER_HOST_SCHEDULE_CONTINUATION: "1" });
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
-async function example(page: Page): Promise<Schedule> {
+async function example(page: Page, device: string): Promise<Schedule> {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
@@ -19,11 +19,30 @@ async function example(page: Page): Promise<Schedule> {
   expect(
     legacy.schedules[0].runs.every((r: { continued?: true }) => !r.continued),
   ).toBe(true);
-  const current = (await (
-    await page.request.get(url, {
-      headers: { "X-Open-Habitat-Schedule-Continuation": "1" },
-    })
-  ).json()) as { continuation_enabled?: true; schedules: Schedule[] };
+  const read = async () =>
+    (await (
+      await page.request.get(url, {
+        headers: { "X-Open-Habitat-Schedule-Continuation": "1" },
+      })
+    ).json()) as { continuation_enabled?: boolean; schedules: Schedule[] };
+  expect((await read()).continuation_enabled).toBeUndefined();
+  await page.goto("/settings/experimental#schedule-continuation");
+  const card = page.getByTestId("experimental-schedule-continuation");
+  const off = card.getByTestId("segment-off");
+  const on = card.getByTestId("segment-on");
+  await expect(off).toHaveAttribute("aria-pressed", "true");
+  await on.click();
+  await expect(on).toHaveAttribute("aria-pressed", "true");
+  await expect(card.locator(".ex-schedule-picture")).toBeVisible();
+  const directory = process.env.OH_CAPTURE_DIR;
+  if (directory) {
+    await mkdir(directory, { recursive: true });
+    await card.screenshot({
+      path: join(directory, `${device}-settings.png`),
+      animations: "disabled",
+    });
+  }
+  const current = await read();
   expect(current.continuation_enabled).toBe(true);
   return current.schedules[0];
 }
@@ -41,16 +60,17 @@ async function picture(page: Page, device: string, scene: string) {
 for (const device of ["desktop", "phone"] as const) {
   test.describe(device, () => {
     test.use({
+      deviceScaleFactor: 2,
       viewport:
         device === "phone"
           ? { width: 390, height: 844 }
-          : { width: 1440, height: 940 },
+          : { width: 1280, height: 940 },
     });
 
     test("saves the next-run choice and opens the exact run start", async ({
       page,
     }) => {
-      const s = await example(page);
+      const s = await example(page, device);
       await page.goto(`/schedules?schedule=${s.id}`);
       const edit = page.getByTestId("schedule-conversation-edit");
       await edit.click();
@@ -76,17 +96,30 @@ for (const device of ["desktop", "phone"] as const) {
       await expect(runs.locator('[data-state="skipped"]')).toBeVisible();
       await runs.scrollIntoViewIfNeeded();
       await picture(page, device, "grouped-runs");
-      await page.getByTestId("schedule-run-2").click();
+      await page.getByTestId("schedule-run-1").click();
+      await expect(page.locator(".ah-search-target")).toHaveAttribute(
+        "data-reply-entry",
+        "start-1",
+      );
+      const draft = page.getByTestId("message-input");
+      await draft.fill("Tämä luonnos säilyy ajojen välillä.");
+      await page.goto(`/schedules?schedule=${s.id}`);
+      const next = page.getByTestId("schedule-run-2");
+      if (!(await next.isVisible()))
+        await page.getByTestId("schedule-pane-runs").locator("summary").click();
+      await next.click();
       await expect(page.locator(".ah-search-target")).toHaveAttribute(
         "data-reply-entry",
         "start-2",
       );
+      await expect(draft).toContainText("Tämä luonnos säilyy ajojen välillä.");
+      await picture(page, device, "continued-conversation");
     });
 
     test("opens the note, corrects and removes rows, and warns before an invitation", async ({
       page,
     }) => {
-      const s = await example(page);
+      const s = await example(page, device);
       const agent = s.runs?.find((r) => r.agent_id)?.agent_id;
       expect(agent).toBeTruthy();
       const conversation = `/workspaces/${s.workspace_id}?conversation=${agent}`;

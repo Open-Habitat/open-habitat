@@ -795,9 +795,9 @@ func HistoryHandler(cfg transport.Config, trusted func(*http.Request) bool) http
 }
 
 // HistoryHandlerWithNativeRoot confines a browser-host fixture to a disposable root.
-func HistoryHandlerWithNativeRoot(cfg transport.Config, trusted func(*http.Request) bool, root string, fixtureContinuation ...bool) http.Handler {
+func HistoryHandlerWithNativeRoot(cfg transport.Config, trusted func(*http.Request) bool, root string) http.Handler {
 	cfg.Home = root
-	return historyHandlerFor(cfg, trusted, nativeSessions, historyPageBudget, historyBlockBudget, false, fixtureContinuation...)
+	return historyHandlerFor(cfg, trusted, nativeSessions, historyPageBudget, historyBlockBudget, false)
 }
 
 // A browser page is bounded three ways. The browser asks for a number of
@@ -870,7 +870,7 @@ func guestHidden(e historyEntry) bool {
 // historyHandlerFor serves the history page and block reads. guest serves a
 // participant's read of one conversation (guest_routes_linux.go): only pages
 // and blocks, without the owner's process-run details or `!!` commands.
-func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, sessionsReader func(transport.Config) ([]nativeSession, error), pageBudget, blockBudget int, guest bool, fixtureContinuation ...bool) http.Handler {
+func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, sessionsReader func(transport.Config) ([]nativeSession, error), pageBudget, blockBudget int, guest bool) http.Handler {
 	enrich := func(ctx context.Context, home string, s nativeSession, e *historyEntry) {
 		if !guest {
 			enrichProcessEntry(ctx, home, s, e)
@@ -917,7 +917,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 				return
 			}
 			includeNote := !guest && r.Header.Get(scheduleContinuationHeader) == "1" &&
-				(len(fixtureContinuation) > 0 && fixtureContinuation[0] || scheduleContinuationChosen(cfg.Home))
+				scheduleContinuationChosen(cfg.Home)
 			q := r.URL.Query()
 			for k := range q {
 				if k != "after" && k != "before" && k != "limit" && k != "messages" && k != "if_revision" {
