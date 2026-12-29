@@ -499,6 +499,20 @@ both texts in the next request; the pinned writer also exercises a subsequent
 edit and managed condensation. The review found no other actionable candidate
 in lost or duplicated runs or history projection.
 
+The focused browser checks exercise the real Settings switch, the saved
+per-schedule choice, a tab draft carried from one run's entry to another,
+the exact history starts, note correction and sharing warning. The standard
+pass passed 31 cases across continuation, ordinary runs, fallback and
+Settings; the four continuation cases passed three more times at 2× browser
+CPU throttle with seeded reply jitter up to 200 ms. The native busy/send,
+invitation/claim, waiting expiry, archive and restart checks passed five
+race-detector repetitions on two CPUs. The pinned native week, fit/overflow,
+note and fallback checks passed two race-detector repetitions with the same
+jitter, and all 25 pinned memory tests passed. `scripts/test-web-fast.sh`
+passed all 3,209 cases; the UI reference, generated contracts and catalog
+checks passed, with no untranslated or stale entries in the additional
+language catalogs.
+
 ## Changelog
 
 “Schedules can continue in the same open conversation. When it grows long,
