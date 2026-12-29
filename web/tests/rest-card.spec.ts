@@ -274,6 +274,7 @@ test("@rest-card-upgrade an open page keeps the cut turn and corrects an unread 
     .poll(() => status(page, id), { timeout: 25000 })
     .toMatchObject({
       command_id,
+      state: "accepted",
       run_active: true,
     });
   let restReads = 0;
