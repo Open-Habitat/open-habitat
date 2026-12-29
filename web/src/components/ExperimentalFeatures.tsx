@@ -17,6 +17,7 @@ import { microsoftProtectedText } from "../text/microsoftProtected";
 import { newConversationModelDialogText } from "../text/newConversationModelDialog";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { schedulesText } from "../text/schedules";
+import { sideAnswerText } from "../text/sideAnswer";
 import { taskfleetOwnerTrialText } from "../text/taskfleetOwnerTrial";
 import "./Integrations.css";
 import "./MicrosoftPin.css";
@@ -60,6 +61,7 @@ const antigravity = liveText(antigravityText);
 const modelDialog = liveText(newConversationModelDialogText);
 const permission = liveText(permissionQuestionText);
 const schedules = liveText(schedulesText);
+const side = liveText(sideAnswerText);
 const trial = liveText(taskfleetOwnerTrialText);
 
 function FolderPicture() {
@@ -205,11 +207,28 @@ function PrivatePiPicture() {
   );
 }
 
+function SideAnswerPicture() {
+  return (
+    <div className="ex-mini">
+      <div className="ex-side-answer">
+        <strong>{side.label}</strong>
+        <p>{txt.picture.sideQuestion}</p>
+        <p>{txt.picture.sideReply}</p>
+      </div>
+      <div className="ex-mini-line ex-agent-select">
+        <Icon name="message" />
+        <span>{side.ask}</span>
+      </div>
+    </div>
+  );
+}
+
 const examples: Partial<Record<ExperimentalFeatureId, ComponentType>> = {
   "microsoft-folder-pin": FolderPicture,
   "microsoft-protected": MicrosoftPermissionsPicture,
   "antigravity-conversations": AntigravityPicture,
   "schedule-continuation": ContinuingSchedulePicture,
+  "side-answer": SideAnswerPicture,
   "taskfleet-owner-pi": PrivatePiPicture,
 };
 

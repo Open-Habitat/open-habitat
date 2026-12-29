@@ -670,6 +670,13 @@ export const parts: Record<CardId, Part> = {
   K38: { kind: "once", sel: '[data-testid="message-mark-unread"]' },
   K39: { kind: "once", sel: '[data-testid="opening-resend"]' },
   K40: { kind: "once", sel: '[data-testid="opening-remove"]' },
+  SK01: { kind: "once", sel: '[data-testid="side-ask"]' },
+  SK02: { kind: "panel", sel: '[data-testid="side-card"]' },
+  SK03: { kind: "once", sel: '[data-testid="side-close"]' },
+  SK04: { kind: "once", sel: '[data-testid="side-to-draft"]' },
+  SK05: { kind: "once", sel: '[data-testid="side-retry"]' },
+  SK06: { kind: "once", sel: '[data-testid="side-reopen"]' },
+  SK07: { kind: "once", sel: '[data-testid="side-cancel"]' },
   LR01: {
     kind: "once",
     sel: '[data-testid="turn-changes-review"]',
@@ -922,6 +929,10 @@ export const parts: Record<CardId, Part> = {
   },
   L16: { kind: "nav", sel: '[data-testid="model-add-route"]', opens: true },
   L17: { kind: "once", sel: '[data-testid="composer-command-reload"]' },
+  L18: {
+    kind: "once",
+    sel: '[data-testid="composer-command-sivu"], [data-testid="composer-command-aside"]',
+  },
   P01: {
     kind: "panel",
     sel: '[data-testid="git-dialog"] .ah-gs-top, [data-testid="workspace-git-dialog"] > h2',
@@ -1575,6 +1586,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "J19",
   "L13",
   "L17",
+  "SK05",
   "M33",
   "M42",
   "M44",

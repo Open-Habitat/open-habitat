@@ -24,6 +24,7 @@ describe("experimental features", () => {
       [".sc-run-group-name", 1],
       [".sc-run-group li", 2],
     ],
+    "side-answer": [[".ex-side-answer > p", 2]],
     "taskfleet-owner-pi": [
       [".ex-trial-message", 1],
       [".ah-permission-title", 1],

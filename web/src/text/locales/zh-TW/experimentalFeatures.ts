@@ -65,6 +65,8 @@ export default locale("zh-TW", experimentalFeaturesText, {
     scheduleConversation: "溫室每週巡查",
     trialMessage: "數一下每包有多少顆種子。",
     trialAction: "讀取種子.csv",
+    sideQuestion: "報告儲存在哪裡？",
+    sideReply: "在 docs 資料夾裡。",
   },
   reload: "讀取已儲存的選擇",
   intro:

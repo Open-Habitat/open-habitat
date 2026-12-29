@@ -18,7 +18,7 @@
     },
     {
       "id": "side-answer",
-      "landed": false
+      "landed": true
     },
     {
       "id": "schedule-continuation",
@@ -80,7 +80,9 @@
       "folder": "Kuupuutarhan luonnokset",
       "scheduleConversation": "Kasvihuoneen viikkokatsaus",
       "trialMessage": "Laske pussien siemenet.",
-      "trialAction": "Lue siemenet.csv"
+      "trialAction": "Lue siemenet.csv",
+      "sideQuestion": "Mihin raportti tallennettiin?",
+      "sideReply": "Docs-kansioon."
     },
     "reload": "Lue tallennettu valinta",
     "intro": "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Ne voivat vielä muuttua tai poistua. Valinnat tallentuvat tilillesi ja koskevat kaikkia laitteitasi.",
@@ -149,7 +151,9 @@
       "folder": "Moon Garden sketches",
       "scheduleConversation": "Weekly greenhouse check",
       "trialMessage": "Count the seeds in each packet.",
-      "trialAction": "Read seeds.csv"
+      "trialAction": "Read seeds.csv",
+      "sideQuestion": "Where was the report saved?",
+      "sideReply": "In the docs folder."
     },
     "reload": "Read the saved choice",
     "intro": "Unfinished features you can already try. They may still change or go away. The choices are saved to your account and apply to all your devices.",

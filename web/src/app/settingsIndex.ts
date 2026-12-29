@@ -795,6 +795,12 @@ export const settingsSections = [
         kw: ["ajastus", "keskustelu", "schedule", "continuation"],
         desc: "Anna ajastuksen jatkaa samassa keskustelussa.",
       },
+      {
+        id: "side-answer",
+        label: "Sivuvastaus",
+        kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],
+        desc: "Kysy yksi kysymys sivussa kesken työn; vastaus tulee viestikentän ylle.",
+      },
     ],
   },
   {

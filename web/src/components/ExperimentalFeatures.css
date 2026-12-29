@@ -102,6 +102,17 @@
 .ex-schedule-runs > li {
   color: var(--ah-muted);
 }
+.ex-side-answer {
+  display: grid;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-accent-soft);
+}
+.ex-side-answer p {
+  margin: 0;
+}
 .ex-trial-message {
   justify-self: end;
   margin: 0;

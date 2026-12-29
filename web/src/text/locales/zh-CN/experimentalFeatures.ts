@@ -65,6 +65,8 @@ export default locale("zh-CN", experimentalFeaturesText, {
     scheduleConversation: "温室每周巡查",
     trialMessage: "数一下每袋有多少粒种子。",
     trialAction: "读取种子.csv",
+    sideQuestion: "报告保存在哪里了？",
+    sideReply: "在 docs 文件夹里。",
   },
   reload: "读取已保存的选择",
   intro:

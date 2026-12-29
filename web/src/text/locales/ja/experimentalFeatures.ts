@@ -68,6 +68,8 @@ export default locale("ja", experimentalFeaturesText, {
     scheduleConversation: "温室の週次点検",
     trialMessage: "袋ごとに種の数を数えて。",
     trialAction: "種.csvを読み取る",
+    sideQuestion: "レポートはどこに保存しましたか？",
+    sideReply: "docsフォルダです。",
   },
   reload: "保存済みの選択を読み込む",
   intro:
