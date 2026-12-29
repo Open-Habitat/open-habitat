@@ -1177,43 +1177,49 @@ export type ShownSection = {
 /** The sections named in a language other than Finnish. A search also
  * finds a section or row by its Finnish and English names. */
 function namedSections(names: SettingsIndexNames): readonly ShownSection[] {
-  return settingsSections.map((section) => {
-    const own = names[section.id] as {
-      label: string;
-      intro?: string;
-      rows: Record<string, { label: string; desc: string; group?: string }>;
-    };
+  return settingsSections
+    .filter(
+      (section) => section.id !== "kokeelliset" || section.rows.length > 0,
+    )
+    .map((section) => {
+      const own = names[section.id] as {
+        label: string;
+        intro?: string;
+        rows: Record<string, { label: string; desc: string; group?: string }>;
+      };
+      const en = settingsIndexEnglish[section.id] as {
+        label: string;
+        rows: Record<string, { label: string }>;
+      };
+      return {
+        ...section,
+        label: own.label,
+        intro: own.intro,
+        kw: [...new Set([...section.kw, section.label, en.label])],
+        rows: section.rows.map((row) => ({
+          ...row,
+          ...own.rows[row.id],
+          kw: [...new Set([...row.kw, row.label, en.rows[row.id].label])],
+        })),
+      };
+    });
+}
+const finnish: readonly ShownSection[] = settingsSections
+  .filter((section) => section.id !== "kokeelliset" || section.rows.length > 0)
+  .map((section) => {
     const en = settingsIndexEnglish[section.id] as {
       label: string;
       rows: Record<string, { label: string }>;
     };
     return {
       ...section,
-      label: own.label,
-      intro: own.intro,
-      kw: [...new Set([...section.kw, section.label, en.label])],
+      kw: [...section.kw, en.label],
       rows: section.rows.map((row) => ({
         ...row,
-        ...own.rows[row.id],
-        kw: [...new Set([...row.kw, row.label, en.rows[row.id].label])],
+        kw: [...row.kw, en.rows[row.id].label],
       })),
     };
   });
-}
-const finnish: readonly ShownSection[] = settingsSections.map((section) => {
-  const en = settingsIndexEnglish[section.id] as {
-    label: string;
-    rows: Record<string, { label: string }>;
-  };
-  return {
-    ...section,
-    kw: [...section.kw, en.label],
-    rows: section.rows.map((row) => ({
-      ...row,
-      kw: [...row.kw, en.rows[row.id].label],
-    })),
-  };
-});
 const shown = new Map<SettingsIndexNames, readonly ShownSection[]>();
 
 /** Every section in the sidebar's order, named in `language`. A language's

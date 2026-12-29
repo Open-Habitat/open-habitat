@@ -10,9 +10,8 @@ import { experimentalFeaturesText } from "../text/experimentalFeatures";
 
 const txt = liveText(experimentalFeaturesText);
 
-/** What a feature's card says. `landed` is false until the feature itself
- * is in the product; its issue sets it when it lands, and until then the
- * card says the choice waits for it. */
+/** What a feature's card says. `landed` is false while this release
+ * withholds the feature; a withheld feature is not offered to a person. */
 export type ExperimentalFeature = {
   id: string;
   name: string;
