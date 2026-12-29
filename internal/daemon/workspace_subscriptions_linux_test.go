@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -114,9 +116,41 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	if problem != "" || !assigned.assigned() || assigned.choice.Revision != 1 {
 		t.Fatalf("assigned route: %s %d", problem, assigned.choice.Revision)
 	}
-	if dir, problem := c.subscriptionAgent(context.Background(), assigned); dir == "" || problem != "" {
+	dir, problem := c.subscriptionAgent(context.Background(), assigned)
+	if dir == "" || problem != "" {
 		t.Fatalf("assigned login not selected: %s", problem)
 	}
+	initGit := exec.Command("git", "init", "-q")
+	initGit.Dir = filepath.Join(home, "src", "asteroid")
+	initGit.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "GIT_CONFIG_NOSYSTEM=1"}
+	if err := initGit.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if route, reason := c.subscriptionRouteForWorkspace(workspace); reason != "" || route.choice != assigned.choice {
+		t.Fatalf("initializing Git changed the sign-in of the same workspace: %s", reason)
+	}
+	if err := os.Mkdir(filepath.Join(home, "src", "new-observatory"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var fresh string
+	for _, workspace := range c.discover(c.cfg).Entries {
+		if workspace.Name == "new-observatory" {
+			fresh = workspaceIDOf(c.nativeCfg(), workspace)
+		}
+	}
+	if fresh == "" {
+		t.Fatal("new workspace was not discovered")
+	}
+	if _, reason := c.subscriptionRouteForWorkspace(fresh); reason != "subscription_choice_required" {
+		t.Fatalf("new workspace did not ask before starting: %q", reason)
+	}
+	if w := call("PUT", WorkspaceSubscriptionsPath, `{"workspace_id":"`+fresh+`","expected_revision":0,"subscription_id":null}`); w.Code != 204 {
+		t.Fatalf("save personal choice: %d %s", w.Code, w.Body)
+	}
+	if route, reason := c.subscriptionRouteForWorkspace(fresh); reason != "" || route.assigned() || route.choice.Revision != 0 {
+		t.Fatalf("personal choice should keep the original route: %s", reason)
+	}
+	t.Run("nested tools", func(t *testing.T) { testSubscriptionNestedTools(t, device, home, dir) })
 	t.Setenv("MOCK_ACCOUNT", "work-nebula")
 	if _, err := device.run(context.Background(), "login", func(PiDeviceEvent) {}); err != nil {
 		t.Fatal(err)
@@ -126,5 +160,109 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	}
 	if dir, problem := c.subscriptionAgent(context.Background(), workspaceSubscriptionRoute{}); dir != "" || problem != "" {
 		t.Fatalf("original route was affected: %s", problem)
+	}
+}
+
+func testSubscriptionNestedTools(t *testing.T, device *PiDevice, home, assigned string) {
+	t.Helper()
+	originalSelection := agentSelectedRuntime
+	agentSelectedRuntime = func() string { return "" } // do not consult this developer's installation
+	t.Cleanup(func() { agentSelectedRuntime = originalSelection })
+	isolated, err := setupSubscriptionTools(home, assigned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cli := filepath.Join(filepath.Dir(device.Entry), "bundle", "cli.js")
+	if err := os.WriteFile(filepath.Join(bin, "pi"), []byte("#!/bin/sh\nexec \""+device.Node+"\" \""+cli+"\" \"$@\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	base := []string{"HOME=" + home, "SHELL=/bin/bash", "PI_OFFLINE=1", agentPath(home), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9"}
+	invoke := func(shell string, separate bool) ([]byte, error) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "/bin/bash", "--noprofile", "--norc", "-c", shell)
+		cmd.Dir, cmd.Env = home, append([]string(nil), base...)
+		if separate {
+			cmd.Env = append(cmd.Env, isolated...)
+		}
+		return cmd.CombinedOutput()
+	}
+	credential := func(path string) string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		var store map[string]struct {
+			Access string `json:"access"`
+		}
+		if err != nil || json.Unmarshal(data, &store) != nil || store["openai-codex"].Access == "" {
+			t.Fatal("synthetic native credential missing")
+		}
+		return store["openai-codex"].Access
+	}
+	personal := credential(filepath.Join(home, ".pi", "agent", "auth.json"))
+	work := credential(filepath.Join(assigned, "auth.json"))
+	if work == personal {
+		t.Fatal("fixture did not establish two distinct sign-ins")
+	}
+	for _, tc := range []struct {
+		separate bool
+		want     string
+	}{{false, personal}, {true, work}} {
+		if output, err := invoke("pi auth print-bearer-token --provider openai-codex", tc.separate); err != nil || strings.TrimSpace(string(output)) != tc.want {
+			t.Fatalf("nested Pi selected the wrong store (separate=%t, %v)", tc.separate, err)
+		}
+	}
+	arch := runtime.GOARCH
+	if arch == "amd64" {
+		arch = "x64"
+	}
+	claude, err := filepath.Abs(filepath.Join("pi-device-test", "node_modules", "@anthropic-ai", "claude-agent-sdk-linux-"+arch, "claude"))
+	if err == nil {
+		if _, err := os.Stat(claude); err == nil {
+			if err := os.Symlink(claude, filepath.Join(bin, "claude")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(filepath.Join(home, ".claude"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(home, ".claude", ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"fixture-personal", "refreshToken":"fixture-refresh", "expiresAt":4102444800000, "scopes":["user:inference"]}}`), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, separate := range []bool{false, true} {
+				output, _ := invoke("claude auth status", separate)
+				var status struct {
+					LoggedIn *bool `json:"loggedIn"`
+				}
+				if json.Unmarshal(output, &status) != nil || status.LoggedIn == nil || *status.LoggedIn == separate {
+					t.Fatalf("nested Claude did not distinguish its private and personal configuration (separate=%t)", separate)
+				}
+			}
+		}
+	}
+	// Standalone Codex is not shipped with Habitat. Check the installed
+	// native CLI if present, with only a synthetic personal file credential.
+	if codex, err := exec.LookPath("codex"); err == nil {
+		if err := os.Symlink(codex, filepath.Join(bin, "codex")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(filepath.Join(home, ".codex"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, ".codex", "auth.json"), []byte(`{"OPENAI_API_KEY":"sk-synthetic-fixture-key"}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, separate := range []bool{false, true} {
+			output, err := invoke("codex login status", separate)
+			if (err == nil) == separate || separate && !strings.Contains(string(output), "Not logged in") {
+				t.Fatalf("nested Codex did not distinguish its private and personal configuration (separate=%t)", separate)
+			}
+		}
+	}
+	if output, err := invoke("taskfleet run list", true); err == nil || !strings.Contains(string(output), "separate sign-in") {
+		t.Fatal("nested Taskfleet did not refuse")
 	}
 }

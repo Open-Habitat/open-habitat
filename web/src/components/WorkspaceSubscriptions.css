@@ -52,6 +52,8 @@
   z-index: 3;
   inset-block-end: 100%;
   inset-inline-end: 0;
-  white-space: nowrap;
-  min-width: max-content;
+  inline-size: min(18rem, 75vw);
+}
+.workspace-subscription-chip p {
+  margin-block: 0.25rem;
 }

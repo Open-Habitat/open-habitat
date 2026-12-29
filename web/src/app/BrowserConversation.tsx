@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import "./composerStack.css";
 import {
   AgentHeader,

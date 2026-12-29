@@ -20,6 +20,8 @@ type subscriptionCheckout struct {
 	WorkspaceID string
 	Device      uint64
 	Inode       uint64
+	Plain       bool           // no Git common directory yet
+	Root        workspaceInode // pinned main workspace directory, also after git init
 }
 
 // resolveSubscriptionCheckout uses the same bidirectional Git registry proof
@@ -72,7 +74,7 @@ func resolveSubscriptionCheckout(cfg transport.Config, d Discovery, id string, c
 		if err != nil {
 			return subscriptionCheckout{}, errSubscriptionCheckout
 		}
-		found = subscriptionCheckout{WorkspaceID: wid, Device: uint64(common.Dev), Inode: common.Ino}
+		found = subscriptionCheckout{WorkspaceID: wid, Device: uint64(common.Dev), Inode: common.Ino, Root: workspaceInode{workspace.dev, workspace.ino}}
 	}
 	if found.WorkspaceID == "" {
 		return subscriptionCheckout{}, errSubscriptionCheckout

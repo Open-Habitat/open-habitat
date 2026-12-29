@@ -48,6 +48,7 @@ type workspaceSignInAssignment struct {
 	SubscriptionID string `json:"subscription_id,omitempty"`
 	Device         uint64 `json:"device"`
 	Inode          uint64 `json:"inode"`
+	Plain          bool   `json:"directory_anchor,omitempty"`
 }
 
 func emptyWorkspaceSubscriptionRecords() workspaceSubscriptionRecords {
@@ -136,6 +137,9 @@ func (r workspaceSubscriptionRecords) choice(checkout subscriptionCheckout) (wor
 	if !idPattern.MatchString(checkout.WorkspaceID) || checkout.Inode == 0 {
 		return workspaceSignInAssignment{}, "subscription_checkout_changed"
 	}
+	if r.assignedCheckoutElsewhere(checkout) {
+		return workspaceSignInAssignment{}, "subscription_checkout_changed"
+	}
 	current, ok := r.Choices[checkout.WorkspaceID]
 	if !ok {
 		if len(r.SignIns) != 0 {
@@ -143,10 +147,31 @@ func (r workspaceSubscriptionRecords) choice(checkout subscriptionCheckout) (wor
 		}
 		return workspaceSignInAssignment{}, ""
 	}
-	if current.Inode != checkout.Inode || current.Device != checkout.Device {
+	if !current.matchesCheckout(checkout) {
 		return workspaceSignInAssignment{}, "subscription_checkout_changed"
 	}
 	return current, ""
+}
+
+// A choice made before a workspace had Git stays anchored to the same
+// physical directory when Git is enabled. Git-backed choices are stricter:
+// a newly created .git directory cannot replace their original common dir.
+func (a workspaceSignInAssignment) matchesCheckout(checkout subscriptionCheckout) bool {
+	if a.Plain {
+		return a.Device == checkout.Root.dev && a.Inode == checkout.Root.ino
+	}
+	return !checkout.Plain && a.Device == checkout.Device && a.Inode == checkout.Inode
+}
+
+// A rename or regenerated workspace ID must not re-enroll the same assigned
+// checkout as a new personal workspace. The person must restore its identity.
+func (r workspaceSubscriptionRecords) assignedCheckoutElsewhere(checkout subscriptionCheckout) bool {
+	for id, choice := range r.Choices {
+		if id != checkout.WorkspaceID && choice.SubscriptionID != "" && choice.matchesCheckout(checkout) {
+			return true
+		}
+	}
+	return false
 }
 
 // subscriptionTransferProblem compares proven conversation routes, not the

@@ -3,9 +3,11 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"golang.org/x/sys/unix"
 )
 
@@ -150,7 +153,7 @@ func (c *ConversationController) subscriptionCheckout(id string, ws *os.File) (s
 			if !workspaceMatches(int(ws.Fd()), w) {
 				return subscriptionCheckout{}, errSubscriptionCheckout
 			}
-			return subscriptionCheckout{WorkspaceID: id, Device: w.dev, Inode: w.ino}, nil
+			return subscriptionCheckout{WorkspaceID: id, Device: w.dev, Inode: w.ino, Plain: true, Root: workspaceInode{w.dev, w.ino}}, nil
 		}
 	}
 	return resolveSubscriptionCheckout(c.nativeCfg(), observation, id, ws)
@@ -194,7 +197,7 @@ func (c *ConversationController) existingPersonalChoices() (map[string]workspace
 			}
 			device, inode = uint64(common.Dev), common.Ino
 		}
-		choices[id] = workspaceSignInAssignment{Device: device, Inode: inode}
+		choices[id] = workspaceSignInAssignment{Device: device, Inode: inode, Plain: w.Kind == "directory"}
 	}
 	return choices, nil
 }
@@ -206,7 +209,7 @@ func (c *ConversationController) changeWorkspaceSubscription(w http.ResponseWrit
 		Subscription json.RawMessage `json:"subscription_id"`
 	}
 	var target string
-	if !subscriptionJSON(r) || decodeControl(r, &input, 512) != nil || !idPattern.MatchString(input.WorkspaceID) || input.Expected == nil || *input.Expected > maximumAssignmentRevision || json.Unmarshal(input.Subscription, &target) != nil || (string(input.Subscription) != "null" && !subscriptionID.MatchString(target)) {
+	if !decodeSubscriptionJSON(r, &input) || !idPattern.MatchString(input.WorkspaceID) || input.Expected == nil || *input.Expected > maximumAssignmentRevision || json.Unmarshal(input.Subscription, &target) != nil || (string(input.Subscription) != "null" && !subscriptionID.MatchString(target)) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -229,7 +232,7 @@ func (c *ConversationController) changeWorkspaceSubscription(w http.ResponseWrit
 		return
 	}
 	previous, known := records.Choices[checkout.WorkspaceID]
-	if previous.Revision != *input.Expected || (known && (previous.Device != checkout.Device || previous.Inode != checkout.Inode)) {
+	if records.assignedCheckoutElsewhere(checkout) || previous.Revision != *input.Expected || (known && !previous.matchesCheckout(checkout)) {
 		snapshotError(w, 409, "subscription_checkout_changed")
 		return
 	}
@@ -242,7 +245,7 @@ func (c *ConversationController) changeWorkspaceSubscription(w http.ResponseWrit
 			}
 			revision++
 		}
-		records.Choices[checkout.WorkspaceID] = workspaceSignInAssignment{Revision: revision, SubscriptionID: target, Device: checkout.Device, Inode: checkout.Inode}
+		records.Choices[checkout.WorkspaceID] = workspaceSignInAssignment{Revision: revision, SubscriptionID: target, Device: checkout.Device, Inode: checkout.Inode, Plain: checkout.Plain}
 		if records.save(c.home) != nil {
 			snapshotError(w, 503, "subscription_enforcement_unavailable")
 			return
@@ -328,8 +331,17 @@ func (c *ConversationController) subscriptionWorkspaceBusy(workspace string) boo
 	return false
 }
 
-func subscriptionJSON(r *http.Request) bool {
-	return r.ContentLength >= 2 && r.ContentLength <= 512 && len(r.Header.Values("Content-Type")) == 1 && r.Header.Get("Content-Type") == "application/json"
+func decodeSubscriptionJSON(r *http.Request, target any) bool {
+	if r.ContentLength < 2 || r.ContentLength > 512 || len(r.Header.Values("Content-Type")) != 1 || r.Header.Get("Content-Type") != "application/json" {
+		return false
+	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, 513))
+	if err != nil || int64(len(b)) != r.ContentLength || !jsoncheck.NoDuplicates(b) {
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	return dec.Decode(target) == nil && dec.Decode(new(any)) == io.EOF
 }
 
 func subscriptionAgentDir(home, store string, create bool) (string, error) {
@@ -373,20 +385,18 @@ func (c *ConversationController) nativeSubscriptionAccount(parent context.Contex
 
 func (c *ConversationController) beginWorkspaceSubscription(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Intent       string  `json:"intent"`
-		Label        *string `json:"label"`
-		Subscription *string `json:"subscription_id"`
+		Intent       string          `json:"intent"`
+		Label        json.RawMessage `json:"label"`
+		Subscription json.RawMessage `json:"subscription_id"`
 	}
-	if !subscriptionJSON(r) || decodeControl(r, &input, 512) != nil {
+	if !decodeSubscriptionJSON(r, &input) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
 	var label, target string
 	switch {
-	case input.Intent == "add" && input.Label != nil && validSubscriptionRecordText(*input.Label, 80) && input.Subscription == nil:
-		label = *input.Label
-	case input.Intent == "reconnect" && input.Subscription != nil && subscriptionID.MatchString(*input.Subscription) && input.Label == nil:
-		target = *input.Subscription
+	case input.Intent == "add" && input.Subscription == nil && json.Unmarshal(input.Label, &label) == nil && validSubscriptionRecordText(label, 80):
+	case input.Intent == "reconnect" && input.Label == nil && json.Unmarshal(input.Subscription, &target) == nil && subscriptionID.MatchString(target):
 	default:
 		snapshotError(w, 400, "invalid_request")
 		return
@@ -507,8 +517,14 @@ func (c *ConversationController) finishWorkspaceSubscription(ctx context.Context
 		}
 		a.Status = "refused"
 	}
-	// Never remove a store whose publication has an unknown durability outcome.
-	if a.Reason != "subscription_enforcement_unavailable" {
+	// Only discard a staged native login when the current record proves it
+	// was never published. A late filesystem failure may have committed it.
+	if records, err := readWorkspaceSubscriptionRecords(c.home); err == nil {
+		for _, signIn := range records.SignIns {
+			if signIn.Store == store {
+				return
+			}
+		}
 		_ = os.RemoveAll(path)
 	}
 }

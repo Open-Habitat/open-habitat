@@ -11593,6 +11593,7 @@
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.choose": "f6a18a26953ce96f",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.chooseHint": "8a3dd0d59c5096d4",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.usage": "9fae8eb9d2e362f6",
+  "workspaceSubscriptions.ts#workspaceSubscriptionsText.external": "280d13252713e2f7",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.busy": "79ce9388ff3bb6ee",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.changed": "d9bc359249ec94bb",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.mismatch": "30962d2f3105ee11",

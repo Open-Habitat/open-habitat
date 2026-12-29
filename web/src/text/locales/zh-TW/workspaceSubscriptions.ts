@@ -15,6 +15,7 @@ export default locale("zh-TW", workspaceSubscriptionsText, {
   choose: "選擇工作區的登入",
   chooseHint: "選擇登入後即可開始對話。",
   usage: "用量：未知",
+  external: "你在 VS Code 或透過 SSH 自行啟動的代理使用個人登入。",
   busy: "變更登入前，請先停止此工作區的對話與其他工作。",
   changed: "工作區的登入已變更。請確認目前的選擇後再試一次。",
   mismatch: "你登入了另一個 ChatGPT 帳號。原有登入未變更。",

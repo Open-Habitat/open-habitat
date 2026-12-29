@@ -17,7 +17,11 @@ const subscriptionHistoryRoot = ".pi/agent/habitat-subscription-sessions"
 const subscriptionUnsupported = "subscription_feature_unavailable"
 
 func subscriptionProblem(w http.ResponseWriter, code string) {
-	message := map[string]string{
+	snapshotError(w, http.StatusConflict, code)
+}
+
+func subscriptionProblemMessage(code string) string {
+	return map[string]string{
 		subscriptionUnsupported:                "This action is not available in a workspace with a separate sign-in.",
 		"subscription_checkout_changed":        "The workspace sign-in or checkout changed. Reload before sending.",
 		"subscription_choice_required":         "Choose a sign-in for this workspace before starting AI work.",
@@ -25,8 +29,11 @@ func subscriptionProblem(w http.ResponseWriter, code string) {
 		"subscription_transfer_unavailable":    "These conversations use different sign-ins. Habitat cannot transfer the text.",
 		"subscription_reconnect_required":      "Check this workspace’s sign-in in Settings before retrying.",
 		"subscription_enforcement_unavailable": "Habitat could not verify the workspace sign-in. Nothing was sent.",
+		"subscription_workspace_busy":          "Stop conversations and other work in this workspace before changing its sign-in.",
+		"subscription_identity_duplicate":      "This ChatGPT account is already in use.",
+		"subscription_identity_mismatch":       "You signed in to a different ChatGPT account. The old sign-in was kept.",
+		"subscription_identity_unverified":     "Pi did not confirm which ChatGPT account was added. Nothing changed.",
 	}[code]
-	writeSnapshotProblem(w, http.StatusConflict, code, message, nil)
 }
 
 type workspaceSubscriptionRoute struct {

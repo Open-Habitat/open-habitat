@@ -14,6 +14,8 @@ const fi = {
   choose: "Valitse työtilan kirjautuminen",
   chooseHint: "Valinnan jälkeen voit aloittaa keskustelun.",
   usage: "Käyttö: Ei tietoa",
+  external:
+    "Itse VS Codessa tai SSH-päätteessä käynnistämäsi agentit käyttävät omaa kirjautumistasi.",
   busy: "Pysäytä työtilan keskustelut ja muu työ ennen vaihtoa.",
   changed:
     "Työtilan kirjautuminen muuttui. Tarkista valinta ja yritä uudelleen.",
@@ -45,6 +47,8 @@ export const workspaceSubscriptionsText = catalog(fi, {
   choose: "Choose the workspace sign-in",
   chooseHint: "Choose a sign-in to start a conversation.",
   usage: "Usage: Unknown",
+  external:
+    "Agents you start yourself in VS Code or over SSH use your personal sign-in.",
   busy: "Stop the workspace’s conversations and other work before changing its sign-in.",
   changed: "The workspace sign-in changed. Check the choice and try again.",
   mismatch:

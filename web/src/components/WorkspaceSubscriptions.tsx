@@ -52,7 +52,8 @@ export function WorkspaceSubscriptionChip({ label }: { label: string }) {
         {label}
       </summary>
       <Surface level="floating" size="small" pad="row">
-        {t.usage}
+        <p>{t.usage}</p>
+        <p>{t.external}</p>
       </Surface>
     </details>
   );

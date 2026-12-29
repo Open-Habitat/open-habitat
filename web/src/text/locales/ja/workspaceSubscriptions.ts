@@ -15,6 +15,8 @@ export default locale("ja", workspaceSubscriptionsText, {
   choose: "ワークスペースのサインインを選択",
   chooseHint: "会話を始めるにはサインインを選んでください。",
   usage: "使用量：不明",
+  external:
+    "VS CodeやSSHで自分で起動したエージェントは、個人のサインインを使います。",
   busy: "サインインを変更する前に、このワークスペースの会話や作業を停止してください。",
   changed:
     "ワークスペースのサインインが変わりました。選択を確認してやり直してください。",

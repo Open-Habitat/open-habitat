@@ -18,7 +18,7 @@ const label = "Nebula Atelier";
 const control = "/fixture/workspace-subscriptions?action=";
 
 async function trace(page: Page) {
-  return (await (await page.request.get(control + "trace")).json()) as {
+  return (await (await page.request.get(`${control}trace`)).json()) as {
     event: string;
     account: string;
   }[];
@@ -120,7 +120,7 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
   await chip.click();
   const second = await page.context().newPage();
   await second.goto(`/workspaces/${personal}?conversation=${a}`);
-  expect((await page.request.get(control + "expire-personal")).status()).toBe(
+  expect((await page.request.get(`${control}expire-personal`)).status()).toBe(
     204,
   );
   await send(second, "Personal telescope follow-up");
@@ -135,7 +135,7 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
     page.getByText("Reply from fixture-personal", { exact: true }),
   ).toHaveCount(0);
 
-  expect((await page.request.get(control + "release")).status()).toBe(204);
+  expect((await page.request.get(`${control}release`)).status()).toBe(204);
   await expect(
     second.getByText("Reply from fixture-personal", { exact: true }),
   ).toHaveCount(2);
@@ -150,7 +150,7 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
     { event: "turn", account: "fixture-personal" },
   ]);
 
-  expect((await page.request.get(control + "expire-assigned")).status()).toBe(
+  expect((await page.request.get(`${control}expire-assigned`)).status()).toBe(
     204,
   );
   const draft = "Keep this atelier draft after expiry";
