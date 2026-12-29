@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 provenance: maintainer
 source_ref: taskfleet:01mb06k58ty1h87xrqwn70a3bm/task:open-questions-panel-state
@@ -15,13 +15,9 @@ originating_run_kind: spinoff
 
 ## Description
 
-# Open questions panel forgets its inner state when the conversation changes
-
-## Description
-
 The maintainer reported on 29.12.2026 that the inner state of the open questions side panel does not survive changing the chat.
 
-`web/src/app/BrowserConversation.tsx` keeps the unsent answer and clarification texts in one `questionDrafts` slot tagged with `questionDraftScope` (identity and conversation). The first edit in another conversation replaces that slot, so the first conversation's drafts are gone, and a remount loses them at once. The chosen question page is separate state in the same component or in `OpenQuestionsList`, which is keyed by the same scope, so the panel comes back at its list instead of the page. Losing half-written text is the serious half.
+`web/src/app/BrowserConversation.tsx` kept the unsent answer and clarification texts in one `questionDrafts` slot tagged with `questionDraftScope` (identity and conversation). The first edit in another conversation replaced that slot, so the first conversation's drafts were gone, and a remount lost them at once. The chosen question page was separate state in the same component or in `OpenQuestionsList`, which is keyed by the same scope, so the panel came back at its list instead of the page. Losing half-written text was the serious half.
 
 Expected:
 - Leaving a conversation and coming back, in either direction and through any route (rail, search, back button, a link), restores the panel as it was: per conversation, whether the panel was open, the question page one was reading, its scroll position, which of the two fields was open, and both unsent texts for every question, not only the visible one.
@@ -32,7 +28,7 @@ Expected:
 
 ## Acceptance Criteria
 
-- [ ] Two conversations with a question each, both with half-written texts, back and forth at 1440 and 390 px, restore each panel's page, field and both drafts.
-- [ ] The question settled while away does not reopen, while its unsent text stays reachable, and a sent answer or clarification leaves no draft.
-- [ ] A reload restores the drafts and inner panel state for the same conversation and account.
-- [ ] Two tabs do not overwrite each other's texts silently any worse than the message field does.
+- [x] Two conversations with a question each, both with half-written texts, back and forth at 1440 and 390 px, restore each panel's page, field and both drafts.
+- [x] The question settled while away does not reopen, while its unsent text stays reachable, and a sent answer or clarification leaves no draft.
+- [x] A reload restores the drafts and inner panel state for the same conversation and account.
+- [x] Two tabs do not overwrite each other's texts silently any worse than the message field does.
