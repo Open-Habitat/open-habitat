@@ -201,6 +201,16 @@ test("@server-resources missing reading, 503 and silence are different states", 
     /\d{1,2}[.:]\d{2}/,
   );
   await expect(page.getByTestId("server-retry")).toBeVisible();
+
+  await fixture(page, "normal");
+  phase = "fixture";
+  await page.getByTestId("server-retry").click();
+  await page.clock.runFor(2000);
+  await expect(server).toHaveAttribute("data-state", "ok");
+  await expect(page.getByTestId("server-memory")).not.toHaveAttribute(
+    "data-missing",
+    "",
+  );
 });
 
 test("@server-resources an expired session stops and clears the readings", async ({
