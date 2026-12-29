@@ -107,6 +107,15 @@ The packages divide the work as follows.
   The gateway owns the Unix listener, kernel-peer admission and service
   budgets; the relay receives only admitted requests and never derives a
   provider destination, billing identity or credential from a request.
+- `procreader/`: the optional non-root service with the proc visibility
+  exemption. The gateway and tenants never join that group. The reader has
+  one fixed socket request and sends bounded, fixed-label measurements, not
+  raw names or commands. Only the gateway joins committed bindings and
+  authorizes administrator replies. `procmetrics/` is the separate one-way
+  path for a daemon to report its own measurements: kernel UID, current
+  binding and live boot/PID/start identity must agree before the gateway uses
+  a claim. A missing reader or report must neither make the rest of the site
+  unavailable nor be filled in with a more privileged read.
 - `serverrelease/`: in-process lookup and cache for published release metadata.
   It compares an installed version against the fixed public release source
   without browser identity or credentials. Only the gateway authorizes the

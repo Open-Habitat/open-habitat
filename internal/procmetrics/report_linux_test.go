@@ -65,7 +65,8 @@ func TestReportUsesKernelDatagramCredential(t *testing.T) {
 	if err := raw.Control(func(fd uintptr) { setup = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_PASSCRED, 1) }); err != nil || setup != nil {
 		t.Fatalf("credentials setup: %v %v", err, setup)
 	}
-	c, err := net.DialUnix("unixgram", nil, address)
+	sender := &net.UnixAddr{Name: filepath.Join(filepath.Dir(address.Name), "sender.sock"), Net: "unixgram"}
+	c, err := net.ListenUnixgram("unixgram", sender)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,13 +78,13 @@ func TestReportUsesKernelDatagramCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	if _, _, err := c.WriteMsgUnix([]byte("fd"), unix.UnixRights(int(f.Fd())), nil); err != nil {
+	if _, _, err := c.WriteMsgUnix([]byte("fd"), unix.UnixRights(int(f.Fd())), address); err != nil {
 		t.Fatal(err)
 	}
 	if n, uid, err := Receive(l, buffer, control); n != 0 || uid != 0 || err != nil {
 		t.Fatalf("descriptor-bearing packet accepted: %d %d %v", n, uid, err)
 	}
-	if _, err := c.Write([]byte("ok")); err != nil {
+	if _, err := c.WriteToUnix([]byte("ok"), address); err != nil {
 		t.Fatal(err)
 	}
 	if n, uid, err := Receive(l, buffer, control); n != 2 || uid != uint32(os.Geteuid()) || err != nil {

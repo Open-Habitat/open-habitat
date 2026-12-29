@@ -6,7 +6,8 @@ export default locale("zh-TW", serverProcessesText, {
   disclosure:
     "管理員可以看到程式名稱、記憶體、處理器和磁碟用量，以及正在執行的工作數量。他們看不到標題、指令、檔案或訊息。",
   off: "這裡不會讀取其他人的工作。伺服器維運人員可以在 site.json 中將 server_census 設為 true，再套用變更以啟用此功能。",
-  unavailable: "暫時無法讀取其他人的程式。你自己的工作仍會顯示在下方。",
+  unavailable:
+    "暫時無法讀取其他人的程式。你自己的工作仍會顯示在下方。伺服器維運人員可以檢查 site.json 中的 server_census 設定和讀取服務的狀態。",
   loading: "正在讀取伺服器上的程式…",
   partial: "部分程式無法讀取。缺少的測量值以短橫線顯示。",
   empty: "沒有可顯示的程式。",

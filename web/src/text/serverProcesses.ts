@@ -6,7 +6,7 @@ const fi = {
     "Ylläpitäjä näkee ohjelmien nimet, muistin, suorittimen ja levyn käytön sekä sen, montako työtä on käynnissä. Hän ei näe otsikoita, komentoja, tiedostoja tai viestejä.",
   off: "Muiden töitä ei lueta täällä. Palvelimen hoitaja voi ottaa luvun käyttöön asettamalla site.json-tiedostoon server_census: true ja ottamalla asetuksen käyttöön.",
   unavailable:
-    "Muiden ohjelmia ei voida juuri nyt lukea. Omat työt näkyvät edelleen alla.",
+    "Muiden ohjelmia ei voida juuri nyt lukea. Omat työt näkyvät edelleen alla. Palvelimen hoitaja voi tarkistaa site.json-tiedoston asetuksen server_census ja lukijan tilan.",
   loading: "Luetaan palvelimen ohjelmia…",
   partial:
     "Kaikkia ohjelmia ei saatu luettua. Puuttuvat luvut näkyvät viivana.",
@@ -46,7 +46,7 @@ export const serverProcessesText = catalog(
       "An administrator can see program names, memory, processor and disk use, and how many pieces of work are active. They cannot see titles, commands, files or messages.",
     off: "Other people’s work is not read here. The server operator can turn this on by setting server_census: true in site.json and applying the change.",
     unavailable:
-      "Other people’s programs cannot be read right now. Your own work is still shown below.",
+      "Other people’s programs cannot be read right now. Your own work is still shown below. The server operator can check the server_census setting in site.json and the reader service.",
     loading: "Reading programs on the server…",
     partial:
       "Some programs could not be read. Missing readings are shown as dashes.",
@@ -82,7 +82,7 @@ export const serverProcessesText = catalog(
     disclosure:
       "An administrator can see programme names, memory, processor and disk use, and how many pieces of work are active. They cannot see titles, commands, files or messages.",
     unavailable:
-      "Other people’s programmes cannot be read right now. Your own work is still shown below.",
+      "Other people’s programmes cannot be read right now. Your own work is still shown below. The server operator can check the server_census setting in site.json and the reader service.",
     loading: "Reading programmes on the server…",
     partial:
       "Some programmes could not be read. Missing readings are shown as dashes.",

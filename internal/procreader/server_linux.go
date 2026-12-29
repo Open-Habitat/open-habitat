@@ -255,7 +255,7 @@ func serve(l *net.UnixListener, gateway uint32, s *sampler, qualified func() boo
 				s.previous = nil
 				return
 			}
-			if body == nil || time.Since(sampled) >= Interval {
+			if age := time.Since(sampled); body == nil || age < 0 || age >= Interval {
 				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 				snap, err := s.sweep(ctx)
 				cancel()
@@ -269,7 +269,7 @@ func serve(l *net.UnixListener, gateway uint32, s *sampler, qualified func() boo
 					body = nil
 					return
 				}
-				sampled = time.Now()
+				sampled = snap.SampledAt
 			}
 			_, _ = conn.Write(body)
 		}()

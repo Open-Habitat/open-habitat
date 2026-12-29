@@ -150,7 +150,11 @@ func (c *serverCensus) projection(ctx context.Context, a *Auth, reader CensusBin
 			}
 		}
 		if !c.lastAttempt.IsZero() && now.Sub(c.lastAttempt) >= 0 && now.Sub(c.lastAttempt) < procreader.Interval {
+			p := c.latest
 			c.mu.Unlock()
+			if p != nil {
+				return p, nil
+			}
 			return nil, procreader.ErrUnavailable
 		}
 		c.lastAttempt = now
@@ -461,10 +465,6 @@ func (a *Auth) serverProcessesHTTP(w http.ResponseWriter, r *http.Request) {
 				result, err = c.page(a.now(), cur)
 			}
 		}
-	}
-	if errors.Is(err, procreader.ErrAbsent) {
-		result = censusPage{Version: 1, State: "off", Accounts: []censusAccount{}}
-		err = nil
 	}
 	var body []byte
 	if err == nil {
