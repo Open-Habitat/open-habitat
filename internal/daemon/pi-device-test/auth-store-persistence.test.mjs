@@ -1,14 +1,52 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { lstat, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { FileAuthStorageBackend } from './node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js';
+import { AuthStorage, FileAuthStorageBackend } from './node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js';
+import { refreshStoredOAuthCredential } from './node_modules/@earendil-works/pi-ai/dist/auth/resolve.js';
 
 const backend = new URL('./node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js', import.meta.url).href;
+const resolveOAuth = new URL('./node_modules/@earendil-works/pi-ai/dist/auth/resolve.js', import.meta.url).href;
 const credential = n => JSON.stringify({ fixture: { type: 'oauth', access: `fictional-access-${n}`, refresh: `fictional-refresh-${n}`, expires: n } });
+const needsRefresh = cred => cred.expires < 2;
+
+async function oneUseProvider(t) {
+  let received, reply, calls = 0;
+  const arrived = new Promise(resolve => { received = resolve; });
+  const gate = new Promise(resolve => { reply = resolve; });
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    if (++calls !== 1 || Buffer.concat(chunks).toString() !== 'fictional-refresh-1') {
+      res.writeHead(401).end();
+      return;
+    }
+    received();
+    await gate;
+    res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(JSON.parse(credential(2)).fixture));
+  });
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    reply();
+    server.closeAllConnections();
+    return new Promise(resolve => server.close(resolve));
+  });
+  return { arrived, reply, url: `http://127.0.0.1:${server.address().port}`, calls: () => calls };
+}
+
+function oauthStub(url) {
+  return {
+    async refresh(current, signal) {
+      const response = await fetch(url, {method:'POST', body:current.refresh, signal});
+      if (!response.ok) throw new Error('one-use refresh rejected');
+      return response.json();
+    },
+  };
+}
 
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'oh-auth-store-'));
@@ -35,6 +73,57 @@ test('sync readers cannot steal a live refresh lock through an alias', async t =
   assert.equal(await readFile(alias, 'utf8'), credential(2));
   assert.equal((await lstat(alias)).isSymbolicLink(), true);
   assert.equal((await lstat(file)).mode & 0o777, 0o600);
+});
+
+test('one-use refresh survives side cancellation and is shared by the main Pi and two other processes', {timeout: 12_000}, async t => {
+  const { root, file } = await setup(t);
+  const provider = await oneUseProvider(t);
+  const controller = new AbortController();
+  const store = AuthStorage.create(file);
+  const refresh = (store, signal) => refreshStoredOAuthCredential(store, 'fixture', oauthStub(provider.url), needsRefresh, signal);
+  const side = refresh(store, controller.signal);
+  const sideFinished = side.then(result => result?.refresh, error => { throw error; });
+  await provider.arrived;
+  const main = refresh(store, new AbortController().signal);
+  const workers = ['other conversation', 'schedule'].map(role => {
+    const child = spawn(process.execPath, ['--input-type=module','-e', `
+      import assert from 'node:assert/strict';
+      import { AuthStorage } from ${JSON.stringify(backend)};
+      import { refreshStoredOAuthCredential } from ${JSON.stringify(resolveOAuth)};
+      const oauthStub = ${oauthStub.toString()};
+      const storage = AuthStorage.create(process.argv[1]);
+      process.stdout.write('contending\\n');
+      const result = await refreshStoredOAuthCredential(storage, 'fixture', oauthStub(process.argv[2]), ${needsRefresh.toString()}, new AbortController().signal);
+      assert.equal(result.refresh, 'fictional-refresh-2');
+    `,file,provider.url], {cwd:root,env:{HOME:root,TMPDIR:root},stdio:['ignore','pipe','inherit']});
+    const ready = once(child.stdout, 'data');
+    const complete = once(child, 'close');
+    t.after(() => child.kill('SIGKILL'));
+    return {ready,complete,role};
+  });
+  await Promise.all(workers.map(worker => worker.ready));
+  assert.equal(await readFile(file,'utf8'),credential(1));
+  controller.abort();
+  provider.reply();
+  assert.equal(await sideFinished, 'fictional-refresh-2');
+  assert.equal((await main).refresh, 'fictional-refresh-2');
+  for (const worker of workers) assert.deepEqual(await worker.complete, [0,null], worker.role);
+  assert.equal(provider.calls(),1);
+  assert.equal(JSON.parse(await readFile(file,'utf8')).fixture.refresh,'fictional-refresh-2');
+});
+
+test('new native sign-in waiting on refresh is the final credential', {timeout: 12_000}, async t => {
+  const { file, alias } = await setup(t);
+  const provider = await oneUseProvider(t);
+  const store = AuthStorage.create(file);
+  const refreshing = refreshStoredOAuthCredential(store, 'fixture', oauthStub(provider.url), needsRefresh, new AbortController().signal);
+  await provider.arrived;
+  const reconnected = AuthStorage.create(alias).modify('fixture', async () => JSON.parse(credential(3)).fixture);
+  provider.reply();
+  assert.equal((await refreshing).refresh,'fictional-refresh-2');
+  assert.equal((await reconnected).refresh,'fictional-refresh-3');
+  assert.equal((await store.read('fixture')).refresh,'fictional-refresh-3');
+  assert.equal(provider.calls(),1);
 });
 
 test('kill at the durable-file boundary never truncates the canonical store', async t => {

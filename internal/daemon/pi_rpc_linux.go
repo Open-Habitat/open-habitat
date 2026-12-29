@@ -112,6 +112,7 @@ type piRPC struct {
 	done                                         chan struct{}        // reader done, NOT process exit proof
 	exited                                       chan struct{}        // direct child reaped independently of pipe EOF
 	closing                                      atomic.Bool
+	stoppingOutput                               chan struct{} // drain without publishing while Pi settles writes
 	// The person asked for this stop; the companion records it in the
 	// native branch so no later wake overrules it (wake_linux.go).
 	personStop atomic.Bool
@@ -418,7 +419,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		return nil, err
 	}
 	cmd.Stdout, cmd.Stdin = outW, inR
-	p := &piRPC{reloadManaged: managed != "", stderrDiagnostics: stderrDiagnostics, launched: time.Now().UnixMilli(), processWorkspace: cwd, processSocket: processSocket, processDir: processDir, processGeneration: generation, cmd: cmd, in: inW, out: outR, frames: make(chan json.RawMessage, 8), events: make(chan json.RawMessage, 128), eventsDrained: make(chan struct{}), done: make(chan struct{}), exited: make(chan struct{})}
+	p := &piRPC{reloadManaged: managed != "", stderrDiagnostics: stderrDiagnostics, launched: time.Now().UnixMilli(), processWorkspace: cwd, processSocket: processSocket, processDir: processDir, processGeneration: generation, cmd: cmd, in: inW, out: outR, frames: make(chan json.RawMessage, 8), events: make(chan json.RawMessage, 128), eventsDrained: make(chan struct{}), done: make(chan struct{}), exited: make(chan struct{}), stoppingOutput: make(chan struct{})}
 	p.titleCommand = titleCommand
 	if owner != nil {
 		p.processParentID = owner.id
@@ -518,6 +519,9 @@ func (p *piRPC) read() {
 			}
 			break
 		}
+		if p.closing.Load() {
+			continue // let the writer finish even when the controller no longer consumes events
+		}
 		line = bytes.TrimSuffix(line, []byte{'\r'})
 		if !json.Valid(line) {
 			p.overflow.Store(true)
@@ -601,6 +605,8 @@ func (p *piRPC) read() {
 		stall := time.NewTimer(piEventStall)
 		select {
 		case queue <- frame:
+			stall.Stop()
+		case <-p.stoppingOutput:
 			stall.Stop()
 		case <-stall.C:
 			p.overflow.Store(true)
@@ -1121,13 +1127,15 @@ func (p *piRPC) closeMode(requireProcessesStopped bool) error {
 			}
 		}
 	}
-	p.closing.Store(true)
+	if p.closing.CompareAndSwap(false, true) && p.stoppingOutput != nil {
+		close(p.stoppingOutput)
+	}
 	defer os.RemoveAll(p.processDir)
 	if p.in != nil {
 		_ = p.in.Close()
 	}
 	if p.out != nil {
-		_ = p.out.Close()
+		defer p.out.Close()
 	}
 	// A negative PID could name a recycled, unrelated group once Pi has
 	// been reaped. Signal only the identity-safe direct child handle.
@@ -1147,6 +1155,12 @@ func (p *piRPC) closeMode(requireProcessesStopped bool) error {
 		case <-time.After(100 * time.Millisecond):
 			return errors.New("Pi termination unknown: direct child not reaped")
 		}
+	}
+	// Keep stdout open until exit, then break a read even if a detached
+	// inheritor still holds the other end. EPIPE during shutdown could end
+	// Pi before its protected asynchronous credential write drains.
+	if p.out != nil {
+		_ = p.out.Close()
 	}
 	select {
 	case <-p.done:
