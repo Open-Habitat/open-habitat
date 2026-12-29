@@ -15,7 +15,7 @@ The conductor decided that Habitat transfers may keep working when both conversa
 
 - Contract inputs, refusals and generated fingerprints checked. The web static, type, unit and component checks passed (3,222 tests); this is not browser-path evidence.
 - Focused Go cases distinguish a registered linked worktree from a second clone using the same remote; reject a redirected `commondir` and a replaced checkout. Private record tests distinguish personal from new workspaces and reject ambiguous/corrupt state. Transfer policy tests cover both directions and the same sign-in, not live recipients.
-- The pinned native Pi `AuthStorage`, refresh helper and Codex SSE client in a loopback test sent A/B/A with B working during A's refresh. The checked path saw one refresh for A. Wrong payer or principal did not overwrite the store; wrong reconnect, failed refresh, expiry, substituted bearer or destination and a redirect did not send a turn to another endpoint. Fixture verification is an independent synthetic token-to-identity map, not a claim about a real ChatGPT token or bill.
+- The pinned native Pi `AuthStorage`, refresh helper and Codex SSE client sent A/B/A with B working during A's refresh. The checked path saw one refresh for A. Twelve serial repeats with loopback reply jitter passed; this did not exercise browser throttling. Wrong payer or principal did not overwrite the store; wrong reconnect, failed refresh, expiry, substituted bearer or destination and a redirect did not send a turn to another endpoint. Fixture verification is an independent synthetic token-to-identity map, not a claim about a real ChatGPT token or bill.
 
 ## Before enabling
 

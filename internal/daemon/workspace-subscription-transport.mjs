@@ -38,16 +38,27 @@ export async function persistWorkspaceCodexReconnect({ credentials, expect, veri
   const checked = await checkCredential({ ...candidate, type: 'oauth' }, expect, verify, unavailable);
   if (checked.expires <= Date.now()) throw unavailable();
   const { access, refresh, expires } = checked;
-  await credentials.modify(provider, () => {
+  try {
+    await credentials.modify(provider, () => {
+      signal.throwIfAborted();
+      return { type: 'oauth', access, refresh, expires, accountId: expect.payer };
+    }, { signal });
+  } catch {
     signal.throwIfAborted();
-    return { type: 'oauth', access, refresh, expires, accountId: expect.payer };
-  }, { signal });
+    throw new WorkspaceSubscriptionRefusal('subscription_enforcement_unavailable');
+  }
 }
 
 export async function resolveWorkspaceCodexOAuth({ credentials, expect, verify, oauth, refresh, signal }) {
   const check = credential => checkCredential(credential, expect, verify, reconnect);
   const expiresSoon = credential => Date.now() + 300_000 >= credential.expires;
-  let credential = await check(await credentials.read(provider, { signal }));
+  let stored;
+  try { stored = await credentials.read(provider, { signal }); }
+  catch {
+    signal.throwIfAborted();
+    throw new WorkspaceSubscriptionRefusal('subscription_enforcement_unavailable');
+  }
+  let credential = await check(stored);
   if (expiresSoon(credential)) {
     // Pi deliberately finishes refresh even if the request that triggered it
     // is cancelled. Do not write a changed principal/payer into the file.
@@ -70,6 +81,7 @@ export async function resolveWorkspaceCodexOAuth({ credentials, expect, verify, 
         },
       }, expiresSoon, signal);
     } catch {
+      signal.throwIfAborted();
       throw refusal ?? reconnect();
     }
     credential = await check(credential);
