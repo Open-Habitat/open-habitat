@@ -46,6 +46,20 @@ than an empty box or a shared placeholder.
   `~/.local/state/oh-conductor/proto/experiment-cards/` (four PNGs with their
   inert HTML twins); the 1280 light and 390 dark captures were inspected.
 
+## Real-example verification
+
+- After rebasing onto `main`, `scripts/test-web-fast.sh` passed (362 files,
+  3221 tests), including the catalogue checks. The generated UI reference and
+  `git diff --check` were clean.
+- Focused browser specs `settings-experimental.spec.ts` and
+  `settings-search.spec.ts` passed with one worker (15 tests, including the
+  Experiments page Axe check).
+- `web/lab/capture-experiment-cards.mjs` captured and checked the whole
+  synthetic settings page at 390, 900 and 1280 px in both themes with the
+  switches off and on. All 12 device-scale-2 PNGs and their inert HTML twins
+  are in `~/.local/state/oh-conductor/proto/experiment-cards-2/`. The pictures
+  were reviewed in all 12 views; all five examples are visible and distinct.
+
 ## Changelog
 
 - Settings › Experimental features no longer shows experiments this release
