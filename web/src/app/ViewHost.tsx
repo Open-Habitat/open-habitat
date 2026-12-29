@@ -1834,7 +1834,12 @@ function QuestionOfferStatus({
 }) {
   const t = useText(openQuestionsText);
   return (
-    <span data-testid="open-question-offer-status" role="status">
+    <span
+      className="ah-question-gone"
+      data-testid="open-question-offer-status"
+      role="status"
+    >
+      {state === "missing" && <Icon name="eye" />}
       {t.offerStatus[state]}
     </span>
   );
@@ -1851,24 +1856,27 @@ function QuestionOfferActions({
   const t = useText(openQuestionsText);
   if (!controls) return <QuestionOfferStatus state="unavailable" />;
   return (
-    <div className="ah-question-offer">
-      <ControlButton
-        size="row"
+    <span className="ah-question-offer">
+      <button
+        type="button"
+        className="ah-question-link"
         data-testid="open-question-offer"
-        onPress={(event) => controls.toggle(item, event.target as HTMLElement)}
+        onClick={(event) => controls.toggle(item, event.currentTarget)}
       >
-        <Icon name={item.kind === "view" ? "external" : "file"} /> {title}
-      </ControlButton>
-      <ControlButton
-        size="row"
-        variant="quiet"
+        <Icon name={item.kind === "view" ? "eye" : "file"} />
+        <span>{title}</span>
+      </button>
+      <button
+        type="button"
+        className="ah-question-link ah-question-tab"
         data-testid="open-question-offer-tab"
         aria-label={t.offerTab(title)}
-        onPress={() => controls.openTab(item)}
+        title={t.offerTab(title)}
+        onClick={() => controls.openTab(item)}
       >
         <Icon name="external" />
-      </ControlButton>
-    </div>
+      </button>
+    </span>
   );
 }
 

@@ -40,6 +40,7 @@ const fi = {
   yourAnswer: "Vastauksesi",
   ownerAnswers: "Vain keskustelun omistaja voi vastata",
   ownAnswer: "Oma vastaus",
+  continueOwn: "Jatka omaa vastausta",
   answerMeaning: "Vastaat. Avoin kysymys sulkeutuu.",
   sendAnswer: "Lähetä vastaus",
   checkQuestion:
@@ -95,6 +96,7 @@ export const openQuestionsText = catalog(fi, {
   yourAnswer: "Your answer",
   ownerAnswers: "Only the conversation owner can answer",
   ownAnswer: "Answer in your own words",
+  continueOwn: "Continue your own answer",
   answerMeaning: "You’re answering. This closes the open question.",
   sendAnswer: "Send answer",
   checkQuestion:

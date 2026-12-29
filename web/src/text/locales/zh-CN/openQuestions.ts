@@ -22,6 +22,7 @@ export default locale("zh-CN", openQuestionsText, {
   yourAnswer: "你的回答",
   ownerAnswers: "只有对话所有者可以回答",
   ownAnswer: "用自己的话回答",
+  continueOwn: "继续用自己的话回答",
   answerMeaning: "你正在作答。发送后将关闭这个待答问题。",
   sendAnswer: "发送回答",
   checkQuestion: "你是想向智能体提问吗？作为回答发送会关闭这个待答问题。",

@@ -13,6 +13,7 @@ import {
 } from "react";
 import type { QuestionExchange } from "../app/snapshot";
 import { useText } from "../i18n";
+import { quoted } from "../i18n/facts";
 import { openQuestionsText } from "../text/openQuestions";
 import { ControlButton } from "./ControlElements";
 import { useExplainState } from "./explainModeState";
@@ -166,6 +167,16 @@ export function OpenQuestionsList({
   );
   const selectedQuestion = questions.find((q) => q.id === selected && q.page);
   const pendingSelected = selectedQuestion?.pendingAnswer !== undefined;
+  const answerGuard = useRef(0);
+  const [startFieldFor, setStartFieldFor] = useState<string>();
+  const openPage = useCallback(
+    (id?: string, field = false) => {
+      if (id) restore.current = id;
+      setStartFieldFor(field ? id : undefined);
+      select(id);
+    },
+    [select],
+  );
   useLayoutEffect(() => {
     if (selected && pendingSelected) {
       restore.current = selected;
@@ -187,7 +198,12 @@ export function OpenQuestionsList({
         key={question.id}
         question={question}
         focusOnMount={restore.current === question.id}
-        onBack={() => select(undefined)}
+        answerGuard={answerGuard}
+        startField={startFieldFor === question.id}
+        onBack={() => {
+          setStartFieldFor(undefined);
+          select(undefined);
+        }}
       />
     );
   const listed = [
@@ -201,71 +217,110 @@ export function OpenQuestionsList({
   if (!listed.length) return <p className="ah-question-empty">{t.empty}</p>;
   return (
     <ul className="ah-question-list">
-      {listed.map((question) => (
-        <li
-          key={question.id}
-          className="ah-question-item"
-          data-source={question.source}
-        >
-          {question.source !== "agent" ? (
-            <span className="ah-question-source">
-              {question.source === "live" ? t.waiting : t.worker}
-            </span>
-          ) : null}
-          <p>
-            <QuestionText question={question} />
-          </p>
-          {question.page ? (
-            <>
-              {question.page.offers}
-              {question.page.thread?.some((exchange) => exchange.reply_id) && (
-                <p className="ah-question-thread-status">
-                  {t.clarificationReplied}
-                </p>
-              )}
-              <QuestionChoices question={question} />
+      {listed.map((question) => {
+        const page = question.page;
+        const pending = question.pendingAnswer;
+        const draft = page?.draft.trim();
+        const offerOwn =
+          !!page &&
+          !page.readOnly &&
+          !page.unavailable &&
+          !page.withdrawn &&
+          pending === undefined &&
+          (!question.options?.length || !!draft);
+        const showAnswers =
+          pending !== undefined || !!question.options?.length || offerOwn;
+        return (
+          <li
+            key={question.id}
+            className="ah-question-item"
+            data-source={question.source}
+          >
+            <div className="ah-question-top">
+              {question.source !== "agent" ? (
+                <span className="ah-question-source">
+                  {question.source === "live" ? t.waiting : t.worker}
+                </span>
+              ) : null}
+              <p className="ah-question-text">
+                <QuestionText question={question} />
+              </p>
+              {page ? (
+                <div className="ah-question-read">
+                  {page.offers}
+                  <button
+                    type="button"
+                    className="ah-question-link ah-question-more"
+                    ref={
+                      restore.current === question.id
+                        ? selectedControl
+                        : undefined
+                    }
+                    data-testid="open-question-details"
+                    onClick={() => {
+                      restore.current = question.id;
+                      openPage(question.id);
+                    }}
+                  >
+                    <span>{t.details}</span>
+                    <Icon name="forward" />
+                  </button>
+                </div>
+              ) : null}
+            </div>
+            {page?.thread?.some((exchange) => exchange.reply_id) && (
+              <p className="ah-question-thread-status">
+                {t.clarificationReplied}
+              </p>
+            )}
+            {page ? (
+              showAnswers && (
+                <AnswerSwap
+                  answered={pending !== undefined}
+                  done={<PendingAnswer answer={pending} />}
+                >
+                  {!!question.options?.length && (
+                    <QuestionChoices question={question} guard={answerGuard} />
+                  )}
+                  {offerOwn && (
+                    <OwnAnswer
+                      label={draft ? t.continueOwn : t.ownAnswer}
+                      preview={draft}
+                      onPress={() => {
+                        page.changeField?.("answer");
+                        openPage(question.id, true);
+                      }}
+                    />
+                  )}
+                </AnswerSwap>
+              )
+            ) : question.options?.length ? (
+              <ul className="ah-question-options">
+                {[...new Set(question.options)].map((option) => (
+                  <li key={option}>{option}</li>
+                ))}
+              </ul>
+            ) : null}
+            {!page && <PendingAnswer answer={question.pendingAnswer} />}
+            {!page && question.act ? (
               <ControlButton
                 variant="quiet"
                 size="row"
-                ref={
-                  restore.current === question.id ? selectedControl : undefined
+                data-testid={
+                  question.source === "live"
+                    ? "open-question-jump"
+                    : "open-question-reply"
                 }
-                data-testid="open-question-details"
-                onPress={() => {
-                  restore.current = question.id;
-                  select(question.id);
-                }}
+                onPress={question.act}
               >
-                {t.details}
-                <Icon name="forward" />
+                {question.source !== "live" && <Icon name="reply" />}
+                {question.source === "live" ? t.jump : t.answer}
+                {question.source === "live" && <Icon name="forward" />}
               </ControlButton>
-            </>
-          ) : question.options?.length ? (
-            <ul className="ah-question-options">
-              {[...new Set(question.options)].map((option) => (
-                <li key={option}>{option}</li>
-              ))}
-            </ul>
-          ) : null}
-          <PendingAnswer answer={question.pendingAnswer} />
-          {!question.page && question.act ? (
-            <ControlButton
-              variant="quiet"
-              size="row"
-              data-testid={
-                question.source === "live"
-                  ? "open-question-jump"
-                  : "open-question-reply"
-              }
-              onPress={question.act}
-            >
-              {question.source !== "live" && <Icon name="reply" />}
-              {question.source === "live" ? t.jump : t.answer}
-              {question.source === "live" && <Icon name="forward" />}
-            </ControlButton>
-          ) : null}
-        </li>
-      ))}
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -341,7 +396,160 @@ function QuestionText({ question }: { question: PanelQuestion }) {
   return parts;
 }
 
-function QuestionChoices({ question }: { question: PanelQuestion }) {
+function motionOn() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/** The answer card's settle length, read from the design system's motion
+ * token so callers can wait for the last card to be seen answered. */
+export function questionMotionMs(): number {
+  if (!motionOn()) return 0;
+  if (typeof getComputedStyle !== "function") return 180;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(
+    "--ah-expand",
+  );
+  const match = /([\d.]+)(ms|s)\b/.exec(value);
+  if (!match) return 180;
+  return Number(match[1]) * (match[2] === "s" ? 1000 : 1);
+}
+
+function AnswerSwap({
+  answered,
+  done,
+  children,
+}: {
+  answered: boolean;
+  done: ReactNode;
+  children: ReactNode;
+}) {
+  const [settled, setSettled] = useState(answered);
+  const root = useRef<HTMLDivElement>(null);
+  const previous = useRef(answered);
+  const lastDone = useRef<ReactNode>(done);
+  if (answered) lastDone.current = done;
+  const switching = answered !== settled;
+  useLayoutEffect(() => {
+    if (!switching) return;
+    if (!motionOn() || !root.current) {
+      setSettled(answered);
+      return;
+    }
+    let finished = false;
+    let fallback: number | undefined;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (fallback !== undefined) window.clearTimeout(fallback);
+      setSettled(answered);
+    };
+    const onEnd = (event: TransitionEvent) => {
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.classList.contains("ah-question-swap-pane") &&
+        event.propertyName === "grid-template-rows"
+      )
+        finish();
+    };
+    const node = root.current;
+    node.addEventListener("transitionend", onEnd);
+    // The token is short; this only covers a skipped transition event.
+    fallback = window.setTimeout(finish, 500);
+    return () => {
+      node.removeEventListener("transitionend", onEnd);
+      if (fallback !== undefined) window.clearTimeout(fallback);
+    };
+  }, [answered, switching]);
+  useLayoutEffect(() => {
+    if (previous.current === answered) return;
+    previous.current = answered;
+    const active = document.activeElement;
+    if (!active || !root.current?.contains(active)) return;
+    if (answered)
+      root.current
+        .querySelector<HTMLElement>(".ah-question-done")
+        ?.focus({ preventScroll: true });
+    else
+      root.current
+        .querySelector<HTMLButtonElement>(".ah-question-choice:not(:disabled)")
+        ?.focus({ preventScroll: true });
+  }, [answered]);
+  const showChoices = !(answered && settled);
+  const showDone = answered || settled;
+  const finishNow = () => {
+    if (answered !== settled) setSettled(answered);
+  };
+  return (
+    <div
+      ref={root}
+      className="ah-question-swap"
+      onPointerDownCapture={finishNow}
+      onKeyDownCapture={finishNow}
+    >
+      <div
+        className="ah-question-swap-pane"
+        data-open={!answered || undefined}
+        aria-hidden={answered || undefined}
+        inert={answered || undefined}
+      >
+        <div className="ah-question-swap-inner">
+          {showChoices ? children : null}
+        </div>
+      </div>
+      <div
+        className="ah-question-swap-pane"
+        data-open={answered || undefined}
+        aria-hidden={!answered || undefined}
+        inert={!answered || undefined}
+      >
+        <div className="ah-question-swap-inner">
+          {showDone ? (answered ? done : lastDone.current) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OwnAnswer({
+  label,
+  preview,
+  onPress,
+}: {
+  label: string;
+  preview?: string;
+  onPress: () => void;
+}) {
+  return (
+    <ControlButton
+      size="row"
+      variant="quiet"
+      className="ah-question-own"
+      data-testid="open-question-own"
+      onPress={onPress}
+    >
+      <Icon name="pencil" />
+      <strong>{label}</strong>
+      {preview && (
+        <span className="ah-question-effect ah-question-draft">
+          {quoted(preview)}
+        </span>
+      )}
+    </ControlButton>
+  );
+}
+
+function QuestionChoices({
+  question,
+  guard: answerGuard,
+  guardMode = "both",
+}: {
+  question: PanelQuestion;
+  guard?: { current: number };
+  guardMode?: "both" | "set";
+}) {
   const t = useText(openQuestionsText);
   const latest = question.page?.thread?.findLast(
     (exchange) => exchange.reply_id,
@@ -352,56 +560,90 @@ function QuestionChoices({ question }: { question: PanelQuestion }) {
     if (old.current !== latest) guard.current = performance.now() + 500;
     old.current = latest;
   }, [latest]);
-  if (!question.page || !question.options?.length) return null;
+  const page = question.page;
+  if (!page || !question.options?.length) return null;
+  const effects = page.effects ?? [];
+  const longest = Math.max(0, ...question.options.map((label) => label.length));
+  const hasEffect = question.options.some((_, index) => !!effects[index]);
+  const longEffect = question.options.some(
+    (_, index) => (effects[index]?.length ?? 0) > 44,
+  );
+  const stacked = longest > 13 || (hasEffect && longEffect);
+  const mark = (recommended: boolean, stackedMark: boolean) =>
+    recommended && (stackedMark || !stacked) ? (
+      <span className="ah-question-recommendation">{t.recommended}</span>
+    ) : null;
+  if (page.readOnly)
+    return (
+      <div
+        className="ah-question-choices"
+        data-stacked={stacked || undefined}
+        data-readonly
+      >
+        {question.options.map((label, index) => {
+          const effect = effects[index];
+          const recommended = page.recommended === index;
+          return (
+            <div
+              className="ah-question-choice"
+              // biome-ignore lint/suspicious/noArrayIndexKey: The native option position is stable.
+              key={index}
+              data-testid="open-question-read-choice"
+              data-recommended={recommended || undefined}
+            >
+              <strong>{label}</strong>
+              {(effect || (stacked && recommended)) && (
+                <span className="ah-question-effect">
+                  {stacked && recommended && mark(recommended, true)} {effect}
+                </span>
+              )}
+              {!stacked && mark(recommended, false)}
+            </div>
+          );
+        })}
+      </div>
+    );
+  const disabled = question.pendingAnswer === undefined && !page.send;
   return (
-    <div className="ah-question-choices">
-      {question.options.map((label, index) =>
-        question.page?.readOnly ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: The native option position is stable.
-          <div className="ah-question-choice" key={index}>
-            <strong>{label}</strong>
-            {question.page.recommended === index && (
-              <span className="ah-question-recommendation">
-                {t.recommended}
-              </span>
-            )}
-            {question.page.effects?.[index] && (
-              <span className="ah-question-effect">
-                {question.page.effects[index]}
-              </span>
-            )}
-          </div>
-        ) : (
+    <div className="ah-question-choices" data-stacked={stacked || undefined}>
+      {question.options.map((label, index) => {
+        const effect = effects[index];
+        const recommended = page.recommended === index;
+        const chosen = question.pendingAnswer === label;
+        return (
           <ControlButton
             // biome-ignore lint/suspicious/noArrayIndexKey: The native option's immutable position is its identity, even if labels repeat.
             key={index}
             size="row"
+            variant="quiet"
             className="ah-question-choice"
             data-testid="open-question-choice"
-            data-recommended={question.page?.recommended === index || undefined}
-            isDisabled={!question.page?.send}
+            data-recommended={recommended || undefined}
+            data-chosen={chosen || undefined}
+            isDisabled={disabled}
             onPress={() => {
-              if (performance.now() >= guard.current)
-                question.page?.send?.(label);
+              if (performance.now() < guard.current) return;
+              if (
+                guardMode === "both" &&
+                answerGuard &&
+                performance.now() < answerGuard.current
+              )
+                return;
+              if (answerGuard) answerGuard.current = performance.now() + 500;
+              page.send?.(label);
             }}
           >
-            <span>
-              <strong>{label}</strong>{" "}
-              <span
-                className="ah-question-recommendation"
-                data-empty={question.page?.recommended !== index || undefined}
-              >
-                {t.recommended}
-              </span>
-            </span>
-            {question.page?.effects?.[index] && (
+            <strong>{label}</strong>
+            {(effect || (stacked && recommended)) && (
               <span className="ah-question-effect">
-                {question.page.effects[index]}
+                {stacked && recommended && mark(recommended, true)} {effect}
               </span>
             )}
+            {!stacked && mark(recommended, false)}
+            <Icon name="reply" />
           </ControlButton>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
@@ -411,12 +653,16 @@ function PendingAnswer({ answer }: { answer?: string }) {
   if (answer === undefined) return null;
   return (
     <div
-      className="ah-question-pending"
+      className="ah-question-done"
       role="status"
+      tabIndex={-1}
       data-testid="open-question-pending-answer"
     >
-      <p>{t.answerPending}</p>
-      {answer && <p>{answer}</p>}
+      <Icon name="check" />
+      <span>
+        {answer && <strong>{answer}</strong>}
+        <span>{t.answerPending}</span>
+      </span>
     </div>
   );
 }
@@ -424,16 +670,24 @@ function PendingAnswer({ answer }: { answer?: string }) {
 function QuestionPage({
   question,
   focusOnMount = true,
+  answerGuard,
+  startField = false,
   onBack,
 }: {
   question: PanelQuestion;
   focusOnMount?: boolean;
+  answerGuard: { current: number };
+  startField?: boolean;
   onBack: () => void;
 }) {
   const t = useText(openQuestionsText);
   const page = question.page;
   const [ownField, setOwnField] = useState<"ask" | "answer" | undefined>(() =>
-    page?.askDraft ? "ask" : page?.draft ? "answer" : undefined,
+    startField || (page?.draft && !page.askDraft)
+      ? "answer"
+      : page?.askDraft
+        ? "ask"
+        : undefined,
   );
   const fieldRef = useRef<"ask" | "answer" | undefined>(
     page?.changeField ? page.field : ownField,
@@ -450,6 +704,7 @@ function QuestionPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const choices = useRef<HTMLElement>(null);
+  const answerField = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLElement | null>(null);
   const position = useRef<number | undefined>(undefined);
   const onScrollRef = useRef(page?.onScroll);
@@ -458,7 +713,7 @@ function QuestionPage({
     (exchange) => exchange.reply_id,
   )?.reply_id;
   const previous = useRef(latest);
-  const answerGuard = useRef(0);
+  const replyGuard = useRef(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: restore this page's scroll and focus only when it mounts.
   useLayoutEffect(() => {
     scroller.current =
@@ -466,12 +721,13 @@ function QuestionPage({
         ".ah-question-panel-body, .ah-conversation-stream",
       ) ?? null;
     scroller.current?.scrollTo(0, page?.scrollTop ?? 0);
-    if (focusOnMount) heading.current?.focus({ preventScroll: true });
+    if (startField) answerField.current?.querySelector("textarea")?.focus();
+    else if (focusOnMount) heading.current?.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
     const arrived = previous.current !== latest;
     previous.current = latest;
-    if (arrived) answerGuard.current = performance.now() + 500;
+    if (arrived) replyGuard.current = performance.now() + 500;
     const box = scroller.current;
     if (!box) return;
     const decision = () =>
@@ -511,7 +767,24 @@ function QuestionPage({
         ? changeFieldRef.current(undefined)
         : setOwnField(undefined);
   }, [page?.askObserved]);
+  const wasField = useRef(field);
+  useLayoutEffect(() => {
+    if (field === "answer" && wasField.current !== "answer")
+      answerField.current
+        ?.querySelector("textarea")
+        ?.focus({ preventScroll: true });
+    wasField.current = field;
+  }, [field]);
   if (!page) return null;
+  const offerOwn =
+    !page.readOnly &&
+    question.pendingAnswer === undefined &&
+    field !== "answer" &&
+    (!!question.options?.length || field === "ask");
+  const showAnswerBox =
+    question.pendingAnswer !== undefined ||
+    !!question.options?.length ||
+    offerOwn;
   return (
     <section
       className="ah-question-page"
@@ -528,7 +801,7 @@ function QuestionPage({
       <h2 id={headingId} ref={heading} tabIndex={-1}>
         <QuestionText question={question} />
       </h2>
-      {page.offers}
+      {page.offers && <div className="ah-question-read">{page.offers}</div>}
       {page.details && <Markdown text={page.details} />}
       {!!page.ready?.length && (
         <section>
@@ -573,7 +846,6 @@ function QuestionPage({
       ) : !page.unavailable ? (
         <section className="ah-question-answers" ref={choices}>
           <h3>{page.readOnly ? t.ownerAnswers : t.yourAnswer}</h3>
-          <PendingAnswer answer={question.pendingAnswer} />
           {question.pendingAnswer === undefined && page.offline && (
             <p role="status">{t.offline}</p>
           )}
@@ -591,26 +863,33 @@ function QuestionPage({
                 : t.recommendationChanged}
             </p>
           )}
-          <QuestionChoices question={question} />
-          {!page.readOnly &&
-            question.pendingAnswer === undefined &&
-            field !== "answer" &&
-            (!!question.options?.length || field === "ask") && (
-              <ControlButton
-                size="row"
-                variant="quiet"
-                className="ah-question-own"
-                data-testid="open-question-own"
-                onPress={() => setField("answer")}
+          {showAnswerBox && (
+            <div className="ah-question-answer-box">
+              <AnswerSwap
+                answered={question.pendingAnswer !== undefined}
+                done={<PendingAnswer answer={question.pendingAnswer} />}
               >
-                <Icon name="pencil" /> {t.ownAnswer}
-              </ControlButton>
-            )}
+                {!!question.options?.length && (
+                  <QuestionChoices
+                    question={question}
+                    guard={answerGuard}
+                    guardMode="set"
+                  />
+                )}
+                {offerOwn && (
+                  <OwnAnswer
+                    label={page.draft.trim() ? t.continueOwn : t.ownAnswer}
+                    onPress={() => setField("answer")}
+                  />
+                )}
+              </AnswerSwap>
+            </div>
+          )}
           {!page.readOnly &&
             question.pendingAnswer === undefined &&
             (field === "answer" ||
               (field !== "ask" && !question.options?.length)) && (
-              <div className="ah-question-field">
+              <div className="ah-question-field" ref={answerField}>
                 <TextArea
                   data-testid="open-question-answer-input"
                   rows={3}
@@ -628,11 +907,14 @@ function QuestionPage({
                   data-testid="open-question-send-answer"
                   isDisabled={!page.draft.trim() || !page.send}
                   onPress={() => {
-                    if (performance.now() < answerGuard.current) return;
+                    if (performance.now() < replyGuard.current) return;
                     const answer = page.draft.trim();
                     if (/[?？]$/.test(answer) && !checkQuestion)
                       setCheckQuestion(true);
-                    else page.send?.(answer);
+                    else {
+                      answerGuard.current = performance.now() + 500;
+                      page.send?.(answer);
+                    }
                   }}
                 >
                   {checkQuestion ? t.sendAnyway : t.sendAnswer}

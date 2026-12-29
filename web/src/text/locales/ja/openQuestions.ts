@@ -39,6 +39,7 @@ export default locale("ja", openQuestionsText, {
   yourAnswer: "自分の回答",
   ownerAnswers: "会話の所有者だけが回答できます",
   ownAnswer: "自分の言葉で回答",
+  continueOwn: "自分の回答を続ける",
   answerMeaning: "回答として送信します。この質問は回答済みになります。",
   sendAnswer: "回答を送信",
   checkQuestion:

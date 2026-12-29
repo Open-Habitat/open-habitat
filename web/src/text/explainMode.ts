@@ -2481,11 +2481,11 @@ const fi = {
     P27: {
       name: "Vastausvaihtoehto",
       lead: "Lähettää tämän vastauksen. Kysymys sulkeutuu, kun agentti saa vastauksen.",
-      know: "Napissa lukee, mitä valinnasta seuraa. Jos muutat mielesi, lähetä viesti.",
+      know: "Rivillä lukee, mitä valinnasta seuraa. Jos muutat mielesi, lähetä viesti.",
     },
     P28: {
       name: "Oma vastaus",
-      lead: "Avaa kentän, jossa voit kirjoittaa oman vastauksesi.",
+      lead: "Avaa kentän, jossa voit kirjoittaa tai jatkaa omaa vastaustasi.",
     },
     P29: {
       name: "Lähetä vastaus",
@@ -6167,11 +6167,11 @@ export const explainModeText = catalog(
       P27: {
         name: "Answer option",
         lead: "Sends this answer. The question closes when the agent gets it.",
-        know: "The button says what the choice would do. If you change your mind, send a message.",
+        know: "The row says what the choice would do. If you change your mind, send a message.",
       },
       P28: {
         name: "Answer in your own words",
-        lead: "Opens a field where you can write your own answer.",
+        lead: "Opens a field where you can write or continue your own answer.",
       },
       P29: {
         name: "Send answer",

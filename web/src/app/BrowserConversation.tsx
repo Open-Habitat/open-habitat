@@ -78,6 +78,7 @@ import {
   OpenQuestionsList,
   OpenQuestionsNotice,
   type PanelQuestion,
+  questionMotionMs,
 } from "../components/OpenQuestions";
 import { PhoneWaitingRow } from "../components/PhoneWaitingRow";
 import {
@@ -2962,16 +2963,28 @@ function BrowserConversationContent({
       withClearedDraft(memory, answerDraftKey(reply.entry_key)),
     );
   }, [sendObservation, updateQuestionPanel]);
+  const answeredPending = panelQuestions.some(
+    (q) => q.pendingAnswer !== undefined && q.page && !q.page.withdrawn,
+  );
+  const closeQuestions =
+    questionsSlot?.active &&
+    questionsSettled &&
+    !openPanelQuestions.length &&
+    !keepQuestionsOpen
+      ? questionsSlot.closeEmpty
+      : undefined;
   useLayoutEffect(() => {
-    if (!questionsSlot?.active || !questionsSettled) return;
-    if (openPanelQuestions.length > 0 || keepQuestionsOpen) return;
-    questionsSlot.closeEmpty();
-  }, [
-    questionsSlot,
-    questionsSettled,
-    openPanelQuestions.length,
-    keepQuestionsOpen,
-  ]);
+    if (!id || !closeQuestions) return;
+    // The last card is seen answered before the panel leaves. A refusal,
+    // a new question, or leaving this panel cancels that pending close.
+    const wait = answeredPending ? questionMotionMs() : 0;
+    if (wait === 0) {
+      closeQuestions();
+      return;
+    }
+    const timer = setTimeout(closeQuestions, wait);
+    return () => clearTimeout(timer);
+  }, [id, closeQuestions, answeredPending]);
   const questionsNotice = questionsSlot && (
     <OpenQuestionsNotice
       questions={panelQuestions}
