@@ -38,15 +38,10 @@ or subtraction inconsistent, show unknown, not zero. Round the estimate to
 
 This is a limit on what Habitat sends, not on what the host exposes to a
 native shell or agent. `hidepid` does not hide cgroup files; what those
-reveal depends on the installation. Nor does rounding prevent inference.
-On a two-person server a change in the remainder may effectively reveal the other person's activity. Even
-machine totals alone reveal timing. No extra per-account data in errors,
-headers, push events, download data or hidden fields. **Tell everyone** at
-sign-in and on the page about that inference and, when enabled, exactly what
-administrators can see, even if the person has not enabled the page. Explain
-the same boundary to the operator before activation, including notice to
-non-Habitat users of the machine. Turning off one's own UI is not an opt-out
-from a host census.
+reveal depends on the installation. Nor does rounding prevent inference:
+even machine totals can reveal the timing of other work. No extra
+per-account data goes in errors, headers, push events, downloads or hidden
+fields. This release offers no cross-account census.
 
 ## Proposal on hold: a read of other accounts' work
 
@@ -195,8 +190,9 @@ not an unknown process. Reconcile ownership on handoff and invalidate old
 controls.
 
 Offer Stop only for a recognised, still managed own instance. Name the scope,
-unfinished output and possible lost changes before confirmation. Use an
-owner-only CSRF-protected write with a short-lived single-use target bound
+unfinished output and possible lost changes before confirmation. Use a
+CSRF-protected write available only to the current administrator who owns the
+job, with a short-lived single-use target bound
 to the session, launch and generation, and an idempotency key. Under the
 owner's lifecycle lock recheck session routing, authority, generation, live
 handle, UID, start and job membership. Refuse on mismatch or missing proof.
