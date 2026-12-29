@@ -1,0 +1,1010 @@
+/* ---- The review page ---- */
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+}
+.product {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+	isolation: isolate;
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-view-page > .ah-state,
+.product .ah-view-conversation > .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.proto-picker {
+	top: 8px;
+	right: 14px;
+	left: auto;
+	bottom: auto;
+	transform: none;
+}
+.review {
+	position: relative;
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 4px 14px;
+	min-height: 56px;
+	box-sizing: border-box;
+	padding: 8px 390px 8px 14px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-rail);
+	font-size: var(--ah-size-ui);
+}
+.tools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+.tools select {
+	min-width: 0;
+	max-width: 190px;
+}
+.review :is(button, select) {
+	min-height: 34px;
+	padding: 5px 10px;
+	border: 1px solid var(--ah-control-line);
+	border-radius: 8px;
+	background: var(--ah-surface);
+	color: var(--ah-ink);
+	font: 550 var(--ah-size-ui) var(--ah-font);
+	cursor: pointer;
+}
+.review button[aria-pressed="true"] {
+	border-color: var(--ah-accent-line);
+	background: var(--ah-accent-soft);
+	color: var(--ah-accent-ink);
+}
+.tools .width {
+	max-width: 100px;
+}
+.kind {
+	display: flex;
+	align-items: center;
+	gap: 0;
+	margin: 0;
+	border: 0;
+	padding: 0;
+	min-width: 0;
+}
+.kind legend {
+	float: left;
+	padding: 0 8px 0 0;
+	color: var(--ah-muted);
+}
+.review .kind button {
+	border-radius: 0;
+	margin-inline-start: -1px;
+	font-weight: 500;
+}
+.review .kind button:first-of-type {
+	border-radius: 8px 0 0 8px;
+}
+.review .kind button:last-of-type {
+	border-radius: 0 8px 8px 0;
+}
+.facts {
+	min-height: 1.45em;
+	color: var(--ah-muted);
+	font-size: var(--ah-size-meta);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 100%;
+}
+.facts.hint {
+	color: var(--ah-ink);
+}
+.product .ah-skip:not(:focus) {
+	clip-path: inset(100%);
+}
+.stage {
+	position: absolute;
+	top: 0;
+	left: 0;
+	transform-origin: 0 0;
+}
+/* The panel lies over a conversation that keeps its narrowest width, and a
+   sliver of it is not drawn. */
+.product .ah-view-open:not(.ah-view-expanded) .ah-state {
+	min-width: 360px;
+}
+.product .ah-state[data-sliver] {
+	visibility: hidden;
+}
+.product[data-rail="none"] .ah-rail-slot {
+	display: none;
+}
+.product[data-rail="none"] .ah-shell-body {
+	grid-template-columns: minmax(0, 1fr);
+}
+.stage[data-small] :is(.ah-view-divider, .ah-mobile-toolbar) {
+	visibility: hidden;
+}
+@media (max-width: 1240px) {
+	.review {
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+	}
+}
+.review button {
+	white-space: nowrap;
+}
+/* Two rows: the case and the measures, then the field and the direction. */
+@media (min-width: 741px) and (max-width: 1560px) {
+	.review {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		padding: 7px 14px;
+	}
+	.review .tools select {
+		max-width: 170px;
+	}
+	.review .tools .width {
+		max-width: 92px;
+	}
+	.tools.second {
+		grid-area: 2 / 1 / auto / -1;
+	}
+	.proto-picker {
+		top: 47px;
+	}
+}
+@media (max-width: 740px) {
+	.review {
+		padding: 6px 8px 48px;
+	}
+	.tools {
+		width: 100%;
+	}
+	.tools select {
+		flex: 1;
+		max-width: none;
+	}
+	.kind button {
+		padding-inline: 8px;
+	}
+	.proto-picker {
+		top: auto;
+		bottom: auto;
+		right: 8px;
+		width: max-content;
+		max-width: calc(100% - 16px);
+	}
+}
+@media (max-width: 480px) {
+	.proto-picker {
+		top: 88px;
+	}
+	.facts:not(.hint) {
+		display: none;
+	}
+	.facts.hint {
+		position: absolute;
+		z-index: 1;
+		inset: 88px 8px auto;
+		background: var(--ah-rail);
+	}
+}
+@media (min-width: 481px) and (max-width: 740px) {
+	.proto-picker {
+		top: 108px;
+	}
+}
+
+/* ---- Common to the directions: the card and what only opens ---- */
+.qp-list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 12px 16px;
+	list-style: none;
+}
+/* An answer never grows wider than a line that is easy to read, however wide
+   the panel is. */
+.qp-card {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 600px;
+	border: 1px solid var(--ah-line);
+	border-radius: var(--ah-r-lg);
+	background: var(--ah-surface);
+	overflow-wrap: anywhere;
+}
+.qp-top {
+	display: grid;
+	gap: 2px;
+	padding: 10px 14px 4px;
+}
+.qp-text {
+	margin: 0;
+	font-weight: 600;
+	text-wrap: pretty;
+}
+.qp-read {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 16px;
+	min-width: 0;
+}
+.qp-view {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	max-width: 100%;
+}
+.qp-link {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	min-height: 30px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ah-r-sm);
+	background: none;
+	color: var(--ah-accent-ink);
+	font: 500 var(--ah-size-ui) / 1.3 var(--ah-font);
+	text-align: start;
+	cursor: pointer;
+}
+.qp-link svg {
+	flex: none;
+	width: 15px;
+	height: 15px;
+}
+.qp-link:hover span {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.qp-link:focus-visible {
+	outline: var(--ah-focus-width) solid var(--ah-focus);
+	outline-offset: var(--ah-focus-offset);
+}
+.qp-tab {
+	justify-content: center;
+	width: 26px;
+	color: var(--ah-muted);
+}
+.qp-tab:hover {
+	color: var(--ah-accent-ink);
+}
+.qp-more {
+	gap: 3px;
+}
+.qp-gone {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 30px;
+	color: var(--ah-muted);
+	font-size: var(--ah-size-ui);
+}
+.qp-gone svg {
+	flex: none;
+	width: 15px;
+	height: 15px;
+}
+.qp-effect {
+	color: var(--ah-muted);
+	font-size: var(--ah-size-meta);
+	font-weight: 400;
+	line-height: 1.35;
+	hyphens: auto;
+	overflow-wrap: break-word;
+	text-wrap: pretty;
+}
+.qp-mark {
+	color: var(--ah-accent-ink);
+	font-size: var(--ah-size-meta);
+	font-weight: 600;
+	line-height: 1.35;
+}
+.qp-done {
+	display: flex;
+	gap: 9px;
+	margin: 2px 14px 12px;
+	border-radius: var(--ah-r-sm);
+	line-height: 1.35;
+}
+.qp-done:focus {
+	outline: none;
+}
+.qp-done svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-top: 2px;
+	color: var(--ah-accent-ink);
+}
+.qp-done span > span {
+	display: block;
+	color: var(--ah-muted);
+	font-size: var(--ah-size-meta);
+}
+.qp-draft {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* ---- 1: rows of one surface ---- */
+.qp-rows {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto 30px;
+	column-gap: 12px;
+}
+.qp-row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: center;
+	min-height: 38px;
+	width: 100%;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 6px 14px;
+	border: 0;
+	border-top: 1px solid var(--ah-line);
+	background: none;
+	color: var(--ah-ink);
+	font: 400 var(--ah-size-ui) / 1.35 var(--ah-font);
+	text-align: start;
+	cursor: pointer;
+	transition: background var(--ah-transition);
+}
+.qp-row > strong {
+	grid-column: 1;
+	font-weight: 600;
+}
+.qp-row > .qp-effect {
+	grid-column: 2;
+}
+.qp-rows:not([data-stacked]) > .qp-row:not(:has(> .qp-mark)) > .qp-effect {
+	grid-column: 2 / 4;
+}
+.qp-row > .qp-mark {
+	grid-column: 3;
+	grid-row: 1;
+}
+.qp-row > svg {
+	grid-column: 4;
+	grid-row: 1;
+	width: 16px;
+	height: 16px;
+	color: var(--ah-muted);
+}
+.qp-rows[data-stacked] {
+	grid-template-columns: minmax(0, 1fr) 30px;
+}
+.qp-rows[data-stacked] > .qp-row {
+	row-gap: 1px;
+	padding-block: 8px;
+}
+.qp-rows[data-stacked] .qp-effect {
+	grid-column: 1;
+	grid-row: 2;
+}
+.qp-rows[data-stacked] svg {
+	grid-column: 2;
+	grid-row: 1 / span 2;
+}
+.qp-row:hover {
+	background: var(--ah-surface-hover);
+}
+.qp-row:active {
+	background: var(--ah-surface-press);
+}
+.qp-row:hover > svg {
+	color: var(--ah-accent-ink);
+}
+.qp-row:focus-visible {
+	outline: var(--ah-focus-width) solid var(--ah-focus);
+	outline-offset: var(--ah-focus-inset);
+}
+.qp-card .qp-answers > :last-child .qp-row:last-child,
+.qp-card .qp-answers > .qp-row:last-child {
+	border-radius: 0 0 calc(var(--ah-r-lg) - 1px) calc(var(--ah-r-lg) - 1px);
+}
+.qp-row.qp-own {
+	display: flex;
+	gap: 8px;
+	width: 100%;
+}
+.qp-row.qp-own > svg {
+	flex: none;
+	color: var(--ah-accent-ink);
+}
+.qp-row.qp-own > strong {
+	flex: none;
+	font-weight: 500;
+	color: var(--ah-accent-ink);
+}
+
+
+/* ---- The answers' surface, on the card and on the page ---- */
+.qp-answers {
+	min-height: 0;
+	overflow: hidden;
+}
+.qp-pane {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows var(--ah-expand);
+}
+.qp-pane[data-open] {
+	grid-template-rows: 1fr;
+}
+.qp-pane > * {
+	min-height: 0;
+	overflow: hidden;
+}
+.qp-pane:not([data-open]) > * {
+	visibility: hidden;
+	transition: visibility var(--ah-expand);
+}
+.qp-done > div {
+	min-width: 0;
+}
+.qp-done > div > :is(strong, span) {
+	display: block;
+}
+.qp-leftover {
+	display: grid;
+	justify-items: start;
+	margin-top: 8px;
+	border-top: 1px solid var(--ah-line);
+	padding-top: 8px;
+	font-size: var(--ah-size-ui);
+}
+.qp-leftover > span {
+	color: var(--ah-muted);
+	font-size: var(--ah-size-meta);
+}
+.qp-leftover q {
+	quotes: "”" "”";
+}
+.qp-withdrawn {
+	padding: 10px 14px;
+	font-size: var(--ah-size-ui);
+}
+.qp-withdrawn .ah-markdown p {
+	margin: 2px 0 0;
+}
+
+/* ---- The production message field as a part of the answers' surface ----
+   The surface is its box: text on the rows' own left edge, the send button on
+   their right one, and no third pair of edges. ---- */
+.qp-form {
+	display: grid;
+	min-width: 0;
+}
+.qp-form .ah-composer.ah-composer {
+	display: flex;
+	gap: 0;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+.qp-form .ah-composer > * {
+	width: 100%;
+	max-width: none;
+}
+.qp-form .ah-composer > .ah-attachment-chips {
+	order: 0;
+	margin: 0;
+	padding: 10px 14px 0;
+}
+.qp-form .ah-cbox {
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+.qp-form .ah-cbox.ah-cbox:has(> .ah-cbox-field:focus) {
+	outline: none;
+}
+/* The ring goes round what is being written in: the whole form. */
+.qp-form:has(.ah-cbox-field:focus) {
+	outline: var(--ah-focus-width) solid var(--ah-focus);
+	outline-offset: var(--ah-focus-inset);
+	border-radius: calc(var(--ah-r-lg) - 1px);
+}
+.qp-form .ah-cbox-field {
+	min-height: 64px;
+	max-height: min(268px, 34cqh);
+	border-radius: 0;
+	padding: 11px 14px 6px;
+}
+.qp-form .ah-crow {
+	padding: 0 14px 4px 8px;
+}
+.qp-form[data-field="1"] .ah-crow {
+	padding-right: 12px;
+}
+.qp-form:is([data-ask], :not([data-field="1"])) .ah-crow > .ah-crow-send {
+	display: none;
+}
+.qp-form[data-ask] .ah-crow :is(.ah-crow-stop, .ah-crow-chip, .ah-crow-sep) {
+	display: none;
+}
+.qp-send {
+	flex: none;
+	display: flex;
+	gap: var(--ah-control-gap);
+	margin-inline-start: 6px;
+}
+.qp-hint {
+	margin: 0;
+	padding: 2px 14px 9px;
+	color: var(--ah-muted);
+	font-size: var(--ah-size-meta);
+	line-height: 1.35;
+}
+.qp-hint[role="status"] {
+	color: var(--ah-ink);
+}
+/* In an answer only skills are offered, as mentions, and Enter writes a line.
+   Production's own texts say otherwise, so the round words them here; the
+   list is one column when the field itself is narrow. */
+.qp-form {
+	container-type: inline-size;
+}
+.qp-form:not([data-field="1"]) [data-testid="command-palette"] .ah-crow-lbl,
+.qp-form:not([data-field="1"])
+	[data-kind="cmd"]
+	.ah-choice-head
+	> span:first-child {
+	font-size: 0;
+}
+.qp-form:not([data-field="1"])
+	[data-testid="command-palette"]
+	.ah-crow-lbl::after {
+	content: "Taidot";
+	font-size: 13px;
+}
+.qp-form:not([data-field="1"])
+	[data-kind="cmd"]
+	.ah-choice-head
+	> span:first-child::after {
+	content: "Mainitse taito vastauksessa";
+	font-size: var(--ah-size-meta);
+}
+.qp-form:not([data-field="1"])
+	[data-kind="cmd"]
+	:is(.ah-choice-keys, .ah-choice-group) {
+	display: none;
+}
+@container (max-width: 480px) {
+	.qp-form .ah-choice-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.qp-form :is(.ah-pal-prev, .ah-choice-tag) {
+		display: none;
+	}
+}
+/* At rest the light field is one row high: its words and the microphone. */
+.qp-form[data-rest] .qp-hint,
+.qp-form[data-rest] .ah-crow-attach,
+.qp-form[data-rest] .ah-crow > :not(.ah-crow-mslot),
+.qp-form[data-rest] .ah-composer > .ah-attachment-chips {
+	display: none;
+}
+.qp-form[data-rest] .ah-cbox {
+	flex-direction: row;
+	align-items: center;
+}
+.qp-form[data-rest] .ah-cbox-field {
+	flex: 1;
+	width: auto;
+	min-width: 0;
+	min-height: 40px;
+	max-height: 40px;
+	overflow: hidden;
+	white-space: nowrap;
+	padding-block: 10px;
+}
+.qp-form[data-rest] .ah-crow {
+	flex: none;
+	padding: 0 8px 0 0;
+}
+.qp-own-row {
+	min-width: 0;
+}
+.qp-own-row[data-light] {
+	border-top: 1px solid var(--ah-line);
+}
+.qp-options:empty + .qp-own-row {
+	border-top: 0;
+}
+.qp-unsent {
+	min-width: 0;
+	max-height: 6lh;
+	overflow: auto;
+	white-space: pre-wrap;
+}
+.qp-done strong {
+	white-space: pre-wrap;
+}
+/* The conversation's own field while the page's is written in. */
+.parked {
+	display: grid;
+	gap: var(--ah-s3);
+	width: 100%;
+	max-width: calc(var(--ah-conversation-width) + 2 * var(--ah-column-pad-inline));
+	box-sizing: border-box;
+	margin-inline: auto;
+	padding-inline: var(--ah-column-pad-inline);
+}
+.parked .ah-next-waiting {
+	padding: 0;
+}
+.parked > button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: 40px;
+	border: 1px dashed var(--ah-control-line);
+	border-radius: var(--ah-r-lg);
+	background: none;
+	padding: 4px 12px;
+	color: var(--ah-muted);
+	font: 400 var(--ah-size-ui) / 1.3 var(--ah-font);
+	text-align: start;
+	cursor: pointer;
+}
+.parked > button:hover {
+	background: var(--ah-surface-hover);
+	color: var(--ah-ink);
+}
+.parked > button:focus-visible {
+	outline: var(--ah-focus-width) solid var(--ah-focus);
+	outline-offset: var(--ah-focus-offset);
+}
+.parked svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+.parked > button > span {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.parked small {
+	flex: none;
+	font-size: var(--ah-size-meta);
+}
+.ah-composer-hold[hidden] {
+	display: none;
+}
+.qp-own > svg:last-child {
+	margin-inline-start: auto;
+	color: var(--ah-muted);
+	transition: transform var(--ah-transition);
+}
+.qp-own[aria-expanded="true"] > svg:last-child {
+	transform: rotate(180deg);
+}
+
+/* ---- The page ---- */
+.product .ah-question-panel-body {
+	flex: 1;
+	container: qp / size;
+}
+.qp-page {
+	--col: 600px;
+	overflow-wrap: anywhere;
+}
+.qp-page h2 {
+	margin: 0;
+	font-size: var(--ah-size-h2);
+	line-height: 1.35;
+	text-wrap: pretty;
+}
+.qp-page h2:focus {
+	outline: none;
+}
+.qp-page h3 {
+	margin: 0;
+	font-size: inherit;
+}
+.qp-unseen {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.qp-page .ah-markdown > :first-child {
+	margin-top: 0;
+}
+.qp-page .ah-markdown > :last-child {
+	margin-bottom: 0;
+}
+.qp-page .ah-markdown :is(ul, ol) {
+	padding-inline-start: 1.3em;
+}
+.qp-page .ah-markdown li + li {
+	margin-top: 4px;
+}
+.qp-status {
+	margin: 0;
+	color: var(--ah-muted);
+	font-size: var(--ah-size-meta);
+}
+.qp-back {
+	justify-self: start;
+	gap: 3px;
+}
+.qp-thread {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+.qp-said {
+	display: grid;
+	gap: 2px;
+	padding-block: 6px;
+}
+.qp-said + .qp-said,
+.qp-older + .qp-said {
+	border-top: 1px solid var(--ah-line-soft);
+}
+.qp-fold summary {
+	padding-block: 6px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.qp-fold summary:focus-visible {
+	outline: var(--ah-focus-width) solid var(--ah-focus);
+	outline-offset: var(--ah-focus-offset);
+	border-radius: var(--ah-r-sm);
+}
+.qp-fold:not(.qp-older) > :not(summary) {
+	padding: 0 0 8px 20px;
+}
+.qp-older > summary {
+	font-weight: 500;
+	color: var(--ah-muted);
+}
+.qp-ask-form {
+	border: 1px solid var(--ah-control-line);
+	border-radius: var(--ah-r-lg);
+	background: var(--ah-surface-2);
+}
+.qp-page .qp-swap,
+.qp-page .qp-withdrawn {
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-lg);
+	background: var(--ah-surface);
+	overflow: hidden;
+}
+.qp-page .qp-done {
+	margin: 10px 14px;
+}
+.qp-page .qp-options > .qp-rows > .qp-row:first-child {
+	border-top: 0;
+}
+.qp-decide {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+/* 1: one column on the cards' edges. */
+.qp-page[data-v="1"] {
+	display: grid;
+	gap: 10px;
+	box-sizing: border-box;
+	max-width: calc(var(--col) + 32px);
+	padding: 8px 16px 24px;
+}
+.qp-page[data-v="1"] > .qp-decide {
+	margin-top: 10px;
+}
+
+/* 2: the explanation and the answers side by side, stacked when narrow. */
+.qp-page[data-v="2"] {
+	display: grid;
+	gap: 20px 32px;
+	box-sizing: border-box;
+	max-width: calc(var(--col) + 32px);
+	padding: 8px 16px 24px;
+}
+.qp-text-side {
+	display: grid;
+	align-content: start;
+	gap: 10px;
+	min-width: 0;
+}
+@container qp (min-width: 760px) {
+	.qp-page[data-v="2"] {
+		grid-template-columns: minmax(0, var(--col)) clamp(300px, 40%, 360px);
+		max-width: none;
+	}
+	.qp-answer-side {
+		position: sticky;
+		top: 0;
+		align-self: start;
+		max-height: calc(100cqh - 24px);
+		overflow: auto;
+		/* Room for a focus ring at the scroller's edge. */
+		margin: -3px;
+		padding: 10px 3px 3px;
+	}
+}
+
+/* 3: only the explanation scrolls; the answers are the panel's foot. */
+.qp-page[data-v="3"] {
+	display: flex;
+	flex-direction: column;
+	height: 100cqh;
+}
+.qp-bar {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 20px;
+	padding: 6px 16px;
+	border-bottom: 1px solid var(--ah-line-soft);
+}
+.qp-scroll {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.qp-column {
+	display: grid;
+	gap: 10px;
+	box-sizing: border-box;
+	max-width: calc(var(--col) + 32px);
+	padding: 12px 16px 20px;
+}
+.qp-dock {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	max-height: 58cqh;
+	border-top: 1px solid var(--ah-line);
+	background: var(--ah-rail);
+	padding: 10px 16px 12px;
+}
+/* While writing the field gets the room, and the rows scroll above it. */
+.qp-dock:has(.qp-form:not([data-rest])) {
+	max-height: 78cqh;
+}
+.qp-dock .ah-cbox .ah-choice-pop.ah-choice-in {
+	max-height: 34cqh;
+}
+.qp-dock .qp-own-row {
+	flex: none;
+}
+.qp-dock .qp-options {
+	flex: 0 1 auto;
+}
+.qp-dock .qp-decide {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	max-width: var(--col);
+}
+.qp-dock .qp-swap,
+.qp-dock .qp-pane[data-open] {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+.qp-dock .qp-pane:not([data-open]) {
+	display: none;
+}
+.qp-dock .qp-answers {
+	display: flex;
+	flex-direction: column;
+}
+.qp-dock .qp-options {
+	min-height: 0;
+	overflow: auto;
+}
+
+@media (max-width: 800px) {
+	/* As in the shell's source round: the menu stays reachable over the panel. */
+	.product:has(.ah-view-open) #main > .ah-mobile-toolbar {
+		z-index: 8;
+	}
+	.product .ah-view-open > .ah-editor-strip {
+		display: none;
+	}
+	.qp-link,
+	.qp-gone {
+		min-height: var(--ah-touch);
+		font-size: 14px;
+	}
+	.qp-tab {
+		width: var(--ah-touch);
+	}
+	.qp-row {
+		min-height: var(--ah-touch);
+		font-size: 14px;
+	}
+	.qp-form textarea {
+		font-size: 16px;
+	}
+	.qp-form textarea,
+		.qp-fold summary {
+		padding-block: 11px;
+	}
+	.qp-send button {
+		position: relative;
+	}
+	.qp-send button::after {
+		content: "";
+		position: absolute;
+		inset: calc((100% - var(--ah-touch)) / 2 - 1px) 0;
+	}
+	.qp-bar {
+		padding-block: 0;
+	}
+}
+@media (max-width: 480px) {
+	.product .ah-view-pane > .ah-offer-pane-head {
+		min-height: calc(var(--ah-touch) + 2 * var(--ah-s2));
+		padding-left: calc(var(--ah-touch) + 2 * var(--ah-s2));
+	}
+}
+
+/* Two worded answers to "was this a question?" get a row of their own. */
+.qp-form[data-doubt] .ah-crow {
+	flex-wrap: wrap;
+	height: auto;
+}
+.qp-form[data-doubt] .qp-send {
+	flex: 1 0 100%;
+	justify-content: flex-end;
+}
+
+.qp-form {
+	scroll-margin-block: 16px;
+}
+@media (max-width: 480px) {
+	.proto-picker .proto-picker-item {
+		padding-inline: 9px;
+		white-space: nowrap;
+	}
+}
