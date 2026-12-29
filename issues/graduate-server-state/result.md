@@ -12,7 +12,9 @@ One reviewer, GPT-6 Astra (`7c3ec3b7b73e4f3195470d8e32f55fbc`, then `1a9bebe679e
 
 ## Verification
 
-- Chromium: 25 ordinary browser tests and 26 lab tests passed (the four opt-in Stop image cases were skipped). WebKit: all four rail and chooser cases passed. The chooser inset was checked in both engines at 1280 and 390 CSS pixels; the administrator and ordinary rails and the chooser were captured at device scale 2.
+- Focused Go checks passed with the race detector: administrator routes, live readings, own work and Stop, history recovery and legacy import, site rules, and the synthetic gateway fixtures. Ordinary terminal smoke tests passed. The history tests exercise role loss, idle expiry, a torn append, `ENOSPC` and restart.
+- `scripts/test-web-fast.sh` passed (361 files, 3,209 tests). The generated UI reference and contracts are current; contract checks passed for 157 schemas and 255 fixtures. Japanese, Simplified Chinese and Traditional Chinese reported no missing or stale catalog entries.
+- Chromium: 25 ordinary browser tests and 26 lab tests passed (the four opt-in Stop image cases were skipped). WebKit: all four rail and chooser cases passed. The chooser inset was checked in both engines at 1280 and 390 CSS pixels; the administrator and ordinary rails and the chooser were captured at device scale 2. After rebasing onto the continuing-schedules catalog change, the three-case browser smoke for retired choices, role loss and remaining Settings switches also passed.
 - With `OH_CPU_THROTTLE=4` and up to 250 ms reply jitter, two repeats of the selected race-sensitive cases passed: 10 ordinary and 10 lab executions, including role loss, idle expiry, hidden own work, history transitions and a lost Stop reply.
 - The pictures also revealed a separate phone heading wrap with a warning and Historia. It was filed unlaned as `server-state-phone-heading-wrap`, not changed here.
 

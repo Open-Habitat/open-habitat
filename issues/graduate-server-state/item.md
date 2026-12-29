@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: improvement
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mazzx3bs3tw7ahrsq53ev7jy/graduate-server-state
