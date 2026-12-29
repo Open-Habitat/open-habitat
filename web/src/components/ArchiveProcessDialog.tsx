@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import type {
   ArchiveParticipantInstance,
@@ -9,6 +10,38 @@ import { factSeparator } from "../i18n/facts";
 import { processArchiveText } from "../text/processArchive";
 import { ControlButton } from "./ControlElements";
 import "./ArchiveProcessDialog.css";
+
+function ProcessRow({ process }: { process: ArchiveProcessInstance }) {
+  const t = useText(processArchiveText);
+  const [showCommand, setShowCommand] = useState(false);
+  const hasCommand =
+    process.command_preview && process.command_preview !== process.name;
+  return (
+    <li data-testid="archive-process-row" data-wait={process.wait}>
+      <strong>{process.name}</strong>
+      <span>
+        {process.wait === "other"
+          ? t.processWaitOther
+          : process.wait === "unknown"
+            ? t.processWaitUnknown
+            : t.processLost}
+      </span>
+      {hasCommand ? (
+        <div className="ah-archive-process-command">
+          <button
+            type="button"
+            data-testid="archive-process-command"
+            aria-expanded={showCommand}
+            onClick={() => setShowCommand((open) => !open)}
+          >
+            {t.showCommand}
+          </button>
+          {showCommand ? <code>{process.command_preview}</code> : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
 
 /** One question before archiving a conversation that has processes running,
  * unfinished workers or shared people: names everything that ends, and
@@ -92,16 +125,10 @@ export function ArchiveProcessDialog({
           {hasProcesses || (!unreadableWorkers && hasUnfinished) ? (
             <ul className="ah-archive-process-list">
               {processes.map((process) => (
-                <li
+                <ProcessRow
                   key={`${process.id}:${process.process_token}`}
-                  data-testid="archive-process-row"
-                >
-                  <strong>{process.name}</strong>
-                  {process.command_preview &&
-                  process.command_preview !== process.name ? (
-                    <code>{process.command_preview}</code>
-                  ) : null}
-                </li>
+                  process={process}
+                />
               ))}
               {!unreadableWorkers
                 ? workers.map((worker) => (

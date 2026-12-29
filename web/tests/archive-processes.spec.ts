@@ -146,8 +146,12 @@ for (const width of [1440, 390]) {
         const rows = dialog.getByTestId("archive-process-row");
         await expect(rows).toHaveCount(2);
         await expect(rows.nth(0)).toContainText("preview");
-        await expect(rows.nth(0)).toContainText("npm run dev");
+        await expect(rows.nth(0)).not.toContainText("npm run dev");
         await expect(rows.nth(1)).toContainText("tests");
+        await expect(rows.nth(1)).not.toContainText("npm test -- --watch");
+        await rows.nth(0).getByTestId("archive-process-command").click();
+        await expect(rows.nth(0)).toContainText("npm run dev");
+        await rows.nth(1).getByTestId("archive-process-command").click();
         await expect(rows.nth(1)).toContainText("npm test -- --watch");
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),

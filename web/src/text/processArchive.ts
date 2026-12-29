@@ -6,7 +6,7 @@ const fi = {
   dialogTitle: "Arkistoidaanko keskustelu?",
   handoffTitle: "Jatketaanko uudessa keskustelussa?",
   handoffLead:
-    "Nämä taustaprosessit pysäytetään ennen kuin uusi keskustelu alkaa. Uusi keskustelu saa tiedon pysäytetyistä prosesseista ja voi käynnistää ne tarvittaessa uudelleen:",
+    "Nämä taustaprosessit pysäytetään ennen kuin uusi keskustelu alkaa. Taskfleet-ajot siirtyvät uuteen keskusteluun itsestään. Uusi keskustelu saa tiedon pysäytetyistä prosesseista ja voi käynnistää ne tarvittaessa uudelleen:",
   handoffConfirm: "Jatka ja pysäytä",
   dialogLead:
     "Keskustelulla on käynnissä olevia taustaprosesseja. Ne pysäytetään ennen arkistointia:",
@@ -30,6 +30,12 @@ const fi = {
   commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
   processRestoreNote:
     "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
+  showCommand: "Näytä komento",
+  processLost: "Sen keskeneräinen työ ja lokit katoavat, kun se pysäytetään.",
+  processWaitOther:
+    "Tämä odottaa vain Taskfleet-ajoa, joka ei kuulu tähän keskusteluun. Pysäyttäminen lopettaa odotuksen; ajo jää toiseen keskusteluun eikä siirry.",
+  processWaitUnknown:
+    "Ei voida varmistaa, odottaako tämä vain. Jos se tekee muutakin, sen keskeneräinen työ ja lokit katoavat; jos se vain odottaa, mitään ei katoa.",
   workerNote:
     "Workerien työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä niitä uudelleen.",
   helperNote:
@@ -88,7 +94,7 @@ export const processArchiveText = catalog(fi, {
   dialogTitle: "Archive this conversation?",
   handoffTitle: "Continue in a new conversation?",
   handoffLead:
-    "These background processes will stop before the new conversation begins. The new conversation is told which processes were stopped and can start them again if needed:",
+    "These background processes will stop before the new conversation begins. Taskfleet runs move to the new conversation on their own. The new conversation is told which processes were stopped and can start them again if needed:",
   handoffConfirm: "Continue and stop",
   dialogLead:
     "This conversation has background processes running. They will stop before it is archived:",
@@ -111,6 +117,12 @@ export const processArchiveText = catalog(fi, {
     "This conversation has background processes running, unfinished workers and a helper in the middle of a round. The processes and workers will stop and the helper's round will be interrupted before it is archived:",
   commandNote: "Unfinished work and logs from these processes can be lost.",
   processRestoreNote: "Restore does not start stopped processes again.",
+  showCommand: "Show command",
+  processLost: "Its unfinished work and logs are lost when it stops.",
+  processWaitOther:
+    "This only waits for a Taskfleet run outside this conversation. Stopping it ends the wait; the run stays in the other conversation and does not move.",
+  processWaitUnknown:
+    "Habitat cannot tell whether this only waits. If it does more, its unfinished work and logs are lost; if it only waits, nothing is lost.",
   workerNote:
     "Workers' work stays in their branch and worktree. Restore does not start them again.",
   helperNote:

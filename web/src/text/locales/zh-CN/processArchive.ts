@@ -5,7 +5,7 @@ export default locale("zh-CN", processArchiveText, {
   dialogTitle: "要归档此对话吗？",
   handoffTitle: "要在新对话中继续吗？",
   handoffLead:
-    "新对话开始前将停止以下后台进程。新对话会得知已停止的进程，并可在需要时重新启动它们：",
+    "新对话开始前将停止以下后台进程。Taskfleet 运行会自动迁移到新对话。新对话会得知已停止的进程，并可在需要时重新启动它们：",
   handoffConfirm: "继续并停止",
   dialogLead: "此对话有正在运行的后台进程。归档前将停止以下进程：",
   sharingLead: "归档前将结束共享。以下人员将失去访问权限或邀请：",
@@ -14,6 +14,12 @@ export default locale("zh-CN", processArchiveText, {
   sharingNote: "恢复对话不会恢复参与者或邀请。",
   commandNote: "进程未完成的工作和日志可能会丢失。",
   processRestoreNote: "恢复对话不会重新启动已停止的进程。",
+  showCommand: "显示命令",
+  processLost: "停止后，它未完成的工作和日志会丢失。",
+  processWaitOther:
+    "这只是在等待另一个对话中的 Taskfleet 运行。停止后，等待会结束；该运行仍留在原对话中，不会移动。",
+  processWaitUnknown:
+    "无法确定它是否只是在等待。如果它还做其他事，未完成的工作和日志会丢失；如果只是在等待，则不会丢失任何内容。",
   cancel: "取消",
   confirm: "归档并停止",
   confirmSharing: "归档并结束共享",

@@ -5,7 +5,7 @@ export default locale("ja", processArchiveText, {
   dialogTitle: "この会話をアーカイブしますか？",
   handoffTitle: "新しい会話で続けますか？",
   handoffLead:
-    "新しい会話が始まる前に、これらのバックグラウンドプロセスを停止します。新しい会話には停止したプロセスの情報が伝えられ、必要に応じて再起動できます：",
+    "新しい会話が始まる前に、これらのバックグラウンドプロセスを停止します。Taskfleetの実行は自動的に新しい会話へ移ります。新しい会話には停止したプロセスの情報が伝えられ、必要に応じて再起動できます：",
   handoffConfirm: "続けて停止",
   dialogLead:
     "この会話には実行中のバックグラウンドプロセスがあります。アーカイブする前に次を停止します：",
@@ -16,6 +16,12 @@ export default locale("ja", processArchiveText, {
   sharingNote: "復元しても参加者や招待は戻りません。",
   commandNote: "プロセスの進行中の作業とログは失われることがあります。",
   processRestoreNote: "復元しても、停止したプロセスは再起動しません。",
+  showCommand: "コマンドを表示",
+  processLost: "停止すると、進行中の作業とログは失われます。",
+  processWaitOther:
+    "これはこの会話以外のTaskfleet実行を待っているだけです。停止すると待機は終わりますが、実行は他の会話に残り、移動しません。",
+  processWaitUnknown:
+    "これが待機だけなのか確認できません。他の作業もしている場合、進行中の作業とログは失われます。待機だけなら何も失われません。",
   cancel: "キャンセル",
   confirm: "アーカイブして停止",
   confirmSharing: "アーカイブして共有を終了",

@@ -33,6 +33,21 @@
   font-size: var(--ah-size-meta);
   overflow-wrap: anywhere;
 }
+.ah-archive-process-command {
+  display: grid;
+  gap: var(--ah-s1);
+  justify-items: start;
+}
+.ah-archive-process-command button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ah-ink-2);
+  font: inherit;
+  font-size: var(--ah-size-meta);
+  text-decoration: underline;
+  cursor: pointer;
+}
 .ah-archive-process-note {
   font-size: var(--ah-size-meta);
 }

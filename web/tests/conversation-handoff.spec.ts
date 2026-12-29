@@ -741,6 +741,7 @@ const handoffProcessCopy = {
     startFailed: "Jatko ei käynnistynyt",
     commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
     restoreNote: "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
+    runsMove: "Taskfleet-ajot siirtyvät uuteen keskusteluun itsestään.",
   },
   en: {
     locale: "en-US",
@@ -749,6 +750,7 @@ const handoffProcessCopy = {
     startFailed: "The continuation didn't start",
     commandNote: "Unfinished work and logs from these processes can be lost.",
     restoreNote: "Restore does not start stopped processes again.",
+    runsMove: "Taskfleet runs move to the new conversation on their own.",
   },
 } as const;
 
@@ -801,10 +803,15 @@ for (const width of [1440, 390]) {
         const rows = dialog.getByTestId("archive-process-row");
         await expect(rows).toHaveCount(2);
         await expect(rows.nth(0)).toContainText("preview");
-        await expect(rows.nth(0)).toContainText("npm run dev");
+        await expect(rows.nth(0)).not.toContainText("npm run dev");
         await expect(rows.nth(1)).toContainText("tests");
+        await expect(rows.nth(1)).not.toContainText("npm test -- --watch");
+        await rows.nth(0).getByTestId("archive-process-command").click();
+        await expect(rows.nth(0)).toContainText("npm run dev");
+        await rows.nth(1).getByTestId("archive-process-command").click();
         await expect(rows.nth(1)).toContainText("npm test -- --watch");
         await expect(dialog).toContainText(text.commandNote);
+        await expect(dialog).toContainText(text.runsMove);
         await expect(dialog).not.toContainText(text.restoreNote);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),

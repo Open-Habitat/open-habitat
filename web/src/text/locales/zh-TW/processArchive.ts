@@ -5,7 +5,7 @@ export default locale("zh-TW", processArchiveText, {
   dialogTitle: "要封存這個對話嗎？",
   handoffTitle: "要在新對話中繼續嗎？",
   handoffLead:
-    "新對話開始前會停止以下背景處理程序。新對話會得知已停止的處理程序，並可在需要時重新啟動它們：",
+    "新對話開始前會停止以下背景處理程序。Taskfleet 執行會自動移到新對話。新對話會得知已停止的處理程序，並可在需要時重新啟動它們：",
   handoffConfirm: "繼續並停止",
   dialogLead: "此對話有正在執行的背景處理程序。封存前會停止以下處理程序：",
   sharingLead: "封存前會結束分享。以下人員將失去存取權限或邀請：",
@@ -14,6 +14,12 @@ export default locale("zh-TW", processArchiveText, {
   sharingNote: "還原對話不會恢復參與者或邀請。",
   commandNote: "處理程序尚未完成的工作和記錄檔可能會遺失。",
   processRestoreNote: "還原對話不會重新啟動已停止的處理程序。",
+  showCommand: "顯示指令",
+  processLost: "停止後，它尚未完成的工作和記錄檔會遺失。",
+  processWaitOther:
+    "這只是在等待另一個對話中的 Taskfleet 執行。停止後，等待會結束；該執行仍留在原對話中，不會移動。",
+  processWaitUnknown:
+    "無法判斷它是否只是在等待。如果它還做其他事，尚未完成的工作和記錄檔會遺失；如果只是在等待，則不會遺失任何內容。",
   cancel: "取消",
   confirm: "封存並停止",
   confirmSharing: "封存並結束分享",

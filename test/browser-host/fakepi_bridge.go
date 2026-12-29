@@ -45,6 +45,7 @@ type fakeProc struct {
 	status                 string
 	lastOutput             int64
 	wakes                  bool
+	wait                   string
 }
 
 func (b *fakeBridge) serve(path string) {
@@ -475,6 +476,9 @@ func fakeWaitRunIDs(command string) []string {
 	if len(fields) < 4 || fields[0] != "taskfleet" || fields[1] != "run" || fields[2] != "wait" {
 		return []string{}
 	}
+	if strings.ContainsAny(command, "&;|<>$`") {
+		return []string{}
+	}
 	ids := []string{}
 	for _, field := range fields[3:] {
 		if len(field) == 26 && !strings.HasPrefix(field, "-") {
@@ -482,6 +486,16 @@ func fakeWaitRunIDs(command string) []string {
 		}
 	}
 	return ids
+}
+
+func (p *fakeProc) waitKind() string {
+	if p.wait != "" {
+		return p.wait
+	}
+	if len(fakeWaitRunIDs(p.command)) > 0 {
+		return "own"
+	}
+	return ""
 }
 
 func (b *fakeBridge) list() map[string]any {
@@ -494,10 +508,16 @@ func (b *fakeBridge) list() map[string]any {
 		if p.status == "running" && p.name == "preview" {
 			last = now - 2000
 		}
+		wait := p.waitKind()
+		runIDs := []string{}
+		if wait == "own" {
+			runIDs = fakeWaitRunIDs(p.command)
+		}
 		records = append(records, map[string]any{
 			"id": p.id, "name": p.name, "command": p.command, "cwd": p.cwd, "startTime": p.start, "endTime": p.end,
 			"status": p.status, "exitCode": nil, "signal": nil, "endReason": nil, "wakes_agent": p.wakes,
-			"run_ids": fakeWaitRunIDs(p.command), "run_ids_known": true, "wakes_on_exit": p.wakes, "last_output_at": last,
+			"run_ids": runIDs, "run_ids_known": true, "wakes_on_exit": p.wakes, "last_output_at": last,
+			"wait": wait,
 		})
 	}
 	return map[string]any{"records": records, "protocol": 1, "foreground_run_ids": []string{}}
@@ -519,7 +539,7 @@ func (b *fakeBridge) archiveStop(agreed []struct {
 			continue
 		}
 		all = append(all, p)
-		if !strings.HasPrefix(p.command, "taskfleet run wait") {
+		if p.waitKind() != "own" {
 			work = append(work, p)
 		}
 	}
@@ -530,7 +550,7 @@ func (b *fakeBridge) archiveStop(agreed []struct {
 	if waitsOnly {
 		waits := []*fakeProc{}
 		for _, p := range all {
-			if strings.HasPrefix(p.command, "taskfleet run wait") && want[p.id] == fmt.Sprintf("pt_%d", p.start) {
+			if p.waitKind() == "own" && want[p.id] == fmt.Sprintf("pt_%d", p.start) {
 				waits = append(waits, p)
 			}
 		}
@@ -623,10 +643,30 @@ func (b *fakeBridge) startArchiveProcesses(prompt string) {
 	start := time.Now().UnixMilli()
 	b.mu.Lock()
 	b.archiveFail = strings.Contains(prompt, "stubborn")
-	b.procs = append(b.procs,
-		&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
-		&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", cwd: b.s.cwd, start: start + 1, status: "running", lastOutput: start + 1, wakes: true},
-	)
+	switch prompt {
+	case "fixture archive pure wait":
+		b.procs = append(b.procs,
+			&fakeProc{id: "proc_a11a", name: "odotus", command: "taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, wait: "own"},
+		)
+	case "fixture archive other wait":
+		b.procs = append(b.procs,
+			&fakeProc{id: "proc_a11a", name: "toisen odotus", command: "taskfleet run wait 01m53wnktnxb4w2xgdd79a66df --output json", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, wait: "other"},
+		)
+	case "fixture archive unknown wait":
+		b.procs = append(b.procs,
+			&fakeProc{id: "proc_a11a", name: "ehkä odotus", command: "/tmp/wait-loop.sh", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, wait: "unknown"},
+		)
+	case "fixture archive wait and work":
+		b.procs = append(b.procs,
+			&fakeProc{id: "proc_a11a", name: "odotus", command: "taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, wait: "own"},
+			&fakeProc{id: "proc_b22b", name: "preview", command: "npm run dev", cwd: b.s.cwd, start: start + 1, status: "running", lastOutput: start + 1, wakes: true},
+		)
+	default:
+		b.procs = append(b.procs,
+			&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
+			&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", cwd: b.s.cwd, start: start + 1, status: "running", lastOutput: start + 1, wakes: true},
+		)
+	}
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Käynnistin esikatselun ja testit.")
 }
