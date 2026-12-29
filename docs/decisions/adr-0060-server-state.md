@@ -149,18 +149,35 @@ approval keep the socket, reader and daemon reports off; never weaken
 
 ## Which work is mine, and what Stop means
 
-Extend the existing Pi process bridge, not a second job registry. The
-`pi-processes` spawner pins the child's kernel proc directory before it
-can reap the child. At Stop, its private syscall adapter opens a pidfd,
-then checks the birth ticks, UID and direct parent through the inherited
-launch directory. That directory belongs to the original instance and
-boot and cannot resolve through a reused PID, even if both births have the
-same tick. The adapter sends one SIGTERM through the verified pidfd, with
-no PID or group-signal fallback. The manager keeps cancellation and exit
-evidence; the companion reaches it through Pi's peer-checked bridge.
-Without that support the row is read-only. Read Taskfleet's existing launch
-and owner records for worker associations; no direct signal or single-process
-Stop within a run. Taskfleet alone owns worker cancellation.
+Stop is for a managed job: the detached `pi-processes` launch and the
+members of the process group it leads. Use the existing owner and its
+peer-checked bridge, not a second job registry. Taskfleet alone cancels
+its own runs; no job may be stopped here if it would signal a Taskfleet
+worker. Unmanaged work inside an agent turn points to the conversation's
+own Stop.
+
+Linux 6.8 must work. The spawner pins the leader's proc directory at
+launch. In the **same spawning event loop**, the native owner checks the
+pinned leader's birth ticks, UID, direct parent, session and group, then
+calls its normal group-signal primitive synchronously, with no turn of the
+loop in between. An exited but unreaped leader still reserves the number.
+Linux v6.8 `kernel/pid.c` (`__change_pid`, `free_pid`) retains that number
+until all PID-type attachments are gone. Pinned Node v22.24.0
+`deps/uv/src/unix/process.c` (`uv__chld`, `uv__wait_children`) waits on the
+handles of its own event loop; `src/spawn_sync.cc`
+(`SyncProcessRunner::TryInitializeAndRunLoop`) runs a separate loop. That
+explains why `spawnSync` does not itself reap the leader, but the numeric
+signal must be issued by the actual spawner, not a subprocess: if the
+spawner dies, its children can be reparented and reaped while a subprocess
+continues (`kernel/exit.c`, `forget_original_parent`). No raw numeric
+group signal may outlive that reaping fence.
+
+Once Linux 6.8 has reaped the leader, a surviving group is read-only here.
+A previously live member is not a guard across a separate numeric lookup:
+if the last member exits, the number can be recycled. Linux 6.9's
+`PIDFD_SIGNAL_PROCESS_GROUP` can reach the original group through an
+original leader handle, even after reaping (`kernel/signal.c`), but is
+not a prerequisite or fallback for this slice.
 
 Attribute children only through
 verified live lineage or proven job membership; choose the nearest verified
@@ -176,13 +193,16 @@ owner-only CSRF-protected write with a short-lived single-use target bound
 to the session, launch and generation, and an idempotency key. Under the
 owner's lifecycle lock recheck session routing, authority, generation, live
 handle, UID, start and job membership. Refuse on mismatch or missing proof.
-Signal only through the verified pidfd. Stop here targets the managed
-process itself, never a process group. Its children may continue; say so in
-the confirmation. Taskfleet starts its own children, outside the managed
-Pi spawner, and its verified worker rows never carry stop targets. No new arbitrary kill API.
+One confirmation covers the named job and its in-group members, whatever
+row opened it. Say what can be left unfinished. Detached processes are not
+part of this scope; do not claim they stopped. No arbitrary kill API or
+automatic escalation.
 
-A signal sent is not an exit. Reconcile with the controller's exit event;
-return already ended, changed/refused, pending, confirmed exit or unknown.
+A signal sent or a leader's exit is not proof of an empty job. Confirm
+that the group is gone; if members remain, name only proven survivors.
+After the leader is reaped, a signal-zero `ESRCH` can prove absence; a
+positive numeric probe alone cannot identify survivors. Return already
+ended, changed/refused, pending, confirmed exit or unknown.
 Distinguish a requested stop from proven cause, timeout and confirmed limit.
 Deliver the same operation result once to the person and through the owning
 agent's private process notification path, not as a new user turn. Never

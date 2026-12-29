@@ -160,7 +160,48 @@ machine history contract and server route, an hour in gateway memory, a
 private atomic rolling-day file with explicit gaps, warning times and expiry,
 and the off-by-default `server_history` site rule. The browser history view
 follows later; nothing visible changes until then.
-## Slice 3 · stop one managed process
+
+## Slice 3 · revised scope: stop the job (not implemented)
+
+The parent declined to land the single-process candidate below: stopping
+its shell can leave the actual work running. Stop must apply to the managed
+process group, from any of its rows, on Ubuntu 24.04's Linux 6.8. The issue
+is in progress again. The existing commits are an unlanded starting point,
+not approval to ship the single-process action.
+
+The reaping check is narrower than a live-member check followed by a group
+signal in a helper. Node's synchronous subprocess loop does not reap the
+main loop's children, but the Pi parent could die while the helper runs.
+Verify the pinned leader's identity and issue the native group signal
+synchronously **in the spawning Pi process** instead. A leader already
+reaped before the press leaves the job read-only on 6.8. ADR 0060 records
+the upstream kernel and pinned Node source reasoning.
+
+A small `job-reaping-proof.mjs` ran three times with the pinned Node
+v22.24.0 on Linux 6.8, using only its own disposable children. It proved
+that `spawnSync` does not reap the zombie leader, then stopped the shell,
+child and grandchild with one parent-context group signal. It also checked
+a member that ignored the request and a reaped leader whose child stayed
+up. This proves the primitive, not its product integration. To repeat,
+pass the script a fresh directory made by `mktemp -d` below
+`/var/tmp/agent-scratch`.
+
+Remaining: use the primitive in the native manager; attach one Stop target
+to the verified group's rows and recheck all Taskfleet membership; confirm
+the group is gone or name proven survivors, and notify the agent once.
+Show the job names, explain unmanaged work's conversation Stop, and redo
+the focused proofs and the confirmation and remaining-work pictures before
+asking to land again. The pictures below show the earlier single-process
+candidate, not this revised scope.
+
+### Release packaging
+
+The carried patch in `runtime/core/bridge-patch.json` changes the bundled
+native process owner. Build new core runtime archives for **amd64 and
+arm64** at the next release that includes the change. No archive or
+installation was updated in this run.
+
+## Slice 3 · original single-process candidate (preserved, not approved)
 
 - On **Palvelin**, open a process row for its program, elapsed time, last
   readings and conversation. **Pysäytä…** asks before sending, names what
@@ -177,9 +218,9 @@ follows later; nothing visible changes until then.
 - The native spawner holds its child's `/proc` directory from launch.
   The adapter opens a pidfd and proves it against the pinned directory,
   launch ticks, UID and direct parent before sending a single SIGTERM.
-  No group signal, escalation or raw-PID fallback. The kernel proof and
-  why it also covers PID reuse within a tick are in ADR 0060. The native
-  child's `exit` event, not the signal reply, confirms exit and adds a
+  No group signal, escalation or raw-PID fallback. Reading through the
+  pinned launch directory protects against reuse even within the same tick.
+  The native child's `exit` event, not the signal reply, confirms exit and adds a
   private context notice to the same agent with no new turn. Losing the
   daemon's receipt gives unknown, never permission to send again.
 - The independent Astra review found no supported defects. The same
@@ -206,10 +247,10 @@ follows later; nothing visible changes until then.
   both themes at 1280 and 390 CSS pixels. It includes the opened row,
   confirmation, all five outcomes, a read-only worker and grouped rows.
 
-### Changelog
+### Changelog (provisional for the revised scope)
 
-Server state: inspect your processes and request a stop for one managed
-process, with confirmation and a result even when the initial reply is lost.
+Server state: inspect your processes and stop a managed job, with
+confirmation and a result even when the initial reply is lost.
 
 ## Browser half of slice 2 · implemented
 
