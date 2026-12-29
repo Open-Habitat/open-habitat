@@ -1,0 +1,740 @@
+import { useMemo, useState } from "react";
+import type {
+  ServerHistoryDayBucket,
+  ServerHistoryGap,
+  ServerHistoryHourBucket,
+  ServerHistoryRange,
+  ServerHistoryReply,
+  ServerHistoryState,
+} from "../app/serverHistory";
+import type {
+  ServerContactEvent,
+  ServerReason,
+  ServerResourcesState,
+} from "../app/serverResources";
+import { formatDate, formatNumber, useText } from "../i18n";
+import { factSeparator, fullStop, sentences } from "../i18n/facts";
+import { serverHistoryText } from "../text/serverHistory";
+import { Callout } from "./Callout";
+import { ControlButton, Segmented } from "./ControlElements";
+import { SectionCard, ServerSection } from "./ServerSection";
+import "./ServerHistory.css";
+
+type Slot = {
+  at: number;
+  measured: boolean;
+  memoryAvailable: number | null;
+  memoryTotal: number | null;
+  cpu: number | null;
+  diskFree: number | null;
+  diskCapacity: number | null;
+  memoryPressure: number | null;
+};
+
+type WarningSpan = {
+  reasons: ServerReason[];
+  startMs: number;
+  endMs: number | null;
+  sinceMs: number | null;
+};
+
+type Metric = {
+  key: "memory" | "cpu" | "disk" | "memoryPressure";
+  label: string;
+  value: string;
+  values: (number | null)[];
+  scaleMax: number;
+  threshold?: number;
+};
+
+const parseMs = (value: string) => {
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? at : 0;
+};
+
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value));
+
+const oneDecimal = (value: number, digits = 1) =>
+  formatNumber(Number(value.toFixed(digits)));
+
+function normalize(data: ServerHistoryReply) {
+  const fromMs = parseMs(data.from);
+  const toMs = parseMs(data.to);
+  const resolutionMs = data.resolution_seconds * 1000;
+  const slotCount = Math.max(1, Math.round((toMs - fromMs) / resolutionMs));
+  const isDay = data.range === "day";
+  const slots: Slot[] = Array.from({ length: slotCount }, (_, i) => ({
+    at: fromMs + i * resolutionMs,
+    measured: false,
+    memoryAvailable: null,
+    memoryTotal: null,
+    cpu: null,
+    diskFree: null,
+    diskCapacity: null,
+    memoryPressure: null,
+  }));
+  for (const bucket of data.buckets) {
+    const at = parseMs(bucket.at);
+    const index = clamp(
+      Math.floor((at - fromMs) / resolutionMs),
+      0,
+      slotCount - 1,
+    );
+    const slot = slots[index];
+    slot.at = at || slot.at;
+    slot.measured = true;
+    if (isDay) {
+      const day = bucket as ServerHistoryDayBucket;
+      slot.memoryAvailable = day.memory?.last ?? null;
+      slot.memoryTotal = day.memory_total_bytes;
+      slot.cpu = day.cpu?.last ?? null;
+      slot.diskFree = day.disk?.last ?? null;
+      slot.diskCapacity = day.disk_capacity_bytes;
+      slot.memoryPressure = day.memory_pressure?.last ?? null;
+    } else {
+      const hour = bucket as ServerHistoryHourBucket;
+      slot.memoryAvailable = hour.memory?.available_bytes ?? null;
+      slot.memoryTotal = hour.memory?.total_bytes ?? null;
+      slot.cpu = hour.cpu?.busy_bp ?? null;
+      slot.diskFree = hour.disk?.free_bytes ?? null;
+      slot.diskCapacity = hour.disk?.capacity_bytes ?? null;
+      slot.memoryPressure = hour.memory_pressure?.some_avg10_bp ?? null;
+    }
+  }
+  let lastMeasuredIndex = slotCount - 1;
+  for (let i = slotCount - 1; i >= 0; i--) {
+    if (slots[i].measured) {
+      lastMeasuredIndex = i;
+      break;
+    }
+  }
+  return { fromMs, toMs, resolutionMs, slotCount, slots, lastMeasuredIndex };
+}
+
+function warningSpans(data: ServerHistoryReply): WarningSpan[] {
+  const fromMs = parseMs(data.from);
+  const toMs = parseMs(data.to);
+  const edges = [...data.warnings].sort(
+    (a, b) => parseMs(a.at) - parseMs(b.at),
+  );
+  const spans: WarningSpan[] = [];
+  let active: WarningSpan | undefined;
+  const same = (a: readonly ServerReason[], b: readonly ServerReason[]) =>
+    a.length === b.length && a.every((r, i) => r === b[i]);
+  const close = (at: number | null) => {
+    if (!active) return;
+    spans.push({ ...active, endMs: at });
+    active = undefined;
+  };
+  for (const edge of edges) {
+    const at = clamp(parseMs(edge.at), fromMs, toMs);
+    if (!edge.reasons.length) {
+      if (active) close(at);
+      continue;
+    }
+    if (active && same(active.reasons, edge.reasons)) continue;
+    if (active) close(at);
+    active = {
+      reasons: [...edge.reasons],
+      startMs: at,
+      endMs: null,
+      sinceMs: edge.since ? parseMs(edge.since) : null,
+    };
+  }
+  if (active) close(null);
+  return spans;
+}
+
+function reasonText(
+  reasons: readonly ServerReason[],
+  txt: (typeof serverHistoryText)["fi"],
+) {
+  if (reasons.length === 1) return txt.warningReason[reasons[0]];
+  return txt.warningReason.multiple;
+}
+
+function Plot({
+  values,
+  scaleMax,
+  index,
+  spans,
+  fromMs,
+  toMs,
+  threshold,
+}: {
+  values: (number | null)[];
+  scaleMax: number;
+  index: number;
+  spans: readonly WarningSpan[];
+  fromMs: number;
+  toMs: number;
+  threshold?: number;
+}) {
+  const count = values.length;
+  const x = (i: number) => (count > 1 ? (i * 600) / (count - 1) : 0);
+  const y = (n: number) => 53 - clamp(n / Math.max(1, scaleMax), 0, 1) * 50;
+  let path = "";
+  let pen = false;
+  values.forEach((value, i) => {
+    if (value === null) {
+      pen = false;
+      return;
+    }
+    path += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(value).toFixed(1)} `;
+    pen = true;
+  });
+  const width = Math.max(1, toMs - fromMs);
+  const markX = x(index);
+  return (
+    <svg viewBox="0 0 600 56" preserveAspectRatio="none" aria-hidden="true">
+      {spans.map((span) => {
+        const left = clamp((span.startMs - fromMs) / width, 0, 1) * 600;
+        const right =
+          clamp(((span.endMs ?? toMs) - fromMs) / width, 0, 1) * 600;
+        return (
+          <rect
+            key={`${span.startMs}-${span.endMs ?? "now"}-${span.reasons.join(",")}`}
+            x={left}
+            y={0}
+            width={Math.max(1, right - left)}
+            height={56}
+            fill="var(--ah-warn-soft)"
+          />
+        );
+      })}
+      {threshold !== undefined ? (
+        <rect
+          x={0}
+          y={y(threshold)}
+          width={600}
+          height={Math.max(0, 53 - y(threshold))}
+          fill="var(--ah-warn-soft)"
+        />
+      ) : null}
+      <path d="M0 53H600" stroke="var(--ah-line)" />
+      <path
+        d={path}
+        fill="none"
+        stroke="var(--ah-accent)"
+        strokeWidth="2"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d={`M${markX} 0V56`}
+        stroke="var(--ah-muted)"
+        strokeDasharray="3 3"
+      />
+    </svg>
+  );
+}
+
+function ContactLog({
+  events,
+  txt,
+}: {
+  events: readonly ServerContactEvent[];
+  txt: (typeof serverHistoryText)["fi"];
+}) {
+  if (!events.some((event) => event.kind === "silent")) return null;
+  const clock = (ms: number, seconds: boolean) =>
+    formatDate(new Date(ms), {
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(seconds ? { second: "2-digit" } : {}),
+    });
+  const gib = (bytes: number) => txt.gib(oneDecimal(bytes / 1024 ** 3));
+  const pct = (value: number) => oneDecimal(value, 0);
+  const rows: { at: number; seconds: boolean; text: string }[] = [];
+  for (const event of events) {
+    if (event.kind === "warning") {
+      const reading = event.reading;
+      const memory = reading.memory;
+      const at = parseMs(reading.warning.since ?? reading.sampled_at);
+      const reason = reasonText(reading.warning.reasons, txt);
+      if (memory && memory.total_bytes > 0) {
+        const percent = (memory.available_bytes / memory.total_bytes) * 100;
+        const figures = txt.contact.warningFigures(
+          gib(memory.available_bytes),
+          pct(percent),
+        );
+        rows.push({
+          at,
+          seconds: false,
+          text: sentences(`${reason}${fullStop()}`, figures),
+        });
+      } else {
+        rows.push({
+          at,
+          seconds: false,
+          text: `${reason}${fullStop()}`,
+        });
+      }
+    } else if (event.kind === "silent") {
+      const reading = event.reading;
+      const last =
+        event.lastContactAt ??
+        (reading ? parseMs(reading.sampled_at) : undefined);
+      if (last) {
+        const figures =
+          reading && (reading.memory || reading.memory_pressure)
+            ? txt.contact.lastResponseFigures(
+                reading.memory
+                  ? gib(reading.memory.available_bytes)
+                  : txt.noReading,
+                reading.memory_pressure
+                  ? txt.percent(
+                      oneDecimal(reading.memory_pressure.some_avg10_bp / 100),
+                    )
+                  : txt.noReading,
+              )
+            : undefined;
+        rows.push({
+          at: last,
+          seconds: true,
+          text: sentences(txt.contact.lastResponse, figures),
+        });
+      }
+      rows.push({
+        at: event.at,
+        seconds: true,
+        text: txt.contact.noResponse,
+      });
+    } else {
+      rows.push({
+        at: event.at,
+        seconds: true,
+        text: txt.contact.returned,
+      });
+    }
+  }
+  if (!rows.length) return null;
+  return (
+    <ol className="srv-hist-log" data-testid="server-history-contact-log">
+      {rows.map((row) => (
+        <li key={`${row.at}-${row.seconds}-${row.text}`}>
+          <time>{clock(row.at, row.seconds)}</time>
+          <span>{row.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function ServerHistory({
+  state,
+  range,
+  onRange,
+  onRetry,
+  onOpenRule,
+  live,
+}: {
+  state: ServerHistoryState;
+  range: ServerHistoryRange;
+  onRange: (range: ServerHistoryRange) => void;
+  onRetry: () => void;
+  onOpenRule: () => void;
+  live: ServerResourcesState;
+}) {
+  const txt = useText(serverHistoryText);
+  const [cursorMs, setCursorMs] = useState<number | null>(null);
+  const [pickedGap, setPickedGap] = useState<number | null>(null);
+  const [pickedWarning, setPickedWarning] = useState<number | null>(null);
+  const data = state.data;
+  const model = useMemo(() => (data ? normalize(data) : undefined), [data]);
+  const spans = useMemo(() => (data ? warningSpans(data) : []), [data]);
+  const gaps = data?.gaps ?? [];
+
+  const rangeControl = (
+    <Segmented
+      data-testid="server-history-range"
+      label={txt.rangeLabel}
+      value={range}
+      options={[
+        { id: "hour", label: txt.hour },
+        { id: "day", label: txt.day },
+      ]}
+      onChange={onRange}
+    />
+  );
+
+  if (!data) {
+    if (state.outcome === "unavailable" || state.outcome === "unreadable") {
+      const unavailable = state.outcome === "unavailable";
+      return (
+        <div
+          className="srv-history"
+          data-testid="server-history"
+          data-range={range}
+          data-state={state.outcome}
+        >
+          <ServerSection>
+            <div className="srv-hist-head">{rangeControl}</div>
+            <Callout
+              tone="neutral"
+              data-testid="server-history-notice"
+              title={unavailable ? txt.unavailableTitle : txt.unreadableTitle}
+              action={
+                <ControlButton
+                  size="inline"
+                  variant="quiet"
+                  data-testid="server-history-retry"
+                  onPress={onRetry}
+                >
+                  {txt.retry}
+                </ControlButton>
+              }
+            >
+              {unavailable ? undefined : txt.unreadableBody}
+            </Callout>
+          </ServerSection>
+        </div>
+      );
+    }
+    return (
+      <div
+        className="srv-history"
+        data-testid="server-history"
+        data-range={range}
+        data-state={state.outcome}
+      >
+        <ServerSection>
+          <div className="srv-hist-head">{rangeControl}</div>
+          <Callout
+            tone="neutral"
+            data-testid="server-history-loading"
+            role="status"
+          >
+            {txt.loading}
+          </Callout>
+        </ServerSection>
+      </div>
+    );
+  }
+
+  const { fromMs, toMs, resolutionMs, slotCount, slots, lastMeasuredIndex } =
+    model ?? normalize(data);
+  const selectedIndex =
+    cursorMs === null
+      ? lastMeasuredIndex
+      : clamp(Math.floor((cursorMs - fromMs) / resolutionMs), 0, slotCount - 1);
+  const slot = slots[selectedIndex];
+  const momentMs = cursorMs ?? slot.at;
+  const hasHistory = data.buckets.length > 0;
+  const latestIsNow =
+    data.collection === "on" && lastMeasuredIndex >= slotCount - 2;
+  const showSeconds = range === "hour";
+  const clockAt = (ms: number, seconds = showSeconds) =>
+    formatDate(new Date(ms), {
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(seconds ? { second: "2-digit" } : {}),
+    });
+  const withDay = (ms: number, seconds = showSeconds) => {
+    const time = clockAt(ms, seconds);
+    return new Date(ms).toDateString() === new Date(toMs).toDateString()
+      ? time
+      : txt.previousDay(time);
+  };
+  const gib = (bytes: number) => txt.gib(oneDecimal(bytes / 1024 ** 3));
+  const percentFromBP = (bp: number) => oneDecimal(bp / 100);
+
+  const memoryValue = (() => {
+    if (slot.memoryAvailable === null) return txt.noReading;
+    if (slot.memoryTotal && slot.memoryTotal > 0)
+      return txt.memoryFigure(
+        gib(slot.memoryAvailable),
+        gib(slot.memoryTotal),
+        oneDecimal((slot.memoryAvailable / slot.memoryTotal) * 100, 0),
+      );
+    return gib(slot.memoryAvailable);
+  })();
+  const cpuValue =
+    slot.cpu === null ? txt.noReading : txt.percent(percentFromBP(slot.cpu));
+  const diskValue = (() => {
+    if (slot.diskFree === null) return txt.noReading;
+    if (slot.diskCapacity && slot.diskCapacity > 0)
+      return txt.diskFigure(gib(slot.diskFree), gib(slot.diskCapacity));
+    return gib(slot.diskFree);
+  })();
+  const pressureValue =
+    slot.memoryPressure === null
+      ? txt.noReading
+      : txt.percent(percentFromBP(slot.memoryPressure));
+
+  const maxOf = (pick: (s: Slot) => number | null) =>
+    Math.max(1, ...slots.map((s) => pick(s) ?? 0));
+  const memoryMax = Math.max(
+    1,
+    ...slots.map((s) => s.memoryTotal ?? s.memoryAvailable ?? 0),
+  );
+  const memoryTotalRef = slots.find((s) => s.memoryTotal)?.memoryTotal ?? 0;
+  const metrics: Metric[] = [
+    {
+      key: "memory",
+      label: txt.metrics.memory,
+      value: memoryValue,
+      values: slots.map((s) => s.memoryAvailable),
+      scaleMax: memoryMax,
+      threshold: memoryTotalRef > 0 ? memoryTotalRef * 0.15 : undefined,
+    },
+    {
+      key: "cpu",
+      label: txt.metrics.cpu,
+      value: cpuValue,
+      values: slots.map((s) => s.cpu),
+      scaleMax: 10000,
+    },
+    {
+      key: "disk",
+      label: txt.metrics.disk,
+      value: diskValue,
+      values: slots.map((s) => s.diskFree),
+      scaleMax: maxOf((s) => s.diskCapacity ?? s.diskFree),
+    },
+    {
+      key: "memoryPressure",
+      label: txt.metrics.memoryPressure,
+      value: pressureValue,
+      values: slots.map((s) => s.memoryPressure),
+      scaleMax: 10000,
+    },
+  ];
+
+  const gapIndex =
+    pickedGap !== null && pickedGap < gaps.length
+      ? pickedGap
+      : gaps.findIndex((gap) => {
+          const from = parseMs(gap.from);
+          const to = parseMs(gap.to);
+          return momentMs >= from && momentMs < to;
+        });
+  const gap: ServerHistoryGap | undefined =
+    gapIndex >= 0 ? gaps[gapIndex] : undefined;
+  const warningIndex =
+    pickedWarning !== null && pickedWarning < spans.length
+      ? pickedWarning
+      : spans.findIndex((span) => {
+          return (
+            momentMs >= span.startMs &&
+            (span.endMs === null || momentMs < span.endMs)
+          );
+        });
+  const warning = warningIndex >= 0 ? spans[warningIndex] : undefined;
+  const warningPhrase = warning ? reasonText(warning.reasons, txt) : "";
+  const warningDetail = warning
+    ? (() => {
+        const start = withDay(warning.sinceMs ?? warning.startMs);
+        return warning.endMs === null
+          ? txt.warningActive(warningPhrase, start)
+          : txt.warningEnded(warningPhrase, start, withDay(warning.endMs));
+      })()
+    : "";
+  const gapDetail = gap
+    ? txt.gapDetail(withDay(parseMs(gap.from)), withDay(parseMs(gap.to)))
+    : "";
+  const detail = sentences(warningDetail, gapDetail);
+  const figureSummary = metrics
+    .map((metric) => txt.metricValue(metric.label, metric.value))
+    .join(factSeparator());
+  const momentLabel =
+    cursorMs === null
+      ? latestIsNow
+        ? txt.momentNow(clockAt(slot.at, true))
+        : txt.momentLast(clockAt(slot.at, true))
+      : txt.momentPast(clockAt(slot.at, showSeconds));
+  const sliderText = sentences(
+    txt.sliderValue(momentLabel, figureSummary),
+    warningDetail,
+    gapDetail,
+  );
+  const startTime = withDay(fromMs, false);
+  const latestLabel = latestIsNow
+    ? txt.momentNow(clockAt(slot.at, true))
+    : txt.momentLast(clockAt(slot.at, true));
+
+  const collectionOff = data.collection === "off";
+  const empty = !hasHistory;
+  const notice =
+    state.outcome === "unavailable" || state.outcome === "unreadable";
+  const unavailable = state.outcome === "unavailable";
+
+  return (
+    <div
+      className="srv-history"
+      data-testid="server-history"
+      data-range={range}
+      data-state={state.outcome}
+      data-collection={data.collection}
+    >
+      <ServerSection>
+        <div className="srv-hist-head">
+          {rangeControl}
+          <strong data-testid="server-history-moment">{momentLabel}</strong>
+        </div>
+        {notice ? (
+          <Callout
+            tone="neutral"
+            data-testid="server-history-notice"
+            title={unavailable ? txt.unavailableTitle : txt.unreadableTitle}
+            action={
+              <ControlButton
+                size="inline"
+                variant="quiet"
+                data-testid="server-history-retry"
+                onPress={onRetry}
+              >
+                {txt.retry}
+              </ControlButton>
+            }
+          >
+            {unavailable && data ? txt.unavailableBody : txt.unreadableBody}
+          </Callout>
+        ) : null}
+        {collectionOff ? (
+          <Callout
+            tone="neutral"
+            data-testid="server-history-collection-off"
+            title={txt.collectionOffTitle}
+            action={
+              <ControlButton
+                size="inline"
+                variant="quiet"
+                data-testid="server-history-rule"
+                onPress={onOpenRule}
+              >
+                {txt.openRule}
+              </ControlButton>
+            }
+          >
+            {sentences(txt.collectionOffBody, txt.storageNote)}
+          </Callout>
+        ) : null}
+        {empty && !collectionOff ? (
+          <Callout
+            tone="neutral"
+            data-testid="server-history-empty"
+            title={txt.emptyTitle}
+          >
+            {sentences(txt.emptyBody, txt.storageNote)}
+          </Callout>
+        ) : null}
+        {hasHistory ? (
+          <>
+            <SectionCard testId="server-history-card">
+              <div className="srv-hist-plots">
+                {metrics.map((metric) => (
+                  <section key={metric.key} data-metric={metric.key}>
+                    <div className="srv-hist-metric-head">
+                      <span>{metric.label}</span>
+                      <b data-testid={`server-history-${metric.key}`}>
+                        {metric.value}
+                      </b>
+                    </div>
+                    <Plot
+                      values={metric.values}
+                      scaleMax={metric.scaleMax}
+                      index={selectedIndex}
+                      spans={spans}
+                      fromMs={fromMs}
+                      toMs={toMs}
+                      threshold={metric.threshold}
+                    />
+                  </section>
+                ))}
+              </div>
+              <div className="srv-hist-scrub">
+                <input
+                  data-testid="server-history-time"
+                  aria-label={txt.timeLabel}
+                  aria-valuetext={sliderText}
+                  type="range"
+                  min={0}
+                  max={slotCount - 1}
+                  step={1}
+                  value={selectedIndex}
+                  onChange={(event) => {
+                    const index = Number(event.target.value);
+                    setCursorMs(slots[index]?.at ?? fromMs);
+                    setPickedGap(null);
+                    setPickedWarning(null);
+                  }}
+                />
+                <div className="srv-hist-scrub-row">
+                  <span className="srv-hist-start">{startTime}</span>
+                  <div className="srv-hist-events">
+                    {spans.map((span, index) => {
+                      const phrase = reasonText(span.reasons, txt);
+                      const time = withDay(span.sinceMs ?? span.startMs);
+                      return (
+                        <ControlButton
+                          key={`w-${span.startMs}-${span.reasons.join(",")}`}
+                          size="inline"
+                          variant="quiet"
+                          data-testid={`server-history-warning-${index}`}
+                          data-selected={
+                            warningIndex === index ? "" : undefined
+                          }
+                          onPress={() => {
+                            setCursorMs(clamp(span.startMs, fromMs, toMs));
+                            setPickedWarning(index);
+                            setPickedGap(null);
+                          }}
+                        >
+                          {txt.warningLabel(phrase, time)}
+                        </ControlButton>
+                      );
+                    })}
+                    {gaps.map((item, index) => (
+                      <ControlButton
+                        key={`g-${item.from}-${item.to}-${item.reason}`}
+                        size="inline"
+                        variant="quiet"
+                        data-testid={`server-history-gap-${index}`}
+                        data-selected={gapIndex === index ? "" : undefined}
+                        onPress={() => {
+                          const from = parseMs(item.from);
+                          const to = parseMs(item.to);
+                          setCursorMs(clamp((from + to) / 2, fromMs, toMs));
+                          setPickedGap(index);
+                          setPickedWarning(null);
+                        }}
+                      >
+                        {txt.gapLabel(
+                          withDay(parseMs(item.from)),
+                          withDay(parseMs(item.to)),
+                        )}
+                      </ControlButton>
+                    ))}
+                  </div>
+                  <ControlButton
+                    size="inline"
+                    variant="quiet"
+                    data-testid="server-history-latest"
+                    onPress={() => {
+                      setCursorMs(null);
+                      setPickedGap(null);
+                      setPickedWarning(null);
+                    }}
+                  >
+                    {latestLabel}
+                  </ControlButton>
+                </div>
+                <p
+                  className="srv-hist-detail"
+                  role="status"
+                  data-testid="server-history-detail"
+                  hidden={!detail}
+                >
+                  {detail}
+                </p>
+              </div>
+            </SectionCard>
+            <small className="srv-hist-footnote">{txt.footnote}</small>
+            <ContactLog events={live.contactLog} txt={txt} />
+          </>
+        ) : null}
+      </ServerSection>
+    </div>
+  );
+}

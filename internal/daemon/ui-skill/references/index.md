@@ -12,7 +12,7 @@ card explains is in components/explainParts.ts. Keyboard handling is included
 with its surrounding component so focus, platform and state restrictions remain visible.
 A label alone does not establish that a control is available to this person.
 
-Unavailable in this release: `server-history`, `side-answer`, `schedule-continuation`.
+Unavailable in this release: `side-answer`, `schedule-continuation`.
 Do not offer their controls, commands or Explain cards; their source may still appear below.
 
 - [app/App.tsx](app--App.tsx.md)
@@ -273,6 +273,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/serverAdministration.ts](text--serverAdministration.ts.md)
 - [text/serverBrowser.ts](text--serverBrowser.ts.md)
 - [text/serverConversations.ts](text--serverConversations.ts.md)
+- [text/serverHistory.ts](text--serverHistory.ts.md)
 - [text/serverIntegrations.tsx](text--serverIntegrations.tsx.md)
 - [text/serverInvites.ts](text--serverInvites.ts.md)
 - [text/serverRelease.ts](text--serverRelease.ts.md)

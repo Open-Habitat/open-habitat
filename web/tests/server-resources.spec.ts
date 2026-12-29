@@ -9,10 +9,10 @@ test.use({
   reducedMotion: "reduce",
 });
 
-async function signIn(page: Page) {
+async function signIn(page: Page, code: "42" | "43" = "42") {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
-  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page.locator(`a[href*="code=${code}"]`).click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
 }
 
@@ -47,6 +47,22 @@ function countResourceRequests(page: Page) {
     if (new URL(request.url()).pathname === "/api/v1/server/resources") count++;
   });
   return () => count;
+}
+
+function countHistoryRequests(page: Page) {
+  let count = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/server/resources/history")
+      count++;
+  });
+  return () => count;
+}
+
+async function historyFixture(page: Page, state: string) {
+  const reply = await page.request.get(
+    `/fixture/server-resources-history?state=${state}`,
+  );
+  expect(reply.status()).toBe(204);
 }
 
 test("@server-resources off hides the place, polls nothing and deep links explain the switch", async ({
@@ -525,4 +541,165 @@ test("@server-resources own work reads only while its page is open and visible a
   const settled = work;
   await page.clock.runFor(6000);
   expect(work).toBe(settled);
+});
+
+test("@server-resources Historia is administrator-only and an ordinary person asks the server for no history", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const history = countHistoryRequests(page);
+  await signIn(page, "43");
+  await enable(page);
+  await fixture(page, "normal");
+  await historyFixture(page, "ordinary_day");
+  await page.goto("/server");
+  await expect(page.getByTestId("server-resources-page")).toHaveAttribute(
+    "data-state",
+    "ok",
+  );
+  await expect(page.getByTestId("server-machine")).toBeVisible();
+  await expect(page.getByTestId("server-history-toggle")).toHaveCount(0);
+  await page.clock.runFor(6000);
+  expect(history()).toBe(0);
+});
+
+test("@server-resources an administrator opens Historia, reads hour and day, presses a warning and a gap, and closes it", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signIn(page);
+  await enable(page);
+  await fixture(page, "normal");
+  await historyFixture(page, "slowdown_gap");
+  await page.goto("/server");
+  const server = page.getByTestId("server-resources-page");
+  const toggle = page.getByTestId("server-history-toggle");
+  await expect(toggle).toBeVisible();
+  const history = countHistoryRequests(page);
+  expect(history()).toBe(0);
+  await toggle.click();
+  const view = page.getByTestId("server-history");
+  await expect(view).toBeVisible();
+  await expect(view).toHaveAttribute("data-range", "hour");
+  await expect(view).toHaveAttribute("data-collection", "on");
+  await expect(page.getByTestId("server-history-card")).toBeVisible();
+  await expect(page.getByTestId("server-history-memory")).toBeVisible();
+  await expect(page.getByTestId("server-history-cpu")).toBeVisible();
+  await expect(page.getByTestId("server-history-disk")).toBeVisible();
+  await expect(page.getByTestId("server-history-memoryPressure")).toBeVisible();
+  await expect(page.getByTestId("server-history-warning-0")).toBeVisible();
+  await expect(page.getByTestId("server-history-gap-0")).toBeVisible();
+  await expect(page.getByTestId("server-history-detail")).toBeHidden();
+
+  const time = page.getByTestId("server-history-time");
+  await expect(time).toBeVisible();
+  const initial = await time.inputValue();
+  await page.getByTestId("server-history-warning-0").click();
+  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+  await expect(time).not.toHaveValue(initial);
+  const warningValue = await time.inputValue();
+  const warningText = await time.getAttribute("aria-valuetext");
+  expect(warningText).toBeTruthy();
+  await page.getByTestId("server-history-gap-0").click();
+  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+  await expect(time).not.toHaveValue(warningValue);
+  const gapText = await time.getAttribute("aria-valuetext");
+  expect(gapText).toBeTruthy();
+  expect(gapText).not.toBe(warningText);
+
+  // Keyboard moves along the same timeline and the figures stay readable.
+  await time.focus();
+  await page.keyboard.press("Home");
+  await expect(time).toHaveValue("0");
+  const atStart = await time.getAttribute("aria-valuetext");
+  await page.keyboard.press("End");
+  expect(Number(await time.inputValue())).toBeGreaterThan(0);
+  const atEnd = await time.getAttribute("aria-valuetext");
+  expect(atStart).toBeTruthy();
+  expect(atEnd).toBeTruthy();
+  expect(atEnd).not.toBe(atStart);
+
+  await page
+    .getByTestId("server-history-range")
+    .getByTestId("segment-day")
+    .click();
+  await expect(view).toHaveAttribute("data-range", "day");
+  await expect(page.getByTestId("server-history-card")).toBeVisible();
+  await expect(page.getByTestId("server-history-gap-0")).toBeVisible();
+  await expect.poll(history).toBeGreaterThan(1);
+
+  await toggle.click();
+  await expect(view).toHaveCount(0);
+  await expect(page.getByTestId("server-machine")).toBeVisible();
+  await expect(server).toHaveAttribute("data-state", "ok");
+});
+
+test("@server-resources losing the administrator role closes Historia, clears it and stops its requests", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let admin = true;
+  let refused = false;
+  let historyRequests = 0;
+  await page.route("**/api/v1/server", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), administrator: admin },
+    });
+  });
+  await page.route("**/api/v1/server/resources/history?range=*", (route) => {
+    historyRequests++;
+    if (refused)
+      return route.fulfill({
+        status: 403,
+        json: { schema_version: 1, error: { code: "admin_required" } },
+      });
+    return route.continue();
+  });
+  await signIn(page);
+  await enable(page);
+  await fixture(page, "normal");
+  await historyFixture(page, "ordinary_day");
+  await page.goto("/server");
+  await expect(page.getByTestId("server-history-toggle")).toBeVisible();
+  await page.getByTestId("server-history-toggle").click();
+  await expect(page.getByTestId("server-history-card")).toBeVisible();
+  const started = historyRequests;
+  expect(started).toBeGreaterThan(0);
+
+  admin = false;
+  refused = true;
+  await page.clock.runFor(2000);
+  await expect(page.getByTestId("server-history")).toHaveCount(0);
+  await expect(page.getByTestId("server-history-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("server-machine")).toBeVisible();
+  const settled = historyRequests;
+  await page.clock.runFor(8000);
+  expect(historyRequests).toBe(settled);
+});
+
+test("@server-resources this tab's contact breaks appear in Historia only after this tab has one", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signIn(page);
+  await enable(page);
+  await fixture(page, "normal");
+  await historyFixture(page, "ordinary_day");
+  await page.goto("/server");
+  await page.getByTestId("server-history-toggle").click();
+  await expect(page.getByTestId("server-history-card")).toBeVisible();
+  await expect(page.getByTestId("server-history-contact-log")).toHaveCount(0);
+
+  await fixture(page, "silence");
+  await page.clock.runFor(17000);
+  await expect(page.getByTestId("server-history-contact-log")).toBeVisible();
+  await expect(
+    page.getByTestId("server-history-contact-log").locator("li"),
+  ).not.toHaveCount(0);
+
+  await fixture(page, "normal");
+  await page.clock.runFor(2000);
+  await expect(page.getByTestId("server-history-contact-log")).toBeVisible();
 });

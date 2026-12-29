@@ -28,10 +28,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
       "landed": true
     },
     {
-      "id": "server-history",
-      "landed": false
-    },
-    {
       "id": "side-answer",
       "landed": false
     },
@@ -88,10 +84,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
       },
       "server-resources": {
         "name": "Palvelimen tila",
-        "desc": "Näe palvelimen muisti, suoritin, levytila ja kuormitus ajoissa sekä omat keskustelusi ja prosessisi.",
+        "desc": "Näe palvelimen muisti, suoritin, levytila ja kuormitus ajoissa sekä omat keskustelusi ja prosessisi. Ylläpitäjä näkee myös viimeisen tunnin ja vuorokauden.",
         "where": "Vasemman reunan Palvelin-kohdassa ja viestikentän ohjeessa.",
-        "shows": "Koneen lukemat ja varoitus syineen, sekä omat työt keskusteluittain tai prosesseittain ja yksi Muu käyttö -summa. Puuttuva lukema näytetään puuttuvana, ei nollana.",
-        "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Sammuttaminen pysäyttää mittaamisen.",
+        "shows": "Koneen lukemat ja varoitus syineen, sekä omat työt keskusteluittain tai prosesseittain ja yksi Muu käyttö -summa. Ylläpitäjälle Historia avaa tunnin ja vuorokauden lukemat, varoitukset ja katkot. Puuttuva lukema näytetään puuttuvana, ei nollana.",
+        "needs": "Kokeilu pitää kytkeä itse päälle, ja palvelimen pitää sallia se. Sammuttaminen pysäyttää mittaamisen. Historia vaatii myös keruun sallivan sivuston säännön.",
         "caption": "Palvelimen tila"
       },
       "side-answer": {
@@ -109,14 +105,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Näytä-painike jää vastaukseen. Jos katsot juuri tätä keskustelua, kohta voi myös avautua heti.",
         "needs": "Ei muita kokeiluja. Agentti ei paina painikkeita puolestasi.",
         "caption": "Näytä"
-      },
-      "server-history": {
-        "name": "Palvelimen historia",
-        "desc": "Selaa palvelimen muistin, suorittimen, levytilan ja kuormituksen viimeistä tuntia ja vuorokautta.",
-        "where": "Palvelin-sivulla, kun Palvelimen tila ja tämä kokeilu ovat päällä.",
-        "shows": "Tunnin tarkat lukemat ja vuorokauden minuuttikoosteet aikoineen, varoitukset ja näkyvät katkot. Käyttöliittymä on tulossa myöhemmin.",
-        "needs": "Kokeilu pitää kytkeä itse päälle, palvelimen pitää sallia se ja ylläpitäjän pitää sallia historian keruu.",
-        "caption": "Palvelimen historia"
       }
     },
     "picture": {
@@ -187,10 +175,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
       },
       "server-resources": {
         "name": "Server state",
-        "desc": "See the server's memory, processor, disk space and load in time, and your own conversations and processes.",
+        "desc": "See the server's memory, processor, disk space and load in time, and your own conversations and processes. An administrator also sees the last hour and day.",
         "where": "The Server entry in the left rail and the advice by the message field.",
-        "shows": "The machine's readings and a warning with its reasons, and your own work by conversation or process with one Other use total. A missing reading is shown as missing, not zero.",
-        "needs": "You must turn the experiment on yourself, and the server must allow it. Turning it off stops the sampling.",
+        "shows": "The machine's readings and a warning with its reasons, and your own work by conversation or process with one Other use total. For an administrator, History opens the hour and day of readings, warnings and gaps. A missing reading is shown as missing, not zero.",
+        "needs": "You must turn the experiment on yourself, and the server must allow it. Turning it off stops the sampling. History also requires the site rule that allows collection.",
         "caption": "Server state"
       },
       "side-answer": {
@@ -208,14 +196,6 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "A Show button stays with the reply. If you're still looking at that conversation, the agent can bring the place into view right away.",
         "needs": "No other experiments. The agent doesn't press buttons for you.",
         "caption": "Show"
-      },
-      "server-history": {
-        "name": "Server history",
-        "desc": "Browse the last hour and day of the server's memory, processor, disk space and load.",
-        "where": "On the Server page with Server state and this experiment on.",
-        "shows": "The hour's exact readings and the day's minute summaries with their times, warnings and visible gaps. The interface follows later.",
-        "needs": "You must turn the experiment on yourself, the server must allow it, and an administrator must allow history collection.",
-        "caption": "Server history"
       }
     },
     "picture": {

@@ -379,11 +379,7 @@ export default settingsIndexLocale("ja", {
       },
       "server-resources": {
         label: "サーバーの状態",
-        desc: "サーバーのメモリ、プロセッサ、ディスク容量、負荷と自分の作業、早めの警告を確認します。",
-      },
-      "server-history": {
-        label: "サーバーの履歴",
-        desc: "サーバーの直近1時間と1日を、警告や欠測とともに確認します。",
+        desc: "サーバーのメモリ、プロセッサ、ディスク容量、負荷と自分の作業、早めの警告を確認します。管理者は履歴も確認できます。",
       },
       "side-answer": {
         label: "補足回答",

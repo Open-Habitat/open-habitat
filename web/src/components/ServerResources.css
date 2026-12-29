@@ -981,3 +981,9 @@
   overflow: hidden;
   background: var(--ah-sunken);
 }
+
+/* Historia in the page heading: a row control beside the stamp and return. */
+.srv-history-toggle {
+  flex: none;
+  white-space: nowrap;
+}

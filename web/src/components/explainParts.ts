@@ -250,6 +250,18 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   J24: { kind: "info", sel: '[data-testid="own-work-stop-result"]' },
+  J25: { kind: "once", sel: '[data-testid="server-history-toggle"]' },
+  J26: { kind: "info", sel: '[data-testid="server-history-range"]' },
+  J27: { kind: "info", sel: '[data-testid="server-history-time"]' },
+  J28: { kind: "info", sel: '[data-testid^="server-history-warning-"]' },
+  J29: { kind: "info", sel: '[data-testid^="server-history-gap-"]' },
+  J30: {
+    kind: "nav",
+    sel: '[data-testid="server-history-rule"]',
+    opens: true,
+  },
+  J31: { kind: "once", sel: '[data-testid="server-history-retry"]' },
+  J32: { kind: "once", sel: '[data-testid="server-history-latest"]' },
   J03: {
     kind: "nav",
     sel: '[data-testid="shares-conversation-heading"]',

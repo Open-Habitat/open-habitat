@@ -2,6 +2,11 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { ResourceStopResult } from "../app/accountResourceStop";
 import type { AccountResourcesState } from "../app/accountResources";
 import {
+  initialServerHistoryState,
+  type ServerHistoryRange,
+  type ServerHistoryState,
+} from "../app/serverHistory";
+import {
   adviceKey,
   missingReadings,
   readingReasons,
@@ -14,9 +19,12 @@ import { TerminalSocket, terminalURL } from "../app/terminals";
 import { formatDate, formatNumber, useText } from "../i18n";
 import { sentences } from "../i18n/facts";
 import { navigationText } from "../text/navigation";
+import { serverHistoryText } from "../text/serverHistory";
 import { serverResourcesText } from "../text/serverResources";
+import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { useMobileNavigation } from "./mobileNav";
+import { ServerHistory } from "./ServerHistory";
 import {
   type ConversationTitle,
   ServerOwnWork,
@@ -410,6 +418,14 @@ export function ServerResourcesPageView({
   onBack,
   onOpenSettings,
   onRetry,
+  administrator = false,
+  historyOpen = false,
+  onToggleHistory,
+  historyRange = "hour",
+  onHistoryRange,
+  historyState = initialServerHistoryState,
+  onHistoryRetry,
+  onOpenSiteRules,
 }: {
   state: ServerResourcesState;
   ready: boolean;
@@ -428,8 +444,17 @@ export function ServerResourcesPageView({
   onBack: () => void;
   onOpenSettings: () => void;
   onRetry: () => void;
+  administrator?: boolean;
+  historyOpen?: boolean;
+  onToggleHistory?: () => void;
+  historyRange?: ServerHistoryRange;
+  onHistoryRange?: (range: ServerHistoryRange) => void;
+  historyState?: ServerHistoryState;
+  onHistoryRetry?: () => void;
+  onOpenSiteRules?: () => void;
 }) {
   const txt = useText(serverResourcesText);
+  const histTxt = useText(serverHistoryText);
   const navTxt = useText(navigationText);
   const mobileNav = useMobileNavigation();
   const [terminal, setTerminal] = useState(false);
@@ -554,6 +579,12 @@ export function ServerResourcesPageView({
     : !featureOn
       ? "disabled"
       : state.outcome;
+  const canHistory =
+    administrator &&
+    ready &&
+    featureOn &&
+    state.outcome !== "disabled" &&
+    state.outcome !== "login";
 
   return (
     <section
@@ -604,6 +635,17 @@ export function ServerResourcesPageView({
           <span className="srv-stamp" data-testid="server-stamp">
             {stamp}
           </span>
+          {canHistory && onToggleHistory && !selected && !terminal ? (
+            <ControlButton
+              size="row"
+              variant="quiet"
+              className="srv-history-toggle"
+              data-testid="server-history-toggle"
+              onPress={onToggleHistory}
+            >
+              {historyOpen ? histTxt.now : histTxt.history}
+            </ControlButton>
+          ) : null}
           <button
             type="button"
             className="srv-return"
@@ -670,39 +712,58 @@ export function ServerResourcesPageView({
             <BtopTerminal csrf={csrf} onClose={() => setTerminal(false)} />
           ) : (
             <div className="srv-overview" hidden={!!(ownWork && selected)}>
-              {state.reading ? (
-                <Machine
-                  reading={state.reading}
-                  reasons={reasons}
-                  history={state.history}
+              {historyOpen &&
+              canHistory &&
+              onHistoryRange &&
+              onHistoryRetry &&
+              onOpenSiteRules ? (
+                <ServerHistory
+                  key={historyRange}
+                  state={historyState}
+                  range={historyRange}
+                  onRange={onHistoryRange}
+                  onRetry={onHistoryRetry}
+                  onOpenRule={onOpenSiteRules}
+                  live={state}
                 />
-              ) : null}
-              {ownWork ? (
-                <ServerOwnWork
-                  state={ownWork.state}
-                  titles={ownWork.titles}
-                  onRetry={ownWork.onRetry}
-                  onOpen={(row, button) => {
-                    opener.current = button;
-                    const programs = [row.program];
-                    if (row.stopTarget) {
-                      for (const group of ownWork.state.data?.groups ?? []) {
-                        for (const member of group.processes) {
-                          if (
-                            member.stop_target === row.stopTarget &&
-                            member.pid !== row.pid
-                          )
-                            programs.push(member.program);
+              ) : (
+                <>
+                  {state.reading ? (
+                    <Machine
+                      reading={state.reading}
+                      reasons={reasons}
+                      history={state.history}
+                    />
+                  ) : null}
+                  {ownWork ? (
+                    <ServerOwnWork
+                      state={ownWork.state}
+                      titles={ownWork.titles}
+                      onRetry={ownWork.onRetry}
+                      onOpen={(row, button) => {
+                        opener.current = button;
+                        const programs = [row.program];
+                        if (row.stopTarget) {
+                          for (const group of ownWork.state.data?.groups ??
+                            []) {
+                            for (const member of group.processes) {
+                              if (
+                                member.stop_target === row.stopTarget &&
+                                member.pid !== row.pid
+                              )
+                                programs.push(member.program);
+                            }
+                          }
                         }
-                      }
-                    }
-                    setSelected({ ...row, programs });
-                  }}
-                />
-              ) : null}
-              {state.reading && quota && quota.limit > 0 ? (
-                <Quota used={quota.used} limit={quota.limit} />
-              ) : null}
+                        setSelected({ ...row, programs });
+                      }}
+                    />
+                  ) : null}
+                  {state.reading && quota && quota.limit > 0 ? (
+                    <Quota used={quota.used} limit={quota.limit} />
+                  ) : null}
+                </>
+              )}
               {ready &&
               featureOn &&
               csrf &&

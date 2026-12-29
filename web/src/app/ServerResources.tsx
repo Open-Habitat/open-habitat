@@ -24,6 +24,13 @@ import {
 import { agentTitle } from "./agentTitle";
 import { usePlaceNavigation } from "./placeNavigation";
 import { useStoragePressure } from "./StoragePressure";
+import { serverInformationChanges } from "./serverAdministration";
+import {
+  initialServerHistoryState,
+  ServerHistoryPoller,
+  type ServerHistoryRange,
+  type ServerHistoryState,
+} from "./serverHistory";
 import {
   initialServerResourcesState,
   ServerResourcesPoller,
@@ -171,10 +178,13 @@ export function ServerResourcesProvider({
 export function ServerResourcesPage({
   agents,
   foreground = true,
+  administrator = false,
 }: {
   agents?: Agent[];
   /** The page is actually in front, not hidden beneath Settings. */
   foreground?: boolean;
+  /** The host says this person is currently an administrator. */
+  administrator?: boolean;
 }) {
   const view = useServerResources();
   const csrf = view.csrf;
@@ -190,6 +200,38 @@ export function ServerResourcesPage({
   const foregroundRef = useRef(foreground);
   foregroundRef.current = foreground;
   const workPoller = useRef<AccountResourcesPoller | undefined>(undefined);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyRange, setHistoryRange] = useState<ServerHistoryRange>("hour");
+  const [roleLost, setRoleLost] = useState(false);
+  const [historySample, setHistorySample] = useState<{
+    key: string;
+    state: ServerHistoryState;
+  }>();
+  const [historyEpoch, setHistoryEpoch] = useState(0);
+  const historyPoller = useRef<ServerHistoryPoller | undefined>(undefined);
+  const effectiveAdmin = !!administrator && !roleLost;
+  // A fresh role read decides again; an observed 403 admin_required keeps the
+  // history closed until the host confirms a role afresh.
+  useEffect(() => {
+    setRoleLost(false);
+    if (!administrator) setHistoryOpen(false);
+  }, [administrator]);
+  useEffect(() => {
+    if (!view.active || !view.featureOn) setHistoryOpen(false);
+  }, [view.active, view.featureOn]);
+  const historySessionKey =
+    effectiveAdmin &&
+    historyOpen &&
+    view.active &&
+    view.ready &&
+    view.identity &&
+    view.csrf
+      ? `${view.identity}:${view.csrf}:${historyRange}:${historyEpoch}`
+      : "";
+  const historyState =
+    historySample?.key === historySessionKey
+      ? historySample.state
+      : initialServerHistoryState;
   const workSessionKey =
     view.active && view.ready && view.identity && view.csrf
       ? `${view.identity}:${view.csrf}:${workEpoch}`
@@ -243,7 +285,67 @@ export function ServerResourcesPage({
     workPoller.current?.setVisible(
       document.visibilityState === "visible" && foreground,
     );
+    historyPoller.current?.setVisible(
+      document.visibilityState === "visible" && foreground,
+    );
   }, [foreground]);
+  useEffect(() => {
+    if (!historySessionKey) {
+      historyPoller.current = undefined;
+      setHistorySample(undefined);
+      return;
+    }
+    const poller = new ServerHistoryPoller(historyRange, {
+      onLogin: view.onLogin,
+    });
+    historyPoller.current = poller;
+    const publish = () =>
+      setHistorySample({ key: historySessionKey, state: poller.getState() });
+    const unsubscribe = poller.subscribe(publish);
+    const updateVisibility = () =>
+      poller.setVisible(
+        document.visibilityState === "visible" && foregroundRef.current,
+      );
+    const updateOnPageShow = () => updateVisibility();
+    poller.setVisible(
+      document.visibilityState === "visible" && foregroundRef.current,
+    );
+    document.addEventListener("visibilitychange", updateVisibility);
+    window.addEventListener("pageshow", updateOnPageShow);
+    poller.start();
+    publish();
+    return () => {
+      document.removeEventListener("visibilitychange", updateVisibility);
+      window.removeEventListener("pageshow", updateOnPageShow);
+      unsubscribe();
+      poller.destroy();
+      if (historyPoller.current === poller) historyPoller.current = undefined;
+    };
+  }, [historySessionKey, historyRange, view.onLogin]);
+  // Losing the administrator role clears the privileged history at once and
+  // asks the shell to read the role again; an ended session closes it too.
+  useEffect(() => {
+    if (historyState.outcome === "role_lost") {
+      setRoleLost(true);
+      setHistoryOpen(false);
+      setHistorySample(undefined);
+      serverInformationChanges.dispatchEvent(new Event("change"));
+    } else if (
+      historyState.outcome === "login" ||
+      historyState.outcome === "disabled"
+    ) {
+      setHistoryOpen(false);
+    }
+  }, [historyState.outcome]);
+  const lastHistoryPrefs = useRef(view.prefsGeneration);
+  useEffect(() => {
+    if (lastHistoryPrefs.current === view.prefsGeneration) return;
+    lastHistoryPrefs.current = view.prefsGeneration;
+    if (historyState.outcome === "disabled") {
+      setHistorySample(undefined);
+      setHistoryEpoch((n) => n + 1);
+    }
+  }, [view.prefsGeneration, historyState.outcome]);
   const titles = useMemo<Record<string, ConversationTitle>>(() => {
     const map: Record<string, ConversationTitle> = {};
     for (const agent of agents ?? []) {
@@ -267,6 +369,16 @@ export function ServerResourcesPage({
   const onBack = () => navigatePlace("/server");
   const openSettings = () =>
     navigate(settingsHref("kokeelliset", "server-resources"));
+  const openSiteRules = () =>
+    navigate(settingsHref("saannot", "rule-server-history"));
+  const canHistory =
+    effectiveAdmin &&
+    view.ready &&
+    view.featureOn &&
+    view.active &&
+    view.state.outcome !== "disabled" &&
+    view.state.outcome !== "login";
+  const historyVisible = canHistory && historyOpen;
   const showWork =
     view.ready &&
     view.featureOn &&
@@ -285,6 +397,16 @@ export function ServerResourcesPage({
       onOpenSettings={openSettings}
       onRetry={view.requestNow}
       csrf={view.csrf}
+      administrator={effectiveAdmin}
+      historyOpen={historyVisible}
+      onToggleHistory={
+        canHistory ? () => setHistoryOpen((open) => !open) : undefined
+      }
+      historyRange={historyRange}
+      onHistoryRange={setHistoryRange}
+      historyState={historyState}
+      onHistoryRetry={() => historyPoller.current?.requestNow()}
+      onOpenSiteRules={openSiteRules}
       ownWork={
         showWork
           ? {

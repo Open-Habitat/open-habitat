@@ -599,6 +599,42 @@ const fi = {
       name: "Pysäytyksen tulos",
       lead: "Kertoo, päättyikö työ ja mitä siitä jäi käyntiin, jos se saatiin selville.",
     },
+    J25: {
+      name: "Historia",
+      lead: "Avaa palvelimen tunnin ja vuorokauden lukemat, varoitukset ja katkot.",
+      know: "Vain ylläpitäjä näkee historian. Nyt palaa takaisin eläviin lukemiin.",
+    },
+    J26: {
+      name: "Aikaväli",
+      lead: "Valitsee tunnin tai vuorokauden näkyviin lukemiin.",
+    },
+    J27: {
+      name: "Mittausaika",
+      lead: "Siirtää ajan kohtaa, jonka lukemat näytetään.",
+      know: "Nuolilla liikutaan askel kerrallaan. Sama aika ja luvut luetaan myös näppäimistöltä.",
+    },
+    J28: {
+      name: "Varoitus",
+      lead: "Siirtää ajan varoitukseen ja kertoo sen sanottuna ja ajankohdan.",
+    },
+    J29: {
+      name: "Katko",
+      lead: "Siirtää ajan puuttuvan tiedon kohdalle ja kertoo katkon ajan.",
+      know: "Katko ei kerro, miksi tieto puuttuu.",
+    },
+    J30: {
+      name: "Keruun sääntö",
+      lead: "Avaa sivuston säännöt kohdassa, jossa historian keruu sallitaan.",
+      try: "Avaa sääntö",
+    },
+    J31: {
+      name: "Lue historia uudelleen",
+      lead: "Pyytää historian lukemat heti uudelleen.",
+    },
+    J32: {
+      name: "Nyt",
+      lead: "Palauttaa ajan viimeisimpään lukemaan.",
+    },
     J01: {
       name: "Tuotokset",
       lead: "Avaa agentin antamat näkymät ja tiedostot keskusteluittain.",
@@ -4251,6 +4287,42 @@ export const explainModeText = catalog(
       J24: {
         name: "Stop result",
         lead: "Shows whether the job ended and what is still running, if known.",
+      },
+      J25: {
+        name: "History",
+        lead: "Opens the server's hour and day of readings, warnings and gaps.",
+        know: "Only an administrator sees history. Now returns to the live readings.",
+      },
+      J26: {
+        name: "Time range",
+        lead: "Chooses the hour or the day shown in the readings.",
+      },
+      J27: {
+        name: "Reading time",
+        lead: "Moves the moment whose readings are shown.",
+        know: "Arrow keys move one step at a time. The same time and figures can be read from the keyboard.",
+      },
+      J28: {
+        name: "Warning",
+        lead: "Moves to a warning and tells it in words with its time.",
+      },
+      J29: {
+        name: "Gap",
+        lead: "Moves to missing data and tells the gap with its time.",
+        know: "A gap does not say why data is missing.",
+      },
+      J30: {
+        name: "Collection rule",
+        lead: "Opens the site rules at the row that allows history collection.",
+        try: "Open the rule",
+      },
+      J31: {
+        name: "Read history again",
+        lead: "Asks for the history readings again at once.",
+      },
+      J32: {
+        name: "Now",
+        lead: "Returns to the latest reading.",
       },
       J01: {
         name: "Outputs",

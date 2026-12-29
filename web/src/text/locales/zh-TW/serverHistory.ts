@@ -1,0 +1,65 @@
+import { locale } from "../../../i18n";
+import { serverHistoryText } from "../../serverHistory";
+
+export default locale("zh-TW", serverHistoryText, {
+  history: "歷史記錄",
+  now: "現在",
+  rangeLabel: "時間範圍",
+  hour: "1小時",
+  day: "1天",
+  timeLabel: "讀取時間",
+  momentNow: (time) => `現在${time}`,
+  momentLast: (time) => `最近${time}`,
+  momentPast: (time) => `${time}`,
+  previousDay: (time) => `昨天${time}`,
+  loading: "正在讀取歷史記錄…",
+  unavailableTitle: "目前無法讀取歷史記錄",
+  unavailableBody: "最近一次讀取的歷史記錄仍會顯示。",
+  unreadableTitle: "無法使用歷史記錄",
+  unreadableBody: "服務已回應，但無法讀取歷史記錄。我們會重試。",
+  retry: "重試",
+  emptyTitle: "還沒有測量資料",
+  emptyBody: "這段時間範圍內沒有儲存伺服器讀數。",
+  collectionOffTitle: "收集已關閉",
+  collectionOffBody: "在網站規則允許之前，伺服器不會收集歷史記錄。",
+  storageNote:
+    "儲存的歷史記錄包含伺服器一小時內的取樣讀數和一天內的每分鐘摘要，並在一天後過期。",
+  openRule: "開啟收集規則",
+  metrics: {
+    memory: "可用記憶體",
+    cpu: "處理器使用率",
+    disk: "可用磁碟空間",
+    memoryPressure: "記憶體等待 · 10秒",
+  },
+  noReading: "沒有讀數",
+  memoryFigure: (available, total, percent) =>
+    `${available} / ${total} · ${percent}%`,
+  diskFigure: (free, total) => `${free} / ${total}`,
+  percent: (value) => `${value}%`,
+  gib: (value) => `${value} GiB`,
+  dayRange: (min, max) => `最小${min}，最大${max}`,
+  plotAria: (label, low, high) => `${label}，${low}–${high}`,
+  warningReason: {
+    memory_low: "記憶體不足",
+    disk_low: "磁碟空間不足",
+    cpu_wait: "工作正在等待處理器",
+    multiple: "伺服器空間不足",
+  },
+  warningLabel: (reason, time) => `${reason} · ${time}`,
+  warningActive: (reason, time) => `${reason}從${time}開始。`,
+  warningEnded: (reason, start, end) => `${reason}，${start}–${end}。`,
+  gapLabel: (start, end) => `缺口 ${start}–${end}`,
+  gapDetail: (start, end) => `${start}–${end}期間缺少資料。`,
+  sliderValue: (time, figures) => `${time}：${figures}`,
+  metricValue: (label, value) => `${label} ${value}`,
+  footnote:
+    "記憶體警告門檻為15%。記憶體壓力表示工作等待記憶體的時間比例。線條斷開表示缺少資料。",
+  contact: {
+    lastResponse: "中斷前的最後一次回應。",
+    warningFigures: (available, percent) => `可用${available}（${percent}%）。`,
+    lastResponseFigures: (memory, pressure) =>
+      `記憶體${memory}，等待${pressure}。`,
+    noResponse: "15秒內沒有回應。中斷的原因未知。",
+    returned: "連線已恢復。",
+  },
+});

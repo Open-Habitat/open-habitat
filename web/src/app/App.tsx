@@ -4594,6 +4594,7 @@ export function App() {
         key={identity}
         agents={snapshot?.agents}
         foreground={!settingsLayer}
+        administrator={server?.administrator === true}
       />
     ) : isLinkRoute(location.pathname) ? (
       linkMissing?.path === location.pathname ? (
@@ -5630,6 +5631,9 @@ export function App() {
                                     key={identity}
                                     agents={snapshot?.agents}
                                     foreground={!settingsLayer}
+                                    administrator={
+                                      server?.administrator === true
+                                    }
                                   />
                                 ) : (
                                   <AgentResourcesPage

@@ -17,7 +17,6 @@ const features = [
   "taskfleet-owner-pi",
   "agent-show",
   "server-resources",
-  "server-history",
   "side-answer",
   "schedule-continuation",
 ];
@@ -48,6 +47,7 @@ const retired = [
   "wake-as-chip",
   "model-picker-one-list",
   "workspace-header-c2a",
+  "server-history",
   "agent-instructions",
   "attention-sound",
   "adaptive-rail",
@@ -105,6 +105,7 @@ test("@settings-experimental only remaining experiments have switches; saved ret
           [id]: ![
             "adaptive-rail",
             "workspace-header-c2a",
+            "server-history",
             "new-shell",
           ].includes(id),
         },

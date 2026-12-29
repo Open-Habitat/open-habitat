@@ -60,6 +60,18 @@ export type ServerOutcome =
   | "login"
   | "disabled";
 
+/** What this tab observed of its own contact with the server. It lives only
+ * in this poller, scoped to the tab and session, and never goes to the host. */
+export type ServerContactEvent =
+  | { kind: "warning"; at: number; reading: ServerReading }
+  | {
+      kind: "silent";
+      at: number;
+      lastContactAt?: number;
+      reading?: ServerReading;
+    }
+  | { kind: "returned"; at: number; reading?: ServerReading };
+
 export type ServerResourcesState = {
   outcome: ServerOutcome;
   /** The latest accepted 200 reply; kept through 503 and silence. */
@@ -68,11 +80,14 @@ export type ServerResourcesState = {
   lastContactAt?: number;
   /** Sixty two-second slots ending now; null where no sample was taken. */
   history: readonly (number | null)[];
+  /** This tab's warnings, silence and returns, newest last. */
+  contactLog: readonly ServerContactEvent[];
 };
 
 export const initialServerResourcesState: ServerResourcesState = {
   outcome: "idle",
   history: [],
+  contactLog: [],
 };
 
 export const readingReasons = (
@@ -212,8 +227,17 @@ export class ServerResourcesPoller {
   }
 
   private resetState(outcome: ServerOutcome) {
-    this.state = { outcome, history: [] };
+    this.state = { outcome, history: [], contactLog: [] };
     for (const listener of this.listeners) listener();
+  }
+
+  private contactWith(event: ServerContactEvent) {
+    const now = timeNow();
+    const oldest = now - 24 * 60 * 60 * 1000;
+    return [
+      ...this.state.contactLog.filter((e) => e.at >= oldest),
+      event,
+    ].slice(-64);
   }
 
   start() {
@@ -307,12 +331,35 @@ export class ServerResourcesPoller {
   private showSilence() {
     if (!this.running || !this.visible || this.stopped) return;
     if (this.state.outcome === "silent") return;
-    this.publish({ outcome: "silent", history: this.historySlots() });
+    const contactLog = this.contactWith({
+      kind: "silent",
+      at: timeNow(),
+      lastContactAt: this.state.lastContactAt,
+      reading: this.state.reading,
+    });
+    this.publish({
+      outcome: "silent",
+      history: this.historySlots(),
+      contactLog,
+    });
   }
 
   private markContact() {
+    const now = timeNow();
+    const returned = this.state.outcome === "silent";
     this.baselineMono = monoNow();
-    this.publish({ lastContactAt: timeNow() });
+    this.publish({
+      lastContactAt: now,
+      ...(returned
+        ? {
+            contactLog: this.contactWith({
+              kind: "returned",
+              at: now,
+              reading: this.state.reading,
+            }),
+          }
+        : {}),
+    });
     this.scheduleSilence();
   }
 
@@ -453,10 +500,21 @@ export class ServerResourcesPoller {
         if (body.cpu)
           this.samples.push({ at: mono, busy_bp: body.cpu.busy_bp });
       }
+      const hadWarning = readingReasons(this.state.reading).length > 0;
+      const hasWarning = body.warning.reasons.length > 0;
       this.publish({
         outcome: "ok",
         reading: body,
         history: this.historySlots(mono),
+        ...(!hadWarning && hasWarning
+          ? {
+              contactLog: this.contactWith({
+                kind: "warning",
+                at: timeNow(),
+                reading: body,
+              }),
+            }
+          : {}),
       });
     } catch {
       // A timed-out or broken request is not a reply. The silence timer and

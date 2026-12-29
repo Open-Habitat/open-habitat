@@ -1,0 +1,126 @@
+/* Palvelin · Historia (round 2026-12-28-server-resources-1/2/3, version 1):
+   the hour and day plots and scrub inside the shared ServerSection and
+   SectionCard, with the round's measurements expressed in shared tokens. */
+.srv-history {
+  display: block;
+  min-width: 0;
+}
+.srv-hist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.srv-hist-head strong,
+.srv-hist-moment {
+  font-weight: 600;
+}
+.srv-hist-moment {
+  margin-right: 14px;
+}
+.srv-hist-plots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 26px;
+  padding: 16px;
+}
+.srv-hist-plots section {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--ah-size-ui);
+}
+.srv-hist-metric-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+.srv-hist-metric-head span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.srv-hist-plots b {
+  font-size: var(--ah-size-title);
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.srv-hist-plots svg {
+  width: 100%;
+  height: 60px;
+  display: block;
+}
+.srv-hist-scrub {
+  padding: 10px 16px;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-ui);
+}
+.srv-hist-scrub input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--ah-accent);
+}
+.srv-hist-scrub input:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-offset);
+}
+.srv-hist-scrub-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+.srv-hist-start {
+  font-variant-numeric: tabular-nums;
+}
+.srv-hist-events {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ah-control-gap) var(--ah-s2);
+}
+.srv-hist-detail {
+  margin: var(--ah-s2) 0 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+}
+.srv-hist-detail[hidden] {
+  display: none;
+}
+.srv-hist-footnote {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-ui);
+}
+.srv-hist-log {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.srv-hist-log li {
+  display: grid;
+  grid-template-columns: 67px 1fr;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ah-line);
+}
+.srv-hist-log time {
+  color: var(--ah-muted);
+  font-size: var(--ah-size-ui);
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 550px) {
+  .srv-hist-plots {
+    grid-template-columns: 1fr;
+    padding: 12px;
+    gap: 12px;
+  }
+  .srv-hist-plots svg {
+    height: 36px;
+  }
+}

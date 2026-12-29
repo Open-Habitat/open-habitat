@@ -388,11 +388,7 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       },
       "server-resources": {
         label: "Server state",
-        desc: "See the server's memory, processor, disk space, load and your own work, with a warning in time.",
-      },
-      "server-history": {
-        label: "Server history",
-        desc: "Browse the server's last hour and day with warnings and gaps.",
+        desc: "See the server's memory, processor, disk space, load and your own work, with a warning in time. An administrator also sees the history.",
       },
       "schedule-continuation": {
         label: "Continuing schedules",

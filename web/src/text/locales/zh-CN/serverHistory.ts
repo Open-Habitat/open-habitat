@@ -1,0 +1,65 @@
+import { locale } from "../../../i18n";
+import { serverHistoryText } from "../../serverHistory";
+
+export default locale("zh-CN", serverHistoryText, {
+  history: "历史",
+  now: "现在",
+  rangeLabel: "时间范围",
+  hour: "1小时",
+  day: "1天",
+  timeLabel: "读数时间",
+  momentNow: (time) => `现在${time}`,
+  momentLast: (time) => `最近${time}`,
+  momentPast: (time) => `${time}`,
+  previousDay: (time) => `昨天${time}`,
+  loading: "正在读取历史…",
+  unavailableTitle: "目前无法读取历史",
+  unavailableBody: "最近一次读取的历史仍会显示。",
+  unreadableTitle: "无法使用历史",
+  unreadableBody: "服务已响应，但无法读取历史。我们会重试。",
+  retry: "重试",
+  emptyTitle: "还没有测量数据",
+  emptyBody: "这段时间范围内没有保存服务器读数。",
+  collectionOffTitle: "收集已关闭",
+  collectionOffBody: "在站点规则允许之前，服务器不会收集历史。",
+  storageNote:
+    "保存的历史包含服务器一小时内的精确采样读数和一天内的每分钟摘要，并在一天后过期。",
+  openRule: "打开收集规则",
+  metrics: {
+    memory: "可用内存",
+    cpu: "处理器使用率",
+    disk: "可用磁盘空间",
+    memoryPressure: "内存等待 · 10秒",
+  },
+  noReading: "没有读数",
+  memoryFigure: (available, total, percent) =>
+    `${available} / ${total} · ${percent}%`,
+  diskFigure: (free, total) => `${free} / ${total}`,
+  percent: (value) => `${value}%`,
+  gib: (value) => `${value} GiB`,
+  dayRange: (min, max) => `最小${min}，最大${max}`,
+  plotAria: (label, low, high) => `${label}，${low}–${high}`,
+  warningReason: {
+    memory_low: "内存不足",
+    disk_low: "磁盘空间不足",
+    cpu_wait: "作业正在等待处理器",
+    multiple: "服务器空间不足",
+  },
+  warningLabel: (reason, time) => `${reason} · ${time}`,
+  warningActive: (reason, time) => `${reason}从${time}开始。`,
+  warningEnded: (reason, start, end) => `${reason}，${start}–${end}。`,
+  gapLabel: (start, end) => `缺口 ${start}–${end}`,
+  gapDetail: (start, end) => `${start}–${end}期间缺少数据。`,
+  sliderValue: (time, figures) => `${time}：${figures}`,
+  metricValue: (label, value) => `${label} ${value}`,
+  footnote:
+    "内存警告阈值为15%。内存压力表示作业等待内存的时间比例。线条断开会表示缺少数据。",
+  contact: {
+    lastResponse: "断开前的最后一次回应。",
+    warningFigures: (available, percent) => `可用${available}（${percent}%）。`,
+    lastResponseFigures: (memory, pressure) =>
+      `内存${memory}，等待${pressure}。`,
+    noResponse: "15秒内没有回应。断开的原因未知。",
+    returned: "连接已恢复。",
+  },
+});
