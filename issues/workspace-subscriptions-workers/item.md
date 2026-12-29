@@ -19,6 +19,6 @@ blocked_by: ['@workspace-subscriptions-schedules']
 
 After @workspace-subscriptions-schedules and a released, tested Taskfleet binding contract, use `workspace-subscriptions` for checked Pi workers. Personal workers stay unchanged. Show the sign-in on the run and its result, even after reassignment. An unsupported launch, profile, retry, child or resident round refuses before sending work; no fallback.
 
-Carry the verified checkout, payer, revision and parent binding through managed launch, delegation and dispatch. A profile can choose a model, not a payer. Reassignment must stop affected workers and descendants. Define and test exactly which worker tools inherit the same sign-in without implicitly starting another; voluntary out-of-Habitat commands remain outside this promise.
+Carry checkout, sign-in, revision and parent binding through managed launch and delegation. A profile chooses a model, not a sign-in. Stop affected workers and descendants before reassignment. Verify worker tools inherit this sign-in or none. Deliberate commands outside Habitat’s routes are not isolated.
 
-Test the released Taskfleet pin with two synthetic payers, a verified linked worktree, a separate clone, changed assignments, retries, old history and unsupported transports. Refused paths send nothing; existing personal workers still work.
+Test the released Taskfleet pin with two synthetic accounts, a verified linked worktree, a separate clone, changed assignments, retries, old history and unsupported transports. Refused paths send nothing; existing personal workers still work.

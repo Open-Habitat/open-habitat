@@ -26,11 +26,11 @@ What makes this more than a setting:
 
 ## Next action
 
-Review the [accepted scope](../../docs/decisions/adr-0058-workspace-sign-in.md) and [delivery plan](result.md). Start with @workspace-subscriptions-chat; the later issues are @workspace-subscriptions-helpers, @workspace-subscriptions-schedules and @workspace-subscriptions-workers. The conductor files the Taskfleet proposal separately. Real provider eligibility, payer attribution and refresh qualification gate real use.
+Review the [accepted scope](../../docs/decisions/adr-0058-workspace-sign-in.md) and [delivery plan](result.md). Start with @workspace-subscriptions-chat; the later issues are @workspace-subscriptions-helpers, @workspace-subscriptions-schedules and @workspace-subscriptions-workers. The conductor files the Taskfleet proposal separately. Trial with two authorized real sign-ins before listing the experiment.
 
 ## Acceptance Criteria
 
-- [ ] A person assigns a verified sign-in from the list of subscriptions. Supported Habitat-managed work in that workspace uses it, and unsupported paths refuse before dispatch. An unassigned clone does not inherit it.
+- [ ] A person chooses a sign-in from the list of subscriptions. Supported Habitat-managed work in that workspace uses it, and unsupported paths refuse before dispatch. An unassigned clone does not inherit it.
 - [ ] When that subscription is missing, expired or out of allowance, work in the workspace stops with a clear reason, and never moves to another subscription by itself.
 - [ ] A person sees which subscription a conversation, schedule and worker uses, and each subscription's own remaining allowance or an explicit unknown reading.
 - [ ] Personal workspaces are unaffected by adding another sign-in. New workspaces and clones ask before their first AI use when there are two sign-ins.

@@ -1804,6 +1804,8 @@ shape: listener probes behind the fence are allowed only while a live upgrade
 holds both the operation lock and its own kernel lease, so no other host
 command can open a host whose upgrade writer died.
 
+Do not start an older Habitat against a home with workspace sign-in assignments.
+
 Before reopening, the owner requires component executables adopted, Node and
 Pi starting under real mapped UIDs, both peer-authenticated listeners, and
 broker and gateway state preserved. A journal phase alone is intent, not

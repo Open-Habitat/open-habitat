@@ -19,6 +19,6 @@ blocked_by: ['@workspace-subscriptions-helpers']
 
 After @workspace-subscriptions-helpers, use `workspace-subscriptions` to allow fresh daemon-owned schedules under the shown sign-in. Personal schedules stay unchanged. Keep delegated launches, continuation of old chats, cross-agent wakes, inherited memory and automatic fallback out of this slice.
 
-Check checkout, payer and revision on save, restore, timer and Run now, and again at dispatch. Stop affected work before changing an assignment. A schedule paused on expiry or quota keeps its prompt; repair the same sign-in and resume explicitly. Reassignment needs fresh approval and input, not a replay of another payer's prompt or memory. Preserve old outcomes as read-only under their original payer.
+Check checkout, sign-in and revision at save, restore and dispatch. Stop affected work before reassignment. Expiry or quota keeps the prompt; repair that sign-in and resume explicitly. Reassignment needs fresh approval and input, not a replay of earlier prompts or memory. Keep earlier outcomes readable.
 
-Check both synthetic payers across timer, manual run, restart, reassignment, expiry and attempted overrides. There must be no calls on refused work and no regression of existing personal schedules. Qualify provider permission for unattended use separately.
+Check both synthetic accounts across timer, manual run, restart, reassignment, expiry and attempted overrides. There must be no calls on refused work and no regression of existing personal schedules. Qualify provider permission for unattended use separately.

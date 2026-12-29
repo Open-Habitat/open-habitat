@@ -19,6 +19,6 @@ blocked_by: ['@workspace-subscriptions-chat']
 
 After @workspace-subscriptions-chat, use the same `workspace-subscriptions` experiment. Personal work stays as it is. Add measured usage for the selected sign-in, then allow its own recaps and automatic titles. Do not lift the other assigned-workspace refusals.
 
-Show measurement time and reset if available; otherwise say unknown. Usage is not a spending cap. Key measurements by verified payer and credential generation; discard late samples if the generation changed. Before reading or sending history, check the exact assignment and input provenance. Old history can be named by hand, not recapped by inference. No fallback or automatic icon inference.
+Show measured usage, time and reset when available, otherwise unknown. Scope results to the native sign-in and discard a stale sample. Verify assignment and provenance before using history; older history can be named by hand, not recapped. No fallback or automatic icon inference.
 
-Use two synthetic payers with distinct quota/reset readings and recap/title markers. Exercise late replies during workspace switches and repair, expiry, old history and restart. Refused work sends nothing; personal helpers still run normally.
+Use two synthetic accounts with distinct quota/reset readings and recap/title markers. Exercise late replies during workspace switches and repair, expiry, old history and restart. Refused work sends nothing; personal helpers still run normally.
