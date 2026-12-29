@@ -1,12 +1,12 @@
 # Which account receives this repository's work?
 
-Research, 2026-12-28 · [Proposed ADR 0058](../../docs/decisions/adr-0058-workspace-sign-in.md)
+Research, 2026-12-28; delivery preparation, 2026-12-29 · [ADR 0058](../../docs/decisions/adr-0058-workspace-sign-in.md)
 
 **One Habitat account can make the right choice for its own launches. It
 cannot make the other sign-in inaccessible to a program running as that same
-person.** Keep the model choice and the permitted payer separate. A second
-ChatGPT sign-in becomes usable in slice 2, not with the route restriction in
-slice 1. Neither is implemented by this research.
+person.** Keep the model choice and the permitted payer separate. The first
+slice now tests two ChatGPT sign-ins with plain interactive chat; other managed
+senders may not run until their own slice proves the binding. Nothing is built here.
 
 ## What worked in disposable homes
 
@@ -227,7 +227,7 @@ region, data rules and offboarding. Technical success is not permission.
   customer authorization for the actual integration; no conclusion here about
   permission to share consumer plans or transfer keys.
 
-## Decisions for the maintainer
+## Research recommendations before the choice
 
 1. **Is mistake prevention enough in one account?** Yes for managed launches,
    with an explicit limit on shell coverage. Recommend separate Unix accounts
@@ -255,10 +255,48 @@ scroll offset in one unrelated test, filed as @read-only-return-offset-check.
 
 [Kierroksen muistiinpanot ja videon ohjaus](../../design-system/prototypes/rounds/2026-12-28-subscriptions-1/NOTES.md). Akseli on se, missä valinta tehdään ja mistä maksajan tunnistaa. **Työtila** tuo asetuksen mallin viereen ja nimen keskustelun yläpalkkiin. **Tilaus** ryhmittelee työtilat Asetukset → Tekoäly -sivulla ja näyttää jäljellä olevan käytön viestin vieressä. **Kysymys** käy työtilat läpi yksitellen ja näyttää tilauksen mallivalitsimessa.
 
-Suositus on **Tilaus**: molemmista listoista voi tarkistaa, että asiakkaalla on juuri kaksi työtilaa eikä omaa työtä. Valittavana ovat jaon paikka, käyttömäärän näkyvyys arjessa ja se, riittääkö saman tilin tarjoama suoja erehdyksiltä. Prototyyppi olettaa ADR 0058:n toisen vaiheen: varmennetun käyttäjän ja laskutusorganisaation, työtilan valinnan, tiedon pysäytettävistä töistä, työntekijöiden tuen ja tilauskohtaiset käyttötiedot. Se ei kokeile oikeita tunnuksia eikä osoita palvelun lupaa tai eristystä.
+Suositus on **Tilaus**: molemmista listoista voi tarkistaa, että asiakkaalla on juuri kaksi työtilaa eikä omaa työtä. Valittavana ovat jaon paikka, käyttömäärän näkyvyys arjessa ja se, riittääkö saman tilin tarjoama suoja erehdyksiltä. Prototyyppi näyttää tavoitetilan, jossa käyttäjä ja maksava organisaatio on varmennettu, työtila on valittu ja pysäytettävät työt, työntekijät sekä tilauskohtainen käyttö näkyvät. Se ei kokeile oikeita tunnuksia eikä osoita palvelun lupaa tai eristystä.
 
 `build-round.mjs` ja `check-round.mjs` (76 kuvaa), kierroksen `check-view.mjs` (390, 760, 900 ja 1280 px, molemmat teemat, vähennetty liike, Habitatin näkymän sisältörajoitukset) ja `OH_WEB_WORKERS=2 scripts/test-web-fast.sh` (3 204 testiä) läpäisty. Valitut synteettiset kuvat ovat gitin ulkopuolella tarkistuskoneen hakemistossa `/var/tmp/agent-keep/subscriptions-1/`. Toteutuksen hyväksymisehtoja ei vielä ole todennettu.
 
+## Delivery slices · 2026-12-29
+
+One experiment, off by default. Each step adds a browser-to-service path and keeps later ones refused in the daemon, not merely hidden. The tracker items are unlaned for the conductor to schedule in this order:
+
+1. @workspace-subscriptions-chat — verified ChatGPT through Pi, side-by-side assignment and plain owner chat; the child issue contains the proposed v1 contract. No other AI sender on an enrolled Habitat account. Unknown usage until a scoped probe exists.
+2. @workspace-subscriptions-helpers — per-sign-in usage, then bound recaps and automatic titles.
+3. @workspace-subscriptions-schedules — fresh, explicitly approved daemon schedules, no worker delegation.
+4. @workspace-subscriptions-workers — checked Taskfleet Pi launch and supported descendant/resume paths. Block on the external contract below.
+
+An unassigned clone stays blocked in every slice. No link by repository URL. Side answers stay refused on enrolled accounts even if the parallel repair turns them back on for ordinary accounts. The baseline for preparation is `f87813906` (pinned Pi 1.11.0 and Taskfleet 0.36.0); the overlapping side-answer issue remains separate. These are implementation tickets, not completed tasks.
+
+## Taskfleet proposal · to file in Taskfleet
+
+**Give a managed run a checked launch binding that survives its worker tree.** Today the pinned [v1 model resolver](https://github.com/Open-Habitat/taskfleet/blob/v0.36.0/docs/MODEL-RESOLVER.md) selects model arguments, not an authoritative payer or process environment. A profile, `--agent-dir`, the parent working directory and inherited tmux environment are not proof that the same sign-in will pay.
+
+- Define a negotiated successor capability for Habitat-managed launches only. Persist a versioned opaque binding reference plus assignment revision with the run and its actual workspace identity; a durable parent edge carries that binding to children, including fan-out/spinoffs. No credential, provider account ID, private auth path or environment dump in state, logs, prompts, launch arguments or reports. Old and voluntary native runs outside the integration keep their present semantics; they cannot be adopted as bound.
+- Ask the same-user Habitat daemon to resolve against the actual target checkout, stored parent binding, verified harness and native session provenance, not caller assertions. Return the compatible model and an opaque short-lived launch selection consumed once by the pinned runner over a private local channel. Require a live admission at actual use as well: successful resolve must not let a later retry skip the current revision fence. No mutation of tmux-global environment and no reliance on a PATH wrapper. Only the daemon/pinned runner opens the selected credentials.
+- Check before assembling or delivering work on create, child/grandchild, fan-out, retry, detached and resident follow-up, and resume (including already-running sessions that bypass spawn). Refuse missing capability or binding, override, unsupported transport, unknown target, incompatible session or stale revision. Provide enumerable managed descendants and a stop/drain result so reassignment can fail closed when any consumer cannot be accounted for. Carry the recorded payer reference into outcomes, not a new inference about who paid.
+- Acceptance: two synthetic providers, A and B, with same remote URLs and a linked worktree outside the workspace. Test approved and disallowed launches on structured Pi, detached panes, child/descendants, retries, resident rounds, stale resume, mismatch/profile override, resolver/version failure and reassignment with an in-flight child. Inspect actual dispatched requests: zero wrong destinations or default starts, including preparatory/review steps; no private launch selection persisted. Habitat's worker slice waits for a released pin and an end-to-end joint test. This proposal is for the conductor to file, not a Taskfleet change here.
+
+## What the real sign-in must prove
+
+**Public provider evidence, checked 2026-12-29.** OpenAI [supports separate personal and work accounts on its own web and mobile surfaces](https://help.openai.com/en/articles/20001068-using-multiple-chatgpt-accounts-on-web-and-mobile); it keeps subscriptions separate and Enterprise can restrict switching. The regional [individual terms](https://openai.com/policies/terms-of-use/) prohibit account sharing. The [Services Agreement](https://openai.com/policies/services-agreement/), §§3 and 17, allows an authorized consultant to be an End User, with one person per login, not shared credentials or configuring around usage limits. The organization must authorize the individual's seat and the intended data/use. [Using the plan in other apps](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites) separates plan permission from identity, with Business administrator and credit controls. [OpenAI's documented open-source sign-in](https://developers.openai.com/siwc/token-sharing-open-source) binds its issued client registration to a person and selected workspace and asks paid or remotely hosted apps to use its interest form. Its [account and session guide](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions) explicitly calls for distinct registrations and credentials, even when emails match, and serialized refresh. Its [token reference](https://developers.openai.com/siwc/token-sharing-open-source/token-reference) treats authentication metadata as opaque. None of that documents a readable organization name or proves that **Pi's pinned device flow** has equivalent billing identity, accepted hosting, or the same entitlement. Don't substitute a decoded claim, email, nickname or HTTP 200 for that proof. Seek provider confirmation for the actual deployment and for unattended use separately.
+
+**Claude, not a delivery assumption.** [Claude account help](https://support.claude.com/en/articles/13566435-find-and-join-a-team-or-enterprise-organization) describes keeping personal and organization accounts on the same email, subject to the organization's account policy. That is not shared allowance or permission to share one person's credentials. [Consumer terms](https://www.anthropic.com/legal/consumer-terms), [commercial terms](https://www.anthropic.com/legal/commercial-terms), and [Claude Code hosting conditions](https://code.claude.com/docs/en/legal-and-compliance) distinguish native sign-in to the unmodified binary from a platform mediating consumer credentials. Separate native directories in a fixture show neither entitlement nor permission for Habitat's Pi bridge, usage probe or automation. Leave Claude out; revisit only with provider clearance and native proof for exactly that route.
+
+**Maintainer's steps once a candidate exists (not run here):**
+
+1. Obtain approval for the actual host, Pi client/flow, account plans and test data; use a disposable Habitat account and two empty test repos. In the provider UI verify your own personal plan and an individually issued seat in the approved test organization. Keep them separate. Stop if that deployment or seat cannot use the route; get separate approval before testing any unattended slice.
+2. In Habitat enable the experiment, open **Settings → AI → Subscriptions**, and sign into each in turn. Before assigning, compare the account and paying workspace indicated by the provider for each registration with its own UI/admin record, including whether the provider gives a usable organization name or only a stable ID. Try the wrong organization in reconnect. Expect distinct verified payer identities, no overwrite and no assignments before review. No authoritative payer mapping or ability to select it reliably means **do not enable** the route; a missing name alone is not fatal if the confirmed provider ID is shown.
+3. Assign one test repo to each and confirm. Open fresh chats and send harmless distinct text A, B, A at recorded times. Expect the composer labels to follow the assignments. In the provider's personal usage view and with an authorized admin in the organization's usage view (or provider-confirmed attribution), match actual usage to the expected payer and see no charge/usage on the other for each turn. Record privately what fields and granularity exist and whether credits can be used after the included limit. If evidence is too coarse to attribute the requests, mark payer proof incomplete; no confidential traffic. Usage readout may stay unknown, never inferred from success.
+4. Leave B untouched. Wait until A is eligible for actual renewal and send again in A (do not hand-edit a real token). Using token-free test diagnostics verify that the real refresh occurred, that only A's credential generation changed, and that B did not refresh or require login as a side effect. Restart Habitat, send in B and then A using the stored sign-ins, and verify both still bill to their original payer. Repeat with B renewed alone. Expect no duplicate writer or store switch. This verifies provider behavior as well as local persistence; fixture rotation alone cannot.
+5. With permission, revoke only the test organization's session or remove the test seat; then try a harmless A/B turn in each test repo. Expect refusal and a retained draft on the revoked side, ordinary success on the unaffected one, and no retry under the other payer. Reconnect exactly the original entitlement and send explicitly; if available, test a real provider quota refusal under a small approved test limit. Confirm cancellation, repair and disconnect did not revoke the other sign-in. Capture only pass/fail and redacted field availability in the product issue; no provider IDs, tokens, screenshots or installation details.
+
+## Independent review
+
+Astra reviewed the four slices against the wrong-account boundary. It found no concrete route permitted by the design. Local review checked dispatch and reassignment, helper input provenance, schedule restoration and Taskfleet follow-ups; the slice text now also explicitly refuses stale drafts/attachments, duplicate refresh writers and stock subprocesses in a bound worker. This is a review of a plan, not validation of an implementation or of the provider. Real payer verification, proof that all managed work can be drained, and safe rollback remain gates.
+
 ## Changelog
 
-None. Research, proposed decision and prototype only; no product behaviour changed.
+None for this run: accepted decision and implementation proposals only.

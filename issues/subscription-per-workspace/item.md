@@ -1,12 +1,12 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: high
-related: ['@workspace-default-models', '@ai-provider-registry', '@proto-conversation-branch']
-preparation: pending
+related: ['@workspace-default-models', '@ai-provider-registry', '@proto-conversation-branch', '@workspace-subscriptions-chat', '@workspace-subscriptions-helpers', '@workspace-subscriptions-schedules', '@workspace-subscriptions-workers']
+preparation: ready
 ---
 
 # Several subscriptions, chosen for a workspace
@@ -19,18 +19,24 @@ Today an account has one sign-in for each provider. Pi's is `~/.pi/agent/auth.js
 
 What makes this more than a setting:
 
-- **A wrong account is a real harm both ways.** The customer's code and conversations go to a provider account that is not theirs, or the customer pays for the person's own work. It must never happen silently: no fallback from one subscription to another unless the person said so.
-- **Everything that runs in the repository must follow**: conversations, schedules and their fallback, recaps, titles, workers (Taskfleet) and their workers, reviews by other tools started from the shell, worktrees of the repository, a conversation handed on to another workspace.
+- **A wrong account is a real harm both ways.** The customer's code and conversations go to a provider account that is not theirs, or the customer pays for the person's own work. Habitat never falls back from one subscription to another.
+- **Every managed sender must follow the binding or refuse:** conversations, schedules, recaps, titles, workers and their descendants, linked worktrees and handoffs. Independently launched tools under the same Unix user are outside this promise.
 - **Sign-ins rotate.** Two copies of one sign-in invalidate each other. Each subscription needs one canonical store with the native lock, as `proto-conversation-branch` found.
 - The provider's terms: a subscription is personal. In whose name it is and who may use it is the customer's and the person's matter, but the product should not make a wrong arrangement look right.
 
 ## Next action
 
-An architecture decision first: what a named subscription is, where its sign-in lives, how a workspace points at one, how that reaches Pi, the Claude bridge, Claude Code and Taskfleet, and what happens when it is missing or expired. Then a prototype of adding one, choosing it for a workspace, and seeing in a conversation which one is paying.
+Review the [accepted scope](../../docs/decisions/adr-0058-workspace-sign-in.md) and [delivery plan](result.md). Start with @workspace-subscriptions-chat (including the prose v1 contract); the later issues are @workspace-subscriptions-helpers, @workspace-subscriptions-schedules and @workspace-subscriptions-workers. The conductor files the Taskfleet proposal separately. Real provider eligibility, payer attribution and refresh qualification gate real use.
 
 ## Acceptance Criteria
 
-- [ ] A person signs in to two subscriptions of the same provider and gives one to a workspace; everything that runs in that workspace uses it, and nothing else does.
+- [ ] A person assigns a verified sign-in from the list of subscriptions. Supported Habitat-managed work in that workspace uses it, and unsupported paths refuse before dispatch. An unassigned clone does not inherit it.
 - [ ] When that subscription is missing, expired or out of allowance, work in the workspace stops with a clear reason, and never moves to another subscription by itself.
-- [ ] A person sees which subscription a conversation, schedule and worker uses, and each one's own remaining allowance.
-- [ ] An account with one subscription notices no difference.
+- [ ] A person sees which subscription a conversation, schedule and worker uses, and each subscription's own remaining allowance or an explicit unknown reading.
+- [ ] An account that has not opted in notices no difference.
+
+## Decisions
+
+### 2026-12-29T04:34:45Z · @jari
+
+29.12.2026: Suunta 2, Tilaus. Työtilat jaetaan Asetukset → Tekoäly → Tilaukset -näkymässä, jossa tilausten työtilalistat näkee rinnakkain. Tilauksen nimi näkyy viestikentän vieressä; kapeassa näkymässä käyttöprosentti löytyy nimen takaa. Yhdessä Habitat-tilissä voi olla monta kirjautumista. Habitat ei vaihda työtilan tilausta itsestään. Tämä estää erehdyksiä, ei eristä saman Unix-käyttäjän ohjelmia toisistaan.
