@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -199,8 +200,10 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 	}
 	settled(first, id, heldA)
 	var dev string
+	var observed processInventory
 	h.eventually("both processes live", func() bool {
 		inv := inventory(first, id)
+		observed = inv
 		live := 0
 		for _, p := range inv.Processes {
 			if p.Status == "running" {
@@ -212,6 +215,13 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 		}
 		return live == 2 && len(inv.Interrupted) == 0
 	})
+	// Running uses the same inventory and requires verified wake attention.
+	waiters := inventoryWaiting(observed)
+	if !slices.ContainsFunc(waiters, func(w waitingProcess) bool {
+		return w.verifiedWake && w.Kind == "taskfleet_wait" && slices.Equal(w.RunIDs, []string{resumeWaitedRun})
+	}) {
+		t.Fatalf("flagged wait did not qualify for Running: %+v", waiters)
+	}
 	stop(first, cancelFirst, id)
 	// The other spinoff finishes while Pi is down.
 	writeRuns(id, "running", "done", time.Now())
