@@ -3,7 +3,7 @@ created: 2026-12-26
 updated: 2026-12-29
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@scheduled-agent-runs', '@handoff-moves-open-questions']
 preparation: ready
