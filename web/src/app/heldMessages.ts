@@ -163,17 +163,34 @@ export function joinedHeldInHistory(
   local: readonly LocalHeld[],
   entries: readonly HistoryEntry[],
 ): ReadonlySet<string> {
-  const parts = waiting.flatMap((message) => {
-    const part = local.find((entry) => entry.command_id === message.command_id);
-    return part?.posted ? [part] : [];
-  });
-  return new Set(
-    parts
-      .filter((part) =>
-        entries.some((entry) => joinedOpeningAppears(parts, part, entry)),
-      )
-      .map((part) => part.command_id),
+  const joined = new Set<string>();
+  if (waiting.length < 2) return joined;
+  const posted = new Map(
+    local
+      .filter((entry) => entry.posted)
+      .map((entry) => [entry.command_id, entry]),
   );
+  if (posted.size < 2) return joined;
+  const users = entries.filter((entry) => entry.kind === "user");
+  for (let start = 0; start < waiting.length - 1; start++) {
+    const first = posted.get(waiting[start].command_id);
+    if (!first) continue;
+    const parts = [first];
+    let text = first.text;
+    for (let end = start + 1; end < waiting.length; end++) {
+      const next = posted.get(waiting[end].command_id);
+      if (!next) break;
+      text += `\n\n${next.text}`;
+      parts.push(next);
+      const native = users.find((entry) => heldTextAppears(first, entry, text));
+      if (native) {
+        for (const part of parts)
+          if (!part.preexisting?.includes(native.entry_key))
+            joined.add(part.command_id);
+      }
+    }
+  }
+  return joined;
 }
 
 // Messages sent while Pi is not running are posted one at a time, in order, so
