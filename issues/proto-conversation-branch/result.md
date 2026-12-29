@@ -1,5 +1,100 @@
 # Toteutus: Sivuvastaus (26.12.2026)
 
+## Repair: one Pi, one native sign-in
+
+The opt-in is offered again. The owner asks via *Kysy sivussa* or `/sivu`;
+closing the card leaves the original working. The side request now uses that
+conversation's live model registry, with its own in-memory history excerpt and
+read-only tool loop. No second Pi, copied transcript, credential alias or
+write-back remains. Claude subscription answers from the recent discussion; it
+cannot open files. The settings card explains this and the model is told to
+say so briefly if the question needs a file. It refuses to use a different
+Claude connection when dropping user settings would change the route.
+
+The pinned Pi CLI and SDK now agree on the credential lock lifetime. Both
+check the resolved store before making a change and replace it atomically under
+the lock. A readable regular store owned by the account keeps working; when
+next written it is installed with mode 0600. Habitat keeps Pi's output open
+while it drains and overlapping stops send only one termination signal.
+F4–F7 are covered by guarded and bounded ignore/grep reads, refusal of executable
+credential or header values, and a check of the actual outgoing multiplayer
+request. The main run retains its own web tools and policy.
+
+### Evidence and remaining limit
+
+- A native Pi kept its main request open while the side read and grep tools
+  answered from finished context. Unknown acting tools were refused, the
+  session bytes and PID did not change, a duplicate side request was refused,
+  card close cancelled only the side request, and the original settled.
+- The one-use fixture exercised a side and main call on one Pi store plus
+  two independent consumers representing another Pi and a schedule. It
+  rotated once despite side cancellation. Reconnection waiting on the same
+  lock won; synchronous readers could not steal an 11-second-old active lock.
+- In the bundled Pi, ordinary and side-started refreshes each survived an
+  overlapping archive and normal close while the stub held its response for
+  4.2 seconds after close began. These cases and the native side/multiplayer
+  regressions passed three repeats. Hard-killing either Pi before the provider
+  delivered the already-rotated token left the same complete but spent previous
+  credential. At the atomic rename boundary the canonical file was entirely
+  old before replacement and entirely new afterward. A hard kill before that
+  boundary cannot guarantee a valid token, and may leave a private staging file.
+  Daemon hard death uses the same direct-child policy for both ingress paths;
+  the test kills the child rather than a deployed daemon unit.
+- The real pinned Claude executable used one fictional OAuth sign-in through
+  the bridge, with no side transcript or user/project hook, plugin, skill or
+  MCP activation. The ordinary controls demonstrated that the configured
+  commands and alternate project route really work. The side request sent no
+  data to that alternate route. It capped the provider request at 4,096 output
+  tokens. Native Claude OAuth **renewal** could not be redirected to a loopback
+  issuer; durable rotation, concurrent native reconnect and provider behaviour
+  require the maintainer's trial below. Admin-managed Claude policy still applies.
+- Astra's finder and Fable's independent sign-in/shutdown review returned.
+  Local checks confirmed and fixed pre-refresh destination validation, Claude
+  route parity and output bounds, image results and duplicate termination.
+  The verifier's remaining product concerns were checked against the real
+  bundled Pi and native Claude fixtures. No review finding was filed separately.
+- Web-fast passed 3,222 tests. Named Chromium side/settings checks passed
+  19 cases (one historical withheld-only case skipped); Finnish/English
+  screenshots were inspected at desktop and compact widths. The question and
+  finish orderings passed three repeats at 4× CPU and 0–250 ms jitter. An earlier
+  broad stress run also timed out in synthetic sign-in and the settings spec's
+  30-second budget; the ordinary focused run passed those journeys. Contract
+  and generated UI reference checks passed. The catalog reports no untranslated
+  strings; unrelated translation staleness already on main was not reset.
+
+### Maintainer trial: Claude OAuth renewal
+
+Use a disposable native Claude subscription sign-in and opt in on a test
+installation. Let a normal Claude turn remain active across a natural access
+expiry, then ask beside it before requesting another main response. Ask about
+a file not in the conversation as well: the side reply should say that it did
+not read it. Close a side card during renewal. Confirm a fresh ordinary Claude
+conversation and a scheduled run still work without reconnecting. Repeat with
+a fresh sign-in completed while a side result is pending. Observe only success
+or reconnection prompts and, if useful, the credential file's modification time;
+do not copy or print any token. This worker did not run that live trial.
+
+### Draft for Pi maintainers (not sent)
+
+> Pi 1.11.0 uses proper-lockfile's default 10-second stale window in the
+> synchronous auth-store reader, but the asynchronous OAuth writer uses 30
+> seconds with a 15-second heartbeat. A reader arriving between those times
+> can remove the writer's live lock. Give both paths one lifetime and one
+> resolved lock identity. In the same critical section, replace the resolved
+> credential file atomically instead of truncating it, including first writes
+> through a native symlink. Validate that the destination is usable before
+> invoking the refresh callback. We verified these cases with fictional
+> one-use tokens and a real pinned CLI. Pi's existing shutdown drain protects
+> refresh after cancellation; embedders should keep the output pipe open and
+> avoid a second termination signal while that drain runs.
+
+### Changelog
+
+- Ask one question beside a running conversation without changing its history.
+  The experiment is off by default; Claude subscription answers use the recent
+  conversation without reading files. Pi sign-in updates no longer use an
+  in-place write and get time to finish on ordinary shutdown.
+
 ## Withheld from v0.2.0
 
 The catalogue marks the side answer `landed: false`. Settings shows it as unavailable without a switch; the CLI lists it as off and refuses to enable it. Saved switches stay on disk but cannot enable the browser UI or daemon route. There is no ask button, slash command or Explain target. The gateway treats the endpoint like any unknown conversation route. The daemon checks the release gate before calling the handler, and starting the withheld release does not sweep leftovers from an interrupted preview.

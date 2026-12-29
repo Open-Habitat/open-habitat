@@ -3,7 +3,7 @@ created: 2026-12-12
 updated: 2026-12-29
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@pi-feature-parity']
 preparation: ready
@@ -22,15 +22,15 @@ The round's brief: one feature, "try another way": continue as a new conversatio
 
 ## Before Sivuvastaus can ship
 
-The second review found that an isolated side run can leave the person signed out in their other conversations and schedules. The implementation stays unavailable while these findings are open:
+The second review found that an isolated side run could leave the person signed out in their other conversations and schedules. The replacement addresses the blockers below. `result.md` records the synthetic proof and the remaining native Claude renewal trial.
 
-- [ ] **F1 — Persist credentials in one place.** A replacement write can leave a newly refreshed credential in the temporary side directory. Delayed copy-back can lose it on a crash or overwrite a concurrent sign-in. Verify the pinned Claude writer's behavior; do not rely on the current copy-back even if one native writer happens to follow the link.
-- [ ] **F2 — Agree on one lock lifetime.** Pi's synchronous credential reader can deem an in-progress asynchronous refresh lock stale before its owner renews it. Align the lock policy in the pinned runtime used by every caller.
-- [ ] **F3 — Let refresh persistence finish on cancellation.** Closing the card can force termination before Pi saves a rotated credential. Allow credential writes to drain and make persistence atomic at the canonical destination so a killed process cannot leave it partially written.
-- [ ] **F4 — Guard ignore-file reads too.** Reading `.gitignore` must obey the same file and size checks as explicit reads, including not blocking on a non-regular file.
-- [ ] **F5 — Keep provider configuration data-only.** Pi can execute commands while resolving credentials or provider/model headers. Side runs must use a supported non-executing path or decline such configuration.
-- [ ] **F6 — Apply the web-tool policy to multiplayer providers.** The multiplayer extension still declares provider-native web search. Honor the side-run policy and check the outgoing provider request.
-- [ ] **F7 — Bound grep memory.** Reject binary input from a small prefix and stream matches rather than allocating for a whole file before applying the output limit.
+- [x] **F1 — Persist credentials in one place.** A replacement write can leave a newly refreshed credential in the temporary side directory. Delayed copy-back can lose it on a crash or overwrite a concurrent sign-in. Verify the pinned Claude writer's behavior; do not rely on the current copy-back even if one native writer happens to follow the link.
+- [x] **F2 — Agree on one lock lifetime.** Pi's synchronous credential reader can deem an in-progress asynchronous refresh lock stale before its owner renews it. Align the lock policy in the pinned runtime used by every caller.
+- [x] **F3 — Let refresh persistence finish on cancellation.** Closing the card can force termination before Pi saves a rotated credential. Allow credential writes to drain and make persistence atomic at the canonical destination so a killed process cannot leave it partially written.
+- [x] **F4 — Guard ignore-file reads too.** Reading `.gitignore` must obey the same file and size checks as explicit reads, including not blocking on a non-regular file.
+- [x] **F5 — Keep provider configuration data-only.** Pi can execute commands while resolving credentials or provider/model headers. Side runs must use a supported non-executing path or decline such configuration.
+- [x] **F6 — Apply the web-tool policy to multiplayer providers.** The multiplayer extension still declares provider-native web search. Honor the side-run policy and check the outgoing provider request.
+- [x] **F7 — Bound grep memory.** Reject binary input from a small prefix and stream matches rather than allocating for a whole file before applying the output limit.
 
 Normal conversations, schedules and side runs need to refresh, reread and save through one canonical credential store under one shared native lock. That boundary must be independent of temporary transcripts and settings. Another copy-back or cleanup patch is not sufficient. Independently review and verify the replacement before re-enabling the experiment.
 
