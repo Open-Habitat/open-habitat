@@ -5,6 +5,100 @@ One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
 This work changes no running product.
 
+## Browser half of slice 5 · implemented
+
+Administrators now have **Historia** in the `/server` heading; it opens the
+last hour and day of memory, processor, disk and memory pressure in place of
+the live gauges. An ordinary person sees no Historia and no history request is
+made. The server's state and the chosen round's history view are one page.
+
+- **One experiment switch.** `server-history` was joined into
+  `server-resources` and retired from the catalog, settings cards/search and
+  every catalog language. The history route's release and site experiment gate
+  is now the Server state experiment alone; the site rule `server_history`
+  remains the separate off-by-default collection rule. ADR 0060,
+  `docs/operations.md` and scenario CT-063 say the same. Legacy saved
+  `server-history` choices stay readable and are ignored.
+- **Historia, administrator only.** The heading control is rendered only when
+  the host says the signed-in person is an administrator and the experiment is
+  usable; the history poller is built only when that control opens it, only
+  for the visible, foreground page, and pauses when hidden or under Settings.
+  It reads `GET /api/v1/server/resources/history?range=hour|day`, validates the
+  closed contract, keeps the last accepted history through a 503 or timeout
+  while saying it cannot be read now, and clears it on session or role loss.
+  A `403 admin_required` immediately hides Historia, closes the view, clears
+  privileged history and stops history requests; a fresh host role read
+  confirms the change.
+- **The chosen round.** The view uses the shared `ServerSection`,
+  `SectionCard`, `Segmented`, `ControlButton` and `Callout` components and
+  tokens. The hour shows two-second buckets, the day minute summaries with
+  their existing last/min/max data; each bucket is placed inside its own
+  `[at, at + resolution)` interval so a minute-aligned day bucket is not
+  shifted when `from` is unrounded. Missing values and gaps break the line;
+  the memory warning threshold is shaded. The time slider (also the keyboard
+  range control) reads the figures of that moment and announces the time,
+  figures, warning or gap in words. Past warnings and gaps have their own
+  pressable controls: pressing one moves the time there and says it in words
+  with its time; a gap says data is missing and never claims a cause. The
+  selection is derived from the absolute cursor, so rolling expiry cannot
+  select another event.
+- **Nothing collected.** `collection: "off"` says so, keeps any recorded
+  history, states in one sentence what is stored (an hour of exact samples and
+  a day of minute summaries) and that it expires after a day, and offers a
+  link to Settings › Säännöt at the `rule-server-history` row. An empty
+  collection with collection on says no measurements are stored yet with the
+  same sentence.
+- **This tab's contact breaks.** The browser's own warning, silence and
+  return record lives only in the tab's server-resources poller, is paused
+  while hidden so suspended time is not measured silence, and appears below
+  Historia only when this tab has a contact break; a fresh tab shows none.
+- **Likeness.** `web/lab/measure-server-state-5.mjs` compared the chosen
+  round's day-at-gap state (`v: 1, at: history, history: true, day: true,
+  cursor: 826`) with the product at 1280, 900 and 390 px in both themes:
+  0 unresolved differences, with the shared control, phone header, detail row
+  and omitted simulated log documented in
+  `~/.local/state/oh-conductor/proto/server-state-5/likeness.md`.
+- **Pictures.** Device-scale-2 PNGs and inert HTML twins are in
+  `~/.local/state/oh-conductor/proto/server-state-5/`:
+  `hour-{light,dark}`, `day-{light,dark}`, `moment-read-{light,dark}`,
+  `warning-{light,dark}`, `gap-{light,dark}`,
+  `nothing-measured-{light,dark}`, `collecting-off-{light,dark}`,
+  `phone-{light,dark}-hour` and `phone-{light,dark}-gap`, captured by
+  `web/lab/capture-server-state-5.mjs`.
+- **Checks run.** `./scripts/test-web-fast.sh` passed (361 files, 3209 tests;
+  biome, tsc, UI reference and catalog staleness 0/0 for ja, zh-CN, zh-TW).
+  `./scripts/test-focused.sh --area contracts` passed (157 schemas, 255
+  fixtures, 60 scenarios). Focused Go tests with race passed for
+  `TestSRHistory|TestServerResources` in `./internal/gateway` and
+  `TestExperiment` in `./internal/siterules`. Browser specs: ordinary
+  `server-resources.spec.ts` + `settings-experimental.spec.ts` 23/23 with
+  `OH_CPU_THROTTLE=4`; lab `lab-server-history.spec.ts`,
+  `lab-server-resources.spec.ts` and `lab-server-own-work.spec.ts` 14/14;
+  `site-rules-experiments.spec.ts` 4/4. The new ordinary history cases passed
+  repeat-each 3 before the review fixes and repeat-each 2 after them at 4× CPU
+  and 250 ms reply jitter; the lab history cases passed repeat-each 3 before
+  the fixes and all 5 after them, including the new off-grid gap, expiry and
+  warning-transition regressions. Unit tests cover the history poller's
+  timeout and lifecycle cancellation.
+- **Independent review.** One finder (`gpt-6-astra`, call ID
+  `6e20d69f56ff48368625dd9c49672edc`, role finder) reviewed the browser half
+  at HEAD `fcd224183`; it flagged four defects, all confirmed locally and
+  fixed in `5fda49641` with regression tests: (F1) bucket placement and time
+  lookup across an unaligned `from` could show a later sample for a pressed
+  gap; (F2) a timed-out history read did not become unavailable; (F3) a
+  warning reason change was labelled with the episode's start; (F4) selected
+  gap/warning indices changed identity as events expired. Report:
+  `history/review-server-state-history-browser.md`. Assessment receipt:
+  `2026-12-29-llm-review-server-state-history-browser`.
+
+### Changelog
+
+Server state: administrators can open **Historia** on the Server page to read
+the last hour and day of memory, processor, disk and memory pressure, move
+through time, and inspect past warnings and gaps in words; an empty or
+stopped collection says so and leads to the site collection rule. The history
+control is part of the server-resources experiment for administrators only.
+
 ## Server half of slice 5 · implemented
 
 Server half only. The browser half (range and gap detail on `/server`) follows
