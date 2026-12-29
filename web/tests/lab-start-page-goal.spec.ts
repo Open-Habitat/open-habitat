@@ -9,6 +9,46 @@ import { startEmptyConversation } from "./workspaces";
 // stays beside the conversation across reloads. A closed guide stays closed;
 // Pi's recorded skill call still lets the person open it again.
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
+
+test("a goal's first message returns to its own conversation after a send-only failure", async ({
+  page,
+}) => {
+  await page.request.get("/fixture/conversations-reset");
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.locator('a[href*="code=42"]').click();
+  await startEmptyConversation(page, "aurinkokello");
+  const url = page.url();
+  await page.getByTestId("starting-goal").first().click();
+  const field = page.getByTestId("message-input");
+  const send = page.getByTestId("send");
+  const chip = page.getByTestId("goal-chip");
+  await expect(chip).toBeVisible();
+  await expect(field).toHaveValue("[kuvaile havainto]");
+  const route = "**/api/v1/conversations/*/send";
+  const posts: { command_id: string; message: string }[] = [];
+  await page.route(route, async (request) => {
+    posts.push(request.request().postDataJSON());
+    if (posts.length === 1) await request.fulfill({ status: 503 });
+    else await request.continue();
+  });
+  const message = "Kuvitteellinen painike ei reagoi";
+  await field.fill(message);
+  await expect(field).toHaveValue(message);
+  await send.click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].message).toBe(`/skill:korjaa-ongelma ${message}`);
+  await expect(field).toHaveValue(message);
+  await expect(chip).toBeVisible();
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(page.getByTestId("skill-chip")).toHaveCount(1);
+  await expect(field).toHaveValue("");
+  expect(posts).toEqual([posts[0], posts[0]]);
+  await expect(page).toHaveURL(url);
+});
+
 for (const [width, theme] of [
   [1440, "light"],
   [390, "dark"],
