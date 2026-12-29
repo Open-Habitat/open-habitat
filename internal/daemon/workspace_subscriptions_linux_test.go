@@ -185,6 +185,17 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 		if _, reason := c.subscriptionReadScope(httptest.NewRequest("GET", AgentHistoryPath, nil)); reason != "subscription_history_read_only" {
 			t.Fatalf("history read without proven caller: %q", reason)
 		}
+		back := `{"workspace_id":"` + workspace + `","expected_revision":1,"subscription_id":null}`
+		if w := call("PUT", WorkspaceSubscriptionsPath, back); w.Code != 204 {
+			t.Fatalf("reassign to personal: %d %s", w.Code, w.Body)
+		}
+		if _, reason := c.subscriptionConversation(a); reason != "subscription_history_read_only" {
+			t.Fatalf("old chat could continue after reassignment: %q", reason)
+		}
+		current, reason := c.subscriptionRouteForWorkspace(workspace)
+		if current.assigned() || current.choice.Revision != 2 || reason != "" {
+			t.Fatalf("new personal route: %+v, %q", current.choice, reason)
+		}
 	})
 	t.Run("nested tools", func(t *testing.T) { testSubscriptionNestedTools(t, device, home, dir) })
 	t.Setenv("MOCK_ACCOUNT", "work-nebula")
