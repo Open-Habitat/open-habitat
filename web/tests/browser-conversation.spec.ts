@@ -3413,6 +3413,9 @@ test("@composer-focus empty transcript places keep the editor at every desktop w
       await new Promise(requestAnimationFrame);
     });
     await stream.evaluate((el) => {
+      el.dispatchEvent(
+        new WheelEvent("wheel", { deltaY: -400, bubbles: true }),
+      );
       el.scrollTop = 0;
     });
     await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0);
