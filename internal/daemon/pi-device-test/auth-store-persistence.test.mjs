@@ -136,6 +136,18 @@ test('an owned readable store remains usable and a dangling alias can receive a 
   assert.equal((await lstat(alias)).isSymbolicLink(),true);
 });
 
+test('a relative first-login alias resolves from the real directory', async t => {
+  const { root } = await setup(t);
+  const actual = join(root,'real','agent');
+  await mkdir(actual,{recursive:true});
+  await symlink(actual,join(root,'linked-agent'));
+  await symlink('../credential.json',join(actual,'auth.json'));
+  const store = AuthStorage.create(join(root,'linked-agent','auth.json'));
+  await store.modify('fixture',async () => JSON.parse(credential(3)).fixture);
+  assert.equal(JSON.parse(await readFile(join(root,'real','credential.json'),'utf8')).fixture.refresh,'fictional-refresh-3');
+  await assert.rejects(readFile(join(root,'credential.json')),{code:'ENOENT'});
+});
+
 test('new native sign-in waiting on refresh is the final credential', {timeout: 12_000}, async t => {
   const { file, alias } = await setup(t);
   const provider = await oneUseProvider(t);

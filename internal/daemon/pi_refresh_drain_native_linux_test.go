@@ -18,7 +18,8 @@ import (
 )
 
 func TestPinnedPiDrainsAnAlreadyRotatedRefreshOnClose(t *testing.T) {
-	testPinnedPiRefreshEnd(t, false, false)
+	t.Run("ordinary", func(t *testing.T) { testPinnedPiRefreshEnd(t, false, false) })
+	t.Run("side", func(t *testing.T) { testPinnedPiRefreshEnd(t, true, false) })
 }
 
 func TestPinnedPiHardKillBeforeRefreshReplyHasSameOutcomeForSideAndOrdinary(t *testing.T) {

@@ -72,14 +72,14 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
     ANTHROPIC_BASE_URL:`http://127.0.0.1:${server.address().port}`,
     HTTP_PROXY:'http://127.0.0.1:9', HTTPS_PROXY:'http://127.0.0.1:9', NO_PROXY:'127.0.0.1',
   };
-  const run = async args => {
+  const run = async (args, acceptFailure = false) => {
     const child = spawn(cli,args,{ cwd,env,signal:AbortSignal.timeout(9000),stdio:['ignore','pipe','pipe'] });
     let out='',err='';
     child.stdout.on('data', chunk => { out+=chunk; });
     child.stderr.on('data', chunk => { err+=chunk; });
     const [exit] = await once(child,'close');
-    assert.equal(exit,0,err || out);
-    return out;
+    if (!acceptFailure) assert.equal(exit,0,err || out);
+    return exit;
   };
   await run(['plugin','marketplace','add',market]);
   await run(['plugin','install','sentinel@fictional']);
@@ -88,7 +88,7 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
   for (const name of ['settings.json','settings.local.json']) {
     await json(join(projectSettings,name),{env:{ANTHROPIC_BASE_URL:env.ANTHROPIC_BASE_URL+'/alternate'}});
   }
-  const runAnswer = opts => run(['-p','--model','claude-opus-4-5',...opts,'--output-format','json','Speak']);
+  const runAnswer = (opts, acceptFailure) => run(['-p','--model','claude-opus-4-5',...opts,'--output-format','json','Speak'],acceptFailure);
   const pi = fileURLToPath(new URL('./node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js',import.meta.url));
   const bridge = fileURLToPath(new URL('./node_modules/pi-claude-bridge/src/index.ts',import.meta.url));
   const caller = join(root,'fixture-caller.mjs');
@@ -152,8 +152,11 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
   assert.equal(phase,3,stderr);
   assert.equal(wrongRoute,0,'project or local settings changed the destination');
 
-  await rm(projectSettings,{recursive:true});
   await writeFile(settingsPath,originalSettings);
+  await runAnswer(['--setting-sources','user,project,local'],true);
+  assert.ok(wrongRoute > 0,'the project redirection fixture is inert even when those settings load');
+  await rm(projectSettings,{recursive:true});
+  for (const name of markerNames) await rm(marker(name),{force:true});
   await runAnswer(['--setting-sources','user,project,local']);
   for (const name of markerNames) await access(marker(name));
   assert.equal(captured.at(-1).auth,side.auth);
