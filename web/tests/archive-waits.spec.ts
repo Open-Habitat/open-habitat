@@ -88,9 +88,9 @@ test("@archive a pure wait is not asked about and a wait with work asks only abo
 });
 
 for (const kind of ["other", "unknown"] as const) {
-  test(`@archive a ${kind} wait still asks before it is stopped`, async ({
-    page,
-  }) => {
+  const wait =
+    kind === "other" ? "another conversation's wait" : "an unknown wait";
+  test(`@archive ${wait} still asks before it is stopped`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const id = await openWith(page, `fixture archive ${kind} wait`);
@@ -143,8 +143,6 @@ for (const kind of ["pure", "wrapped"] as const) {
       },
     });
     expect(model.ok()).toBe(true);
-    await page.goto("/workspaces");
-    await openWorkspacePage(page, "ordinary-dir");
     await startEmptyConversation(page);
     await input(page).fill(`fixture archive ${kind} wait`);
     await page
