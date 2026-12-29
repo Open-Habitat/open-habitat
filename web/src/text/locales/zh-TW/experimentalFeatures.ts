@@ -3,6 +3,14 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("zh-TW", experimentalFeaturesText, {
   features: {
+    "workspace-subscriptions": {
+      name: "工作區訂閱",
+      desc: "選擇工作區對話所使用的 ChatGPT 訂閱。",
+      where: "設定 › AI › 訂閱。",
+      shows: "並排顯示工作區清單，訊息輸入欄旁會顯示目前的訂閱。",
+      needs: "需要登入另一個 ChatGPT 帳號。個人工作區可照常使用。",
+      caption: "工作區訂閱",
+    },
     "taskfleet-owner-pi": {
       name: "私人Pi試用",
       desc: "在只有你能開啟的獨立對話中試用Pi。",

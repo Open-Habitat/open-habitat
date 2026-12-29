@@ -30,6 +30,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
     {
       "id": "schedule-continuation",
       "landed": true
+    },
+    {
+      "id": "workspace-subscriptions",
+      "landed": false
     }
   ],
   "fi": {
@@ -81,6 +85,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "Kysymys, odotus ja vastaus kortissa kentän yllä. Vie vastauksen viestikenttään tai sulje kortti; avaa suljettu vastaus uudelleen ennen seuraavaa viestiä.",
         "needs": "Käyttää keskustelun mallia ja tasoa sekä omaa kiintiötäsi. Ei muuta tiedostoja. Claude-tilauksella sivuvastaus ei lue tiedostoja.",
         "caption": "Sivuvastaus"
+      },
+      "workspace-subscriptions": {
+        "name": "Työtilojen tilaukset",
+        "desc": "Valitse, millä ChatGPT-tilauksella työtilan keskustelut käydään.",
+        "where": "Asetukset › Tekoäly › Tilaukset.",
+        "shows": "Tilausten työtilat rinnakkain ja valittu tilaus viestikentän vieressä.",
+        "needs": "Toinen ChatGPT-kirjautuminen. Omien työtilojesi työt jatkuvat ennallaan.",
+        "caption": "Työtilojen tilaukset"
       }
     },
     "picture": {
@@ -152,6 +164,14 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "shows": "The question, waiting and answer in a card above the field. Carry the answer into the field or close the card; reopen a closed answer until the next message.",
         "needs": "Uses the conversation's model and level and your allowance. Changes no files. With a Claude subscription it cannot read files.",
         "caption": "Side answer"
+      },
+      "workspace-subscriptions": {
+        "name": "Workspace subscriptions",
+        "desc": "Choose which ChatGPT subscription a workspace's conversations use.",
+        "where": "Settings › AI › Subscriptions.",
+        "shows": "Workspace lists side by side and the selected subscription beside the message field.",
+        "needs": "A second ChatGPT sign-in. Work in your personal workspaces continues as before.",
+        "caption": "Workspace subscriptions"
       }
     },
     "picture": {

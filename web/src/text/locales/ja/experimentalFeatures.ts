@@ -3,6 +3,16 @@ import { experimentalFeaturesText } from "../../experimentalFeatures";
 
 export default locale("ja", experimentalFeaturesText, {
   features: {
+    "workspace-subscriptions": {
+      name: "ワークスペースのサブスクリプション",
+      desc: "ワークスペースの会話で使うChatGPTのサブスクリプションを選びます。",
+      where: "「設定 › AI › サブスクリプション」。",
+      shows:
+        "ワークスペースの一覧を並べて表示します。選んだサブスクリプションはメッセージ欄の横に表示します。",
+      needs:
+        "別のChatGPTアカウントへのサインインが必要です。個人用ワークスペースはこれまでどおり使えます。",
+      caption: "ワークスペースのサブスクリプション",
+    },
     "taskfleet-owner-pi": {
       name: "自分だけのPi試用",
       desc: "自分だけが開ける別の会話でPiを試します。",

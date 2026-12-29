@@ -78,8 +78,9 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 	if err := savePreferences(home, initial); err != nil {
 		t.Fatal(err)
 	}
-	if experimental.Withheld(SideAnswerFeature) {
-		initial.Experimental[SideAnswerFeature] = true
+	const withheld = experimental.WorkspaceSubscriptionsID
+	if experimental.Withheld(withheld) {
+		initial.Experimental[withheld] = true
 		if err := savePreferences(home, initial); err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +90,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		}
 		found := false
 		for _, f := range reply.Features {
-			if f.ID == SideAnswerFeature {
+			if f.ID == withheld {
 				found = true
 				if f.Enabled || f.Landed || f.Paused {
 					t.Fatalf("withheld experiment should be listed as unavailable: %+v", f)
@@ -99,7 +100,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		if !found {
 			t.Fatal("withheld experiment missing from catalog")
 		}
-		data = call("PUT", AgentExperimentalPath, `{"id":"side-answer","enabled":true}`, 409)
+		data = call("PUT", AgentExperimentalPath, `{"id":"workspace-subscriptions","enabled":true}`, 409)
 		if !strings.Contains(string(data), `"code":"experimental_feature_unavailable"`) {
 			t.Fatal(string(data))
 		}
