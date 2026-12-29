@@ -256,6 +256,12 @@ includes apply. What the schema cannot tell you:
 - GitHub admission and administrator subjects are numeric ids. Profiles
   always include `core` and `integrations`. With per-user limits, the default
   quota is nonzero.
+- List each profile's dependency profiles too: `uv` requires `native-build`,
+  `python` requires `uv`, `browser` requires `python`, and `documents` requires
+  `media`. Download every archive the manifest names in the guide's "Download
+  and verify a release" step; `host check` and `host plan` report a missing
+  archive as `release.profile.<profile>` and `release.runtime`, naming the
+  profile and the profile that requires it.
 - A person's first sign-in creates a Linux account named after their GitHub
   login in lower case, and an existing account is never taken over. Before
   the first sign-in, check each admitted login with `getent passwd` and

@@ -313,12 +313,22 @@ extraction or copy commands. Keep the private download directory until the
 install or upgrade is complete (or until both mirror handoffs are complete on
 the connected machine).
 
+Some optional profiles depend on other profiles in the same manifest: `uv`
+requires `native-build`, `python` requires `uv` (and therefore `native-build`),
+`browser` requires `python` (and therefore `uv` and `native-build`), and
+`documents` requires `media`. List each dependency profile in both `site.json`
+`profiles` and this block's `profiles` array. `apply` needs every selected
+profile's archive even if only the dependent profile is listed. A missing one
+is reported as `release.profile.<profile>` and a `release.runtime` failure
+naming the archive and the profile that requires it; add the missing profile
+and run this block again.
+
 ```bash
 set -euo pipefail
 umask 077
 tag=vX.Y.Z  # replace with the full approved tag
 arch=$(dpkg --print-architecture)
-profiles=(core integrations)
+profiles=(core integrations) # add selected optional profiles and their dependencies
 asset_base=''             # mirror only: e.g. https://releases.example.org/habitat
 trusted_metadata_dir=''   # mirror only: absolute path, e.g. /root/release-inputs/metadata
 stage_only=no             # yes only when preparing the mirror on a connected machine
