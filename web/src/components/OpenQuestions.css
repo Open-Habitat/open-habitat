@@ -110,10 +110,10 @@
     position: sticky;
     top: 0;
     align-self: start;
-    max-height: 100cqh;
+    max-height: calc(100cqh - 24px);
     overflow: auto;
     margin: -3px;
-    padding: 3px;
+    padding: 10px 3px 3px;
   }
 }
 .ah-question-page :is(h2, h3) {
@@ -489,14 +489,23 @@
 .ah-question-own-row > .ah-question-own > svg:last-child {
   margin-inline-start: auto;
 }
+.ah-question-own-row > .ah-question-own[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
 .ah-question-field {
   container: question-field / inline-size;
   gap: 4px;
   scroll-margin-block: 16px;
 }
 .ah-question-field .ah-composer {
+  position: relative;
+  bottom: auto;
   gap: 0;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .ah-question-field .ah-composer > * {
   width: 100%;
@@ -516,6 +525,14 @@
 .ah-question-field .ah-crow:has([data-testid="open-question-ask-instead"]) {
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+@container question-field (width > 480px) {
+  .ah-question-field .ah-choice-in[data-kind="cmd"] .ah-choice-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ah-question-field .ah-choice-in[data-kind="cmd"] .ah-pal-prev {
+    display: block;
+  }
 }
 @container question-field (max-width: 480px) {
   .ah-question-field .ah-choice-in[data-kind="cmd"] .ah-choice-body {

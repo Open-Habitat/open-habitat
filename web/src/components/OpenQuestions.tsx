@@ -582,7 +582,7 @@ function OwnAnswer({
       {preview && (
         <span className="ah-question-effect ah-question-draft">{preview}</span>
       )}
-      {expanded !== undefined && <Icon name={expanded ? "up" : "down"} />}
+      {expanded !== undefined && <Icon name="down" />}
     </ControlButton>
   );
 }
@@ -1133,7 +1133,11 @@ function QuestionPage({
                             }
                           />
                           <p role={checkQuestion ? "status" : undefined}>
-                            {checkQuestion ? t.checkQuestion : t.answerHint}
+                            {checkQuestion
+                              ? t.checkQuestion
+                              : splitAttachments(page.draft).attachments.length
+                                ? t.answerAttachmentHint
+                                : t.answerHint}
                           </p>
                         </div>
                       )}
@@ -1207,7 +1211,11 @@ function QuestionComposer({
           ? {
               ...writing.sources,
               browserActions: undefined,
-              skillMentions: { label: t.skills, heading: t.mentionSkill },
+              skillMentions: {
+                label: t.skills,
+                heading: t.mentionSkill,
+                search: t.searchSkills,
+              },
             }
           : undefined
       }

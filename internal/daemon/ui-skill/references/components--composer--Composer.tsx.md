@@ -163,7 +163,7 @@ export type ComposerSources = {
   tree?: (folder: string | null, signal: AbortSignal) => Promise<FileTree>;
   browserActions?: BrowserAction[];
   /** Offer skills as plain text at the caret, never runnable commands. */
-  skillMentions?: { label: string; heading: string };
+  skillMentions?: { label: string; heading: string; search: string };
   /** For the list titles, e.g. the workspace's name. */
   workspaceName: string;
 };
@@ -434,12 +434,14 @@ function commandGroups(
           }),
         ),
     });
-  const label =
-    sources?.skillMentions?.heading ??
-    (runsAtStart ? t.agentAtStart : t.agentMention);
+  const label = sources?.skillMentions
+    ? ""
+    : runsAtStart
+      ? t.agentAtStart
+      : t.agentMention;
   if (!state.list) {
     groups.push({
-      label: sources?.skillMentions?.heading ?? t.agent,
+      label: sources?.skillMentions ? "" : t.agent,
       choices: [
         state.state === "failed"
           ? {
@@ -1916,9 +1918,10 @@ export function Composer({
   const headText = !open
     ? ""
     : kindOf(open) === "cmd"
-      ? open.place !== "caret" || open.atStart
-        ? (sources?.skillMentions?.heading ?? t.commandsAndSkills)
-        : t.mentionCommand
+      ? (sources?.skillMentions?.heading ??
+        (open.place !== "caret" || open.atStart
+          ? t.commandsAndSkills
+          : t.mentionCommand))
       : shellOn
         ? t.filesToCommand
         : t.filesIn(sources?.workspaceName ?? "");
@@ -1944,6 +1947,9 @@ export function Composer({
       selected={sel}
       marks={open.marks}
       searchInput={open.place === "button"}
+      skillSearch={
+        open.kind === "cmd" ? sources?.skillMentions?.search : undefined
+      }
       emptyText={open.query ? t.noMatches(open.query) : ft.noFiles}
       preview={sources?.preview}
       folder={

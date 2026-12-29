@@ -29,6 +29,7 @@ export function FieldList({
   marks,
   searchInput,
   emptyText,
+  skillSearch,
   preview,
   folder,
   onQuery,
@@ -51,6 +52,8 @@ export function FieldList({
   /** The list opened from its button has its own search line. */
   searchInput: boolean;
   emptyText: string;
+  /** This command list only inserts skill mentions in a multiline field. */
+  skillSearch?: string;
   preview?: (path: string, signal: AbortSignal) => Promise<FilePreview>;
   /** The selected folder's contents, once read. */
   folder?: TreeFolder;
@@ -126,8 +129,10 @@ export function FieldList({
             aria-activedescendant={
               selected >= 0 ? optionId(listId, selected) : undefined
             }
-            aria-label={files ? t.searchFile : t.searchCommand}
-            placeholder={files ? t.searchFilePlaceholder : t.searchCommand}
+            aria-label={files ? t.searchFile : (skillSearch ?? t.searchCommand)}
+            placeholder={
+              files ? t.searchFilePlaceholder : (skillSearch ?? t.searchCommand)
+            }
             value={query}
             onChange={(e) => onQuery(e.target.value)}
             onKeyDown={onKeyDown}
@@ -193,8 +198,13 @@ export function FieldList({
       <div className="ah-choice-keys">
         {from === "caret" && !files && selected < 0 ? (
           <>
-            {k("Tab")} {t.keyAddTop} · {k("↓")} {t.keySelects} · {k("Enter")}{" "}
-            {t.keySendsAsIs}
+            {k("Tab")} {t.keyAddTop} · {k("↓")} {t.keySelects}
+            {!skillSearch && (
+              <>
+                {factSeparator()}
+                {k("Enter")} {t.keySendsAsIs}
+              </>
+            )}
             {factSeparator()}
             {k("Esc")} {t.keyClose}
           </>

@@ -50,10 +50,13 @@ export default locale("ja", openQuestionsText, {
   answerPlaceholder: "自分の言葉で答える",
   askPlaceholder: "エージェントに聞く",
   answerHint: "回答を送ると質問は閉じます。Enterで改行します。",
+  answerAttachmentHint:
+    "回答を送ると質問は閉じます。Enterで改行します。添付は回答と一緒に送信されます。",
   clarificationHint: "元の質問は閉じません。Enterで送信します。",
   continueClarification: "確認の続きを書く",
   skills: "スキル",
   mentionSkill: "回答にスキル名を入れる",
+  searchSkills: "スキルを探す",
   askAgent: "エージェントに聞く",
   unsentOwn: "入力した文章は送信されていません：",
   moveToMessage: "メッセージ欄に移す",

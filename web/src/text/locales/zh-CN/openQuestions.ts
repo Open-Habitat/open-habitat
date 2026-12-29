@@ -32,10 +32,13 @@ export default locale("zh-CN", openQuestionsText, {
   answerPlaceholder: "用自己的话回答",
   askPlaceholder: "询问智能体",
   answerHint: "发送回答后，问题将关闭。按 Enter 换行。",
+  answerAttachmentHint:
+    "发送回答后，问题将关闭。按 Enter 换行。附件会随回答一起发送。",
   clarificationHint: "原问题保持开放。按 Enter 发送。",
   continueClarification: "继续撰写追问",
   skills: "技能",
   mentionSkill: "在回答中提及技能",
+  searchSkills: "搜索技能",
   askAgent: "询问智能体",
   unsentOwn: "你写的内容尚未发送：",
   moveToMessage: "移到消息输入框",

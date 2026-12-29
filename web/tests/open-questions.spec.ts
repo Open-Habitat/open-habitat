@@ -350,8 +350,9 @@ test("@question-writing page edges follow panel width, not viewport width", asyn
       .poll(
         async () => {
           const { text, answers, field, send } = await measure();
-          if (!text || !answers || !field || !send) return false;
-          return (
+          if (!text || !answers || !field || !send)
+            return { text, answers, field, send };
+          const aligned =
             Math.abs(text.width - textWidth) <= 1 &&
             Math.abs(answers.width - answerWidth) <= 1 &&
             Math.abs(answers.left - field.left) <= 1 &&
@@ -361,8 +362,8 @@ test("@question-writing page edges follow panel width, not viewport width", asyn
             field.right - send.right <= 15 &&
             (width >= 760
               ? Math.abs(answers.left - text.right - 32) <= 1
-              : text.left === answers.left && answers.top > text.top)
-          );
+              : text.left === answers.left && answers.top > text.top);
+          return aligned || { text, answers, field, send };
         },
         { message: `answer edges at ${width}px` },
       )
@@ -387,14 +388,32 @@ test("@question-writing page edges follow panel width, not viewport width", asyn
       .press("Escape");
     await expect(question.getByTestId("open-question-ask")).toBeFocused();
   }
+  const sticky = await question.evaluate((node) => {
+    const scroller = node.closest<HTMLElement>(".ah-question-panel-body");
+    const explanation = node.querySelector<HTMLElement>(
+      ".ah-question-explanation",
+    );
+    const answers = node.querySelector(".ah-question-answers");
+    if (!scroller || !explanation || !answers) return null;
+    // Give this synthetic explanation enough length to scroll while the
+    // choices still fit within the panel.
+    explanation.style.paddingBottom = "1200px";
+    scroller.scrollTop = 100;
+    const answerTop = answers.getBoundingClientRect().top;
+    const before = explanation.getBoundingClientRect().top;
+    scroller.scrollTop = 500;
+    return {
+      textTravel: before - explanation.getBoundingClientRect().top,
+      answerTravel: answerTop - answers.getBoundingClientRect().top,
+    };
+  });
+  expect(sticky).toEqual({ textTravel: 400, answerTravel: 0 });
 });
 
 test("@question-writing the live answer Composer owns attachments and sends slash text literally", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, "en-US");
-  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
   await page.route("**/api/v1/**/commands*", (route) =>
     route.fulfill({
       json: {
@@ -419,6 +438,8 @@ test("@question-writing the live answer Composer owns attachments and sends slas
       },
     }),
   );
+  await open(page, "en-US");
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
   const message = page.getByTestId("message-input");
   await message.fill("Unsent conversation draft");
   await message.evaluate((input: HTMLTextAreaElement) =>
@@ -497,6 +518,7 @@ test("@question-writing the live answer Composer owns attachments and sends slas
     );
     await expect(question.getByTestId("attachment-chips")).toContainText(name);
   }
+  await expect(question.getByTestId("attachment-progress")).toHaveCount(0);
   await page.getByTestId("open-question-return-to-message").click();
   await expect(message).toBeFocused();
   await expect(message).toHaveValue("Unsent conversation draft");
@@ -529,7 +551,14 @@ test("@question-writing the live answer Composer owns attachments and sends slas
     message: expect.stringMatching(/^\/compact is just text/),
     reply_to: { entry_key: expect.any(String) },
   });
+  for (const name of ["chosen.txt", "pasted.png", "dropped.txt"])
+    expect(response.request().postDataJSON().message).toContain(name);
   await expect(panel(page)).toHaveCount(0);
+  await expect(
+    page
+      .getByTestId("conversation-timeline")
+      .getByText("/compact is just text", { exact: true }),
+  ).toBeVisible();
   await expect(message).toHaveValue("Unsent conversation draft");
 });
 

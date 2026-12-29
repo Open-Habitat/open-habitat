@@ -32,10 +32,13 @@ export default locale("zh-TW", openQuestionsText, {
   answerPlaceholder: "用自己的話回答",
   askPlaceholder: "詢問代理程式",
   answerHint: "送出回答後，問題就會關閉。按 Enter 換行。",
+  answerAttachmentHint:
+    "送出回答後，問題就會關閉。按 Enter 換行。附件會和回答一起送出。",
   clarificationHint: "原本的問題不會關閉。按 Enter 送出。",
   continueClarification: "繼續撰寫追問",
   skills: "技能",
   mentionSkill: "在回答中提及技能",
+  searchSkills: "搜尋技能",
   askAgent: "詢問代理程式",
   unsentOwn: "你寫的內容尚未送出：",
   moveToMessage: "移到訊息輸入框",
