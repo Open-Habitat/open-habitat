@@ -773,6 +773,12 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		}
 	}()
 	c.mu.Lock()
+	initialRoute, routeProblem := c.subscriptionConversation(id)
+	if routeProblem != "" {
+		c.mu.Unlock()
+		subscriptionProblem(w, routeProblem)
+		return
+	}
 	state, err := loadVisibility(c.home)
 	link := handoffAnnotation(state, id)
 	s := c.sessions[id]
@@ -921,7 +927,14 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		return
 	}
 	// Startup cannot cause inference; neither history nor prompt is supplied.
+	if initialRoute.assigned() && model.Provider != "openai-codex" {
+		subscriptionProblem(w, "subscription_transfer_unavailable")
+		return
+	}
 	body := conversationCreateBody{WorkspaceID: s.workspace, Provider: model.Provider, Model: model.Model, Thinking: model.Thinking, handoffTitle: offer.Title}
+	if initialRoute.choice.Revision != 0 {
+		body.ExpectedAssignmentRevision = &initialRoute.choice.Revision
+	}
 	res := new(handoffResponse)
 	c.createInput(res, ctx, body, &scheduleModelChoice{Provider: model.Provider, Model: model.Model, thinking: model.Thinking}, to)
 	if res.code != 200 {
@@ -1160,6 +1173,9 @@ func (c *ConversationController) claimHandoff(ctx context.Context, source, dest 
 	}
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
+	if problem := c.subscriptionTransfer(source.id, dest.id); problem != "" {
+		return problem
+	}
 	if !handoffPersonal(c.home, source.id) || !handoffPersonal(c.home, dest.id) {
 		return "handoff_unavailable"
 	}

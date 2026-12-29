@@ -426,7 +426,11 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 		env = append(env, "OH_SCHEDULE_OWNER_RECOVERY="+string(choice))
 		old.scheduleRecovery = nil
 	}
-	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, env, owner, ws, path, origin.Workspace, policy, c.siteTextForLaunch())
+	p, subscriptionProblem, err := c.launchWorkspacePi(c.life, prefix, cwd, env, owner, ws, path, origin.Workspace, policy, false, kind == startHeldSend || kind == startWake || kind == startHandoffSource, nil)
+	if subscriptionProblem != "" {
+		c.mu.Unlock()
+		return nil, subscriptionProblem
+	}
 	if err != nil {
 		c.mu.Unlock()
 		return nil, "source_unavailable"

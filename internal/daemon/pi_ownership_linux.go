@@ -99,9 +99,11 @@ func reconciledNativeHistory(path string, uid int, id, cwd string) (string, erro
 // The lock inode also carries the minimal browser-origin proof needed after a
 // daemon restart. It is not a history index: native JSONL remains authoritative.
 type browserOrigin struct {
-	Workspace   string `json:"workspace"`
-	Cwd         string `json:"cwd"`
-	CreationKey string `json:"creation_key,omitempty"`
+	Workspace          string `json:"workspace"`
+	Cwd                string `json:"cwd"`
+	CreationKey        string `json:"creation_key,omitempty"`
+	AssignmentRevision uint64 `json:"assignment_revision,omitempty"`
+	SubscriptionID     string `json:"subscription_id,omitempty"`
 }
 
 func (o *piOwnership) writeOrigin(origin browserOrigin) (err error) {
@@ -125,7 +127,8 @@ func (o *piOwnership) writeOrigin(origin browserOrigin) (err error) {
 
 func (o *piOwnership) markBrowser(workspace, cwd string) error {
 	existing, _ := o.browserOrigin()
-	return o.writeOrigin(browserOrigin{Workspace: workspace, Cwd: cwd, CreationKey: existing.CreationKey})
+	existing.Workspace, existing.Cwd = workspace, cwd
+	return o.writeOrigin(existing)
 }
 
 func (o *piOwnership) markCreationKey(key string) error {

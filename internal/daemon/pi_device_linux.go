@@ -31,6 +31,8 @@ var piDeviceHelper string
 // Entry and Manifest are trusted deployment paths, never browser-supplied.
 type PiDevice struct {
 	Home, Node, Entry, Manifest string
+	// agentDir is set only for a server-selected, private subscription directory.
+	agentDir string
 	// SharedSelector verifies the installation selector at construction.
 	SharedSelector bool
 	// TrustedRuntime enables root-owned package validation in the startup check.
@@ -57,6 +59,8 @@ type PiDeviceEvent struct {
 	// Reason is one fixed value from the helper's own classification of a
 	// refusal; native error text never crosses this boundary.
 	Reason string `json:"reason,omitempty"`
+	// Unexported from the browser protocol; only consumed within this package.
+	accountID string
 }
 
 const piReasonDeviceCodeDisabled = "device_code_disabled"
@@ -254,6 +258,9 @@ func (p *PiDevice) run(ctx context.Context, action string, emit func(PiDeviceEve
 		env = append(env, item)
 	}
 	cmd.Env = append(env, "HOME="+p.Home, "PI_OFFLINE=1")
+	if p.agentDir != "" {
+		cmd.Env = append(cmd.Env, "PI_CODING_AGENT_DIR="+p.agentDir)
+	}
 	cmd.Dir = p.Home
 	cmd.Stderr = &storageDiagnostics{operation: "pi_device"} // Native errors may contain secrets.
 	cmd.WaitDelay = time.Second
@@ -278,15 +285,22 @@ func (p *PiDevice) run(ctx context.Context, action string, emit func(PiDeviceEve
 	valid := true
 	for scanner.Scan() {
 		count++
-		var e PiDeviceEvent
-		line := scanner.Bytes()
-		if count > 2 || json.Unmarshal(line, &e) != nil {
+		var frame struct {
+			PiDeviceEvent
+			AccountID string `json:"accountId"`
+		}
+		if count > 2 || json.Unmarshal(scanner.Bytes(), &frame) != nil {
+			valid = false
+			break
+		}
+		e := frame.PiDeviceEvent
+		if frame.AccountID != "" && e.Type != "account" {
 			valid = false
 			break
 		}
 		switch e.Type {
 		case "device_code":
-			if action != "login" || terminal.Type != "" || e.VerificationURI != "https://auth.openai.com/codex/device" || len(e.UserCode) < 4 || len(e.UserCode) > 24 || !safeCode(e.UserCode) {
+			if (action != "login" && action != "subscription-login") || deviceSeen || terminal.Type != "" || e.VerificationURI != "https://auth.openai.com/codex/device" || len(e.UserCode) < 4 || len(e.UserCode) > 24 || !safeCode(e.UserCode) {
 				valid = false
 			} else {
 				deviceSeen = true
@@ -296,6 +310,13 @@ func (p *PiDevice) run(ctx context.Context, action string, emit func(PiDeviceEve
 			if action != "login" || terminal.Type != "" {
 				valid = false
 			} else {
+				terminal = e
+			}
+		case "account":
+			if (action != "subscription-login" && action != "subscription-account") || terminal.Type != "" || (action == "subscription-login" && !deviceSeen) || (frame.AccountID != "" && !nativeSubscriptionAccountID.MatchString(frame.AccountID)) {
+				valid = false
+			} else {
+				e.accountID = frame.AccountID
 				terminal = e
 			}
 		case "status":

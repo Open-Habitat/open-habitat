@@ -45,9 +45,18 @@ const reportStorage = error => {
   if (code) process.stderr.write(code + '\n');
 };
 try {
-  if (action !== 'login' && action !== 'status') throw new Error('invalid action');
+  if (!['login', 'status', 'subscription-login', 'subscription-account'].includes(action)) throw new Error('invalid action');
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw new Error('unsupported Pi version');
-  const { ModelRuntime } = await import(pathToFileURL(entry).href);
+  const { ModelRuntime, readStoredCredential } = await import(pathToFileURL(entry).href);
+  const accountId = credential => {
+    const id = credential?.type === 'oauth' ? credential.accountId : null;
+    return typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : undefined;
+  };
+  if (action === 'subscription-account') {
+    // Native storage supplies metadata. Do not resolve, refresh or export tokens.
+    const credential = readStoredCredential('openai-codex');
+    send({type: 'account', accountId: accountId(credential)});
+  } else {
   // Avoid Pi's create-time scan of unrelated providers (which can execute
   // configured API-key shell resolvers). Login synchronizes its own provider.
   const runtime = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false, modelsPath: null, signal: abort.signal });
@@ -69,7 +78,7 @@ try {
       send({type: 'status', state: !stored.length ? 'missing' : usable ? 'usable' : 'unknown'});
     }
   } else {
-    await runtime.login('openai-codex', 'oauth', {
+    const credential = await runtime.login('openai-codex', 'oauth', {
       signal: abort.signal,
       prompt: async p => {
         if (p.type !== 'select' || !p.options?.some(o => o.id === 'device_code')) throw new Error('unexpected prompt');
@@ -81,8 +90,9 @@ try {
         send({type:'device_code', verificationUri:e.verificationUri, userCode:e.userCode});
       },
     });
-    // Never send credentials returned by login. Parent rechecks native status.
-    send({type:'completed'});
+    // Only the native account ID leaves the helper, on its private pipe.
+    send(action === 'subscription-login' ? {type:'account', accountId: accountId(credential)} : {type:'completed'});
+  }
   }
 } catch (error) {
   reportStorage(error);

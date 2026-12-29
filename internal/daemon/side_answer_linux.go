@@ -48,6 +48,11 @@ func (c *ConversationController) sideAnswer(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	c.mu.Lock()
+	if problem := c.subscriptionConversationFeature(id); problem != "" {
+		c.mu.Unlock()
+		subscriptionProblem(w, problem)
+		return
+	}
 	if c.closed || c.runtime == nil {
 		c.mu.Unlock()
 		snapshotError(w, 503, "side_answer_failed")

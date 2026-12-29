@@ -155,6 +155,10 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(WorkspaceQuickChoicesPath, quickChoices)
 	defer quickChoices.close()
 	mux.Handle(AccountKeysPath, AccountKeysHandler(cfg, server.TrustedPeer))
+	subscriptions := controller.WorkspaceSubscriptions()
+	mux.Handle(WorkspaceSubscriptionsPath, subscriptions)
+	mux.Handle(workspaceSubscriptionsLogin, subscriptions)
+	mux.Handle(workspaceSubscriptionsLogin+"/", subscriptions)
 	mux.Handle(StorageBreakdownPath, StorageBreakdownHandler(cfg, server.TrustedPeer))
 	mux.Handle(SubscriptionUsagePath, subscriptionUsageHandler(cfg, server.TrustedPeer,
 		newClaudeUsage(pi).snapshot,

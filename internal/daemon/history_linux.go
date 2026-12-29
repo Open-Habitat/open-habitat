@@ -218,7 +218,7 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 	limits := currentHistoryLimits()
 	var paths []string
 	omittedIDs := map[string]bool{}
-	for _, tree := range []string{historyRoot, multiplayerHistoryRoot} {
+	for _, tree := range []string{historyRoot, multiplayerHistoryRoot, subscriptionHistoryRoot} {
 		root := filepath.Join(cfg.Home, tree)
 		info, err := os.Lstat(root)
 		if errors.Is(err, os.ErrNotExist) {

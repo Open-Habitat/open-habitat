@@ -292,7 +292,11 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		cmd.ExtraFiles = []*os.File{owner.file}
 	}
 	cmd.Env = make([]string, 0, len(env)+4)
+	assigned := false
 	for _, entry := range env {
+		if entry == "OH_WORKSPACE_SUBSCRIPTION=1" {
+			assigned = true
+		}
 		key, _, _ := strings.Cut(entry, "=")
 		switch key {
 		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "OPEN_HABITAT_SHOW_TICKET", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER", "OH_TASKFLEET_ROUTER":
@@ -303,16 +307,16 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	// Keep provider discovery and package installs live. Pi's pinned RPC mode
 	// already skips the TUI's update checks; set its narrow version opt-out too.
 	cmd.Env = append(cmd.Env, "HOME="+home, "PI_SKIP_VERSION_CHECK=1")
-	if router := selectedTaskfleet(); router != "" {
+	if router := selectedTaskfleet(); router != "" && !assigned {
 		if st, e := os.Lstat(router); e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0111 == 0 {
 			return nil, errors.New("guarded Taskfleet launcher unavailable in the selected runtime")
 		}
 		cmd.Env = append(cmd.Env, "OH_TASKFLEET_ROUTER="+router)
 	}
-	if managed != "" {
+	if managed != "" && !assigned {
 		cmd.Env = append(cmd.Env, taskfleetManagedTrustEnv)
 	}
-	if launchWorkspace != "" && model == "" {
+	if launchWorkspace != "" && model == "" && !assigned {
 		cmd.Env = append(cmd.Env, taskfleetModelResolverEnv)
 	}
 	// Broker-created accounts have no login shell, and Pi's children inherit
@@ -320,7 +324,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	// its pane shell from SHELL before the account's nologin. The browser
 	// terminal and editor set the same shell.
 	cmd.Env = append(cmd.Env, "SHELL="+terminalShell)
-	if owner != nil && taskfleetCreatorSessionIDPattern.MatchString(owner.id) {
+	if owner != nil && !assigned && taskfleetCreatorSessionIDPattern.MatchString(owner.id) {
 		cmd.Env = append(cmd.Env, "TASKFLEET_CREATOR_SESSION=pi:"+owner.id)
 	}
 	processDir, err := os.MkdirTemp("", "oh-process-")
@@ -342,12 +346,16 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		cmd.Env = append(cmd.Env, "PI_CODING_AGENT_DIR="+processDir, "OH_MULTIPLAYER_MODEL="+model, "OH_MULTIPLAYER_PROVIDER="+policy.provider)
 	}
 	contextPath := filepath.Join(processDir, "host-context.mjs")
-	contextExtension := habitatPromptExtension(personalHandoffContext(home, launchWorkspace, model != ""), siteText)
+	text := personalHandoffContext(home, launchWorkspace, model != "")
+	if assigned {
+		text = hostContext + interfaceContext(home)
+	}
+	contextExtension := habitatPromptExtension(text, siteText)
 	if err := os.WriteFile(contextPath, []byte(contextExtension), 0400); err != nil {
 		return nil, err
 	}
 	cmd.Args = append(cmd.Args, "--extension", contextPath)
-	if launchWorkspace != "" && model == "" {
+	if launchWorkspace != "" && model == "" && !assigned {
 		slackPath, err := installSlackExtension(home, processDir)
 		if err != nil {
 			return nil, err

@@ -21,6 +21,7 @@ const workspaceSubscriptionFile = "workspace-subscriptions.json"
 const maximumAssignmentRevision = 1<<53 - 1 // exact in a browser JSON number
 
 var subscriptionID = regexp.MustCompile(`^sub_[a-f0-9]{32}$`)
+var nativeSubscriptionAccountID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 var errSubscriptionRecords = errors.New("workspace subscription state unavailable")
 
@@ -35,8 +36,8 @@ type workspaceSubscriptionRecords struct {
 
 type workspaceSignIn struct {
 	Label     string `json:"label"`
-	Principal string `json:"principal"`
-	Payer     string `json:"payer"`
+	AccountID string `json:"account_id"`
+	Store     string `json:"store"` // opaque generation of the native agent directory
 }
 
 // A saved personal choice after an assignment retains a nonzero revision to
@@ -82,14 +83,13 @@ func (r workspaceSubscriptionRecords) valid() bool {
 	if r.SchemaVersion != 1 || r.SignIns == nil || r.Choices == nil || len(r.SignIns) > 32 {
 		return false
 	}
-	identities := map[[2]string]bool{}
+	accounts, stores := map[string]bool{}, map[string]bool{}
 	for id, signIn := range r.SignIns {
-		pair := [2]string{signIn.Principal, signIn.Payer}
 		if !subscriptionID.MatchString(id) || !validSubscriptionRecordText(signIn.Label, 80) ||
-			!validSubscriptionRecordText(signIn.Principal, 256) || !validSubscriptionRecordText(signIn.Payer, 256) || identities[pair] {
+			!nativeSubscriptionAccountID.MatchString(signIn.AccountID) || !subscriptionID.MatchString(signIn.Store) || accounts[signIn.AccountID] || stores[signIn.Store] {
 			return false
 		}
-		identities[pair] = true
+		accounts[signIn.AccountID], stores[signIn.Store] = true, true
 	}
 	for workspace, choice := range r.Choices {
 		if !idPattern.MatchString(workspace) || choice.Revision > maximumAssignmentRevision || choice.Inode == 0 {

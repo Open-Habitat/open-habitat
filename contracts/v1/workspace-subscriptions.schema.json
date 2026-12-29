@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/workspace-subscriptions.schema.json",
   "title": "Workspace sign-in choices (experimental)",
-  "description": "Owner-only GET and PUT /api/v1/account/workspace-subscriptions. The daemon owns the choice. Adding a sign-in does not move existing workspaces. A personal choice uses the original routing; a separate clone does not inherit a choice. PUT refuses stale revisions, unverified sign-ins and changes while managed work is still running. Neither request sends work. An older client cannot start an assigned conversation without its current assignment revision.",
+  "description": "Owner-only GET and PUT /api/v1/account/workspace-subscriptions. The daemon owns the choice. Adding a sign-in does not move existing workspaces. A personal choice uses the original routing; a separate clone does not inherit a choice. PUT refuses stale revisions, unavailable sign-ins and changes while managed work is still running. Neither request sends work. An older client cannot start an assigned conversation without its current assignment revision.",
   "oneOf": [{ "$ref": "#/$defs/state" }, { "$ref": "#/$defs/change" }],
   "$defs": {
     "subscriptionId": { "type": "string", "pattern": "^sub_[0-9a-f]{32}$" },

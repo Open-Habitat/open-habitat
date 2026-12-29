@@ -369,7 +369,7 @@ func (c *ConversationController) noteRecapActivity(s *conversation) {
 // Called after a verified native settlement, with c.mu held. One timer per
 // controlled session survives tab disconnects; its epoch fences later work.
 func (c *ConversationController) scheduleAutomaticRecap(s *conversation) {
-	if c.closed || s.dead || s.recapping || s.compacting || !recapIdle(s) || !automaticRecapsEnabled(c.home) {
+	if c.closed || s.dead || s.recapping || s.compacting || !recapIdle(s) || !automaticRecapsEnabled(c.home) || c.subscriptionConversationFeature(s.id) != "" {
 		return
 	}
 	s.recapReschedule = false
@@ -658,6 +658,11 @@ func (c *ConversationController) requestRecap(w http.ResponseWriter, r *http.Req
 		return
 	}
 	c.mu.Lock()
+	if problem := c.subscriptionConversationFeature(id); problem != "" {
+		c.mu.Unlock()
+		subscriptionProblem(w, problem)
+		return
+	}
 	s := c.sessions[id]
 	if s == nil {
 		c.mu.Unlock()

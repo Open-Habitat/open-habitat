@@ -111,11 +111,20 @@ try {
 }' 2>/dev/null; then
 		set -- --approve "$@"
 	fi
-	for extension in "$runtime/site-context.mjs" "$runtime/model-keys/extension.mjs" "$runtime/taskfleet/extension.mjs" "$runtime/web-search/extension.mjs" "$runtime/page-reader/extension.mjs" "$runtime/node_modules/pi-claude-bridge/src/index.ts"; do
-		if [ -f "$extension" ]; then
-			set -- --extension "$extension" "$@"
-		fi
-	done
+	if [ "${OH_WORKSPACE_SUBSCRIPTION:-}" = 1 ]; then
+		set -- --no-extensions "$@"
+		for extension in "$runtime/site-context.mjs" "$runtime/page-reader/extension.mjs"; do
+			if [ -f "$extension" ]; then
+				set -- --extension "$extension" "$@"
+			fi
+		done
+	else
+		for extension in "$runtime/site-context.mjs" "$runtime/model-keys/extension.mjs" "$runtime/taskfleet/extension.mjs" "$runtime/web-search/extension.mjs" "$runtime/page-reader/extension.mjs" "$runtime/node_modules/pi-claude-bridge/src/index.ts"; do
+			if [ -f "$extension" ]; then
+				set -- --extension "$extension" "$@"
+			fi
+		done
+	fi
 	;;
 esac
 exec "$node" "$runtime/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$@"

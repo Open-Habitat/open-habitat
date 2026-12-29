@@ -115,6 +115,14 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	if !s.valid() {
 		return nil, 400, "invalid_arguments"
 	}
+	if problem := c.subscriptionWorkspaceFeature(s.WorkspaceID); problem != "" {
+		return nil, 409, problem
+	}
+	if q.current {
+		if problem := c.subscriptionConversationFeature(q.id); problem != "" {
+			return nil, 409, problem
+		}
+	}
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
@@ -904,6 +912,9 @@ func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) 
 // message is the prompt behind Habitat's block. It returns the
 // conversation, or why it did not start.
 func (c *ConversationController) startRun(ctx context.Context, s schedule, run *scheduleRun, previous *scheduleRun) (string, string) {
+	if problem := c.subscriptionWorkspaceFeature(s.WorkspaceID); problem != "" {
+		return "", problem
+	}
 	if ok, reason, _ := c.scheduleGate(); !ok {
 		return "", reason
 	}

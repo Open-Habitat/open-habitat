@@ -36,7 +36,7 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 		return
 	}
 	defer unix.Close(fd)
-	roots := []string{filepath.Join(cfg.Home, historyRoot), filepath.Join(cfg.Home, multiplayerHistoryRoot)}
+	roots := []string{filepath.Join(cfg.Home, historyRoot), filepath.Join(cfg.Home, multiplayerHistoryRoot), filepath.Join(cfg.Home, subscriptionHistoryRoot)}
 	watched := map[string]int{}
 	byWD := map[int]string{}
 	// Past the watch bound only the most recently active directories are
@@ -203,7 +203,7 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			name := string(bytes.TrimRight(buf[offset-int(event.Len):offset], "\x00"))
 			// Ancestor watches only track creation of the native session tree,
 			// never unrelated writes in the user's home or Pi configuration.
-			if parent == cfg.Home && name != ".pi" || parent == filepath.Join(cfg.Home, ".pi") && name != "agent" || parent == filepath.Join(cfg.Home, ".pi/agent") && name != filepath.Base(historyRoot) && name != filepath.Base(multiplayerHistoryRoot) {
+			if parent == cfg.Home && name != ".pi" || parent == filepath.Join(cfg.Home, ".pi") && name != "agent" || parent == filepath.Join(cfg.Home, ".pi/agent") && name != filepath.Base(historyRoot) && name != filepath.Base(multiplayerHistoryRoot) && name != filepath.Base(subscriptionHistoryRoot) {
 				continue
 			}
 			if event.Mask&unix.IN_ISDIR != 0 {

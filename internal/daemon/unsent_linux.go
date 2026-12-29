@@ -601,7 +601,7 @@ func (c *ConversationController) unsentDeliveries(id, path string, rec unsentRec
 		}
 		if path == "" {
 			// The listing is bounded: a file named for it is not "none".
-			for _, tree := range []string{historyRoot, multiplayerHistoryRoot} {
+			for _, tree := range []string{historyRoot, multiplayerHistoryRoot, subscriptionHistoryRoot} {
 				if files, err := filepath.Glob(filepath.Join(c.home, tree, "*", "*_"+id+".jsonl")); err != nil || len(files) > 0 {
 					return unsentDeliveries{}, false
 				}

@@ -81,6 +81,11 @@ func (c *ConversationController) agentTitleSet(w http.ResponseWriter, r *http.Re
 	defer c.nameMu.Unlock()
 
 	c.mu.Lock()
+	if problem := c.subscriptionConversationFeature(id); problem != "" {
+		c.mu.Unlock()
+		subscriptionProblem(w, problem)
+		return
+	}
 	s := c.sessions[id]
 	if c.closed || s == nil || s.dead || !liveChild(s) || s.rpc.closing.Load() || s.rpc.overflow.Load() || s.rpc.processGeneration != q.generation || s.workspace != q.workspace || s.state == "starting" || s.state == "stopping" {
 		c.mu.Unlock()

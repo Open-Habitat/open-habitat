@@ -201,15 +201,7 @@ func (c *ConversationController) placeFD(observation Discovery, id string) (*os.
 	if err != nil {
 		return nil, "", err
 	}
-	ws := os.NewFile(uintptr(fd), "worktree")
-	c.mu.Lock()
-	admitted := c.admits(ws, p.Path)
-	c.mu.Unlock()
-	if !admitted {
-		ws.Close()
-		return nil, "", errors.New("workspace busy")
-	}
-	return ws, p.Path, nil
+	return os.NewFile(uintptr(fd), "worktree"), p.Path, nil
 }
 
 // worktreeWorkspaceExclusions identifies registered checkouts and directories

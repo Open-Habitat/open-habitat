@@ -82,17 +82,19 @@ type ConversationController struct {
 	facts *snapshotFacts
 	// home is the native root; discover resolves workspaces beneath it.
 	// Only the synthetic browser host sets them apart from cfg.Home.
-	home               string
-	discover           func(transport.Config) Discovery
-	writerProc         string // unit fixture only; empty scans the real /proc
-	fixture            bool   // untrusted synthetic runtime: never set in production
-	fixtureMultiplayer func(string) (string, string)
-	iconSuggester      iconSuggester                           // unit fixture only
-	site               func() (siteFacts, error)               // fixtures only; nil reads the installed site's facts
-	guestParked        map[string][]guestHeld                  // participants' messages a site rule holds back; under mu
-	siteRules          siteRulesReader                         // fixture only; nil reads the installed rules
-	fileOfferQuota     func() (storagequota.Quota, error)      // unit fixture only
-	fileOfferCapacity  func() (storagequota.Filesystem, error) // unit fixture only
+	home                          string
+	discover                      func(transport.Config) Discovery
+	writerProc                    string // unit fixture only; empty scans the real /proc
+	fixture                       bool   // untrusted synthetic runtime: never set in production
+	fixtureMultiplayer            func(string) (string, string)
+	fixtureWorkspaceSubscriptions bool                                    // explicitly enabled only in synthetic hosts
+	subscriptionAttempt           *workspaceSubscriptionAttempt           // protected by mu
+	iconSuggester                 iconSuggester                           // unit fixture only
+	site                          func() (siteFacts, error)               // fixtures only; nil reads the installed site's facts
+	guestParked                   map[string][]guestHeld                  // participants' messages a site rule holds back; under mu
+	siteRules                     siteRulesReader                         // fixture only; nil reads the installed rules
+	fileOfferQuota                func() (storagequota.Quota, error)      // unit fixture only
+	fileOfferCapacity             func() (storagequota.Filesystem, error) // unit fixture only
 	// The caller's own resource sweep (account_resources_linux.go): seams
 	// for tests, one shared sweep and its short numeric baselines only.
 	resourcesNow       func() time.Time
@@ -666,6 +668,23 @@ func (c *ConversationController) shutdown() {
 // constraints. The open descriptor is
 // carried into the child for chdir, so rename cannot redirect execution.
 func (c *ConversationController) workspaceFD(id string) (*os.File, string, error) {
+	ws, cwd, err := c.pinWorkspace(id)
+	if err != nil {
+		return nil, "", err
+	}
+	c.mu.Lock()
+	admitted := c.admits(ws, cwd)
+	c.mu.Unlock()
+	if !admitted {
+		ws.Close()
+		return nil, "", errors.New("workspace busy")
+	}
+	return ws, cwd, nil
+}
+
+// pinWorkspace returns a pinned descriptor without taking the admission lock.
+// A launch must still check admits under mu.
+func (c *ConversationController) pinWorkspace(id string) (*os.File, string, error) {
 	observation := c.discover(c.cfg)
 	if observation.State != "present" {
 		return nil, "", errors.New("workspace unavailable")
@@ -716,16 +735,7 @@ func (c *ConversationController) workspaceFD(id string) (*os.File, string, error
 		unix.Close(fd)
 		return nil, "", errors.New("workspace changed after discovery")
 	}
-	ws := os.NewFile(uintptr(fd), "workspace")
-	cwd := filepath.Join(c.home, "src", name)
-	c.mu.Lock()
-	admitted := c.admits(ws, cwd)
-	c.mu.Unlock()
-	if !admitted {
-		ws.Close()
-		return nil, "", errors.New("workspace busy")
-	}
-	return ws, cwd, nil
+	return os.NewFile(uintptr(fd), "workspace"), filepath.Join(c.home, "src", name), nil
 }
 func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == taskfleetOwnerBase || strings.HasPrefix(r.URL.Path, taskfleetOwnerBase+"/") {
@@ -928,7 +938,8 @@ type conversationCreateBody struct {
 	Name string `json:"name"`
 	// The browser's optional proof of which creation attempt made this
 	// conversation, kept with its browser-origin marker.
-	CreationKey string `json:"creation_key"`
+	CreationKey                string  `json:"creation_key"`
+	ExpectedAssignmentRevision *uint64 `json:"expected_assignment_revision,omitempty"`
 	// A handoff successor carries its offer's title from its first listing,
 	// so no observer sees it as an unnamed conversation while Pi starts.
 	handoffTitle string
@@ -975,6 +986,17 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
+	route, problem := c.subscriptionRouteForWorkspace(body.WorkspaceID)
+	if problem == "" {
+		problem = route.revisionProblem(body.ExpectedAssignmentRevision)
+	}
+	if route.assigned() && ((scheduled != nil && handoffID == "") || multiplayer || goalModel != "" || body.Provider != "openai-codex") {
+		problem = subscriptionUnsupported
+	}
+	if problem != "" {
+		subscriptionProblem(w, problem)
+		return
+	}
 	// The socket server's default write deadline is five seconds. Native catalog
 	// validation can take twelve seconds; retain the create reply instead of
 	// losing an already-created session to that shorter transport deadline.
@@ -995,7 +1017,14 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		}
 	}
 	goalModelUnavailable := false
-	if scheduled != nil {
+	if route.assigned() {
+		if body.Model == "" {
+			body.Model = "gpt-5.5"
+			if choice := storedPiStartupChoice(c.home); choice != nil && choice.Provider == body.Provider {
+				body.Model, body.Thinking = choice.Model, choice.Thinking
+			}
+		}
+	} else if scheduled != nil {
 		if body.Provider != scheduled.Provider || body.Model != scheduled.Model || body.Thinking != scheduled.thinking || multiplayer || goalModel != "" || body.NewWorktree != nil {
 			snapshotError(w, 400, "invalid_request")
 			return
@@ -1055,7 +1084,7 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		}
 		if choice == nil {
 			if c.fixture {
-				choice = fixtureStartupChoice(c.home)
+				choice = storedPiStartupChoice(c.home)
 			} else {
 				var err error
 				choice, err = c.defaultStartupChoice(ctx)
@@ -1152,7 +1181,12 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 			prefix = append(prefix, "--thinking", body.Thinking)
 		}
 	}
-	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, "", body.WorkspaceID, multiplayerSelected, c.siteTextForLaunch())
+	p, problem, err := c.launchWorkspacePi(ctx, prefix, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, "", body.WorkspaceID, multiplayerSelected, true, (scheduled == nil || handoffID != "") && goalModel == "", body.ExpectedAssignmentRevision)
+	if problem != "" {
+		c.mu.Unlock()
+		subscriptionProblem(w, problem)
+		return
+	}
 	if err != nil {
 		c.mu.Unlock()
 		snapshotError(w, 503, "native_source_unavailable")
@@ -1361,9 +1395,10 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			Path     string `json:"path,omitempty"`
 			Clarify  bool   `json:"clarify,omitempty"`
 		} `json:"reply_to,omitempty"`
-		From     *agentFrom `json:"from,omitempty"`
-		Quote    string     `json:"quote,omitempty"`
-		Replaces []string   `json:"replaces,omitempty"`
+		From                       *agentFrom `json:"from,omitempty"`
+		Quote                      string     `json:"quote,omitempty"`
+		Replaces                   []string   `json:"replaces,omitempty"`
+		ExpectedAssignmentRevision *uint64    `json:"expected_assignment_revision,omitempty"`
 	}
 	if decodeControl(r, &body, 66000) != nil || body.Message == "" || len(body.Message) > 65536 || !sessionIDPattern.MatchString(body.CommandID) {
 		snapshotError(w, 400, "invalid_request")
@@ -1379,6 +1414,29 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	if !replacesValid {
 		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	route, routeProblem := c.subscriptionConversation(id)
+	if routeProblem == "" {
+		if agent != nil {
+			from := ""
+			if body.From != nil {
+				from = body.From.AgentID
+			}
+			routeProblem = c.subscriptionTransfer(from, id)
+		} else {
+			routeProblem = route.revisionProblem(body.ExpectedAssignmentRevision)
+		}
+	}
+	if routeProblem == "" && route.assigned() {
+		if body.FirstChoice != nil || body.ReplyTo != nil && body.ReplyTo.Clarify || strings.HasPrefix(body.Message, recapCommand) {
+			routeProblem = subscriptionUnsupported
+		} else {
+			_, routeProblem = c.subscriptionAgent(r.Context(), route)
+		}
+	}
+	if routeProblem != "" {
+		subscriptionProblem(w, routeProblem)
 		return
 	}
 	var agentStatus int
@@ -1490,6 +1548,18 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			break
 		}
 		c.mu.Unlock()
+	}
+	currentRoute, finalProblem := c.subscriptionConversation(id)
+	if finalProblem == "" && currentRoute.choice != route.choice {
+		finalProblem = "subscription_checkout_changed"
+	}
+	if finalProblem == "" && agent != nil && agentStatus == 0 {
+		finalProblem = c.subscriptionTransfer(agent.from.Agent, id)
+	}
+	if finalProblem != "" {
+		c.mu.Unlock()
+		subscriptionProblem(w, finalProblem)
+		return
 	}
 	s := c.sessions[id]
 	if s == nil && c.archivingLocked(id) {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/workspace-subscription-login.schema.json",
   "title": "Add or reconnect a named ChatGPT sign-in (experimental)",
-  "description": "Owner-only POST /api/v1/account/workspace-subscriptions/login starts the targeted attempt and GET or DELETE on its attempt ID reads or cancels it. All replies are no-store. Cancellation and expiry leave the prior credential unchanged. Reconnect commits only the verified original principal and payer, without resuming or sending work.",
+  "description": "Owner-only POST /api/v1/account/workspace-subscriptions/login starts the targeted attempt and GET or DELETE on its attempt ID reads or cancels it. All replies are no-store. Cancellation and expiry leave the prior credential unchanged. Reconnect must return the original account ID from Pi's native ChatGPT login. It does not resume or send work.",
   "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" }],
   "$defs": {
     "request": {
@@ -27,7 +27,7 @@
         "user_code": { "type": "string", "pattern": "^[A-Z0-9-]{4,24}$" },
         "verification_uri": { "const": "https://auth.openai.com/codex/device" },
         "subscription_id": { "$ref": "workspace-subscriptions.schema.json#/$defs/subscriptionId" },
-        "reason": { "enum": ["subscription_identity_unverified", "subscription_identity_mismatch", "subscription_enforcement_unavailable"] }
+        "reason": { "enum": ["subscription_identity_unverified", "subscription_identity_mismatch", "subscription_identity_duplicate", "subscription_workspace_busy", "subscription_enforcement_unavailable"] }
       },
       "allOf": [
         {

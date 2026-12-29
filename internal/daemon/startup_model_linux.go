@@ -83,9 +83,9 @@ func (c *ConversationController) defaultStartupChoice(ctx context.Context) (*piS
 	return choice, nil
 }
 
-// fixtureStartupChoice lets the synthetic host follow a saved Pi default
-// without invoking the real settings helper.
-func fixtureStartupChoice(home string) *piStartupChoice {
+// storedPiStartupChoice takes only the model and thinking preferences; no
+// other setting is inherited by a separate sign-in.
+func storedPiStartupChoice(home string) *piStartupChoice {
 	data, err := os.ReadFile(filepath.Join(home, ".pi", "agent", "settings.json"))
 	if err != nil {
 		return nil

@@ -23,7 +23,7 @@ func TestWorkspaceSubscriptionRecordsKeepsPersonalAndRequiresChoiceOnlyForNewChe
 	if choice, reason := records.choice(fresh); choice.SubscriptionID != "" || reason != "" {
 		t.Fatalf("no added sign-in should keep default routing: %+v %q", choice, reason)
 	}
-	records.SignIns[sampleAdditionalSubscriptionID] = workspaceSignIn{"Lunar Workshop", "fixture-person", "fixture-moons"}
+	records.SignIns[sampleAdditionalSubscriptionID] = workspaceSignIn{"Lunar Workshop", "fixture-moons", sampleAdditionalSubscriptionID}
 	records.Choices[personal.WorkspaceID] = workspaceSignInAssignment{Device: personal.Device, Inode: personal.Inode}
 	records.Choices[assigned.WorkspaceID] = workspaceSignInAssignment{Device: assigned.Device, Inode: assigned.Inode, Revision: 2, SubscriptionID: sampleAdditionalSubscriptionID}
 	if err := records.save(home); err != nil {
