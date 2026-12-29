@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 provenance: maintainer
 source_ref: taskfleet:01mb014jmycp450p6ha2yvsxnt/question-look
@@ -26,8 +26,8 @@ The design built in `open-question-page-and-thread` stays: the question's own pa
 - [x] Every direction handles few, many, long and missing answers, missing effects, no recommendation, linked views, several questions, an answered question and an unsent own answer, on desktop and phone, light and dark, and by keyboard.
 - [x] The maintainer has chosen a direction.
 - [x] The chosen look is built for the card and the page.
-- The question page puts the explanation beside the answers from 760 px of panel width, and the answers below the text and clarifications at narrower widths.
-- The answer field uses the same writing tools as the conversation, without commands or turn controls; unanswered drafts and attachments remain accessible.
+- [x] The question page puts the explanation beside the answers from 760 px of panel width, and the answers below the text and clarifications at narrower widths.
+- [x] The answer field uses the same writing tools as the conversation, without commands or turn controls; unanswered drafts and attachments remain accessible.
 
 ## Decisions
 
