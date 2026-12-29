@@ -2,7 +2,7 @@
 created: 2026-12-29
 updated: 2026-12-29
 type: bug
-status: in-progress
+status: testing
 priority: high
 provenance: other
 provenance_detail: Observed during synthetic browser fault testing
@@ -11,7 +11,7 @@ originating_run: 01mb0s3vks6bv6z0a0569bpvk2
 originating_run_kind: spinoff
 ---
 
-# A question answer stays locked when its send never reaches the host
+# A missed send can lock the whole conversation
 
 ## Description
 
