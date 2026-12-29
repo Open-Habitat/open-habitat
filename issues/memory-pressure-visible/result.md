@@ -9,6 +9,62 @@ One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
 This work changes no running product.
 
+## Census apply preflight
+
+An approved apply used the checks from `host check` under the operation lock.
+It treated `census_policy_not_converged` as a refusal, although the approved
+plan was exactly what would resolve it. The preflight now leaves `warning`
+checks advisory. A failed `installation.units` check still refuses foreign
+reader files or unit overrides before apply begins; the mutation and final
+verification still check the reader policy.
+
+The optional server browser already avoided this trap: its Chrome, policy
+and update checks were explicitly exempted, and provisioning runs after the
+site reopens. Apply now respects the warning status those checks already use.
+An upgrade that adds a browser runtime also allows the selector to be absent
+when the authenticated predecessor shipped no browser runtime. Likewise,
+upgrade qualifies reader units against the serving predecessor’s archived
+bytes, not the successor’s health check. Those policies are unchanged.
+
+The host regression uses the real apply and upgrade approval executors and
+their production check filters, with synthetic native observations: enable,
+upgrade with different reader unit bytes while enabled, then disable. It
+also checks that a foreign unit discovered after approval blocks apply
+before creating an operation. With the old warning-as-failure rule restored,
+this test reproduces `host_apply_blocked` on the approved enable. The focused
+host tests and the whole host package passed with the fix. No live reader
+was activated.
+
+### Changelog
+
+An approved `host apply` can now enable or disable the optional process reader
+when `host check` warns that it has not yet converged. Foreign unit policy is
+still refused.
+
+## Census regression checks
+
+- `TestHostServiceOutageInBothReports` compared the mandatory health probe
+  count with all installable unit fragments. The opt-in reader added a service
+  and socket to that list, but its health belongs to separate advisory checks.
+  The test now checks the exact mandatory units, once each, and rejects extra
+  probes. It still checks that both outage findings reach both reports.
+- `TestProcessPinnedPiBridgeAndWake` looked for Stop targets in the shared
+  resource sweep. The census reporter shares the sweep for measurement only;
+  the mapped own-work reply alone issues Stop targets. The native test now
+  reads that HTTP reply and still requires one shared target for all three job
+  members, proof of their exit, and a single notice with no additional turn.
+- The unmodified daemon test failed at the same target assertion three times
+  alone on `4e94b4112` and twice on `1b19f16c1`, before the suspected wait
+  changes. It passed twice on `e938ac560`, before the census reply split.
+  The repaired daemon test passed five times with `-race`; the host test
+  passed three times, and the full host package passed. `scripts/test-web-fast.sh`
+  passed all 3,237 tests plus its static checks. The whole daemon run was
+  not green: the runner’s temporary directory exceeded the Unix socket path
+  budget, and one schedule test timed out. All 23 failures passed on rerun
+  with `-race` and the documented short temporary directory, alongside the
+  repaired native bridge test. No second whole daemon run was made.
+- Both repairs are test-only. No timeout or product behavior changed.
+
 ## Slice 4 · the administrator’s additional read
 
 ### All programs, not just account totals · @jari
