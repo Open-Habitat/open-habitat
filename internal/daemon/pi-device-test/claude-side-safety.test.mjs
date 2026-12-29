@@ -135,6 +135,7 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
           assert.equal(side.auth,'Bearer fictional-native-access');
           assert.deepEqual(side.body.tools ?? [],[]);
           assert.ok(side.body.max_tokens <= 4096,`max_tokens=${side.body.max_tokens}`);
+          assert.match(JSON.stringify(side.body),/one short sentence to say you did not read it/);
           assert.doesNotMatch(JSON.stringify(side.body),/INSTRUCTION SENTINEL/);
           assert.deepEqual(await transcripts(),filesBefore);
           await json(settingsPath,{...JSON.parse(originalSettings),env:{ANTHROPIC_BASE_URL:env.ANTHROPIC_BASE_URL}});
