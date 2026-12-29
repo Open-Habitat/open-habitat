@@ -562,6 +562,45 @@ test("@question-writing the live answer Composer owns attachments and sends slas
   await expect(message).toHaveValue("Unsent conversation draft");
 });
 
+test("@question-writing a preset leaves its unsent draft when native history closes the question", async ({
+  page,
+}) => {
+  await open(page, "en-US");
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  const message = page.getByTestId("message-input");
+  await message.fill("An unrelated conversation draft");
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  const question = panel(page).getByTestId("open-question-page");
+  await question.getByTestId("open-question-own").click();
+  await question
+    .getByTestId("open-question-answer-input")
+    .fill("Keep the catalogue index separately.");
+  const chooser = page.waitForEvent("filechooser");
+  await question.getByTestId("attach-file").click();
+  await (await chooser).setFiles({
+    name: "index-note.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("A synthetic note"),
+  });
+  await expect(question.getByTestId("attachment-chips")).toContainText(
+    "index-note.txt",
+  );
+  await expect(question.getByTestId("attachment-progress")).toHaveCount(0);
+  await question.getByTestId("open-question-choice").first().click();
+  await expect(
+    question.getByTestId("open-question-pending-answer"),
+  ).toContainText("Keep the backups");
+  await expect(question).toHaveCount(0);
+  await panel(page).getByTestId("open-question-move-draft").click();
+  await expect(message).toHaveValue(
+    "An unrelated conversation draft\n\nKeep the catalogue index separately.",
+  );
+  await expect(
+    page.locator(".ah-composer-hold").getByTestId("attachment-chips"),
+  ).toContainText("index-note.txt");
+});
+
 test("@question-writing a question-shaped answer can ask without closing the decision", async ({
   page,
 }) => {

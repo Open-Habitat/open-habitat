@@ -49,4 +49,10 @@ The maintainer chose **Kaksi puolta** and **Sama kirjoittaminen**. The first is 
 
 The page was opened as a Habitat view, in a sandboxed frame under the view policy, at 390, 760, 900, 1280 and 1920 px in both themes, with every case in every direction and the field's cases in every field. The text, the answers and the field share their edges at 390, 420, 600, 900 and 1200 px of panel; today's page is measured beside them and its field is 672 px under a list of 867 px at 900. Answering, the double press, Enter, asking, an answer that is a question, unsent words, an arriving reply, dictation, an attached picture, the skill list, keyboard order and focus were exercised. `check-round.mjs` passes. The pictures were read by eye.
 
-Not verified: a real phone and its keyboard, a screen reader, high contrast, the read-only view of a shared conversation and an offline page.
+Not verified in the prototype: a real phone and its keyboard, a screen reader, high contrast, the read-only view of a shared conversation or an offline page.
+
+### Implementation
+
+The page follows the panel width, not the viewport. It puts the explanation and clarifications before the answers in keyboard order at every width. The answer and clarification fields use the production Composer; the conversation’s field keeps its draft while it is parked. Skills insert their names as text, and a leading slash is delivered in a question reply block, not run as a command. A preset answer or a withdrawal leaves unsent words and attachments available to move into the conversation draft.
+
+Compared 24 pairs at device scale 2, at panel widths 390, 600, 900 and 1200 px, in both themes, with the field closed, with an attachment, and with the skill list open. The left image is the approved round; the right runs the production question page and Composer in the same synthetic scene. The browser check measures the text, answer and field edges at 390, 420, 600, 900 and 1200 px, checks both sides of the 760 px breakpoint, and scrolls the explanation without moving the wide answer column.
