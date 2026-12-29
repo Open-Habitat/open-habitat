@@ -204,10 +204,8 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 	}
 	settled(first, id, heldA)
 	var dev string
-	var observed processInventory
 	h.eventually("both processes live", func() bool {
 		inv := inventory(first, id)
-		observed = inv
 		live := 0
 		for _, p := range inv.Processes {
 			if p.Status == "running" {
@@ -219,8 +217,12 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 		}
 		return live == 2 && len(inv.Interrupted) == 0
 	})
-	// Running uses the same inventory and requires verified wake attention.
-	waiters := inventoryWaiting(observed)
+	// Read the daemon's own inventory: the serialized browser view does not
+	// carry the internal wake proof that Running uses.
+	first.mu.Lock()
+	rpc := first.sessions[id].rpc
+	first.mu.Unlock()
+	waiters := inventoryWaiting(rpc.inventory(t.Context()))
 	if !slices.ContainsFunc(waiters, func(w waitingProcess) bool {
 		return w.verifiedWake && w.Kind == "taskfleet_wait" && slices.Equal(w.RunIDs, []string{resumeWaitedRun})
 	}) {
