@@ -136,17 +136,19 @@ for (const language of ["fi", "en-US"] as const) {
     await page.goto("/workspaces");
     await enter(page, "42");
     const session = await (await page.request.get("/auth/session")).json();
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers: {
-            Origin: new URL(page.url()).origin,
-            "X-Agent-Host-CSRF": session.csrf,
-          },
-          data: { language, experimental: { "explain-mode": true } },
-        })
-      ).ok(),
-    ).toBe(true);
+    for (const data of [
+      { language },
+      { experimental: { "explain-mode": true } },
+    ]) {
+      const saved = await page.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data,
+      });
+      expect(saved.ok()).toBe(true);
+    }
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/server");
