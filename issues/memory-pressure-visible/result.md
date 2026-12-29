@@ -1,5 +1,9 @@
 # Server state · implementation handoff
 
+The slices below describe the experiment as implemented then. The later
+administrator-only scope, default-on history and removal of the terminal
+shortcut are recorded in `issues/graduate-server-state/result.md`.
+
 The choice is round 3 **Yksi sivu**, not the earlier recommendations below.
 One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).

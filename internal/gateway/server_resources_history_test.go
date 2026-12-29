@@ -645,6 +645,29 @@ func BenchmarkSRHistoryAppendDay(b *testing.B) {
 	b.ReportMetric(float64(dayBytes)/float64(b.N), "bytes/day")
 }
 
+func TestSRHistoryImportsLegacyFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), serverHistoryStoreName)
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	old, err := json.Marshal(serverHistoryDisk{Version: 1, Minutes: []serverHistoryDiskMinute{
+		{Start: base.UnixMilli(), Samples: 30},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	h := &serverResourcesHistory{path: path, log: slog.New(slog.DiscardHandler)}
+	h.load(base.Add(time.Minute))
+	if len(h.minutes) != 1 || !h.minutes[0].start.Equal(base) {
+		t.Fatal("legacy minute was not imported")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(data, append(old, '\n')) {
+		t.Fatalf("legacy history did not become a checkpoint: %s (%v)", data, err)
+	}
+}
+
 func TestSRHistoryAppendTornWriteAndRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), serverHistoryStoreName)
 	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
