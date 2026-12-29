@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -577,7 +578,9 @@ func TestWorkspaceDeleteBlockers(t *testing.T) {
 	}
 	deletionProcRoot = f.proc
 	// A same-UID process whose details cannot be read is unknown and blocks.
-	mustMkdir(f.src("opaque"))
+	if err := os.MkdirAll(f.src("opaque"), 0700); err != nil {
+		t.Fatal(err)
+	}
 	write(t, f.proc+"/777/cmdline", "secret\x00")
 	write(t, f.proc+"/777/cwd", "not a link")
 	expectBlocked("opaque", "unknown:processes")
@@ -1577,5 +1580,69 @@ func TestTrashHiddenDirectoryRestoreWithMetadataCleanupFailure(t *testing.T) {
 	}
 	if !exists(original + "/kept") {
 		t.Fatal("lost restored directory")
+	}
+}
+
+func TestWorkspaceProcessPinnedExitedProcess(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("daemon census runs as nonroot")
+	}
+	cmd := exec.Command("sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	pinned, err := os.Open(filepath.Join("/proc", strconv.Itoa(cmd.Process.Pid)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pinned.Close()
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait()
+	base := filepath.Join("/proc/self/fd", strconv.Itoa(int(pinned.Fd())))
+	if got := inspectWorkspaceProcess(base, t.TempDir()); got != "gone" {
+		t.Fatalf("workspace inspection after pinned process exit: %s, want gone", got)
+	}
+}
+
+func TestWorkspaceDeleteRetriesSamePendingProcessNotAFreshScan(t *testing.T) {
+	f := newTrashFixture(t)
+	if err := os.MkdirAll(f.src("opaque"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	unreadable := func(name string) string {
+		t.Helper()
+		dir := filepath.Join(f.proc, name)
+		if err := os.MkdirAll(filepath.Join(dir, "fd"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, "cmdline"), "taskfleet\x00")
+		write(t, filepath.Join(dir, "stat"), "123 (taskfleet) R 1")
+		if err := os.Symlink(f.cfg.Home, filepath.Join(dir, "cwd")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(filepath.Join(dir, "fd"), 0000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "fd"), 0700) })
+		return dir
+	}
+	first := unreadable("777")
+	oldWait := settleWait
+	t.Cleanup(func() { settleWait = oldWait })
+	waits := 0
+	settleWait = func() {
+		waits++
+		if err := os.RemoveAll(first); err != nil {
+			t.Fatal(err)
+		}
+		// Another unrelated process is exiting when the settling look happens.
+		unreadable("778")
+	}
+	inside, unreadableList, complete := settledProcessScan(f.proc, f.src("opaque"), f.cfg.UID, nil)
+	if len(inside) != 0 || len(unreadableList) != 0 || !complete || waits != 1 {
+		t.Fatalf("deletion scan after one process exited while another exits: inside=%+v unreadable=%+v complete=%v waits=%d", inside, unreadableList, complete, waits)
 	}
 }

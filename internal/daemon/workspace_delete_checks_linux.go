@@ -53,6 +53,26 @@ func insidePath(p, root string) bool {
 // executable or any open descriptor lies inside dir, and those whose details
 // could not be read. Other UIDs cannot reach a 0700 home and are not read.
 func scanWorkspaceProcesses(proc, dir string, uid int, exclude map[int]bool) (inside, unreadable []workspaceProcess, complete bool) {
+	inside, pending, complete := scanWorkspaceProcessesPending(proc, dir, uid, exclude)
+	return inside, closeWorkspacePending(pending), complete
+}
+
+type workspacePendingProcess struct {
+	process workspaceProcess
+	pinned  *os.File
+}
+
+func closeWorkspacePending(pending []workspacePendingProcess) (unreadable []workspaceProcess) {
+	for _, item := range pending {
+		if item.pinned != nil {
+			_ = item.pinned.Close()
+		}
+		unreadable = append(unreadable, item.process)
+	}
+	return unreadable
+}
+
+func scanWorkspaceProcessesPending(proc, dir string, uid int, exclude map[int]bool) (inside []workspaceProcess, pending []workspacePendingProcess, complete bool) {
 	entries, err := os.ReadDir(proc)
 	if err != nil {
 		return nil, nil, false
@@ -60,7 +80,7 @@ func scanWorkspaceProcesses(proc, dir string, uid int, exclude map[int]bool) (in
 	complete = true
 	for i, entry := range entries {
 		if i > 1<<16 {
-			return inside, unreadable, false
+			return inside, pending, false
 		}
 		pid, err := strconv.Atoi(entry.Name())
 		if err != nil || pid <= 0 || pid == os.Getpid() || exclude[pid] {
@@ -68,67 +88,101 @@ func scanWorkspaceProcesses(proc, dir string, uid int, exclude map[int]bool) (in
 		}
 		base := filepath.Join(proc, entry.Name())
 		info, err := os.Stat(base)
-		if errors.Is(err, os.ErrNotExist) {
+		if procEntryGone(err) {
 			continue
 		}
 		if err != nil {
-			unreadable = append(unreadable, workspaceProcess{PID: pid})
+			pending = append(pending, workspacePendingProcess{process: workspaceProcess{PID: pid}})
 			continue
 		}
 		owner, ok := fileOwner(info)
 		if !ok {
-			unreadable = append(unreadable, workspaceProcess{PID: pid})
+			pending = append(pending, workspacePendingProcess{process: workspaceProcess{PID: pid}})
 			continue
 		}
 		if owner != uid {
 			continue
 		}
 		pinned, err := os.Open(base)
-		if errors.Is(err, os.ErrNotExist) {
+		if procEntryGone(err) {
 			continue
 		}
 		if err != nil {
-			unreadable = append(unreadable, workspaceProcess{PID: pid})
+			pending = append(pending, workspacePendingProcess{process: workspaceProcess{PID: pid}})
 			continue
 		}
 		pinnedInfo, err := pinned.Stat()
-		if err != nil || !os.SameFile(info, pinnedInfo) {
+		if procEntryGone(err) {
 			_ = pinned.Close()
-			unreadable = append(unreadable, workspaceProcess{PID: pid})
 			continue
 		}
-		state := inspectWorkspaceProcess(filepath.Join("/proc/self/fd", strconv.Itoa(int(pinned.Fd()))), dir)
+		if err != nil || !os.SameFile(info, pinnedInfo) {
+			_ = pinned.Close()
+			pending = append(pending, workspacePendingProcess{process: workspaceProcess{PID: pid}})
+			continue
+		}
+		baseFD := filepath.Join("/proc/self/fd", strconv.Itoa(int(pinned.Fd())))
+		state := inspectWorkspaceProcess(baseFD, dir)
 		comm := ""
 		if state != "gone" {
-			if b, err := os.ReadFile(filepath.Join("/proc/self/fd", strconv.Itoa(int(pinned.Fd())), "comm")); err == nil && len(b) <= 64 {
+			if b, err := os.ReadFile(filepath.Join(baseFD, "comm")); err == nil && len(b) <= 64 {
 				comm = strings.TrimSpace(string(b))
 			}
 		}
-		_ = pinned.Close()
 		switch state {
 		case "inside":
+			_ = pinned.Close()
 			inside = append(inside, workspaceProcess{PID: pid, Comm: comm})
 		case "unknown":
-			unreadable = append(unreadable, workspaceProcess{PID: pid, Comm: comm})
+			pending = append(pending, workspacePendingProcess{
+				process: workspaceProcess{PID: pid, Comm: comm},
+				pinned:  pinned,
+			})
+		default:
+			_ = pinned.Close()
 		}
 	}
-	return inside, unreadable, complete
+	return inside, pending, complete
 }
 
-// settledProcessScan scans once more when a process could not be read: a
-// process that is exiting denies its descriptors until it becomes a zombie,
-// and one of the person's processes ending elsewhere would otherwise block a
-// deletion that has nothing to do with it. A process that still cannot be
-// read blocks, as before.
+// settledProcessScan waits once when a process could not be read: a process
+// that is exiting denies its descriptors until it becomes a zombie, and one of
+// the person's processes ending elsewhere would otherwise block a deletion
+// that has nothing to do with it. It looks again at those same pinned
+// processes, not a fresh census, so another process starting or exiting
+// meanwhile cannot block in their place. A process that still cannot be read
+// blocks, as before.
 func settledProcessScan(proc, dir string, uid int, exclude map[int]bool) (inside, unreadable []workspaceProcess, complete bool) {
 	gitInspectionScan.Lock()
 	defer gitInspectionScan.Unlock()
-	inside, unreadable, complete = scanWorkspaceProcesses(proc, dir, uid, exclude)
-	if len(unreadable) == 0 || len(inside) > 0 {
-		return inside, unreadable, complete
+	inside, pending, complete := scanWorkspaceProcessesPending(proc, dir, uid, exclude)
+	if len(pending) == 0 || len(inside) > 0 {
+		return inside, closeWorkspacePending(pending), complete
 	}
 	settleWait()
-	return scanWorkspaceProcesses(proc, dir, uid, exclude)
+	for _, item := range pending {
+		if item.pinned == nil {
+			unreadable = append(unreadable, item.process)
+			continue
+		}
+		base := filepath.Join("/proc/self/fd", strconv.Itoa(int(item.pinned.Fd())))
+		state := inspectWorkspaceProcess(base, dir)
+		comm := item.process.Comm
+		if state != "gone" {
+			if b, err := os.ReadFile(filepath.Join(base, "comm")); err == nil && len(b) <= 64 {
+				comm = strings.TrimSpace(string(b))
+			}
+		}
+		_ = item.pinned.Close()
+		item.process.Comm = comm
+		switch state {
+		case "inside":
+			inside = append(inside, item.process)
+		case "unknown":
+			unreadable = append(unreadable, item.process)
+		}
+	}
+	return inside, unreadable, complete
 }
 
 // A variable so that a test can end a process during the wait.
@@ -137,18 +191,18 @@ var settleWait = func() { time.Sleep(100 * time.Millisecond) }
 // base is a pinned process directory, never a recycled PID pathname.
 func inspectWorkspaceProcess(base, dir string) string {
 	raw, err := os.ReadFile(filepath.Join(base, "cmdline"))
-	if errors.Is(err, os.ErrNotExist) {
+	if procEntryGone(err) {
 		return "gone"
 	}
+	unknown := err != nil
 	// A zombie holds no cwd or descriptors, yet its fd directory denies
 	// reads; it would otherwise block every deletion until it is reaped.
-	if b, err := os.ReadFile(filepath.Join(base, "stat")); err == nil {
+	if b, statErr := os.ReadFile(filepath.Join(base, "stat")); statErr == nil {
 		if i := bytes.LastIndexByte(b, ')'); i >= 0 && i+2 < len(b) && (b[i+2] == 'Z' || b[i+2] == 'X') {
 			return "gone"
 		}
 	}
 	known := err == nil && knownNonWorkspaceSystemProcess(raw)
-	unknown := false
 	for _, link := range []string{"cwd", "root", "exe"} {
 		target, err := os.Readlink(filepath.Join(base, link))
 		if err == nil {
@@ -157,12 +211,12 @@ func inspectWorkspaceProcess(base, dir string) string {
 			}
 			continue
 		}
-		if !errors.Is(err, os.ErrNotExist) {
+		if !procEntryGone(err) {
 			unknown = true
 		}
 	}
 	fds, err := os.ReadDir(filepath.Join(base, "fd"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err != nil && !procEntryGone(err) {
 		unknown = true
 	}
 	for i, fd := range fds {
@@ -174,7 +228,7 @@ func inspectWorkspaceProcess(base, dir string) string {
 		if err == nil && insidePath(target, dir) {
 			return "inside"
 		}
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err != nil && !procEntryGone(err) {
 			unknown = true
 		}
 	}
