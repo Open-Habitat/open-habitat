@@ -22,9 +22,9 @@ preview boundaries are unchanged.
 - Web: `accountPreferences.test.ts`, `settingsIndex.test.ts`,
   `catalogs.test.ts`, `catalog-review.test.mjs` and `catalog-locales.test.mjs`
   passed.
-- Focused browser specs `agent-show.spec.ts`, `guide-share.spec.ts` and
+- Focused browser specs `agent-show.spec.ts` and
   `settings-experimental.spec.ts` (saved retired choices, no card or switch)
-  passed.
+  passed, along with `settings-search.spec.ts` and `site-rules-experiments.spec.ts`.
 
 ## Changelog
 
