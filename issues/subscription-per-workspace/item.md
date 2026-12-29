@@ -20,20 +20,20 @@ Today an account has one sign-in for each provider. Pi's is `~/.pi/agent/auth.js
 What makes this more than a setting:
 
 - **A wrong account is a real harm both ways.** The customer's code and conversations go to a provider account that is not theirs, or the customer pays for the person's own work. Habitat never falls back from one subscription to another.
-- **Every managed sender must follow the binding or refuse:** conversations, schedules, recaps, titles, workers and their descendants, linked worktrees and handoffs. Independently launched tools under the same Unix user are outside this promise.
+- **Assigned work follows its sign-in or refuses.** Personal work stays unchanged. Managed transfers cannot cross sign-ins; independently launched tools under the same Unix user are outside this promise.
 - **Sign-ins rotate.** Two copies of one sign-in invalidate each other. Each subscription needs one canonical store with the native lock, as `proto-conversation-branch` found.
 - The provider's terms: a subscription is personal. In whose name it is and who may use it is the customer's and the person's matter, but the product should not make a wrong arrangement look right.
 
 ## Next action
 
-Review the [accepted scope](../../docs/decisions/adr-0058-workspace-sign-in.md) and [delivery plan](result.md). Start with @workspace-subscriptions-chat (including the prose v1 contract); the later issues are @workspace-subscriptions-helpers, @workspace-subscriptions-schedules and @workspace-subscriptions-workers. The conductor files the Taskfleet proposal separately. Real provider eligibility, payer attribution and refresh qualification gate real use.
+Review the [accepted scope](../../docs/decisions/adr-0058-workspace-sign-in.md) and [delivery plan](result.md). Start with @workspace-subscriptions-chat; the later issues are @workspace-subscriptions-helpers, @workspace-subscriptions-schedules and @workspace-subscriptions-workers. The conductor files the Taskfleet proposal separately. Real provider eligibility, payer attribution and refresh qualification gate real use.
 
 ## Acceptance Criteria
 
 - [ ] A person assigns a verified sign-in from the list of subscriptions. Supported Habitat-managed work in that workspace uses it, and unsupported paths refuse before dispatch. An unassigned clone does not inherit it.
 - [ ] When that subscription is missing, expired or out of allowance, work in the workspace stops with a clear reason, and never moves to another subscription by itself.
 - [ ] A person sees which subscription a conversation, schedule and worker uses, and each subscription's own remaining allowance or an explicit unknown reading.
-- [ ] An account that has not opted in notices no difference.
+- [ ] Personal workspaces are unaffected by adding another sign-in. New workspaces and clones ask before their first AI use when there are two sign-ins.
 
 ## Decisions
 

@@ -5,8 +5,8 @@ Research, 2026-12-28; delivery preparation, 2026-12-29 · [ADR 0058](../../docs/
 **One Habitat account can make the right choice for its own launches. It
 cannot make the other sign-in inaccessible to a program running as that same
 person.** Keep the model choice and the permitted payer separate. The first
-slice now tests two ChatGPT sign-ins with plain interactive chat; other managed
-senders may not run until their own slice proves the binding. Nothing is built here.
+slice targets interactive Pi with ordinary tools. Unsupported managed senders
+refuse in assigned workspaces only; personal work stays unchanged.
 
 ## What worked in disposable homes
 
@@ -261,14 +261,14 @@ Suositus on **Tilaus**: molemmista listoista voi tarkistaa, että asiakkaalla on
 
 ## Delivery slices · 2026-12-29
 
-One experiment, off by default. Each step adds a browser-to-service path and keeps later ones refused in the daemon, not merely hidden. The tracker items are unlaned for the conductor to schedule in this order:
+One hidden, off-by-default `workspace-subscriptions` experiment; refusals apply in the daemon, not just the UI. Personal routes stay unchanged.
 
-1. @workspace-subscriptions-chat — verified ChatGPT through Pi, side-by-side assignment and plain owner chat; the child issue contains the proposed v1 contract. No other AI sender on an enrolled Habitat account. Unknown usage until a scoped probe exists.
-2. @workspace-subscriptions-helpers — per-sign-in usage, then bound recaps and automatic titles.
-3. @workspace-subscriptions-schedules — fresh, explicitly approved daemon schedules, no worker delegation.
-4. @workspace-subscriptions-workers — checked Taskfleet Pi launch and supported descendant/resume paths. Block on the external contract below.
+1. @workspace-subscriptions-chat — side-by-side assignment and pinned Pi with ordinary tools. Usage unknown. Require a choice once for a new workspace or clone; verified linked worktrees follow the repository.
+2. @workspace-subscriptions-helpers — measured usage, bound recaps and automatic titles.
+3. @workspace-subscriptions-schedules — fresh, explicitly approved daemon schedules without delegation.
+4. @workspace-subscriptions-workers — checked Taskfleet Pi launch with supported descendants and resume; needs the contract below.
 
-An unassigned clone stays blocked in every slice. No link by repository URL. Side answers stay refused on enrolled accounts even if the parallel repair turns them back on for ordinary accounts. The baseline for preparation is `f87813906` (pinned Pi 1.11.0 and Taskfleet 0.36.0); the overlapping side-answer issue remains separate. These are implementation tickets, not completed tasks.
+Side answers and guest sharing stay refused in assigned workspaces. No managed transfer of text crosses sign-ins.
 
 ## Taskfleet proposal · to file in Taskfleet
 
@@ -289,7 +289,7 @@ An unassigned clone stays blocked in every slice. No link by repository URL. Sid
 
 1. Obtain approval for the actual host, Pi client/flow, account plans and test data; use a disposable Habitat account and two empty test repos. In the provider UI verify your own personal plan and an individually issued seat in the approved test organization. Keep them separate. Stop if that deployment or seat cannot use the route; get separate approval before testing any unattended slice.
 2. In Habitat enable the experiment, open **Settings → AI → Subscriptions**, and sign into each in turn. Before assigning, compare the account and paying workspace indicated by the provider for each registration with its own UI/admin record, including whether the provider gives a usable organization name or only a stable ID. Try the wrong organization in reconnect. Expect distinct verified payer identities, no overwrite and no assignments before review. No authoritative payer mapping or ability to select it reliably means **do not enable** the route; a missing name alone is not fatal if the confirmed provider ID is shown.
-3. Assign one test repo to each and confirm. Open fresh chats and send harmless distinct text A, B, A at recorded times. Expect the composer labels to follow the assignments. In the provider's personal usage view and with an authorized admin in the organization's usage view (or provider-confirmed attribution), match actual usage to the expected payer and see no charge/usage on the other for each turn. Record privately what fields and granularity exist and whether credits can be used after the included limit. If evidence is too coarse to attribute the requests, mark payer proof incomplete; no confidential traffic. Usage readout may stay unknown, never inferred from success.
+3. Keep one test repo personal and assign the other to the test organization. Open fresh chats and send harmless distinct text A, B, A at recorded times. Expect the composer labels to follow the sign-ins. In the provider's personal usage view and with an authorized admin in the organization's usage view (or provider-confirmed attribution), match actual usage to the expected payer and see no charge/usage on the other for each turn. Record privately what fields and granularity exist and whether credits can be used after the included limit. If evidence is too coarse to attribute the requests, mark payer proof incomplete; no confidential traffic. Usage readout may stay unknown, never inferred from success.
 4. Leave B untouched. Wait until A is eligible for actual renewal and send again in A (do not hand-edit a real token). Using token-free test diagnostics verify that the real refresh occurred, that only A's credential generation changed, and that B did not refresh or require login as a side effect. Restart Habitat, send in B and then A using the stored sign-ins, and verify both still bill to their original payer. Repeat with B renewed alone. Expect no duplicate writer or store switch. This verifies provider behavior as well as local persistence; fixture rotation alone cannot.
 5. With permission, revoke only the test organization's session or remove the test seat; then try a harmless A/B turn in each test repo. Expect refusal and a retained draft on the revoked side, ordinary success on the unaffected one, and no retry under the other payer. Reconnect exactly the original entitlement and send explicitly; if available, test a real provider quota refusal under a small approved test limit. Confirm cancellation, repair and disconnect did not revoke the other sign-in. Capture only pass/fail and redacted field availability in the product issue; no provider IDs, tokens, screenshots or installation details.
 
