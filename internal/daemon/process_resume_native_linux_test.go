@@ -105,8 +105,12 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 		if args, ok := reply[n]; ok {
 			var v map[string]string
 			_ = json.Unmarshal([]byte(args), &v)
-			start, _ := json.Marshal(map[string]string{"action": "start", "name": v["name"], "command": v["command"]})
-			encoded, _ := json.Marshal(string(start))
+			start := map[string]any{"action": "start", "name": v["name"], "command": v["command"]}
+			if v["name"] == "spinoff-wait" {
+				start["notify"] = map[string]string{"onSuccess": "turn", "onFailure": "turn"}
+			}
+			encodedStart, _ := json.Marshal(start)
+			encoded, _ := json.Marshal(string(encodedStart))
 			fmt.Fprintf(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call%d\",\"type\":\"function\",\"function\":{\"name\":\"process\",\"arguments\":%s}}]},\"finish_reason\":null}]}\n\n", n, encoded)
 			fmt.Fprint(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
 			return

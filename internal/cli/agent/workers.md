@@ -53,13 +53,13 @@ model fallback, in its brief.
 ## Hearing when a run ends
 
 To hear when work is ready, start `taskfleet run wait <run-id> --ignore-context-notices --output json`
-with the process tool and turn notifications. The wait still ends on attention
-or timeout; neither is completion. Omit `--ignore-context-notices` if you
+with the process tool (`notify.onSuccess` and `notify.onFailure` both `turn`).
+The wait still ends on attention or timeout; neither is completion. Omit `--ignore-context-notices` if you
 want a wake when a worker's context grows, for example to arrange a handover.
 With the flag, notices go to stderr and the final reply without ending the wait.
-If the wait ends and work continues, start a fresh wait, not a poll. A stop of your Pi ends the wait but not the
-worker: Habitat's message at your next turn names the runs that are still
-working, and they need a fresh wait. A worker can end with status
+If the wait ends and work continues, start a fresh wait, not a poll. If your
+Pi stops, the worker continues: Habitat's next message names the runs that
+still need a wait. A worker can end with status
 `handed-over` when it hands its work to a successor; that is not a failure.
 If it has no successor, create one with `taskfleet run create
 --continue-from <run-id>`.

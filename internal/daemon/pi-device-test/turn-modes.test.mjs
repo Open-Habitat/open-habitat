@@ -432,7 +432,8 @@ test('released Taskfleet wait notices remain stderr while the waking wait contin
   await writeFile(binary, `#!/bin/sh\ncat '${capture}.stderr.jsonl' >&2\nfor i in $(seq 1 250); do\n  if [ -e '${release}' ]; then exec cat '${capture}.json'; fi\n  sleep 0.02\ndone\nexit 1\n`, { mode: 0o700 });
   t.after(() => writeFile(release, '').catch(() => {}));
   const command = `${binary} run wait ${ids.join(' ')} --any --ignore-context-notices --output json`;
-  f.provider.queue.push({ calls: [{ name: 'process', args: { action: 'start', name: 'fixture-wait', command } }] }, { text: 'Waiting.' });
+  const args = { action: 'start', name: 'fixture-wait', command, notify: { onSuccess: 'turn', onFailure: 'turn' } };
+  f.provider.queue.push({ calls: [{ name: 'process', args }] }, { text: 'Waiting.' });
   const settled = pi.settledCount();
   assert.equal((await pi.rpc({ type: 'prompt', message: 'Wait for either fixture worker.' })).success, true);
   await pi.waitSettled(settled);
@@ -441,7 +442,7 @@ test('released Taskfleet wait notices remain stderr while the waking wait contin
   assert.equal(inventory.data.records.length, 1);
   const [wait] = inventory.data.records;
   assert.equal(wait.status, 'running');
-  assert.equal(wait.wakes_agent, true);
+  assert.equal(wait.wakes_on_exit, true);
   assert.deepEqual(wait.run_ids, ids);
   const output = async () => {
     const reply = await pi.bridge({ op: 'output', id: wait.id, token: `pt_${wait.startTime}`, tail_lines: 200 });

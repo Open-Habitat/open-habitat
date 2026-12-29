@@ -1572,7 +1572,7 @@ export function waitReminder(uncovered, reminded) {
   const lines = [`[Open Habitat] ${uncovered.length === 1 ? 'A Taskfleet run you started is' : `${uncovered.length} Taskfleet runs you started are`} still working, and nothing is waiting for ${uncovered.length === 1 ? 'it' : 'them'}, so nothing will wake you when ${uncovered.length === 1 ? 'it settles' : 'they settle'}:`];
   for (const r of listed) lines.push(`- ${r.run_id} "${r.title}"`);
   if (uncovered.length > listed.length) lines.push(`- and ${uncovered.length - listed.length} more (\`taskfleet run list\`)`);
-  lines.push('', `To be woken when the first of them settles, start \`taskfleet run wait ${listed.map(r => r.run_id).join(' ')} --any --ignore-context-notices --output json\` with the process tool (notify on exit). If you do not mean to wait, say briefly why; you will not be reminded about these runs again unless you wait for them later.`);
+  lines.push('', `To be woken when the first of them settles, start \`taskfleet run wait ${listed.map(r => r.run_id).join(' ')} --any --ignore-context-notices --output json\` with the process tool (turn notifications on success and failure). If you do not mean to wait, say briefly why; you will not be reminded about these runs again unless you wait for them later.`);
   return {
     type: 'custom_message', customType: reminderType, display: true, content: lines.join('\n'),
     details: { schema_version: 1, runs: uncovered.map(r => r.run_id), titles: uncovered.map(r => r.title) },
