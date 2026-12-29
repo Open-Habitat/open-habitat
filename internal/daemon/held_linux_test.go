@@ -12,6 +12,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -755,10 +756,24 @@ func TestAWakeOvertakenDuringProofKeepsPiUp(t *testing.T) {
 		// without that fence; its child must wait for the wake's proof permit.
 		c.helperCensus.Lock()
 		defer c.helperCensus.Unlock()
-		go func() { code, _ := h.wake(c, id); wake <- code }()
+		// The probe below takes the fence itself for a moment. A wake that
+		// meets the probe there is refused: that one starts over.
+		var probing atomic.Bool
+		probing.Store(true)
+		go func() {
+			for {
+				code, _ := h.wake(c, id)
+				if code == 200 || !probing.Load() {
+					wake <- code
+					return
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+		}()
 		h.eventually("wake holds the owner fence", func() bool {
 			owner, err := acquirePiOwnership(h.root, id)
 			if err != nil {
+				probing.Store(false)
 				return true
 			}
 			_ = owner.release()
