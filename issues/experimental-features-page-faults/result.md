@@ -26,7 +26,7 @@ picture, and browser checks keep the example present.
 ## Verification
 
 - `./scripts/test-web-fast.sh` passed after the final rebase: Biome check,
-  TypeScript typecheck and all 362 test files (3215 tests), including the new
+  TypeScript typecheck and all 362 test files (3218 tests), including the new
   catalogue-picture and withheld-search checks and all catalog parity checks.
   The generated UI reference check and `git diff --check` passed.
 - Focused Go checks passed after the final rebase: the affected

@@ -15,7 +15,7 @@ preview boundaries are unchanged.
 ## Verification
 
 - `./scripts/test-web-fast.sh` passed after the final rebase: Biome check,
-  TypeScript typecheck and all 362 test files (3215 tests), the generated UI
+  TypeScript typecheck and all 362 test files (3218 tests), the generated UI
   reference check and all catalog parity checks.
 - Focused Go checks passed after the final rebase: the affected
   `internal/daemon` tests (show routes/history/offers, experiment rules,
