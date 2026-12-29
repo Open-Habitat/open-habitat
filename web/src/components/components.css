@@ -55,7 +55,9 @@ body:has(.ah-app-shell .ah-rail) {
 }
 .ah-app-shell:has(.ah-rail) {
   /* A viewport-height box can still move with the document. Anchor the
-     authenticated frame itself, not only its conversation scroll surface. */
+     authenticated frame itself, not only its conversation scroll surface.
+     clip, not hidden: a hidden box still scrolls under scrollIntoView, which
+     moves the connection notice and page controls out of the frame. */
   position: fixed;
   top: 0;
   left: 0;
@@ -64,7 +66,7 @@ body:has(.ah-app-shell .ah-rail) {
   flex-direction: column;
   height: 100dvh;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
   overscroll-behavior: none;
 }
 .ah-app-shell:has(.ah-rail) > .ah-shell-body {
