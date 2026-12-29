@@ -337,6 +337,7 @@ test("side answer says when it rests on the latest part of the conversation", as
     await send(page, "hidas original finishes");
     const field = page.getByTestId("message-input");
     await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
+    await expect(field).toHaveValue("");
     await page.getByTestId("side-ask").click();
     await expect(page.getByTestId("aside-hint")).toBeVisible();
     const question = "synthetic side fast question";

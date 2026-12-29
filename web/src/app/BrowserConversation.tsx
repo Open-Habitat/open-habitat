@@ -1221,7 +1221,13 @@ function BrowserConversationContent({
     turnUnderway(current?.state, current?.run_active) ||
     !!current?.pending_question;
   const sideAskAvailable =
-    sideModeAvailable && sideTurnRunning && archive?.archive === "active";
+    sideModeAvailable &&
+    sideTurnRunning &&
+    archive?.archive === "active" &&
+    // The main send may still return its words to this same field. Do not
+    // let that recovery edit a newly started private side draft.
+    !ambiguous &&
+    sendObservation?.state !== "pending";
   const clearSideAnswer = useCallback(() => {
     sideAbort.current?.abort();
     sideAbort.current = undefined;
