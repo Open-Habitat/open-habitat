@@ -234,6 +234,10 @@ for (const language of ["fi", "en-US"]) {
     await field.press("Enter");
     await expect(page.getByTestId("aside-hint")).toBeVisible();
     await field.fill("synthetic side failure question");
+    await page.reload();
+    await expect(page.getByTestId("aside-hint")).toBeVisible();
+    await expect(field).toHaveValue("synthetic side failure question");
+    await expect(page.getByTestId("send")).toBeEnabled();
     await field.press("Enter");
     const card = page.getByTestId("side-card");
     await expect(card).toBeVisible({ timeout: 20000 });
@@ -328,14 +332,44 @@ test("side answer says when it rests on the latest part of the conversation", as
   ).toBeVisible({
     timeout: 20000,
   });
-  await send(page, "synthetic long working second");
-  await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
-  await page.getByTestId("side-ask").click();
-  await send(page, "synthetic side fast question");
-  await expect(page.getByTestId("side-card")).toContainText(answerText, {
-    timeout: 20000,
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+  await whileOriginalHeld(page, async () => {
+    await send(page, "hidas original finishes");
+    const field = page.getByTestId("message-input");
+    await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
+    await page.getByTestId("side-ask").click();
+    await expect(page.getByTestId("aside-hint")).toBeVisible();
+    const question = "synthetic side fast question";
+    await field.fill(question);
+
+    // Lose status while restoring a side draft. Neither Enter nor the
+    // button may send that text to the main conversation or its queue.
+    const mainPosts: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        /\/(send|steer|follow_up)$/.test(request.url())
+      )
+        mainPosts.push(request.postData() ?? "");
+    });
+    const statusPath = "**/api/v1/conversations/*/status";
+    await page.route(statusPath, (route) => route.fulfill({ status: 503 }));
+    await page.reload();
+    await expect(field).toHaveValue(question);
+    await expect(page.getByTestId("aside-hint")).toBeVisible();
+    await field.press("Enter");
+    await expect(field).toHaveValue(question);
+
+    await page.unroute(statusPath);
+    await page.reload();
+    await expect(page.getByTestId("aside-hint")).toBeVisible();
+    await page.getByTestId("send").click();
+    await expect(page.getByTestId("side-card")).toContainText(answerText, {
+      timeout: 20000,
+    });
+    await expect(page.getByTestId("side-limited")).toBeVisible();
+    expect(mainPosts.filter((body) => body.includes(question))).toEqual([]);
   });
-  await expect(page.getByTestId("side-limited")).toBeVisible();
 });
 
 test("side answer explanation covers its controls", async ({ page }) => {
