@@ -52,6 +52,10 @@ export type PanelQuestion = {
     askObserved?: boolean;
     changeAskDraft?: (text: string) => void;
     ask?: (text: string) => void;
+    field?: "ask" | "answer";
+    changeField?: (field: "ask" | "answer" | undefined) => void;
+    scrollTop?: number;
+    onScroll?: (top: number) => void;
   };
 };
 
@@ -182,6 +186,7 @@ export function OpenQuestionsList({
       <QuestionPage
         key={question.id}
         question={question}
+        focusOnMount={restore.current === question.id}
         onBack={() => select(undefined)}
       />
     );
@@ -418,38 +423,50 @@ function PendingAnswer({ answer }: { answer?: string }) {
 
 function QuestionPage({
   question,
+  focusOnMount = true,
   onBack,
 }: {
   question: PanelQuestion;
+  focusOnMount?: boolean;
   onBack: () => void;
 }) {
   const t = useText(openQuestionsText);
-  const [field, setField] = useState<"ask" | "answer" | undefined>(() =>
-    question.page?.askDraft
-      ? "ask"
-      : question.page?.draft
-        ? "answer"
-        : undefined,
+  const page = question.page;
+  const [ownField, setOwnField] = useState<"ask" | "answer" | undefined>(() =>
+    page?.askDraft ? "ask" : page?.draft ? "answer" : undefined,
   );
+  const fieldRef = useRef<"ask" | "answer" | undefined>(
+    page?.changeField ? page.field : ownField,
+  );
+  const field = page?.changeField ? page.field : ownField;
+  fieldRef.current = field;
+  const changeFieldRef = useRef(page?.changeField);
+  changeFieldRef.current = page?.changeField;
+  const setField = (next: "ask" | "answer" | undefined) => {
+    if (changeFieldRef.current) changeFieldRef.current(next);
+    else setOwnField(next);
+  };
   const [checkQuestion, setCheckQuestion] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const choices = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLElement | null>(null);
   const position = useRef<number | undefined>(undefined);
-  const page = question.page;
+  const onScrollRef = useRef(page?.onScroll);
+  onScrollRef.current = page?.onScroll;
   const latest = page?.thread?.findLast(
     (exchange) => exchange.reply_id,
   )?.reply_id;
   const previous = useRef(latest);
   const answerGuard = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restore this page's scroll and focus only when it mounts.
   useLayoutEffect(() => {
     scroller.current =
       heading.current?.closest<HTMLElement>(
         ".ah-question-panel-body, .ah-conversation-stream",
       ) ?? null;
-    scroller.current?.scrollTo(0, 0);
-    heading.current?.focus({ preventScroll: true });
+    scroller.current?.scrollTo(0, page?.scrollTop ?? 0);
+    if (focusOnMount) heading.current?.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
     const arrived = previous.current !== latest;
@@ -468,6 +485,7 @@ function QuestionPage({
         target && target.bottom > bounds.top && target.top < bounds.bottom
           ? target.top - bounds.top
           : undefined;
+      onScrollRef.current?.(box.scrollTop);
     };
     // If the person is looking at their choices, the arriving reply above
     // them must not move those choices under the pointer.
@@ -481,11 +499,17 @@ function QuestionPage({
     }
     measure();
     box.addEventListener("scroll", measure, { passive: true });
-    return () => box.removeEventListener("scroll", measure);
+    return () => {
+      box.removeEventListener("scroll", measure);
+      onScrollRef.current?.(box.scrollTop);
+    };
   }, [latest]);
   useLayoutEffect(() => {
-    if (page?.askObserved)
-      setField((prior) => (prior === "ask" ? undefined : prior));
+    if (!page?.askObserved) return;
+    if (fieldRef.current === "ask")
+      changeFieldRef.current
+        ? changeFieldRef.current(undefined)
+        : setOwnField(undefined);
   }, [page?.askObserved]);
   if (!page) return null;
   return (

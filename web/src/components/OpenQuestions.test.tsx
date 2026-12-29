@@ -239,3 +239,34 @@ it("keeps a withdrawal reason on the already open page, not in the list", () => 
   fireEvent.click(view.getByTestId("open-question-list-back"));
   expect(view.queryByText(question.text)).toBeNull();
 });
+
+it("restores a controlled question page without stealing focus and keeps its open field", () => {
+  const changeField = vi.fn();
+  const question: PanelQuestion = {
+    id: "q1",
+    source: "agent",
+    text: "Which archive?",
+    options: ["Keep", "Delete"],
+    page: {
+      draft: "",
+      askDraft: "",
+      field: "answer",
+      changeField,
+      changeDraft: vi.fn(),
+      changeAskDraft: vi.fn(),
+    },
+  };
+  const view = render(
+    <OpenQuestionsList
+      questions={[question]}
+      selected="q1"
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(view.getByTestId("open-question-answer-input")).toBeTruthy();
+  expect(view.getByRole("heading", { level: 2 })).not.toBe(
+    document.activeElement,
+  );
+  fireEvent.click(view.getByTestId("open-question-ask"));
+  expect(changeField).toHaveBeenCalledExactlyOnceWith("ask");
+});

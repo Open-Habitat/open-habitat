@@ -1130,16 +1130,30 @@ export function ViewHost({
 
   const questionsActive =
     questionsAllowed && resident?.kind === "questions" && !panelHidden;
+  const focusQuestionsOnOpen = useRef(false);
   const toggleQuestions = useCallback(
     (opener: HTMLElement) => {
-      if (questionsActive) close();
-      else if (residentRef.current?.kind === "questions") conceal(false);
-      else void activate({ kind: "questions", opener });
+      if (questionsActive) {
+        focusQuestionsOnOpen.current = false;
+        close();
+      } else if (residentRef.current?.kind === "questions") {
+        focusQuestionsOnOpen.current = true;
+        conceal(false);
+      } else {
+        focusQuestionsOnOpen.current = true;
+        const ready = activate({ kind: "questions", opener });
+        if (ready !== true)
+          void ready.then((ok) => {
+            if (!ok) focusQuestionsOnOpen.current = false;
+          });
+      }
     },
     [activate, close, conceal, questionsActive],
   );
   useLayoutEffect(() => {
-    if (questionsActive) title.current?.focus();
+    if (!questionsActive || !focusQuestionsOnOpen.current) return;
+    focusQuestionsOnOpen.current = false;
+    title.current?.focus();
   }, [questionsActive]);
   const closeEmptyQuestions = useCallback(() => {
     if (residentRef.current?.kind !== "questions") return;

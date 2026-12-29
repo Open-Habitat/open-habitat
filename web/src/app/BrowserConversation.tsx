@@ -294,6 +294,20 @@ import { usePermissionQuestion } from "./permissionQuestion";
 import { usePlaceNavigation } from "./placeNavigation";
 import { useBridgeExpected } from "./processWarmup";
 import { loadedPrompts } from "./promptRecall";
+import {
+  answerDraftKey,
+  clarificationDraftKey,
+  entryKeyOfDraftKey,
+  type QuestionPanelMemory,
+  useQuestionPanelMemory,
+  withClearedDraft,
+  withDraft,
+  withField,
+  withoutPending,
+  withPending,
+  withScroll,
+  withSelected,
+} from "./questionPanelState";
 import { useQuickModelList } from "./quickModelList";
 import { useReadingLayoutSpace } from "./readingLayoutSpace";
 import { rowRead } from "./readState";
@@ -2446,58 +2460,28 @@ function BrowserConversationContent({
   const spinoffs = useContext(SpinoffContext);
   const questionsSlot = useQuestionsSlot();
   const questionDraftScope = `${identity}:${id ?? ""}`;
-  const [questionDrafts, setQuestionDrafts] = useState<{
-    scope: string;
-    drafts: ReadonlyMap<string, string>;
-  }>();
-  const [selectedQuestion, setSelectedQuestion] = useState<string>();
-  useEffect(() => {
-    if (!questionsSlot?.active) setSelectedQuestion(undefined);
-  }, [questionsSlot?.active]);
-  const [submittedClarification, setSubmittedClarification] = useState<{
-    scope: string;
-    draftKey: string;
-    command: string;
-    text: string;
-  }>();
-  const clarificationObserved = archive?.open_questions?.some((q) =>
-    q.thread?.some(
-      (exchange) => exchange.id === submittedClarification?.command,
-    ),
+  const questionPanel = useQuestionPanelMemory(identity, id);
+  const questionPanelMemory = questionPanel.memory;
+  const updateQuestionPanel = questionPanel.update;
+  const draftsHere = new Map(questionPanelMemory.drafts);
+  const draft = (key: string) => draftsHere.get(key) ?? "";
+  const selectQuestion = useCallback(
+    (next?: string) =>
+      updateQuestionPanel((memory) => withSelected(memory, next)),
+    [updateQuestionPanel],
   );
+  const questionsWereActive = useRef(false);
   useEffect(() => {
-    if (
-      !clarificationObserved ||
-      submittedClarification?.scope !== questionDraftScope
-    )
+    if (questionsSlot?.active) {
+      questionsWereActive.current = true;
       return;
-    const { draftKey, text } = submittedClarification;
-    setSubmittedClarification(undefined);
-    setQuestionDrafts((old) => {
-      if (
-        old?.scope !== questionDraftScope ||
-        old.drafts.get(draftKey)?.trim() !== text
-      )
-        return old;
-      const drafts = new Map(old.drafts);
-      drafts.delete(draftKey);
-      return { scope: questionDraftScope, drafts };
-    });
-  }, [clarificationObserved, submittedClarification, questionDraftScope]);
-  useEffect(() => {
-    const reply = sendObservation?.replyTo;
-    if (sendObservation?.state !== "accepted" || !reply || reply.clarify)
-      return;
-    setQuestionDrafts((old) => {
-      if (old?.scope !== questionDraftScope || !old.drafts.has(reply.entry_key))
-        return old;
-      // This tab chose its answer. Clear/Stop can still return the sent
-      // words through the composer; drafts on other pages stay untouched.
-      const drafts = new Map(old.drafts);
-      drafts.delete(reply.entry_key);
-      return { scope: questionDraftScope, drafts };
-    });
-  }, [questionDraftScope, sendObservation]);
+    }
+    if (!questionsWereActive.current) return;
+    questionsWereActive.current = false;
+    selectQuestion(undefined);
+  }, [questionsSlot?.active, selectQuestion]);
+  const selectedQuestion = questionPanelMemory.selected;
+  const openQuestions = archive?.open_questions ?? [];
   const questionText = useText(openQuestionsText);
   const onHandoffInvalidated = useCallback(
     (recheck: () => void) =>
@@ -2612,33 +2596,44 @@ function BrowserConversationContent({
       },
     });
   }
-  for (const q of archive?.open_questions ?? []) {
+  const activeQuestionEntries = new Set(openQuestions.map((q) => q.entry_key));
+  for (const q of openQuestions) {
     const pendingAnswer =
       q.withdrawn !== undefined
         ? undefined
         : (localAnswers.get(q.entry_key) ??
           q.pending_answer ??
           (q.answer_pending ? "" : undefined));
-    const draftKey = `clarify:${q.entry_key}`;
-    const draft = (key: string) =>
-      questionDrafts?.scope === questionDraftScope
-        ? (questionDrafts.drafts.get(key) ?? "")
-        : "";
+    const questionId = `agent:${q.entry_key}`;
+    const draftKey = clarificationDraftKey(q.entry_key);
     const changeDraft = (key: string, text: string) => {
-      setQuestionDrafts((old) => {
-        const drafts = new Map(
-          old?.scope === questionDraftScope ? old.drafts : undefined,
-        );
-        drafts.delete(key);
-        if (text) drafts.set(key, text);
-        while (drafts.size > 24) {
-          const oldest = drafts.keys().next().value;
-          if (oldest === undefined) break;
-          drafts.delete(oldest);
-        }
-        return { scope: questionDraftScope, drafts };
+      updateQuestionPanel((memory) => {
+        const next = withDraft(memory, key, text, q.entry_key, q.text);
+        if (!next.pending.some((send) => send.draftKey === key)) return next;
+        return {
+          ...next,
+          pending: next.pending.filter((send) => send.draftKey !== key),
+        };
       });
     };
+    const pendingClarify = questionPanelMemory.pending.find(
+      (send) => send.kind === "clarify" && send.draftKey === draftKey,
+    );
+    const askObserved = !!(
+      pendingClarify &&
+      pendingClarify.text === draft(draftKey).trim() &&
+      openQuestions.some(
+        (question) =>
+          question.entry_key === q.entry_key &&
+          question.thread?.some(
+            (exchange) => exchange.id === pendingClarify.command,
+          ),
+      )
+    );
+    const storedField = questionPanelMemory.fields[questionId];
+    const field =
+      storedField ??
+      (draft(draftKey) ? "ask" : draft(q.entry_key) ? "answer" : undefined);
     const canRespond = !!(
       id &&
       csrf &&
@@ -2654,7 +2649,7 @@ function BrowserConversationContent({
       !outbox.length
     );
     panelQuestions.push({
-      id: `agent:${q.entry_key}`,
+      id: questionId,
       text: q.text,
       options: q.options,
       source: "agent",
@@ -2683,24 +2678,22 @@ function BrowserConversationContent({
               recommendationChanged: q.recommendation_changed,
               priorRecommendation: q.prior_recommendation,
               askDraft: draft(draftKey),
-              askObserved: !!(
-                clarificationObserved &&
-                submittedClarification?.scope === questionDraftScope &&
-                submittedClarification.draftKey === draftKey &&
-                submittedClarification.text === draft(draftKey).trim()
-              ),
+              askObserved,
               changeAskDraft: controlled
                 ? (text) => changeDraft(draftKey, text)
                 : undefined,
               ask: canRespond
                 ? (text) => {
                     const command = crypto.randomUUID();
-                    setSubmittedClarification({
-                      scope: questionDraftScope,
-                      draftKey,
-                      text,
-                      command,
-                    });
+                    updateQuestionPanel((memory) =>
+                      withPending(memory, {
+                        command,
+                        entryKey: q.entry_key,
+                        draftKey,
+                        text,
+                        kind: "clarify",
+                      }),
+                    );
                     tell(
                       text,
                       { entry_key: q.entry_key, clarify: true },
@@ -2720,8 +2713,31 @@ function BrowserConversationContent({
                   />
                 )),
               send: canRespond
-                ? (answer) => tell(answer, { entry_key: q.entry_key })
+                ? (answer) => {
+                    const command = crypto.randomUUID();
+                    updateQuestionPanel((memory) =>
+                      withPending(memory, {
+                        command,
+                        entryKey: q.entry_key,
+                        draftKey: q.entry_key,
+                        text: answer.trim(),
+                        kind: "answer",
+                      }),
+                    );
+                    tell(answer, { entry_key: q.entry_key }, command);
+                  }
                 : undefined,
+              field,
+              changeField: (next) =>
+                updateQuestionPanel((memory) =>
+                  withField(memory, questionId, next),
+                ),
+              scrollTop: questionPanelMemory.scrolls[questionId],
+              onScroll: (top) =>
+                updateQuestionPanel(
+                  (memory) => withScroll(memory, questionId, top),
+                  false,
+                ),
             }
           : undefined,
       act:
@@ -2785,16 +2801,35 @@ function BrowserConversationContent({
       });
     }
   }
-  const draftsHere =
-    questionDrafts?.scope === questionDraftScope
-      ? questionDrafts.drafts
-      : undefined;
+  const missingQuestions: PanelQuestion[] = [];
+  if (archive) {
+    const seen = new Set(activeQuestionEntries);
+    for (const [key] of questionPanelMemory.drafts) {
+      const entryKey = entryKeyOfDraftKey(key);
+      if (seen.has(entryKey)) continue;
+      seen.add(entryKey);
+      const text = questionPanelMemory.notes[entryKey];
+      if (!text) continue;
+      missingQuestions.push({
+        id: `agent:${entryKey}`,
+        text,
+        source: "agent",
+        page: {
+          unavailable: true,
+          draft: draft(entryKey),
+          askDraft: draft(clarificationDraftKey(entryKey)),
+          changeDraft: () => {},
+        },
+      });
+    }
+  }
+  const displayedQuestions = [...panelQuestions, ...missingQuestions];
   const selectedWithdrawn =
     panelQuestions.find((q) => q.id === selectedQuestion)?.page?.withdrawn !==
     undefined;
   const keepQuestionsOpen =
     selectedWithdrawn ||
-    [...(draftsHere ?? [])].some(
+    [...draftsHere].some(
       ([key, text]) => !!text.trim() && !localAnswers.has(key),
     );
   const openPanelQuestions = panelQuestions.filter(
@@ -2802,6 +2837,131 @@ function BrowserConversationContent({
   );
   const questionsSettled =
     !!id && opened && !!archive && !offline && !statusStale;
+  const checkedSelectionKey = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!questionsSettled) return;
+    if (checkedSelectionKey.current === questionPanel.key) return;
+    checkedSelectionKey.current = questionPanel.key;
+    if (!selectedQuestion) return;
+    const entryKey = selectedQuestion.startsWith("agent:")
+      ? selectedQuestion.slice("agent:".length)
+      : undefined;
+    const question = entryKey
+      ? openQuestions.find((item) => item.entry_key === entryKey)
+      : undefined;
+    const pendingAnswer =
+      question && question.withdrawn === undefined
+        ? (question.pending_answer ??
+          (question.answer_pending ? "" : undefined))
+        : undefined;
+    const draftIn = (key: string) =>
+      questionPanelMemory.drafts.find(([name]) => name === key)?.[1] ?? "";
+    const hasPage =
+      !!question &&
+      !!(
+        question.details ||
+        question.effects?.length ||
+        question.recommended !== undefined ||
+        question.ready?.length ||
+        question.offers?.length ||
+        question.thread?.length ||
+        question.withdrawn ||
+        draftIn(question.entry_key) ||
+        draftIn(clarificationDraftKey(question.entry_key))
+      );
+    if (
+      !hasPage ||
+      question.withdrawn !== undefined ||
+      pendingAnswer !== undefined
+    )
+      selectQuestion(undefined);
+  }, [
+    questionsSettled,
+    questionPanel.key,
+    selectedQuestion,
+    openQuestions,
+    questionPanelMemory,
+    selectQuestion,
+  ]);
+  // Answers sent from a question page this tab left, or clarification replies
+  // that arrived while it was away, clear their drafts without clearing any
+  // other unsent text.
+  useEffect(() => {
+    if (!questionPanelMemory.pending.length) return;
+    let memory: QuestionPanelMemory = questionPanelMemory;
+    let changed = false;
+    const apply = (next: QuestionPanelMemory) => {
+      if (next === memory) return;
+      memory = next;
+      changed = true;
+    };
+    const draftOf = (source: QuestionPanelMemory, key: string) =>
+      source.drafts.find(([draftKey]) => draftKey === key)?.[1] ?? "";
+    for (const pending of questionPanelMemory.pending) {
+      const observation =
+        sendObservation?.command === pending.command
+          ? sendObservation
+          : undefined;
+      if (pending.kind === "clarify") {
+        const question = openQuestions.find(
+          (item) => item.entry_key === pending.entryKey,
+        );
+        const observed = question?.thread?.some(
+          (exchange) => exchange.id === pending.command,
+        );
+        if (observed) {
+          if (draftOf(memory, pending.draftKey).trim() === pending.text) {
+            apply(withClearedDraft(memory, pending.draftKey));
+            const questionId = `agent:${pending.entryKey}`;
+            if (memory.fields[questionId] === "ask")
+              apply(withField(memory, questionId, undefined));
+          }
+          apply(withoutPending(memory, pending.command));
+        } else if (observation?.state === "rejected") {
+          apply(withoutPending(memory, pending.command));
+        }
+        continue;
+      }
+      if (observation?.state === "rejected") {
+        apply(withoutPending(memory, pending.command));
+        continue;
+      }
+      const question = openQuestions.find(
+        (item) => item.entry_key === pending.entryKey,
+      );
+      const heldByHost =
+        question?.pending_answer !== undefined &&
+        question.pending_answer.trim() === pending.text;
+      if (
+        observation?.state === "accepted" ||
+        heldByHost ||
+        (question?.withdrawn !== undefined && !!observation)
+      ) {
+        apply(withClearedDraft(memory, pending.draftKey));
+        apply(withoutPending(memory, pending.command));
+        continue;
+      }
+      if (!question && questionsSettled && !observation) {
+        apply(withClearedDraft(memory, pending.draftKey));
+        apply(withoutPending(memory, pending.command));
+      }
+    }
+    if (changed) updateQuestionPanel(() => memory);
+  }, [
+    questionPanelMemory,
+    sendObservation,
+    openQuestions,
+    questionsSettled,
+    updateQuestionPanel,
+  ]);
+  useEffect(() => {
+    const reply = sendObservation?.replyTo;
+    if (sendObservation?.state !== "accepted" || !reply || reply.clarify)
+      return;
+    updateQuestionPanel((memory) =>
+      withClearedDraft(memory, answerDraftKey(reply.entry_key)),
+    );
+  }, [sendObservation, updateQuestionPanel]);
   useLayoutEffect(() => {
     if (!questionsSlot?.active || !questionsSettled) return;
     if (openPanelQuestions.length > 0 || keepQuestionsOpen) return;
@@ -6609,14 +6769,14 @@ function BrowserConversationContent({
             ? createPortal(
                 <OpenQuestionsList
                   key={questionDraftScope}
-                  questions={panelQuestions}
+                  questions={displayedQuestions}
                   selected={selectedQuestion}
-                  onSelect={setSelectedQuestion}
+                  onSelect={selectQuestion}
                   hasDraftFor={(pageId) => {
                     const entryKey = pageId.slice("agent:".length);
                     return !!(
-                      draftsHere?.get(entryKey)?.trim() ||
-                      draftsHere?.get(`clarify:${entryKey}`)?.trim()
+                      draftsHere.get(entryKey)?.trim() ||
+                      draftsHere.get(clarificationDraftKey(entryKey))?.trim()
                     );
                   }}
                 />,
