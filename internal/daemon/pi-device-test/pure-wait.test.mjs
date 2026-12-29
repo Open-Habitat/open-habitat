@@ -134,7 +134,7 @@ test('companion list and archive_stop treat a wrapped pure wait as a wait and a 
   });
   try {
     await hooks.get('session_start')({}, { cwd: dir, sessionManager: { _persist() {}, getBranch: () => [], getSessionId: () => sessionID } });
-    const ownWait = `while true; do taskfleet run wait ${ownID} --output json; [ $? -eq 5 ] || exit $?; sleep 1; done`;
+    const ownWait = `while true; do taskfleet run wait ${ownID} --ignore-context-notices --check-in 30m --output json; [ $? -eq 4 ] || exit $?; sleep 1; done`;
     let started = await startWait(env, dir, ownWait);
     try {
       records = [{ ...started.record(), wakes: true }];

@@ -34,6 +34,8 @@ const key = p => `${p.id}:${p.startTime}`;
 const waitRefused = /[|&;<>($`\\"'\n\r)]/;
 const waitExpanded = /[|&;<>($`\\"'\n\r)#*?[\]{}=]/;
 const waitDuration = /^(?:[0-9]+|(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:ns|us|µs|μs|ms|s|m|h))+)$/;
+const waitFlagWords = new Set(['--all', '--any', '--fail-on-error', '--ignore-context-notices', '--progress', '--json', '--terminal']);
+const waitValueWords = new Set(['--timeout', '--check-in', '--poll-interval', '--output']);
 export function waitRuns(command) {
   const ops = waitOperands(command);
   return ops.every(w => runPattern.test(w)) ? ops : [];
@@ -54,8 +56,8 @@ export function waitOperands(command) {
   const ids = [];
   for (let i = 3; i < words.length; ++i) {
     const w = words[i];
-    if (['--all', '--any', '--fail-on-error', '--ignore-context-notices', '--progress', '--json', '--terminal'].includes(w)) continue;
-    if (['--timeout', '--check-in', '--poll-interval', '--output'].includes(w)) {
+    if (waitFlagWords.has(w)) continue;
+    if (waitValueWords.has(w)) {
       const v = words[++i];
       if (v === undefined) return [];
       if (w === '--output') {
@@ -125,8 +127,6 @@ export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getu
 // this conversation, with only shells and sleeps besides it (and a shell whose
 // whole program is waiting). A shell program that could do anything else is
 // not proved a wait; the caller then asks instead of guessing.
-const waitFlagWords = new Set(['--all', '--any', '--fail-on-error', '--progress', '--json', '--terminal']);
-const waitValueWords = new Set(['--timeout', '--check-in', '--poll-interval', '--output']);
 const shellNames = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'ash', 'fish']);
 const readonlyFilterNames = new Set(['grep', 'head', 'tail', 'cat', 'tr', 'cut', 'sed', 'wc']);
 const pureBuiltins = new Set(['true', 'false', ':', 'exit', 'return', 'break', 'continue', 'shift', 'set', 'unset', 'cd', '[', 'test', '[[', 'exec', 'command']);
