@@ -37,6 +37,9 @@ with tarfile.open(archive, 'r:gz') as tar:
 PY
 root=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d);[[ -n $root ]]
 for p in bin/open-habitat bin/runtime-release bin/open-habitat-mcp-relay bin/iron-proxy licenses/iron-proxy/LICENSE licenses/iron-proxy/NOTICE licenses/iron-proxy/THIRD-PARTY-NOTICES web/index.html systemd/open-habitat-gateway.service systemd/open-habitat-broker.service systemd/open-habitat-broker.socket systemd/open-habitat-revoke.socket systemd/open-habitat-daemon@.service systemd/open-habitat-daemon@.socket systemd/open-habitat-agent@.socket systemd/open-habitat-guest@.socket systemd/open-habitat-secrets@.socket systemd/open-habitat-secrets@.service systemd/open-habitat-iron.service systemd/open-habitat-proc.service systemd/open-habitat-storage.service systemd/open-habitat-binding@.service systemd/polkit.service.d/open-habitat-proc.conf systemd/systemd-logind.service.d/open-habitat-proc.conf sysusers.d/open-habitat.conf tmpfiles.d/open-habitat.conf MANIFEST.sha256 licenses/DEPENDENCIES.md site/schema.json site/example.json operator/SKILL.md;do [[ -f "$root/$p" ]]||{ echo "error: package missing $p" >&2;exit 1;};done
+for p in systemd/open-habitat-procreader.service systemd/open-habitat-procreader.socket sysusers.d/open-habitat-procreader.conf; do
+  [[ -f "$root/$p" ]] || { echo "error: package missing $p" >&2; exit 1; }
+done
 python3 - "$root" <<'PY'
 import hashlib, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])

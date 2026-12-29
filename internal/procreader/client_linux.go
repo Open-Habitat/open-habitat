@@ -14,12 +14,16 @@ import (
 )
 
 var ErrUnavailable = errors.New("process reader unavailable")
+var ErrAbsent = errors.New("process reader socket absent")
 
 // Read uses the fixed systemd socket. PID 1 created the listener, so its peer
 // UID is not evidence about the accepting process. Use the root-controlled
 // path and local socket permissions, then validate the entire private reply.
 func Read(ctx context.Context) (Snapshot, error) {
 	if udssecure.ProcReader(os.Getegid()) != nil {
+		if _, err := os.Lstat(Socket); errors.Is(err, os.ErrNotExist) {
+			return Snapshot{}, ErrAbsent
+		}
 		return Snapshot{}, ErrUnavailable
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)

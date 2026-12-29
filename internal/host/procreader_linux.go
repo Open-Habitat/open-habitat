@@ -57,6 +57,9 @@ func censusBeforeReload(ctx context.Context, s Site) error {
 	if err != nil {
 		return err
 	}
+	if err := stopCensusUnits(ctx, present); err != nil {
+		return err
+	}
 	if s.ServerCensus {
 		gid, err := procGroup(ctx)
 		if err != nil || gid == "absent" {
@@ -78,17 +81,9 @@ func censusBeforeReload(ctx context.Context, s Site) error {
 		}
 		return nil
 	}
-	for _, unit := range []string{censusSocket, censusService} {
-		if !slices.ContainsFunc(present, func(p policyFile) bool { return filepath.Base(p.Path) == unit }) {
-			continue
-		}
-		if _, err := nativeCommand(ctx, "/usr/bin/systemctl", "stop", unit); err != nil {
+	if slices.ContainsFunc(present, func(p policyFile) bool { return filepath.Base(p.Path) == censusSocket }) {
+		if _, err := nativeCommand(ctx, "/usr/bin/systemctl", "disable", censusSocket); err != nil {
 			return err
-		}
-		if unit == censusSocket {
-			if _, err := nativeCommand(ctx, "/usr/bin/systemctl", "disable", unit); err != nil {
-				return err
-			}
 		}
 	}
 	for _, p := range present {
@@ -108,6 +103,20 @@ func censusBeforeReload(ctx context.Context, s Site) error {
 	// Keep the unused, non-login system UID reserved; removal must not make it
 	// available to a subsequently created account.
 	return nil
+}
+
+func stopCensusUnits(ctx context.Context, installed []policyFile) error {
+	args := []string{"stop"}
+	for _, unit := range []string{censusSocket, censusService} {
+		if slices.ContainsFunc(installed, func(p policyFile) bool { return filepath.Base(p.Path) == unit }) {
+			args = append(args, unit)
+		}
+	}
+	if len(args) == 1 {
+		return nil
+	}
+	_, err := nativeCommand(ctx, "/usr/bin/systemctl", args...)
+	return err
 }
 
 func censusAccountSafe(ctx context.Context, s Site) error {

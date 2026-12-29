@@ -21,6 +21,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/bootguard"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/procreader"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"golang.org/x/sys/unix"
@@ -646,6 +647,9 @@ func (n *nativeApply) activate(ctx context.Context) error {
 		return e
 	}
 	if s.ServerCensus {
+		if e = ensurePolicyDir(filepath.Dir(procreader.Socket), 0); e != nil {
+			return e
+		}
 		if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "enable", "--now", censusSocket); e != nil {
 			return e
 		}

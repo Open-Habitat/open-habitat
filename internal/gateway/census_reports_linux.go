@@ -67,12 +67,15 @@ func (s *censusReports) watch(ctx context.Context, registry CensusBindingReader)
 		readCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		rows, version, err := registry.CensusBindings(readCtx, false)
-		if err != nil {
-			return
-		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.version != version {
+		now := time.Now()
+		if err != nil && now.Sub(s.boundAt) >= 2*procmetrics.Cadence {
+			s.version = CensusBindingVersion{}
+			s.subjects, s.byUID, s.lastInput = nil, nil, nil
+			return
+		}
+		if err == nil && s.version != version {
 			s.version = version
 			s.byUID = map[uint32][]receivedCensusReport{}
 			s.lastInput = map[uint32]time.Time{}
@@ -81,8 +84,9 @@ func (s *censusReports) watch(ctx context.Context, registry CensusBindingReader)
 				s.subjects[row.UID] = row.Subject
 			}
 		}
-		now := time.Now()
-		s.boundAt = now
+		if err == nil {
+			s.boundAt = now
+		}
 		for uid, samples := range s.byUID {
 			for len(samples) > 0 && now.Sub(samples[0].value.At) >= 2*procmetrics.Cadence {
 				samples = samples[1:]

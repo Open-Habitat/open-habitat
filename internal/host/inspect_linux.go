@@ -139,6 +139,14 @@ func Inspect(ctx context.Context, sitePath string) (Inspection, error) {
 		for _, f := range installedServiceFindings(ctx, sitePath, r.gateway) {
 			r.addServiceFinding(f)
 		}
+		if declared, readErr := loadSite(sitePath, 0); readErr == nil {
+			if f := doctorCensus(ctx, declared); f.Outcome != "" {
+				r.Checks = append(r.Checks, Check{"server.census", "warning", f.Condition})
+				r.Warnings = append(r.Warnings, Warning{"server.census", f.Condition, f.FixSuggestion})
+			} else if declared.ServerCensus {
+				r.Checks = append(r.Checks, Check{"server.census", "pass", "optional_reader_socket_verified"})
+			}
+		}
 		inspectGitHubExpiry(&r)
 		chrome := ServerBrowserCheck(ctx)
 		addBrowserInspection(&r, chrome)

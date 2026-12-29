@@ -225,6 +225,13 @@ func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error
 	if _, e := nativeCommand(ctx, "/usr/bin/systemctl", "stop", "open-habitat-gateway.service", "open-habitat-revoke.socket", "open-habitat-broker.socket", "open-habitat-broker.service"); e != nil {
 		return e
 	}
+	_, installedReader, e := existingCensusPolicies(ctx)
+	if e != nil {
+		return e
+	}
+	if e := stopCensusUnits(ctx, installedReader); e != nil {
+		return e
+	}
 	if n.proof.OperationID == "" {
 		users, e := observeUpgradeWork(ctx, n.site, generationParent+"/"+n.predecessorDigest()+"/open-habitat")
 		if e != nil {
@@ -585,6 +592,15 @@ func (n *nativeUpgrade) currentAdoption(ctx context.Context) error {
 		return e
 	}
 	units := []string{"open-habitat-gateway.service", "open-habitat-broker.service"}
+	if n.site.ServerCensus {
+		b, e := nativeCommand(ctx, "/usr/bin/systemctl", "show", "--value", "--property=MainPID", censusService)
+		if e != nil {
+			return e
+		}
+		if strings.TrimSpace(string(b)) != "0" {
+			units = append(units, censusService)
+		}
+	}
 	ids, e := provision.MaintenanceIdentities(ctx)
 	if e != nil {
 		return e

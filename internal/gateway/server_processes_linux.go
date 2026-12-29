@@ -383,6 +383,9 @@ func (a *Auth) serverProcessesHTTP(w http.ResponseWriter, r *http.Request) {
 	if origin := r.Header.Values("Origin"); len(origin) != 0 && (len(origin) != 1 || origin[0] != a.cfg.Origin) {
 		shape = false
 	}
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		shape = false
+	}
 	if !shape {
 		safe(w, 400, "invalid_request")
 		return
@@ -443,6 +446,10 @@ func (a *Auth) serverProcessesHTTP(w http.ResponseWriter, r *http.Request) {
 				result, err = c.page(a.now(), cur)
 			}
 		}
+	}
+	if errors.Is(err, procreader.ErrAbsent) {
+		result = censusPage{Version: 1, State: "off", Accounts: []censusAccount{}}
+		err = nil
 	}
 	var body []byte
 	if err == nil {
