@@ -41,13 +41,20 @@ func TestHostServiceOutageInBothReports(t *testing.T) {
 			got := observeServiceHealth(context.Background(), installation, run, map[string]func(context.Context) bool{
 				"open-habitat-iron.service": func(context.Context) bool { return false },
 			})
-			if len(observed) != len(productUnitFragments) || len(got) != 2 {
-				t.Fatalf("observed %v, findings %+v", observed, got)
-			}
-			for name, count := range observed {
-				if count != 1 || strings.Contains(name, "revoked") {
-					t.Fatalf("unexpected probe: %s (%d)", name, count)
+			// The optional census has its own advisory checks; it is not a
+			// dependency of the mandatory service health report.
+			for _, unit := range productUnitFragments {
+				if unit == censusService || unit == censusSocket {
+					continue
 				}
+				name := strings.Replace(unit, "@.", "@riley.", 1)
+				if count := observed[name]; count != 1 {
+					t.Errorf("probed %s %d times, want once", name, count)
+				}
+				delete(observed, name)
+			}
+			if len(observed) != 0 || len(got) != 2 {
+				t.Fatalf("unexpected probes %v; findings %+v", observed, got)
 			}
 			command := "start"
 			if state == "active" {
