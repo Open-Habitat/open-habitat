@@ -46,6 +46,9 @@ func TestScheduleContinuationOptInAndWaitingStop(t *testing.T) {
 		t.Fatalf("refusal changed the legacy store: %+v", v)
 	}
 	choose(true)
+	if c.continuationSelector()(read().Schedules[0]) {
+		t.Fatal("turning on the experiment changed the default for an ordinary schedule")
+	}
 	if w := write(`null`); w.Code != 400 {
 		t.Fatalf("null is not a conversation mode: %d %s", w.Code, w.Body)
 	}
