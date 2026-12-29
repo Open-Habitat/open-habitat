@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/server-resources-history.schema.json",
   "title": "Machine readings over the last hour or day",
-  "description": "Administrator only. GET /api/v1/server/resources/history?range=hour|day answers machine figures only, never an account, process, conversation or path. Buckets are ascending and bounded by the range's resolution; time without a bucket is covered by an explicit gap and never interpolated. Collection is off when unattended collection is not enabled, and says nothing about the last observation. The first warning entry is the state in force at from (its at is from and its since may be earlier), followed by each change.",
+  "description": "Administrator only. GET /api/v1/server/resources/history?range=hour|day answers machine figures only, never an account, process, conversation or path. Buckets are ascending and bounded by the range's resolution; time without a bucket is covered by an explicit gap and never interpolated. Collection is off when history collection is disabled, and says nothing about the last observation. The first warning entry is the state in force at from (its at is from and its since may be earlier), followed by each change.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "range", "resolution_seconds", "from", "to", "collection", "buckets", "gaps", "warnings"],

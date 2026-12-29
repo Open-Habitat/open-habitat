@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/server-resources.schema.json",
   "title": "Machine readings and the server warning now",
-  "description": "All machine figures are optional independently: null means missing, stale or invalid, never zero. Source times are read completion times and never later than sampled_at. Timestamps are UTC RFC3339 with exactly millisecond precision and Z. The warning is always present and its reasons are an ordered unique subset of memory_low, disk_low and cpu_wait.",
+  "description": "Administrator only. All machine figures are optional independently: null means missing, stale or invalid, never zero. Source times are read completion times and never later than sampled_at. Timestamps are UTC RFC3339 with exactly millisecond precision and Z. The warning is always present and its reasons are an ordered unique subset of memory_low, disk_low and cpu_wait.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "sampled_at", "memory", "cpu", "memory_pressure", "cpu_pressure", "disk", "warning"],

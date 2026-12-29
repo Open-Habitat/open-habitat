@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/terminal.schema.json",
   "title": "Browser shell: a workspace's tmux shells, read-only Taskfleet windows, and the terminal socket's control messages",
-  "description": "GET /api/v1/workspaces/terminals?workspace_id= lists; POST /api/v1/workspaces/terminals/close ends one shell; GET /api/v1/workspaces/terminal?workspace_id=&shell=new|<n>, &workspace_id=&taskfleet=<token> or &btop=1 upgrades to a WebSocket. btop=1 opens the person's own fixed btop session in their home and reports btop_missing when btop is not installed. On the socket, binary frames carry terminal bytes and text frames carry these control messages; the browser's first message is the CSRF proof, its second the terminal size. No message carries a path, socket or Unix name.",
+  "description": "GET /api/v1/workspaces/terminals?workspace_id= lists; POST /api/v1/workspaces/terminals/close ends one shell; GET /api/v1/workspaces/terminal?workspace_id=&shell=new|<n> or &taskfleet=<token> upgrades to a WebSocket. On the socket, binary frames carry terminal bytes and text frames carry these control messages; the browser's first message is the CSRF proof, its second the terminal size. No message carries a path, socket or Unix name.",
   "oneOf": [
     {
       "$ref": "#/$defs/list"

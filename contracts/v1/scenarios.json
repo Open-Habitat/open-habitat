@@ -1098,7 +1098,7 @@
     "id": "CT-062",
     "covers": ["own work rows and one remainder"],
     "given": ["a person's own daemon reports two conversations, one Taskfleet worker and one unassociated program, with proportional resident memory for each process"],
-    "when": ["the person polls the account resource route while the Server state experiment is on, and then a sweep is incomplete"],
+    "when": ["a current administrator polls their own account resource route and then a sweep is incomplete"],
     "then": [
       "rows are grouped by conversation, worker and unassociated only from verified live lineage or Taskfleet records, and a reused process number is not attributed to an old owner",
       "process rows carry the kernel's short process name as safe bounded text, pid, age, memory, processor and disk activity with unknown values null, and no command line, arguments, environment or path",
@@ -1110,20 +1110,20 @@
   {
     "id": "CT-063",
     "covers": ["machine history over the hour and the day"],
-    "given": ["a gateway has sampled machine readings, possibly across a restart, with an explicit site collection opt-in and the Server state experiment allowed"],
+    "given": ["a gateway has sampled machine readings, possibly across a restart, without the administrator turning off the server_history rule"],
     "when": ["an administrator reads GET /api/v1/server/resources/history with range=hour or range=day"],
     "then": [
       "only an authenticated current administrator whose session and role still hold at commitment receives the reply; everyone else is refused",
-      "the hour is bounded two-second buckets from gateway memory and the day is bounded minute summaries from a private atomic gateway file that survives a restart",
+      "the hour is bounded two-second buckets from gateway memory and the day is bounded minute summaries from a private append-only gateway file that survives a restart",
       "each bucket carries source times and coverage, gaps are explicit and never interpolated, and warning entries carry the changes and their times",
-      "no account, process, conversation or path appears on disk or in the reply, and broken state is set aside without stopping the gateway"
+      "no account, process, conversation or path appears on disk or in the reply; a partial last line does not erase complete records"
     ],
     "fixtures": ["examples/server-resources-history-hour.json", "examples/server-resources-history-day.json"]
   },
   {
     "id": "CT-064",
     "covers": ["stop one managed own job"],
-    "given": ["a signed-in owner has the same short-lived target on every row of one managed job"],
+    "given": ["a signed-in administrator who owns a managed job has the same short-lived target on every row of one managed job"],
     "when": ["they confirm Stop, lose the reply, and read the operation result"],
     "then": [
       "only the original group can be signalled, once; stopped requires the group to be absent, otherwise only proved survivors are named",
