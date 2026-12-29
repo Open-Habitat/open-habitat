@@ -1,8 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import exampleSnapshot from "../../contracts/v1/examples/snapshot.json";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -61,7 +60,12 @@ test("@census compares two busy accounts in one table and keeps named own work s
   await page.route("**/api/v1/snapshot", async (route) => {
     const response = await route.fetch();
     const data = await response.json();
-    const base = exampleSnapshot.agents[0];
+    const base = JSON.parse(
+      readFileSync(
+        new URL("../../contracts/v1/examples/snapshot.json", import.meta.url),
+        "utf8",
+      ),
+    ).agents[0];
     await route.fulfill({
       response,
       json: {
