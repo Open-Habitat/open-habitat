@@ -352,6 +352,7 @@ esac
 	var servers []*http.Server
 	var attempts []*atomic.Value
 	var clearAuth []func()
+	var subscriptionControl http.HandlerFunc
 	var devices []*daemon.PiDevice
 	var configs []transport.Config
 	var experimentalAgent *http.Client
@@ -703,11 +704,29 @@ esac
 		mux.HandleFunc("/api/v1/onboarding/pi/attempt", func(w http.ResponseWriter, r *http.Request) {
 			attempt.Load().(http.Handler).ServeHTTP(w, r)
 		})
-		// The fixture can replace the daemon incarnation between browser cases;
-		// each incarnation still runs the real controller and fake Pi child.
+		// The fixture can replace the daemon incarnation between browser cases.
+		conversationRuntime := &core.PiRuntimeConfig{Node: self, Entry: "/synthetic/pi/dist/index.js", Manifest: "/synthetic/pi/package.json"}
+		testSubscriptions := m.Username == "alice" && os.Getenv("BROWSER_HOST_SUBSCRIPTIONS") == "1"
+		if testSubscriptions {
+			var closeFixture func()
+			var err error
+			conversationRuntime, closeFixture, subscriptionControl, err = subscriptionFixture(home, nativeNode, nativePkg)
+			if err != nil {
+				log.Fatal(err)
+			}
+			defer closeFixture()
+			serveSubscriptions := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				current.Load().(*daemon.ConversationController).WorkspaceSubscriptions().ServeHTTP(w, r)
+			})
+			mux.Handle(daemon.WorkspaceSubscriptionsPath, serveSubscriptions)
+			mux.Handle(daemon.WorkspaceSubscriptionsPath+"/", serveSubscriptions)
+		}
 		newConversations := func() (http.Handler, context.CancelFunc) {
 			ctx, cancel := context.WithCancel(context.Background())
-			c := daemon.ConversationHandlerWithFixtureRuntime(ctx, cfg, trusted, status, home, &core.PiRuntimeConfig{Node: self, Entry: "/synthetic/pi/dist/index.js", Manifest: "/synthetic/pi/package.json"})
+			c := daemon.ConversationHandlerWithFixtureRuntime(ctx, cfg, trusted, status, home, conversationRuntime)
+			if testSubscriptions {
+				c.FixtureEnableWorkspaceSubscriptions()
+			}
 			c.FixtureSetCatalogModel(func(provider, id, thinking string) (string, bool, error) {
 				if provider == "openai-codex" && id == handoffFixtureModel {
 					return "GPT-6 Astra", scenario.Load() != "handoff-model-removed", nil
@@ -1089,6 +1108,12 @@ esac
 		}
 		if strings.HasPrefix(r.URL.Path, "/fixture/") {
 			switch r.URL.Path {
+			case "/fixture/workspace-subscriptions":
+				if subscriptionControl == nil {
+					http.NotFound(w, r)
+					return
+				}
+				subscriptionControl(w, r)
 			case "/fixture/story-hold":
 				// The README story's held steps wait while this is on.
 				if !story {

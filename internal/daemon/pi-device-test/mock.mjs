@@ -1,7 +1,7 @@
 // Test-only network trap, loaded before Pi. Any unexpected URL fails closed.
 import fs from 'node:fs';
 import {syncBuiltinESMExports} from 'node:module';
-const jwt = 'x.' + Buffer.from(JSON.stringify({'https://api.openai.com/auth':{chatgpt_account_id:'synthetic'}})).toString('base64url') + '.x';
+const jwt = 'x.' + Buffer.from(JSON.stringify({'https://api.openai.com/auth':{chatgpt_account_id:process.env.MOCK_ACCOUNT || 'synthetic'}})).toString('base64url') + '.x';
 globalThis.fetch = async (input, init) => {
   const url = String(input);
   if (url === 'https://auth.openai.com/api/accounts/deviceauth/usercode' && process.env.MOCK_REFUSE) {
