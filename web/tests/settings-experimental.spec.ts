@@ -121,6 +121,9 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   await page.goto("/settings/experimental");
   for (const id of features) {
     await expect(card(page, id)).toBeVisible();
+    const picture = card(page, id).locator(".ex-pic");
+    await expect(picture).toBeVisible();
+    await expect(picture).toHaveAttribute("data-off", "");
     await expect(segment(page, id, "off")).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -133,7 +136,6 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   ).toHaveCount(features.length);
   const a11y = await new AxeBuilder({ page })
     .include('[data-testid="experimental-features"]')
-    .exclude(".ex-pic")
     .analyze();
   expect(a11y.violations).toEqual([]);
   const write = page.waitForRequest(
@@ -148,6 +150,9 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     "aria-pressed",
     "true",
   );
+  await expect(
+    card(page, "microsoft-folder-pin").locator(".ex-pic"),
+  ).not.toHaveAttribute("data-off", "");
   const other = await context.newPage();
   try {
     await other.goto("/settings/experimental");

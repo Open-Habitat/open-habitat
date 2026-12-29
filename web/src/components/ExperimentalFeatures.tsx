@@ -1,25 +1,39 @@
-import type { ReactNode } from "react";
-import { ControlButton, Segmented } from "./ControlElements";
+import type { ComponentType, ReactNode } from "react";
+import { ControlButton, controlClassName, Segmented } from "./ControlElements";
+import { formatOfferSize } from "./FileOffer";
 import { Icon } from "./Icon";
 import { Surface } from "./Surface";
 import "./ExperimentalFeatures.css";
 import catalog from "../../../internal/experimental/catalog.json";
-import { experimentalFeatureIds } from "../app/accountPreferences";
-import { liveText } from "../i18n";
+import {
+  type ExperimentalFeatureId,
+  experimentalFeatureIds,
+} from "../app/accountPreferences";
+import { formatNumber, liveText } from "../i18n";
+import { antigravityText } from "../text/antigravityConversation";
 import { experimentalFeaturesText } from "../text/experimentalFeatures";
+import { microsoftPinText } from "../text/microsoftPin";
+import { microsoftProtectedText } from "../text/microsoftProtected";
+import { newConversationModelDialogText } from "../text/newConversationModelDialog";
+import { permissionQuestionText } from "../text/permissionQuestion";
+import { schedulesText } from "../text/schedules";
+import { taskfleetOwnerTrialText } from "../text/taskfleetOwnerTrial";
+import "./Integrations.css";
+import "./MicrosoftPin.css";
+import "./MicrosoftProtected.css";
+import "./Schedules.css";
 
 const txt = liveText(experimentalFeaturesText);
 
 /** What a feature's card says. `landed` is false while this release
  * withholds the feature; a withheld feature is not offered to a person. */
 export type ExperimentalFeature = {
-  id: string;
+  id: ExperimentalFeatureId;
   name: string;
   desc: string;
   where: string;
   shows: string;
   needs: string;
-  caption: string;
   landed: boolean;
 };
 
@@ -40,56 +54,178 @@ export function experimentalFeatureCards(): readonly ExperimentalFeature[] {
     }));
 }
 
-const examplePictures = new Set([
-  "antigravity-conversations",
-  "microsoft-folder-pin",
-  "microsoft-protected",
-  "schedule-continuation",
-  "taskfleet-owner-pi",
-]);
+const pin = liveText(microsoftPinText);
+const protectedMicrosoft = liveText(microsoftProtectedText);
+const antigravity = liveText(antigravityText);
+const modelDialog = liveText(newConversationModelDialogText);
+const permission = liveText(permissionQuestionText);
+const schedules = liveText(schedulesText);
+const trial = liveText(taskfleetOwnerTrialText);
 
-/** Whether the feature's card has a drawn example. A landed feature without
- * one would show an empty dark box, so a test checks every one in the
- * catalogue. */
-export function experimentalFeatureHasPicture(id: string): boolean {
-  return examplePictures.has(id);
+function FolderPicture() {
+  const copied = 18;
+  const total = 24;
+  return (
+    <div className="ex-mini ig-svc ig-pin">
+      <span className="ig-ic sm">
+        <Icon name="folder" />
+      </span>
+      <div className="ig-pin-main">
+        <strong className="ig-pin-path">{txt.picture.folder}</strong>
+        <span className="ig-meta">{formatOfferSize(96 * 1024 ** 2)}</span>
+        <div className="ig-bar ig-pin-progress">
+          <span style={{ width: `${(100 * copied) / total}%` }} />
+        </div>
+        <span className="ig-meta">
+          {pin.copying}{" "}
+          {pin.copyCount(formatNumber(copied), formatNumber(total))}
+        </span>
+      </div>
+    </div>
+  );
 }
 
-/** A small drawing of what the feature adds, grey while it is off. It is
- * decoration: the facts beside it say the same in words. */
-function Picture({ id, on }: { id: string; on: boolean }) {
-  let body: ReactNode;
-  if (id === "schedule-continuation")
-    body = (
-      <div className="ex-schedule-picture">
-        <div>
-          <Icon name="clock" />
-          <span className="ex-ghost" />
+function MicrosoftPermissionsPicture() {
+  const t = protectedMicrosoft;
+  return (
+    <div className="ex-mini">
+      <div className="ex-mini-line">
+        <Icon name="shield" />
+        <strong>Microsoft 365</strong>
+      </div>
+      <ul className="ex-mini-list">
+        {(
+          [
+            ["files_read", "allowed", "check"],
+            ["mail_read", "allowed", "check"],
+            ["mail_drafts", "blocked", "lock"],
+          ] as const
+        ).map(([id, state, icon]) => (
+          <li key={id}>
+            <span>{t.switch[id].name}</span>
+            <span className="mp-state" data-mark={state}>
+              <Icon name={icon} />
+              {t[state]}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AntigravityPicture() {
+  return (
+    <div className="ex-mini">
+      <strong>{modelDialog.title}</strong>
+      <div className="ex-mini-line ex-agent-select">
+        <span>{antigravity.runtime}</span>
+        <Icon name="down" />
+      </div>
+      <ul className="ex-mini-list ex-agent-options">
+        <li>Pi</li>
+        <li>
+          <strong>{antigravity.title}</strong>
+          <Icon name="check" />
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+function ContinuingSchedulePicture() {
+  return (
+    <div className="ex-mini">
+      <div className="ex-mini-line ex-schedule-mode">
+        <Icon name="reply" />
+        {schedules.conversation.continue.name}
+      </div>
+      <div className="sc-run-group">
+        <p className="sc-run-group-name ex-mini-line">
+          <Icon name="message" />
+          {txt.picture.scheduleConversation}
+        </p>
+        <ol className="ex-mini-list ex-schedule-runs">
+          {[1, 2].map((n) => (
+            <li key={n}>
+              <span className="ex-mini-line">
+                <Icon name="clock" />
+                {schedules.runName(n)}
+              </span>
+              <span className="ex-mini-line">
+                <Icon name="check" />
+                {schedules.state.done}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+function PrivatePiPicture() {
+  return (
+    <div className="ex-mini">
+      <div className="ex-mini-line">
+        <Icon name="lock" />
+        <strong>{trial.start}</strong>
+      </div>
+      <p className="ex-trial-message">{txt.picture.trialMessage}</p>
+      <div className="ah-permission">
+        <div className="ah-permission-head">
+          <span className="ah-permission-icon">
+            <Icon name="shieldAsk" />
+          </span>
+          <span className="ah-permission-who">{permission.asks}</span>
         </div>
-        <div>
-          <Icon name="clock" />
-          <span className="ex-ghost" />
-        </div>
-        <div>
-          <Icon name="file" />
-          <span className="ex-ghost" />
-          <Icon name="pencil" />
+        <p className="ah-permission-title">{txt.picture.trialAction}</p>
+        <div className="ah-permission-answer">
+          <span
+            className={controlClassName({
+              size: "row",
+              variant: "secondary",
+              text: true,
+            })}
+          >
+            {permission.deny}
+          </span>
+          <span
+            className={controlClassName({
+              size: "row",
+              variant: "primary",
+              text: true,
+            })}
+          >
+            {trial.allowOnce}
+          </span>
         </div>
       </div>
-    );
-  else if (experimentalFeatureHasPicture(id))
-    body = (
-      <>
-        <span className="ex-ghost" />
-        <b>{txt.features[id as keyof typeof txt.features].caption}</b>
-        <span className="ex-ghost" />
-        <span className="ex-ghost" style={{ width: "70%" }} />
-      </>
-    );
-  else body = null;
+    </div>
+  );
+}
+
+const examples: Partial<Record<ExperimentalFeatureId, ComponentType>> = {
+  "microsoft-folder-pin": FolderPicture,
+  "microsoft-protected": MicrosoftPermissionsPicture,
+  "antigravity-conversations": AntigravityPicture,
+  "schedule-continuation": ContinuingSchedulePicture,
+  "taskfleet-owner-pi": PrivatePiPicture,
+};
+
+// Draw the offered experience even when off. These miniatures must never act
+// like the live controls they depict; the facts alongside them explain them.
+function Picture({ id, on }: { id: ExperimentalFeatureId; on: boolean }) {
+  const Example = examples[id];
+  if (!Example) return null;
   return (
-    <div className="ex-pic" data-off={on ? undefined : ""} aria-hidden="true">
-      {body}
+    <div
+      className="ex-pic"
+      data-off={on ? undefined : ""}
+      aria-hidden="true"
+      inert
+    >
+      <Example />
     </div>
   );
 }
@@ -209,10 +345,7 @@ export function ExperimentalFeaturesControl({
             {error === f.id &&
               alert(`experimental-${f.id}-error`, txt.writeError)}
             <div className="ex-body">
-              <figure className="ex-figure">
-                <figcaption>{f.caption}</figcaption>
-                <Picture id={f.id} on={on} />
-              </figure>
+              <Picture id={f.id} on={on} />
               <dl className="ex-facts">
                 <div>
                   <dt>{txt.where}</dt>

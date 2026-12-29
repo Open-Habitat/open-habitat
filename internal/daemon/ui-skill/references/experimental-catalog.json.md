@@ -84,16 +84,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
       }
     },
     "picture": {
-      "waiting": "3 odottaa sinua",
-      "waitingWhy": "Kuvien pakkaus, …",
-      "goThrough": "Avaa seuraava",
-      "composer": "Kirjoita agentille…",
-      "iconRows": "Ikoniprototyypin suunnat",
-      "railIcons": "Rail-ikonit",
-      "pilot": "pilot.16 testipalvelimelle",
-      "now": "nyt",
-      "browser": "Selain",
-      "browserWaits": "Netvisor odottaa sinua"
+      "folder": "Kuupuutarhan luonnokset",
+      "scheduleConversation": "Kasvihuoneen viikkokatsaus",
+      "trialMessage": "Laske pussien siemenet.",
+      "trialAction": "Lue siemenet.csv"
     },
     "reload": "Lue tallennettu valinta",
     "intro": "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Ne voivat vielä muuttua tai poistua. Valinnat tallentuvat tilillesi ja koskevat kaikkia laitteitasi.",
@@ -159,16 +153,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
       }
     },
     "picture": {
-      "waiting": "3 waiting for you",
-      "waitingWhy": "Image compression, …",
-      "goThrough": "Open next",
-      "composer": "Write to the agent…",
-      "iconRows": "Directions for the icon prototype",
-      "railIcons": "Rail icons",
-      "pilot": "pilot.16 to the test server",
-      "now": "now",
-      "browser": "Browser",
-      "browserWaits": "Netvisor is waiting for you"
+      "folder": "Moon Garden sketches",
+      "scheduleConversation": "Weekly greenhouse check",
+      "trialMessage": "Count the seeds in each packet.",
+      "trialAction": "Read seeds.csv"
     },
     "reload": "Read the saved choice",
     "intro": "Unfinished features you can already try. They may still change or go away. The choices are saved to your account and apply to all your devices.",

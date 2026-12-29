@@ -18,7 +18,6 @@ const marks: Record<string, string[]> = {
     ".ah-asset-version",
   ],
   "components/DeviceLink.css": [".dl-count", ".dl-logo"],
-  "components/ExperimentalFeatures.css": [".ex-icon[data-glyph]"],
   "components/GitStatus.css": [".ah-gs-count"],
   "components/MicrosoftOrganisations.css": [".si-count"],
   "components/OwnMachines.css": [".om-wz-steps b"],

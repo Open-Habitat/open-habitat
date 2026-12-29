@@ -1,6 +1,4 @@
-/* Kokeelliset ominaisuudet: a card per feature (Esittely), built from the
-   settings row and the design tokens. */
-/* Each feature is a Surface (pad none). */
+/* The illustrations use live UI styles on inert, fictional examples. */
 .ex-card {
   overflow: hidden;
 }
@@ -19,128 +17,115 @@
   gap: var(--ah-s5);
   padding: var(--ah-s4) var(--ah-s5) var(--ah-s5);
 }
-.ex-figure {
-  margin: 0;
-  position: relative;
-}
-.ex-figure figcaption {
-  position: absolute;
-  top: 8px;
-  left: 10px;
-  z-index: 1;
-  font: 600 var(--ah-size-meta) var(--ah-font);
-  text-transform: var(--ah-caps);
-  letter-spacing: calc(0.05em * var(--ah-tracking-caps));
-  color: var(--ah-muted);
-}
 .ex-pic {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  padding: var(--ah-s4);
   border: 1px solid var(--ah-line-soft);
   border-radius: var(--ah-r-md);
   background: var(--ah-bg);
-  padding: 28px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 6px;
-  min-height: 132px;
-  box-sizing: border-box;
-  height: 100%;
-  font-size: 12.5px;
-  overflow: hidden;
+  font-size: var(--ah-size-meta);
+  line-height: var(--ah-lh-ui);
+  overflow-wrap: anywhere;
 }
 .ex-pic[data-off] > * {
-  opacity: 0.7;
   filter: grayscale(1);
 }
-.ex-ghost {
-  display: block;
-  height: 9px;
-  border-radius: 5px;
-  background: var(--ah-line-soft);
-}
-.ex-schedule-picture {
+.ex-mini {
   display: grid;
-  gap: 3px;
-  padding-inline-start: 8px;
-  border-inline-start: 2px solid var(--ah-accent-line);
-  color: var(--ah-muted);
-}
-.ex-schedule-picture > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 6px;
-}
-.ex-schedule-picture > :last-child {
-  border: 1px solid var(--ah-accent-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-accent-soft);
-}
-.ex-schedule-picture .ex-ghost {
-  width: 60%;
-  height: 5px;
-  background: var(--ah-accent-line);
-}
-.ex-schedule-picture > :first-child .ex-ghost {
-  width: 44%;
-}
-.ex-next {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 2px 4px 2px 10px;
-  border: 1px solid var(--ah-accent-line);
-  border-radius: var(--ah-r-lg);
-  background: var(--ah-accent-soft);
-  font-size: var(--ah-size-meta);
   min-width: 0;
-}
-.ex-next b {
-  font-weight: 600;
-  white-space: nowrap;
-}
-.ex-why {
-  flex: 1;
-  min-width: 0;
-  color: var(--ah-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ex-open {
+  gap: var(--ah-s2);
+  padding: var(--ah-s3);
+  border: 1px solid var(--ah-line-soft);
   border-radius: var(--ah-r-md);
-  background: var(--ah-accent);
-  color: var(--ah-on-accent);
-  font-weight: 600;
-  font-size: var(--ah-size-meta);
-  padding: 3px 7px;
-}
-.ex-composer {
-  padding: 8px 10px;
-  border: 1px solid var(--ah-line-strong);
-  border-radius: var(--ah-r-xl);
   background: var(--ah-surface);
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
 }
-/* Browser chip in the sample composer row. */
-.ex-crow {
+.ex-pic .ig-pin {
+  display: flex;
+}
+.ex-pic .ig-pin-main {
+  flex: 1;
+}
+.ex-pic .ig-bar > span {
+  background: var(--ah-accent);
+}
+.ex-mini-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ah-s2);
 }
-.ex-crow > span:first-child {
-  flex: 1;
-  min-width: 0;
+.ex-mini-line svg,
+.ex-mini-list svg {
+  flex: none;
 }
-.ex-turn {
-  padding: 2px 8px;
-  border-radius: var(--ah-r-pill);
-  box-shadow: inset 0 0 0 1px var(--ah-line-strong);
-  color: var(--ah-ink);
-  font-weight: 500;
-  white-space: nowrap;
+.ex-mini-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ex-mini-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s1) var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s1);
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ex-agent-select,
+.ex-agent-options {
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+}
+.ex-agent-select {
+  justify-content: space-between;
+  padding: var(--ah-s2);
+  color: var(--ah-muted);
+}
+.ex-agent-options > li {
+  border: 0;
+  padding-inline: var(--ah-s2);
+}
+.ex-agent-options > li:last-child {
+  border-radius: inherit;
+  background: var(--ah-accent-soft);
+  color: var(--ah-accent-ink);
+}
+.ex-schedule-mode {
+  color: var(--ah-accent-ink);
+}
+.ex-schedule-runs {
+  border-inline-start: 2px solid var(--ah-accent-line);
+  padding-inline-start: var(--ah-s2);
+}
+.ex-schedule-runs > li {
+  color: var(--ah-muted);
+}
+.ex-trial-message {
+  justify-self: end;
+  margin: 0;
+  padding: var(--ah-s2) var(--ah-s3);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+}
+.ex-pic .ah-permission {
+  font-size: inherit;
+  box-shadow: none;
+}
+.ex-pic .ah-permission-title {
+  font-size: inherit;
+}
+.ex-pic .ah-permission-answer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ex-pic .ah-permission-answer > span {
+  min-height: 0;
+  padding: var(--ah-s1) var(--ah-s2);
+  font-size: inherit;
+  white-space: normal;
+  text-align: center;
 }
 .ex-facts {
   margin: 0;
@@ -159,53 +144,8 @@
   margin: 1px 0 0;
   line-height: 1.45;
 }
-.ex-coming,
-.ex-unavailable {
-  margin: 0;
-  padding: 0 var(--ah-s5) var(--ah-s4);
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
-  line-height: 1.4;
-}
-@media (max-width: 760px) {
+@media (max-width: 800px) {
   .ex-body {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-.ex-icon {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  font-size: 13px;
-  line-height: 1;
-}
-.ex-icon[data-glyph] {
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--ah-glyph-0) 15%, var(--ah-surface));
-  color: var(--ah-glyph-0);
-  font: 600 8px / 1 var(--ah-font);
-}
-
-/* Oma palvelinselain: three window pictures, the one that waits outlined. */
-.ex-browser {
-  display: flex;
-  gap: 6px;
-}
-.ex-browser-pic {
-  width: 34%;
-  aspect-ratio: 16 / 10;
-  border: 1px solid var(--ah-line-strong);
-  border-radius: 3px;
-  background: var(--ah-surface);
-}
-.ex-browser-pic[data-ask] {
-  width: 46%;
-  border-color: var(--ah-ink);
-  box-shadow: 0 0 0 1px var(--ah-ink);
-}
-.ex-pic[data-off] .ex-browser-pic[data-ask] {
-  border-color: var(--ah-line-strong);
-  box-shadow: none;
 }
