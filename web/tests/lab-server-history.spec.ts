@@ -8,6 +8,7 @@ test.use({
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 900 },
   reducedMotion: "reduce",
+  timezoneId: "UTC",
 });
 
 async function signIn(page: Page) {
@@ -149,4 +150,176 @@ test("@lab @server-resources history phone and dark theme stay within the screen
     .include('[data-testid="server-history"]')
     .analyze();
   expect(a11y.violations).toEqual([]);
+});
+
+function historyDayBucket(at: string, availableGiB: number) {
+  const total = 16 * 1024 ** 3;
+  const available = availableGiB * 1024 ** 3;
+  const summary = (last: number, samples = 30) => ({
+    observed_at: at,
+    last,
+    min: last,
+    max: last,
+    samples,
+  });
+  return {
+    at,
+    coverage: "complete",
+    samples: 30,
+    memory_total_bytes: total,
+    memory: summary(available),
+    cpu: summary(1200),
+    memory_pressure: summary(20),
+    cpu_pressure: summary(30),
+    disk_capacity_bytes: 100 * 1024 ** 3,
+    disk: summary(50 * 1024 ** 3, 1),
+  };
+}
+
+function historyDayReply(firstGap: boolean, warnings = false) {
+  return {
+    schema_version: 1,
+    range: "day",
+    resolution_seconds: 60,
+    from: "2026-01-01T12:00:10.000Z",
+    to: "2026-01-02T12:00:10.000Z",
+    collection: "on",
+    buckets: [
+      historyDayBucket("2026-01-01T12:01:00.000Z", 4),
+      historyDayBucket("2026-01-01T12:03:00.000Z", 12),
+      historyDayBucket("2026-01-01T12:06:00.000Z", 8),
+    ],
+    gaps: [
+      ...(firstGap
+        ? [
+            {
+              from: "2026-01-01T12:00:10.000Z",
+              to: "2026-01-01T12:01:00.000Z",
+              reason: "stopped",
+            },
+          ]
+        : []),
+      {
+        from: "2026-01-01T12:02:10.000Z",
+        to: "2026-01-01T12:03:00.000Z",
+        reason: "stopped",
+      },
+      {
+        from: "2026-01-01T12:05:10.000Z",
+        to: "2026-01-01T12:06:00.000Z",
+        reason: "stopped",
+      },
+    ],
+    warnings: warnings
+      ? [
+          {
+            at: "2026-01-01T12:00:10.000Z",
+            since: "2026-01-01T11:00:00.000Z",
+            reasons: ["memory_low"],
+          },
+          {
+            at: "2026-01-01T12:10:00.000Z",
+            since: "2026-01-01T11:00:00.000Z",
+            reasons: ["disk_low"],
+          },
+          {
+            at: "2026-01-01T12:20:00.000Z",
+            since: null,
+            reasons: [],
+          },
+        ]
+      : [],
+  };
+}
+
+test("@lab @server-resources history reads a gap at its own time and keeps the pressed gap as events expire", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let firstGap = true;
+  await page.route(
+    /\/api\/v1\/server\/resources\/history\?range=day$/,
+    (route) =>
+      route.fulfill({
+        json: historyDayReply(firstGap),
+      }),
+  );
+  await signIn(page);
+  await enable(page);
+  await serverFixture(page, "normal");
+  await historyFixture(page, "ordinary_day");
+  await page.goto("/server");
+  await page.getByTestId("server-history-toggle").click();
+  await page
+    .getByTestId("server-history-range")
+    .getByTestId("segment-day")
+    .click();
+  await expect(page.getByTestId("server-history-gap-1")).toBeVisible();
+  await page.getByTestId("server-history-gap-1").click();
+  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+  for (const metric of ["memory", "cpu", "disk", "memoryPressure"]) {
+    await expect(page.getByTestId(`server-history-${metric}`)).toHaveAttribute(
+      "data-missing",
+      "",
+    );
+  }
+  await expect(page.getByTestId("server-history-gap-1")).toHaveAttribute(
+    "data-selected",
+    "",
+  );
+
+  firstGap = false;
+  await page.clock.runFor(2000);
+  await expect(
+    page.locator('[data-testid^="server-history-gap-"]'),
+  ).toHaveCount(2);
+  await expect(page.getByTestId("server-history-gap-0")).toHaveAttribute(
+    "data-selected",
+    "",
+  );
+  await expect(page.getByTestId("server-history-gap-1")).not.toHaveAttribute(
+    "data-selected",
+    "",
+  );
+  await expect(page.getByTestId("server-history-detail")).toBeVisible();
+});
+
+test("@lab @server-resources history tells a warning change at the change time rather than the episode start", async ({
+  page,
+}) => {
+  await page.route(
+    /\/api\/v1\/server\/resources\/history\?range=day$/,
+    (route) =>
+      route.fulfill({
+        json: historyDayReply(true, true),
+      }),
+  );
+  await signIn(page);
+  await enable(page);
+  await serverFixture(page, "normal");
+  await historyFixture(page, "ordinary_day");
+  await page.goto("/server");
+  await page.getByTestId("server-history-toggle").click();
+  await page
+    .getByTestId("server-history-range")
+    .getByTestId("segment-day")
+    .click();
+  await page.getByTestId("server-history-warning-1").click();
+  const detail = page.getByTestId("server-history-detail");
+  await expect(detail).toBeVisible();
+  const time = (iso: string) =>
+    page.evaluate(
+      (value) =>
+        new Intl.DateTimeFormat("fi-FI", {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "UTC",
+        }).format(new Date(value)),
+      iso,
+    );
+  const change = await time("2026-01-01T12:10:00.000Z");
+  const episode = await time("2026-01-01T11:00:00.000Z");
+  expect(change).not.toBe(episode);
+  expect(await detail.innerText()).toContain(change);
+  expect(await detail.innerText()).not.toContain(episode);
 });

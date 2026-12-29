@@ -35,8 +35,9 @@ type WarningSpan = {
   reasons: ServerReason[];
   startMs: number;
   endMs: number | null;
-  sinceMs: number | null;
 };
+
+type BucketInterval = { atMs: number; endMs: number; slot: number };
 
 type Metric = {
   key: "memory" | "cpu" | "disk" | "memoryPressure";
@@ -62,7 +63,10 @@ function normalize(data: ServerHistoryReply) {
   const fromMs = parseMs(data.from);
   const toMs = parseMs(data.to);
   const resolutionMs = data.resolution_seconds * 1000;
-  const slotCount = Math.max(1, Math.round((toMs - fromMs) / resolutionMs));
+  // Every bucket covers [at, at + resolution). The slider points sit on
+  // from + i * resolution, inclusive of to, so a minute-aligned day bucket
+  // lands on the point inside its own minute even when from is not aligned.
+  const slotCount = Math.max(1, Math.round((toMs - fromMs) / resolutionMs) + 1);
   const isDay = data.range === "day";
   const slots: Slot[] = Array.from({ length: slotCount }, (_, i) => ({
     at: fromMs + i * resolutionMs,
@@ -74,15 +78,24 @@ function normalize(data: ServerHistoryReply) {
     diskCapacity: null,
     memoryPressure: null,
   }));
-  for (const bucket of data.buckets) {
+  const intervals: BucketInterval[] = [];
+  const buckets = [...data.buckets].sort(
+    (a, b) => parseMs(a.at) - parseMs(b.at),
+  );
+  for (const bucket of buckets) {
     const at = parseMs(bucket.at);
+    const end = at + resolutionMs;
+    if (end <= fromMs || at > toMs) continue;
     const index = clamp(
-      Math.floor((at - fromMs) / resolutionMs),
+      Math.ceil((at - fromMs) / resolutionMs),
       0,
       slotCount - 1,
     );
+    const slotTime = fromMs + index * resolutionMs;
+    if (slotTime < at || slotTime >= end) continue;
+    intervals.push({ atMs: at, endMs: end, slot: index });
     const slot = slots[index];
-    slot.at = at || slot.at;
+    slot.at = at;
     slot.measured = true;
     if (isDay) {
       const day = bucket as ServerHistoryDayBucket;
@@ -109,7 +122,33 @@ function normalize(data: ServerHistoryReply) {
       break;
     }
   }
-  return { fromMs, toMs, resolutionMs, slotCount, slots, lastMeasuredIndex };
+  return {
+    fromMs,
+    toMs,
+    resolutionMs,
+    slotCount,
+    slots,
+    lastMeasuredIndex,
+    intervals,
+  };
+}
+
+function bucketSlotAt(
+  intervals: readonly BucketInterval[],
+  timeMs: number,
+): number {
+  let low = 0;
+  let high = intervals.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (intervals[middle].atMs <= timeMs) {
+      found = middle;
+      low = middle + 1;
+    } else high = middle - 1;
+  }
+  const interval = found >= 0 ? intervals[found] : undefined;
+  return interval && timeMs < interval.endMs ? interval.slot : -1;
 }
 
 function warningSpans(data: ServerHistoryReply): WarningSpan[] {
@@ -139,7 +178,6 @@ function warningSpans(data: ServerHistoryReply): WarningSpan[] {
       reasons: [...edge.reasons],
       startMs: at,
       endMs: null,
-      sinceMs: edge.since ? parseMs(edge.since) : null,
     };
   }
   if (active) close(null);
@@ -338,8 +376,6 @@ export function ServerHistory({
 }) {
   const txt = useText(serverHistoryText);
   const [cursorMs, setCursorMs] = useState<number | null>(null);
-  const [pickedGap, setPickedGap] = useState<number | null>(null);
-  const [pickedWarning, setPickedWarning] = useState<number | null>(null);
   const data = state.data;
   const model = useMemo(() => (data ? normalize(data) : undefined), [data]);
   const spans = useMemo(() => (data ? warningSpans(data) : []), [data]);
@@ -412,14 +448,37 @@ export function ServerHistory({
     );
   }
 
-  const { fromMs, toMs, resolutionMs, slotCount, slots, lastMeasuredIndex } =
-    model ?? normalize(data);
+  const {
+    fromMs,
+    toMs,
+    resolutionMs,
+    slotCount,
+    slots,
+    lastMeasuredIndex,
+    intervals,
+  } = model ?? normalize(data);
   const selectedIndex =
     cursorMs === null
       ? lastMeasuredIndex
-      : clamp(Math.floor((cursorMs - fromMs) / resolutionMs), 0, slotCount - 1);
-  const slot = slots[selectedIndex];
-  const momentMs = cursorMs ?? slot.at;
+      : clamp(Math.round((cursorMs - fromMs) / resolutionMs), 0, slotCount - 1);
+  const measuredSlot =
+    cursorMs === null
+      ? slots[lastMeasuredIndex]
+      : (() => {
+          const index = bucketSlotAt(intervals, cursorMs);
+          return index >= 0 ? slots[index] : undefined;
+        })();
+  const figureSlot: Slot = measuredSlot ?? {
+    at: 0,
+    measured: false,
+    memoryAvailable: null,
+    memoryTotal: null,
+    cpu: null,
+    diskFree: null,
+    diskCapacity: null,
+    memoryPressure: null,
+  };
+  const momentMs = cursorMs ?? slots[selectedIndex].at;
   const hasHistory = data.buckets.length > 0;
   const latestIsNow =
     data.collection === "on" && lastMeasuredIndex >= slotCount - 2;
@@ -440,27 +499,35 @@ export function ServerHistory({
   const percentFromBP = (bp: number) => oneDecimal(bp / 100);
 
   const memoryValue = (() => {
-    if (slot.memoryAvailable === null) return txt.noReading;
-    if (slot.memoryTotal && slot.memoryTotal > 0)
+    if (figureSlot.memoryAvailable === null) return txt.noReading;
+    if (figureSlot.memoryTotal && figureSlot.memoryTotal > 0)
       return txt.memoryFigure(
-        gib(slot.memoryAvailable),
-        gib(slot.memoryTotal),
-        oneDecimal((slot.memoryAvailable / slot.memoryTotal) * 100, 0),
+        gib(figureSlot.memoryAvailable),
+        gib(figureSlot.memoryTotal),
+        oneDecimal(
+          (figureSlot.memoryAvailable / figureSlot.memoryTotal) * 100,
+          0,
+        ),
       );
-    return gib(slot.memoryAvailable);
+    return gib(figureSlot.memoryAvailable);
   })();
   const cpuValue =
-    slot.cpu === null ? txt.noReading : txt.percent(percentFromBP(slot.cpu));
+    figureSlot.cpu === null
+      ? txt.noReading
+      : txt.percent(percentFromBP(figureSlot.cpu));
   const diskValue = (() => {
-    if (slot.diskFree === null) return txt.noReading;
-    if (slot.diskCapacity && slot.diskCapacity > 0)
-      return txt.diskFigure(gib(slot.diskFree), gib(slot.diskCapacity));
-    return gib(slot.diskFree);
+    if (figureSlot.diskFree === null) return txt.noReading;
+    if (figureSlot.diskCapacity && figureSlot.diskCapacity > 0)
+      return txt.diskFigure(
+        gib(figureSlot.diskFree),
+        gib(figureSlot.diskCapacity),
+      );
+    return gib(figureSlot.diskFree);
   })();
   const pressureValue =
-    slot.memoryPressure === null
+    figureSlot.memoryPressure === null
       ? txt.noReading
-      : txt.percent(percentFromBP(slot.memoryPressure));
+      : txt.percent(percentFromBP(figureSlot.memoryPressure));
 
   const maxOf = (pick: (s: Slot) => number | null) =>
     Math.max(1, ...slots.map((s) => pick(s) ?? 0));
@@ -501,30 +568,23 @@ export function ServerHistory({
     },
   ];
 
-  const gapIndex =
-    pickedGap !== null && pickedGap < gaps.length
-      ? pickedGap
-      : gaps.findIndex((gap) => {
-          const from = parseMs(gap.from);
-          const to = parseMs(gap.to);
-          return momentMs >= from && momentMs < to;
-        });
+  const gapIndex = gaps.findIndex((gap) => {
+    const from = parseMs(gap.from);
+    const to = parseMs(gap.to);
+    return momentMs >= from && momentMs < to;
+  });
   const gap: ServerHistoryGap | undefined =
     gapIndex >= 0 ? gaps[gapIndex] : undefined;
-  const warningIndex =
-    pickedWarning !== null && pickedWarning < spans.length
-      ? pickedWarning
-      : spans.findIndex((span) => {
-          return (
-            momentMs >= span.startMs &&
-            (span.endMs === null || momentMs < span.endMs)
-          );
-        });
+  const warningIndex = spans.findIndex((span) => {
+    return (
+      momentMs >= span.startMs && (span.endMs === null || momentMs < span.endMs)
+    );
+  });
   const warning = warningIndex >= 0 ? spans[warningIndex] : undefined;
   const warningPhrase = warning ? reasonText(warning.reasons, txt) : "";
   const warningDetail = warning
     ? (() => {
-        const start = withDay(warning.sinceMs ?? warning.startMs);
+        const start = withDay(warning.startMs);
         return warning.endMs === null
           ? txt.warningActive(warningPhrase, start)
           : txt.warningEnded(warningPhrase, start, withDay(warning.endMs));
@@ -540,9 +600,9 @@ export function ServerHistory({
   const momentLabel =
     cursorMs === null
       ? latestIsNow
-        ? txt.momentNow(clockAt(slot.at, true))
-        : txt.momentLast(clockAt(slot.at, true))
-      : txt.momentPast(clockAt(slot.at, showSeconds));
+        ? txt.momentNow(clockAt(slots[lastMeasuredIndex].at, true))
+        : txt.momentLast(clockAt(slots[lastMeasuredIndex].at, true))
+      : txt.momentPast(clockAt(cursorMs, showSeconds));
   const sliderText = sentences(
     txt.sliderValue(momentLabel, figureSummary),
     warningDetail,
@@ -550,8 +610,8 @@ export function ServerHistory({
   );
   const startTime = withDay(fromMs, false);
   const latestLabel = latestIsNow
-    ? txt.momentNow(clockAt(slot.at, true))
-    : txt.momentLast(clockAt(slot.at, true));
+    ? txt.momentNow(clockAt(slots[lastMeasuredIndex].at, true))
+    : txt.momentLast(clockAt(slots[lastMeasuredIndex].at, true));
 
   const collectionOff = data.collection === "off";
   const empty = !hasHistory;
@@ -627,7 +687,12 @@ export function ServerHistory({
                   <section key={metric.key} data-metric={metric.key}>
                     <div className="srv-hist-metric-head">
                       <span>{metric.label}</span>
-                      <b data-testid={`server-history-${metric.key}`}>
+                      <b
+                        data-testid={`server-history-${metric.key}`}
+                        data-missing={
+                          metric.value === txt.noReading ? "" : undefined
+                        }
+                      >
                         {metric.value}
                       </b>
                     </div>
@@ -655,9 +720,7 @@ export function ServerHistory({
                   value={selectedIndex}
                   onChange={(event) => {
                     const index = Number(event.target.value);
-                    setCursorMs(slots[index]?.at ?? fromMs);
-                    setPickedGap(null);
-                    setPickedWarning(null);
+                    setCursorMs(fromMs + index * resolutionMs);
                   }}
                 />
                 <div className="srv-hist-scrub-row">
@@ -665,7 +728,7 @@ export function ServerHistory({
                   <div className="srv-hist-events">
                     {spans.map((span, index) => {
                       const phrase = reasonText(span.reasons, txt);
-                      const time = withDay(span.sinceMs ?? span.startMs);
+                      const time = withDay(span.startMs);
                       return (
                         <ControlButton
                           key={`w-${span.startMs}-${span.reasons.join(",")}`}
@@ -677,8 +740,6 @@ export function ServerHistory({
                           }
                           onPress={() => {
                             setCursorMs(clamp(span.startMs, fromMs, toMs));
-                            setPickedWarning(index);
-                            setPickedGap(null);
                           }}
                         >
                           {txt.warningLabel(phrase, time)}
@@ -696,8 +757,6 @@ export function ServerHistory({
                           const from = parseMs(item.from);
                           const to = parseMs(item.to);
                           setCursorMs(clamp((from + to) / 2, fromMs, toMs));
-                          setPickedGap(index);
-                          setPickedWarning(null);
                         }}
                       >
                         {txt.gapLabel(
@@ -711,11 +770,7 @@ export function ServerHistory({
                     size="inline"
                     variant="quiet"
                     data-testid="server-history-latest"
-                    onPress={() => {
-                      setCursorMs(null);
-                      setPickedGap(null);
-                      setPickedWarning(null);
-                    }}
+                    onPress={() => setCursorMs(null)}
                   >
                     {latestLabel}
                   </ControlButton>

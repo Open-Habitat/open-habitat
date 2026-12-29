@@ -271,8 +271,12 @@ export class ServerHistoryPoller {
     this.currentAttempt = id;
     const controller = new AbortController();
     this.abortController = controller;
+    let timedOut = false;
     this.abortTimer = setTimeout(() => {
-      if (this.abortController === controller) controller.abort();
+      if (this.abortController === controller) {
+        timedOut = true;
+        controller.abort();
+      }
     }, serverHistoryAbortMs);
     try {
       const response = await this.fetchImpl(
@@ -326,14 +330,12 @@ export class ServerHistoryPoller {
       try {
         body = await readJSON(response, maxReplyBytes);
       } catch {
-        if (
-          !controller.signal.aborted &&
-          this.currentAttempt === id &&
-          this.running &&
-          !this.stopped
-        ) {
-          this.markContact();
-          this.publish({ outcome: "unreadable" });
+        if (this.currentAttempt === id && this.running && !this.stopped) {
+          if (timedOut) this.publish({ outcome: "unavailable" });
+          else if (!controller.signal.aborted) {
+            this.markContact();
+            this.publish({ outcome: "unreadable" });
+          }
         }
         return;
       }
@@ -352,12 +354,13 @@ export class ServerHistoryPoller {
       this.publish({ outcome: "ok", data: body });
     } catch {
       // A timed-out or broken request keeps the last history and says it
-      // cannot be read now on the next tick.
+      // cannot be read now. Lifecycle aborts clear currentAttempt first, so
+      // hiding the page or closing the view stays silent.
       if (
         this.currentAttempt === id &&
         this.running &&
         !this.stopped &&
-        !controller.signal.aborted
+        (timedOut || !controller.signal.aborted)
       )
         this.publish({ outcome: "unavailable" });
     } finally {
