@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"syscall"
@@ -31,6 +32,18 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 	if previousRouter == "" {
 		t.Fatal("OH_TEST_TASKFLEET_0340 must name the released previous router for the admission preflight")
 	}
+	testTaskfleetUpgradeFiveNative(t, old, owner, previousRouter, "0.34.0", next, "0.36.0")
+}
+
+func TestTaskfleetUpgradeFiveRouterNative(t *testing.T) {
+	previousRouter, next := os.Getenv("OH_TEST_TASKFLEET_0360"), os.Getenv("OH_TEST_TASKFLEET_0370")
+	if previousRouter == "" || next == "" || os.Geteuid() == 0 {
+		t.Skip("requires released 0.36.0 and 0.37.0 routers as a non-root fixture UID")
+	}
+	testTaskfleetUpgradeFiveNative(t, "", "", previousRouter, "0.36.0", next, "0.37.0")
+}
+
+func testTaskfleetUpgradeFiveNative(t *testing.T, old, owner, previousRouter, previousVersion, next, nextVersion string) {
 	sum := func(path string) string {
 		b, e := os.ReadFile(path)
 		if e != nil {
@@ -38,8 +51,22 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 		}
 		return fmt.Sprintf("%x", sha256.Sum256(b))
 	}
-	t.Logf("router-only preflight uses 0.34.0 executable %s", sum(previousRouter))
-	plan := taskfleetUpgradePlan{Cutover: TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", sum(old), sum(next)}, Legacy: old, Router: next, Owner: owner}
+	var plan taskfleetUpgradePlan
+	if old != "" {
+		plan = taskfleetUpgradePlan{Cutover: TaskfleetCutover{1, "isolated-5", "staged-per-home-v2", sum(old), sum(next)}, Legacy: old, Router: next, Owner: owner}
+	}
+	for _, v := range []struct{ path, version string }{{old, "0.29.1"}, {previousRouter, previousVersion}, {next, nextVersion}} {
+		if v.path == "" {
+			continue
+		}
+		t.Logf("Taskfleet %s executable %s", v.version, sum(v.path))
+		cmd := exec.CommandContext(t.Context(), v.path, "version", "--json")
+		home := t.TempDir()
+		cmd.Env = []string{"HOME=" + home, "TASKFLEET_HOME=" + filepath.Join(home, ".taskfleet")}
+		if b, e := cmd.Output(); e != nil || !qualifiedTaskfleetProbe(b, v.version) {
+			t.Fatalf("actual version: %s (%v)", b, e)
+		}
+	}
 	for _, tc := range []struct {
 		name                               string
 		live, waiting, recover, routerOnly bool
@@ -51,6 +78,9 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 		{name: "router-live", routerOnly: true, live: true}, {name: "router-waiting", routerOnly: true, waiting: true},
 		{name: "router-waiting-without-supervisor", routerOnly: true, waiting: true},
 	} {
+		if old == "" && !tc.routerOnly {
+			continue
+		}
 		t.Run(tc.name, func(t *testing.T) {
 			// Taskfleet's user sockets need short paths. The caller supplies a
 			// private scratch TMPDIR; keep this directory below that root.
@@ -120,7 +150,7 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 			assertRouterHomeReady := func(want bool) {
 				t.Helper()
 				b, e := command(ctx, "/bin/sh", "-c", taskfleetRouterHomeProbe, "fixture-probe", previousRouter).Output()
-				if got := e == nil && taskfleetRouterHomeReady(b, "0.34.0"); got != want {
+				if got := e == nil && taskfleetRouterHomeReady(b, previousVersion); got != want {
 					t.Fatalf("read-only router readiness = %t, want %t; err=%v reply=%s", got, want, e, b)
 				}
 			}
@@ -141,13 +171,6 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 				return
 			}
 			if tc.name == "fresh" {
-				for _, v := range []struct{ path, version string }{{old, "0.29.1"}, {previousRouter, "0.34.0"}, {next, bundledTaskfleet}} {
-					if v.path != "" {
-						if b := invoke(v.path, "version", "--json"); !qualifiedTaskfleetProbe(b, v.version) {
-							t.Fatalf("actual version: %s", b)
-						}
-					}
-				}
 				assertRouterHomeReady(true)
 				if _, e := os.Lstat(root); !os.IsNotExist(e) {
 					t.Fatalf("read-only router probe created or could not inspect the home: %v", e)
@@ -291,6 +314,14 @@ func TestTaskfleetUpgradeFiveNative(t *testing.T) {
 					}
 					oldSupervisor, _ := before["supervisor"].(map[string]any)
 					newSupervisor, _ := after["supervisor"].(map[string]any)
+					if id == residentID {
+						oldHelper, _ := before["resident"].(map[string]any)
+						newHelper, _ := after["resident"].(map[string]any)
+						if newHelper["round_state"] != "waiting" || newHelper["worker_running"] != false ||
+							!reflect.DeepEqual(oldHelper, newHelper) {
+							t.Fatalf("changed predecessor helper: before=%+v after=%+v", oldHelper, newHelper)
+						}
+					}
 					if oldSupervisor["pid"] != newSupervisor["pid"] || oldSupervisor["state"] != newSupervisor["state"] ||
 						(id == liveID && newSupervisor["alive"] != true) {
 						t.Fatalf("changed predecessor supervision for %s", tc.name)

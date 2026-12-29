@@ -889,9 +889,11 @@ v0.1.22 edge, supply `OH_TEST_TASKFLEET_0291` from that release's core,
 `OH_TEST_TASKFLEET_WORKMUX` when workmux is not already on `PATH`. Set
 `OH_TEST_TASKFLEET_0340` to the released 0.34.0 router to test
 that the router-only preflight accepts ready homes and refuses incomplete
-admission without changing it. Both edges exercise fresh, quiescent, live and
-waiting-resident homes, including a resident with no supervisor, and let a
-live worker started by the predecessor finish and report. The staged edge
+admission without changing it. Set `OH_TEST_TASKFLEET_0360` and
+`OH_TEST_TASKFLEET_0370` to run the same router-only matrix on the next
+released pair (`TestTaskfleetUpgradeFiveRouterNative`). The edges exercise
+fresh, quiescent, live and waiting-resident homes, including a resident with
+no supervisor, and let a live worker started by the predecessor finish and report. The staged edge
 also exercises interrupted callback recovery. The router-only fixture checks
 that successor reads preserve the previous router's record and supervisor identity. Set
 `OH_CORE_ARTIFACT_DIR` and `OH_TEST_TASKFLEET_0281` to also
@@ -903,11 +905,11 @@ With `OH_TEST_TASKFLEET_0360` naming the released 0.36.0 executable and
 non-notify services in the background, the daemon package runs
 `TestArchiveStopsRealTaskfleetWorkerWithChild`: a real worker starts a linked
 child and archiving stops both through `run cancel --with-children`.
-With `GOFLAGS=-tags=newest_release_trial`, the same `OH_TEST_TASKFLEET_0360`
-released executable is the target of `TestTrialNativeUpgradeHome`;
+With `GOFLAGS=-tags=newest_release_trial`, `OH_TEST_TASKFLEET_0370` is the
+released target of `TestTrialNativeUpgradeHome`;
 `OH_TEST_UPGRADE_HOME_RELEASES` names the verified `<version>/taskfleet` tree
-for the older writers and `OH_TEST_UPGRADE_HOME_SYSTEMD_STUB` an executable
-copy of Taskfleet's user-manager test stub. No scratch Taskfleet build is
+for 0.28.1, 0.29.1, 0.33.0 and 0.36.0. `OH_TEST_UPGRADE_HOME_SYSTEMD_STUB`
+names an executable copy of Taskfleet's user-manager test stub. No scratch Taskfleet build is
 needed.
 
 `taskfleet-owner-native.spec.ts` is an opt-in disposable browser test, not a

@@ -78,19 +78,17 @@ func TestTrialRetentionAndPerHomeGuard(t *testing.T) {
 }
 
 func TestTrialNativeUpgradeHome(t *testing.T) {
-	releases := []string{"0.28.1", "0.29.1", "0.33.0", "0.34.0"}
+	releases := []string{"0.28.1", "0.29.1", "0.33.0", "0.36.0"}
 	assets, stub := os.Getenv("OH_TEST_UPGRADE_HOME_RELEASES"), os.Getenv("OH_TEST_UPGRADE_HOME_SYSTEMD_STUB")
-	target := os.Getenv("OH_TEST_TASKFLEET_0360")
-	if target == "" && assets != "" {
-		if b, err := os.ReadFile(filepath.Join(assets, "0.36.0", "taskfleet")); err == nil && len(b) > 0 {
-			target = filepath.Join(assets, "0.36.0", "taskfleet")
-		}
-	}
+	target := os.Getenv("OH_TEST_TASKFLEET_0370")
 	if target == "" || assets == "" || stub == "" || os.Geteuid() == 0 {
-		t.Skip("requires OH_TEST_TASKFLEET_0360 naming the released 0.36.0 executable, authenticated released writers and a user-manager test stub, as a non-root UID")
+		t.Skip("requires OH_TEST_TASKFLEET_0370 naming the released 0.37.0 executable, authenticated released writers and a user-manager test stub, as a non-root UID")
 	}
-	if probe, err := exec.Command(target, "version", "--json").Output(); err != nil || !qualifiedTaskfleetProbe(probe, "0.36.0") {
-		t.Fatalf("OH_TEST_TASKFLEET_0360 is not the released 0.36.0 executable: %v %s", err, probe)
+	home := t.TempDir()
+	cmd := exec.CommandContext(t.Context(), target, "version", "--json")
+	cmd.Env = []string{"HOME=" + home, "TASKFLEET_HOME=" + filepath.Join(home, ".taskfleet")}
+	if probe, err := cmd.Output(); err != nil || !qualifiedTaskfleetProbe(probe, "0.37.0") {
+		t.Fatalf("OH_TEST_TASKFLEET_0370 is not the released 0.37.0 executable: %v %s", err, probe)
 	}
 	journal, uid := operationFixture(t)
 	base := filepath.Dir(journal)
@@ -186,7 +184,7 @@ func TestTrialNativeUpgradeHome(t *testing.T) {
 				}
 				cleanupCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 				defer cancel()
-				_ = exec.CommandContext(cleanupCtx, p.Target.Path, "run", "cancel", id, "--json").Run()
+				_, _, _ = invoke(cleanupCtx, tc.source.Path, "run", "cancel", id, "--json")
 			}
 			if tc.live || tc.helperWaits {
 				gitFixture()

@@ -12,10 +12,14 @@ type TaskfleetRouterQualification struct {
 }
 
 // Add exact executable pairs only after the native continuity matrix passes
-// on that platform. See the released binary evidence in issues/taskfleet-0360-pin.
+// on that platform.
 var qualifiedTaskfleetRouters = map[string][]TaskfleetRouterQualification{
-	"ubuntu-24.04-amd64": {{1, "0.34.0", "197ea2c01904580d156dfd15512abbebf46351fd5dfbfab2ed75189776db353c",
-		"0.36.0", "80c2f8f42088875448a37238a60030df3e0979261613ac81bbde8e41feb8b58a"}},
+	"ubuntu-24.04-amd64": {
+		{1, "0.34.0", "197ea2c01904580d156dfd15512abbebf46351fd5dfbfab2ed75189776db353c",
+			"0.36.0", "80c2f8f42088875448a37238a60030df3e0979261613ac81bbde8e41feb8b58a"},
+		{1, "0.36.0", "80c2f8f42088875448a37238a60030df3e0979261613ac81bbde8e41feb8b58a",
+			"0.37.0", "5b472de65fab91f4ada7697e6bca88e39112de716fb8a9ceae409fcdb2a56c7e"},
+	},
 }
 
 // QualifyTaskfleetRouter derives release metadata from qualified pairs, never

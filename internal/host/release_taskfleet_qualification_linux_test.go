@@ -10,7 +10,12 @@ import (
 
 func TestRouterQualificationManifest(t *testing.T) {
 	const platform = "ubuntu-24.04-amd64"
-	q := qualifiedTaskfleetRouters[platform][0]
+	for _, q := range qualifiedTaskfleetRouters[platform] {
+		t.Run(q.SuccessorVersion, func(t *testing.T) { testRouterQualificationManifest(t, platform, q) })
+	}
+}
+
+func testRouterQualificationManifest(t *testing.T, platform string, q TaskfleetRouterQualification) {
 	artifact := func(version, pin string) ReleaseArtifact {
 		a := coreClosure(func(_ map[string]RuntimeFile, versions map[string]string) { versions["taskfleet"] = version })
 		var inputs strings.Builder
@@ -52,7 +57,7 @@ func TestRouterQualificationManifest(t *testing.T) {
 	for name, raw := range map[string][]byte{
 		"version": bytes.Replace(b, []byte(`"contract_version":1`), []byte(`"contract_version":true`), 1),
 		"pin":     bytes.Replace(b, []byte(q.PredecessorSHA), []byte(strings.Repeat("b", 64)), 1),
-		"reverse": bytes.Replace(b, []byte(`"predecessor_version":"0.34.0"`), []byte(`"predecessor_version":"0.37.0"`), 1),
+		"reverse": bytes.Replace(b, []byte(fmt.Sprintf(`"predecessor_version":%q`, q.PredecessorVersion)), []byte(fmt.Sprintf(`"predecessor_version":%q`, q.SuccessorVersion)), 1),
 		"alias":   bytes.Replace(b, []byte(`"predecessor_version"`), []byte(`"Predecessor_Version"`), 1),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -61,7 +66,7 @@ func TestRouterQualificationManifest(t *testing.T) {
 			}
 		})
 	}
-	for _, a := range []ReleaseArtifact{artifact(q.SuccessorVersion, strings.Repeat("c", 64)), artifact(q.PredecessorVersion, q.PredecessorSHA)} {
+	for _, a := range []ReleaseArtifact{artifact(q.SuccessorVersion, strings.Repeat("c", 64)), artifact(q.PredecessorVersion, strings.Repeat("d", 64))} {
 		wrong := m
 		wrong.Artifacts = []ReleaseArtifact{a}
 		if QualifyTaskfleetRouter(wrong) != nil {
