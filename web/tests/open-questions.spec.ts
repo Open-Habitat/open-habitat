@@ -2264,14 +2264,27 @@ test("@open-question-look the answer row and the card settle to the chosen answe
       };
     });
   const beforeOutside = await outside();
-  const base = await choice.evaluate(
-    (el) => getComputedStyle(el).backgroundColor,
-  );
+  const colorAfterTransition = () =>
+    choice.evaluate(async (el) => {
+      // Hover and press each start a CSS transition. Sample the outcome, not
+      // its first frame, and do not mistake an unfinished hover for a press.
+      void getComputedStyle(el).backgroundColor;
+      await Promise.allSettled(
+        el
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              animation.transitionProperty === "background-color",
+          )
+          .map((animation) => animation.finished),
+      );
+      return getComputedStyle(el).backgroundColor;
+    });
+  const base = await colorAfterTransition();
   await choice.hover();
-  const hover = await choice.evaluate(
-    (el) => getComputedStyle(el).backgroundColor,
-  );
-  expect(hover).not.toBe(base);
+  await expect.poll(colorAfterTransition).not.toBe(base);
+  const hover = await colorAfterTransition();
   const box = await choice.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(
@@ -2279,10 +2292,7 @@ test("@open-question-look the answer row and the card settle to the chosen answe
     (box?.y ?? 0) + (box?.height ?? 0) / 2,
   );
   await page.mouse.down();
-  const pressed = await choice.evaluate(
-    (el) => getComputedStyle(el).backgroundColor,
-  );
-  expect(pressed).not.toBe(hover);
+  await expect.poll(colorAfterTransition).not.toBe(hover);
   const readFrames = await recordCardSettle(page);
   await page.mouse.up();
   const done = item.getByTestId("open-question-pending-answer");
