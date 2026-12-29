@@ -41,16 +41,11 @@ async function offerGuide(page: Page, kind: "view" | "file" = "view") {
     Origin: new URL(page.url()).origin,
     "X-Agent-Host-CSRF": csrf,
   };
-  for (const data of [
-    { language: "en-US" },
-    { experimental: { "agent-show": true } },
-  ]) {
-    const preference = await page.request.put("/api/v1/account/preferences", {
-      headers,
-      data,
-    });
-    expect(preference.ok(), await preference.text()).toBe(true);
-  }
+  const preference = await page.request.put("/api/v1/account/preferences", {
+    headers,
+    data: { language: "en-US" },
+  });
+  expect(preference.ok(), await preference.text()).toBe(true);
   expect(
     (
       await page.request.post("/api/v1/pi/models", {

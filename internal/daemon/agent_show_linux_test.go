@@ -36,18 +36,6 @@ func TestShowOwnerPromptRejectsScheduleParticipantAndAgent(t *testing.T) {
 	}
 }
 
-func TestShowExperimentDefaultsOff(t *testing.T) {
-	c, _, _ := sectionFixture(t, true)
-	r := httptest.NewRequest("POST", AgentShowPath+"?current=true&id=pi:"+turnTestID+"&workspace_id=ws_example123&generation="+sectionGeneration,
-		strings.NewReader(`{"target":"server-browser","ticket":"11111111111111111111111111111111"}`))
-	r.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	c.agentShow(w, r)
-	if w.Code != 409 || !strings.Contains(w.Body.String(), `"experiment_off"`) {
-		t.Fatalf("experiment off: %d %s", w.Code, w.Body.String())
-	}
-}
-
 func TestShowNativeRecordDoesNotChangeLegacyHistory(t *testing.T) {
 	// The wire endpoint opts into this record; neither the ordinary history
 	// page nor the shared event journal gets a new property or event kind.
@@ -63,9 +51,6 @@ func TestShowNativeRecordDoesNotChangeLegacyHistory(t *testing.T) {
 
 func TestShowHistoryOnlyProjectsTheActiveNativeBranch(t *testing.T) {
 	c, _, home := turnFixture(t)
-	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{agentShowFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	path := filepath.Join(home, ".pi", "agent", "sessions", "history.jsonl")
 	appendNative(t, path, `{"type":"message","id":"root","parentId":null,"message":{"role":"user","content":"Help?"}}`+"\n"+
 		`{"type":"message","id":"abandoned","parentId":"root","message":{"role":"user","content":"Where is the browser?"}}`+"\n"+
@@ -243,9 +228,6 @@ func TestShowShareOfferNeedsItsOwnCapability(t *testing.T) {
 
 func TestShowTaskHistoryRequiresBrowserOptIn(t *testing.T) {
 	c, _, home := turnFixture(t)
-	if err := savePreferences(home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{agentShowFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	path := filepath.Join(home, ".pi", "agent", "sessions", "history.jsonl")
 	appendNative(t, path, `{"type":"message","id":"root","parentId":null,"message":{"role":"user","content":"How do I send a file?"}}`+"\n"+
 		`{"type":"custom","id":"guide","parentId":"root","customType":"oh-agent-show","data":{"id":"11111111-1111-4111-8111-111111111111","target":"send-attachment","prompt":"root"}}`+"\n"+

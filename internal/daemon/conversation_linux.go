@@ -1888,13 +1888,11 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			if rpcKind == "prompt" {
 				told = c.tellCancelledWakes(s)
 				showSession := ""
-				if experimentOn(c.home, agentShowFeature) {
-					c.mu.Lock()
-					if showOwnerPrompt(s, ids) {
-						showSession = s.id
-					}
-					c.mu.Unlock()
+				c.mu.Lock()
+				if showOwnerPrompt(s, ids) {
+					showSession = s.id
 				}
+				c.mu.Unlock()
 				reply, err = s.rpc.requestReceiptWithContext("prompt", expanded, timeout, true, nil, showSession, images...)
 			} else {
 				reply, err = s.rpc.requestQueue(rpcKind, expanded, timeout, images...)

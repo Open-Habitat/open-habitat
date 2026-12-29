@@ -20,7 +20,6 @@ import (
 )
 
 const AgentShowPath = "/agent/v1/show"
-const agentShowFeature = "agent-show"
 const showFresh = 30 * time.Second
 const showReportFresh = 5 * time.Second
 const showTabLimit = 32
@@ -152,10 +151,6 @@ func (c *ConversationController) agentShow(w http.ResponseWriter, r *http.Reques
 		snapshotError(w, 400, "invalid_arguments")
 		return
 	}
-	if !experimentOn(c.home, agentShowFeature) {
-		snapshotError(w, 409, "experiment_off")
-		return
-	}
 	id := strings.TrimPrefix(q.id, "pi:")
 	c.mu.Lock()
 	s := c.sessions[id]
@@ -230,10 +225,6 @@ func (c *ConversationController) showPresence(w http.ResponseWriter, r *http.Req
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
-	if !experimentOn(c.home, agentShowFeature) {
-		snapshotError(w, 404, "resource_not_found")
-		return
-	}
 	offer := c.showTabs.report(id, body.Tab, time.Now(), time.Duration(*body.Idle)*time.Millisecond, body.showCapabilities)
 	historyJSON(w, map[string]any{"schema_version": 1, "offer": offer})
 }
@@ -242,10 +233,6 @@ func (c *ConversationController) showPresence(w http.ResponseWriter, r *http.Req
 // branch. Pagination of the ordinary transcript therefore also brings old
 // offers back, without changing that transcript's v1 wire shape.
 func (c *ConversationController) showHistory(w http.ResponseWriter, r *http.Request, id string) {
-	if !experimentOn(c.home, agentShowFeature) {
-		snapshotError(w, 404, "resource_not_found")
-		return
-	}
 	var body struct {
 		Prompts []string `json:"prompts"`
 		showCapabilities

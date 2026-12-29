@@ -33,7 +33,6 @@ import { readJSON } from "./readJSON";
 import { openBrowserView, readServerBrowser } from "./serverBrowser";
 import { type ShareTaskPresentation, shareTaskMessage } from "./shareGuide";
 
-export const agentShowFeature = "agent-show";
 const controls = {
   "server-browser": "B07",
   "server-browser-button": "B07",

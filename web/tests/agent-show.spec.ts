@@ -31,13 +31,14 @@ async function open(page: Page, language: string) {
     Origin: new URL(page.url()).origin,
     "X-Agent-Host-CSRF": session.csrf,
   };
-  for (const data of [{ language }, { experimental: { "agent-show": true } }]) {
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", { headers, data })
-      ).ok(),
-    ).toBe(true);
-  }
+  expect(
+    (
+      await page.request.put("/api/v1/account/preferences", {
+        headers,
+        data: { language },
+      })
+    ).ok(),
+  ).toBe(true);
   expect(
     (
       await page.request.post("/api/v1/pi/models", {

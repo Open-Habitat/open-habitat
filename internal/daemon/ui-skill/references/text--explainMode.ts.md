@@ -376,37 +376,6 @@ const fi = {
       know: "Voit poistaa varamallin valitsemalla Ei varamallia. Ajastuksen oma malli ei kelpaa varamalliksi.",
       try: "Avaa mallilista",
     },
-    SR21: {
-      name: "Keskustelu",
-      lead: "Valitse, alkaako seuraava ajo uudessa keskustelussa vai jatkaako se edellistä.",
-    },
-    SR22: {
-      name: "Vaihda keskusteluvalinta",
-      lead: "Valinta tallentuu heti ja koskee tulevia ajoja.",
-      know: "Vanhoja keskusteluja ei yhdistetä. Jaettuun tai arkistoituun keskusteluun ei tule uusia ajoja.",
-    },
-    SR23: {
-      name: "Muistiinpano",
-      lead: "Avaa lista siitä, mitä agentti muistaa aiemmasta keskustelusta.",
-      know: "Alkuperäiset viestit ovat yhä keskustelussa.",
-    },
-    SR24: {
-      name: "Alkuperäinen kohta",
-      lead: "Siirtyy viestiin, johon muistiinpanon rivi perustuu.",
-    },
-    SR25: {
-      name: "Muuta muistiinpanon riviä",
-      lead: "Avaa korjaus tai poiston vahvistus. Muisti ei muutu vielä.",
-    },
-    SR26: {
-      name: "Tallenna muutos",
-      lead: "Korjaa tai poista tämä rivi agentin muistista.",
-      know: "Alkuperäiset viestit eivät muutu.",
-    },
-    SR27: {
-      name: "Peruuta",
-      lead: "Sulkee korjauksen tai poiston muuttamatta muistiinpanoa.",
-    },
     WK01: {
       name: "Herätykset",
       lead: "Näyttää seuraavan herätyksen ajan. +N laskee muut odottavat herätykset.",
@@ -908,47 +877,6 @@ const fi = {
       name: "Arkistoi ja pysäytä",
       lead: "Pysäyttää luetellut taustaprosessit ja agentin sekä arkistoi keskustelun vasta, kun ne ovat pysähtyneet.",
       know: "Pysäytettyjä prosesseja ei voi palauttaa; keskustelun palauttaminen ei käynnistä niitä uudelleen.",
-    },
-    SK01: {
-      name: "Kysy sivussa",
-      lead: "Aloittaa yhden sivukysymyksen kesken agentin työn.",
-      know: "Vastaus tulee kentän ylle eikä keskeytä työtä. Käyttää keskustelun mallia ja tasoa sekä omaa kiintiötäsi alkuperäisen työn rinnalla.",
-      try: "Kysy sivussa",
-    },
-    SK02: {
-      name: "Sivuvastaus",
-      lead: "Näyttää kysymyksen ja vastauksen viestikentän yllä.",
-      know: "Lukee tiedostoja eikä muuta niitä. Alkuperäinen agentti ei näe kysymystä eikä vastausta.",
-    },
-    SK03: {
-      name: "Sulje sivuvastaus",
-      lead: "Piilottaa vastauksen; voit avata sen uudelleen ennen seuraavaa viestiä.",
-      know: "Seuraava viesti poistaa vastauksen.",
-    },
-    SK04: {
-      name: "Vie viestikenttään",
-      lead: "Kirjoittaa vastauksen ensimmäisen rivin viestikenttään.",
-      know: "Vastausta ei lähetetä ennen kuin painat Lähetä.",
-    },
-    SK05: {
-      name: "Yritä uudelleen",
-      lead: "Kysyy saman kysymyksen uudelleen.",
-      know: "Kysymys säilyy, vaikka vastaus epäonnistui.",
-    },
-    SK06: {
-      name: "Avaa uudelleen",
-      lead: "Näyttää suljetun sivuvastauksen uudelleen.",
-      know: "Vastaus on käytettävissä seuraavaan viestiin asti.",
-    },
-    SK07: {
-      name: "Peru",
-      lead: "Palauttaa kentän tavalliseksi viestiksi agentille.",
-    },
-    L18: {
-      name: "/sivu",
-      lead: "Aloittaa sivukysymyksen; kysymyksen voi kirjoittaa heti komennon perään tai kenttään.",
-      know: "Toimii, kun agentti työskentelee. Käyttää keskustelun mallia ja tasoa sekä omaa kiintiötäsi alkuperäisen työn rinnalla.",
-      try: "Aloita sivukysymys",
     },
     S01: {
       name: "Etusivu",
@@ -4060,37 +3988,6 @@ export const explainModeText = catalog(
         know: "Choose No fallback to clear it. The schedule’s own model cannot be its fallback.",
         try: "Open model list",
       },
-      SR21: {
-        name: "Conversation",
-        lead: "Choose whether the next run starts a new conversation or returns to the last one.",
-      },
-      SR22: {
-        name: "Change conversation setting",
-        lead: "Saves the choice for future runs.",
-        know: "It doesn't combine old conversations. New runs don't enter a shared or archived conversation.",
-      },
-      SR23: {
-        name: "Memory note",
-        lead: "Opens a list of what the agent remembers from earlier in the conversation.",
-        know: "The original messages are still in the conversation.",
-      },
-      SR24: {
-        name: "Original entry",
-        lead: "Goes to the message the row was based on.",
-      },
-      SR25: {
-        name: "Change a row in the note",
-        lead: "Opens a correction or asks you to confirm removal. The note stays unchanged for now.",
-      },
-      SR26: {
-        name: "Save change",
-        lead: "Corrects or removes this row from the agent's memory.",
-        know: "The original messages don't change.",
-      },
-      SR27: {
-        name: "Cancel",
-        lead: "Closes the correction or removal without changing the note.",
-      },
       WK01: {
         name: "Wakes",
         lead: "Shows the next wake’s time. +N counts the other pending wakes.",
@@ -4592,47 +4489,6 @@ export const explainModeText = catalog(
         name: "Archive and stop",
         lead: "Stops the listed background processes and the agent, and archives the conversation only after they have stopped.",
         know: "Stopped processes cannot be brought back; restoring the conversation does not start them again.",
-      },
-      SK01: {
-        name: "Ask aside",
-        lead: "Starts one side question while the agent works.",
-        know: "The answer appears above the field without interrupting the work. It uses the conversation's model and level and your own allowance beside the original work.",
-        try: "Ask aside",
-      },
-      SK02: {
-        name: "Side answer",
-        lead: "Shows the question and answer above the message field.",
-        know: "Reads files and changes nothing. The original agent does not see the question or the answer.",
-      },
-      SK03: {
-        name: "Close side answer",
-        lead: "Hides the answer; you can open it again before the next message.",
-        know: "The next message removes the answer.",
-      },
-      SK04: {
-        name: "Carry to the message field",
-        lead: "Writes the first line of the answer into the message field.",
-        know: "Nothing is sent until you press Send.",
-      },
-      SK05: {
-        name: "Try again",
-        lead: "Asks the same question again.",
-        know: "Your question stays even when the answer failed.",
-      },
-      SK06: {
-        name: "Open again",
-        lead: "Shows the closed side answer again.",
-        know: "The answer stays available until the next message.",
-      },
-      SK07: {
-        name: "Cancel",
-        lead: "Returns the field to an ordinary message for the agent.",
-      },
-      L18: {
-        name: "/aside",
-        lead: "Starts a side question; write the question after the command or in the field.",
-        know: "Works while the agent is working. It uses the conversation's model and level and your own allowance beside the original work.",
-        try: "Start a side question",
       },
       S01: {
         name: "Home",

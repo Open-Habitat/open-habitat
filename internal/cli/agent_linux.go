@@ -450,8 +450,6 @@ func agentResponseError(method, path string, status int, code string) error {
 	}
 	if path == daemon.AgentShowPath {
 		switch code {
-		case "experiment_off":
-			return &cliError{code: code, message: "the person's Agent can show places experiment is off; answer in words", exit: 1}
 		case "owner_turn_required":
 			return &cliError{code: code, message: "only the current foreground tool in a turn begun by the person's own message can show a place; answer in words", exit: 1}
 		case "show_already_offered":

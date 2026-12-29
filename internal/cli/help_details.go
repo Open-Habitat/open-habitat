@@ -564,7 +564,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"offer_id is the Show button recorded with the reply. delivery is active_window when queued for the recently used window of this conversation or button_only otherwise. Neither confirms the person saw it. The command never starts the Browser, presses a control, or leaves the conversation.",
 		},
 		Lost:     []string{"The button may already be recorded. Do not retry; explain in words."},
-		Refusals: []string{"experiment_off, owner_turn_required, show_already_offered, show_output_not_found and dry_run_unsupported mean this request did not record a button."},
+		Refusals: []string{"owner_turn_required, show_already_offered, show_output_not_found and dry_run_unsupported mean this request did not record a button."},
 	},
 	"agent section update": {
 		Input: []string{

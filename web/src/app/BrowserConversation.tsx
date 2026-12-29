@@ -134,7 +134,7 @@ import {
   useSessionPreferences,
 } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
-import { agentShowFeature, type ShowOffer, useShowOffers } from "./agentShow";
+import { type ShowOffer, useShowOffers } from "./agentShow";
 import {
   type AIProvider,
   clearWaiting,
@@ -4077,8 +4077,7 @@ function BrowserConversationContent({
     live?.finishedTools,
     liveItems,
   );
-  const showOn = useExperimentalFeature(agentShowFeature);
-  const showId = showOn && presentTranscript && opened ? id : undefined;
+  const showId = presentTranscript && opened ? id : undefined;
   const guideWords = useText(agentShowText);
   const guideScope =
     showId && csrf

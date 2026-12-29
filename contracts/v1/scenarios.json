@@ -1071,7 +1071,7 @@
   {
     "id": "CT-060",
     "covers": ["agent shows a place"],
-    "given": ["the conversation owner asked where a control is and enabled Agent can show places"],
+    "given": ["the conversation owner asked where a control is"],
     "when": ["the agent offers a named target in the foreground of that turn"],
     "then": [
       "at most one recent window of the same conversation receives the live offer, and only while it is still looking at that conversation does it show the target",

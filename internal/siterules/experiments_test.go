@@ -45,7 +45,7 @@ func TestExperimentRuleOutlivesAnExperiment(t *testing.T) {
 		t.Fatal("a new declaration of an ended experiment is not named")
 	}
 	// A graduated feature's ID is accepted and dropped from a declaration.
-	configured := Edit{Revision: 1, Key: Key{Everyone, ExperimentSet}, Value: json.RawMessage(`["multiplayer","site-text","new-shell","workspace-header-c2a"]`)}
+	configured := Edit{Revision: 1, Key: Key{Everyone, ExperimentSet}, Value: json.RawMessage(`["multiplayer","site-text","new-shell","workspace-header-c2a","agent-show"]`)}
 	if UnknownExperiment(Entry{configured.Key, configured.Value}) != "" {
 		t.Fatal("a new declaration of a graduated experiment is refused")
 	}

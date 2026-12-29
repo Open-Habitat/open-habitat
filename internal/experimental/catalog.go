@@ -82,6 +82,7 @@ var retired = map[string]bool{
 	"adaptive-rail":           true,
 	"agent-agent-messages":    true,
 	"agent-instructions":      true,
+	"agent-show":              true,
 	"agent-titles":            true,
 	"attention-sound":         true,
 	"conversation-handoff":    true,
