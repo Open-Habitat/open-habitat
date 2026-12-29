@@ -72,8 +72,12 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(bin, "taskfleet"), []byte(resumeFakeTaskfleet), 0700); err != nil {
+	taskfleetPath := filepath.Join(bin, "taskfleet")
+	if err := os.WriteFile(taskfleetPath+".fixture", []byte(resumeFakeTaskfleet), 0700); err != nil {
 		t.Fatal(err)
+	}
+	if out, err := exec.CommandContext(t.Context(), "cc", "pi-device-test/fixtures/taskfleet-replay.c", "-o", taskfleetPath).CombinedOutput(); err != nil {
+		t.Fatalf("compile Taskfleet wait fixture: %v\n%s", err, out)
 	}
 
 	// A native Pi process reads the sibling repository before staying live.
@@ -271,7 +275,7 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 		t.Fatalf("resume send: %d %s", w.Code, w.Body.String())
 	}
 	catchUp := request(second, id, 5)
-	for _, want := range []string{"[Open Habitat]", dev + ` \"dev-server\": test`, resumeSettledRun + ` \"fixture ` + resumeSettledRun[22:] + `\" finished and merged`, "taskfleet run wait " + resumeWaitedRun + " --output json"} {
+	for _, want := range []string{"[Open Habitat]", dev + ` \"dev-server\": test`, resumeSettledRun + ` \"fixture ` + resumeSettledRun[22:] + `\" finished and merged`, "taskfleet run wait " + resumeWaitedRun + " --ignore-context-notices --output json"} {
 		if !strings.Contains(catchUp, want) {
 			t.Fatalf("resumed turn lacks %q:\n%s", want, catchUp)
 		}

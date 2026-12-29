@@ -115,6 +115,9 @@ export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getu
             }
             ids.add(id);
           }
+          // Taskfleet itself may run short-lived probes. They cannot add
+          // operands to this wait, so their exits need not spoil the scan.
+          continue;
         }
         const threads = await opendir(`${base}/task`);
         for await (const thread of threads) {

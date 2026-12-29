@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFile, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -429,7 +429,8 @@ test('released Taskfleet wait notices remain stderr while the waking wait contin
   await writeFile(router, `#!/bin/sh\nif [ -e '${release}' ]; then\n  echo '${reply([])}'\nelse\n  echo '${reply(owned)}'\nfi\n`, { mode: 0o700 });
   const pi = await launch(t, f, { processes: true, sessionId, taskfleetRouter: router });
   const binary = join(f.root, 'taskfleet');
-  await writeFile(binary, `#!/bin/sh\ncat '${capture}.stderr.jsonl' >&2\nfor i in $(seq 1 250); do\n  if [ -e '${release}' ]; then exec cat '${capture}.json'; fi\n  sleep 0.02\ndone\nexit 1\n`, { mode: 0o700 });
+  await writeFile(`${binary}.fixture`, `#!/bin/sh\ncat '${capture}.stderr.jsonl' >&2\nfor i in $(seq 1 250); do\n  if [ -e '${release}' ]; then exec cat '${capture}.json'; fi\n  sleep 0.02\ndone\nexit 1\n`, { mode: 0o700 });
+  execFileSync('cc', [resolve(here, 'fixtures/taskfleet-replay.c'), '-o', binary]);
   t.after(() => writeFile(release, '').catch(() => {}));
   const command = `${binary} run wait ${ids.join(' ')} --any --ignore-context-notices --output json`;
   const args = { action: 'start', name: 'fixture-wait', command, notify: { onSuccess: 'turn', onFailure: 'turn' } };
