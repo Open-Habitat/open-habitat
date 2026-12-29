@@ -42,6 +42,7 @@ import {
   useDeviceSound,
 } from "../app/attentionSound";
 import { bundleChecks } from "../app/bundleRelease";
+import { CensusDisclosure } from "../app/CensusDisclosure";
 import {
   CodeHostSettings,
   type NativeState,
@@ -1138,6 +1139,7 @@ export function AccountSettings({
             <GitIdentity csrf={csrf} />
           </Surface>
         )}
+        {section === "tili" && <CensusDisclosure />}
         {section === "tili" && signInProvider === "local" && csrf && (
           <PasskeySettings key={csrf} csrf={csrf} />
         )}

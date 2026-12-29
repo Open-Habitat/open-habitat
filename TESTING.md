@@ -650,6 +650,7 @@ systemd or first-login provisioning therefore need additional scenarios:
 | Claim | Additional synthetic check |
 | --- | --- |
 | Host-wide procfs isolation, own-UID trash/Pi scans, process tray/Taskfleet contracts and Ubuntu polkit process subjects | `./scripts/test-proc-hidepid-uids.sh` (private rootless PID/mount namespace; not installed-host boot/logind-session evidence) |
+| Optional non-root census reader, two distinct UIDs, system service, socket isolation and proc-mount drift | `./scripts/test-proc-census-systemd.sh` with the proc-test Ubuntu 24.04 image also available to rootful Podman. Its private systemd guest has no network or host volumes; it is not an end-to-end host apply or a test of the browser gateway. |
 | Systemd socket fixture | `./scripts/vm-test.sh systemd-self-test --json` |
 | Two precreated user routes | `./scripts/vm-test.sh two-user-routing --json` |
 | Root broker / first-login account creation | `./scripts/vm-test.sh <scenario> --json`: choose `broker-guest`, `jit-provision`, `jit-login` or `jit-concurrent`; the last needs a clean committed release tree |

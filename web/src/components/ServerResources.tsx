@@ -1,4 +1,10 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ResourceStopResult } from "../app/accountResourceStop";
 import type { AccountResourcesState } from "../app/accountResources";
 import {
@@ -317,6 +323,7 @@ export function ServerResourcesPageView({
   state,
   quota,
   ownWork,
+  census,
   onBack,
   onRetry,
   historyOpen = false,
@@ -329,6 +336,7 @@ export function ServerResourcesPageView({
 }: {
   state: ServerResourcesState;
   quota?: { used: number; limit: number };
+  census?: ReactNode;
   ownWork?: {
     state: AccountResourcesState;
     titles: Record<string, ConversationTitle>;
@@ -596,6 +604,7 @@ export function ServerResourcesPageView({
                     history={state.history}
                   />
                 ) : null}
+                {census}
                 {ownWork ? (
                   <ServerOwnWork
                     state={ownWork.state}

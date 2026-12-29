@@ -1,0 +1,67 @@
+.srv-census-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2) var(--ah-s3);
+}
+.srv-census-tools label {
+  min-width: 0;
+  display: grid;
+  gap: var(--ah-s1);
+  font-size: var(--ah-size-meta);
+}
+.srv-census-tools input {
+  color: var(--ah-ink);
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  min-height: var(--ah-touch);
+  padding-inline: var(--ah-s2);
+  font: inherit;
+  max-width: 100%;
+}
+.srv-census-group {
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  min-width: 0;
+  overflow: hidden;
+}
+.srv-census-group h3 {
+  font-size: var(--ah-size-ui);
+  margin: 0;
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-surface-2);
+  overflow-wrap: anywhere;
+}
+.srv-census-group table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.srv-census-group th,
+.srv-census-group td {
+  padding: var(--ah-s2);
+  text-align: end;
+  border-top: 1px solid var(--ah-line-soft);
+  overflow-wrap: anywhere;
+}
+.srv-census-group th:first-child {
+  width: 40%;
+  text-align: start;
+  padding-inline-start: var(--ah-s3);
+}
+.srv-census-group th[scope="col"] {
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.srv-census-group small {
+  display: block;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  font-weight: normal;
+}
+.srv-census-group h3 small {
+  display: inline-block;
+  margin-inline-start: var(--ah-s3);
+}

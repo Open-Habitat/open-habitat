@@ -635,6 +635,11 @@ const fi = {
       name: "Nyt",
       lead: "Palauttaa ajan viimeisimpään lukemaan.",
     },
+    J33: {
+      name: "Ohjelmat palvelimella",
+      lead: "Vertaa ohjelmien kuormaa tileittäin. Voit hakea nimellä, lajitella tilit tai ryhmitellä ohjelmat töittäin.",
+      know: "Muiden töitä voi vain katsoa. Viiva tarkoittaa, ettei lukemaa saatu.",
+    },
     J01: {
       name: "Tuotokset",
       lead: "Avaa agentin antamat näkymät ja tiedostot keskusteluittain.",
@@ -4318,6 +4323,11 @@ export const explainModeText = catalog(
       J32: {
         name: "Now",
         lead: "Returns to the latest reading.",
+      },
+      J33: {
+        name: "Programs on the server",
+        lead: "Compare how much programs use by account. Search by name, sort accounts or group programs by work.",
+        know: "You can look at other people’s work but cannot stop it. A dash means no reading.",
       },
       J01: {
         name: "Outputs",

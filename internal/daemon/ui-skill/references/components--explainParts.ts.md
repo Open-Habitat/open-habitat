@@ -262,6 +262,10 @@ export const parts: Record<CardId, Part> = {
   },
   J31: { kind: "once", sel: '[data-testid="server-history-retry"]' },
   J32: { kind: "once", sel: '[data-testid="server-history-latest"]' },
+  J33: {
+    kind: "panel",
+    sel: '[data-testid="server-process-census"], [data-testid="server-process-tools"]',
+  },
   J03: {
     kind: "nav",
     sel: '[data-testid="shares-conversation-heading"]',

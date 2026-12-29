@@ -18,6 +18,7 @@ import {
 } from "./accountResources";
 import { agentTitle } from "./agentTitle";
 import { usePlaceNavigation } from "./placeNavigation";
+import { ServerProcesses } from "./ServerProcesses";
 import { useStoragePressure } from "./StoragePressure";
 import { serverInformationChanges } from "./serverAdministration";
 import {
@@ -311,6 +312,15 @@ export function ServerResourcesPage({
       historyState={historyState}
       onHistoryRetry={() => historyPoller.current?.requestNow()}
       onOpenSiteRules={openSiteRules}
+      census={
+        foreground && view.identity && csrf ? (
+          <ServerProcesses
+            active
+            onLogin={view.onLogin}
+            onRoleLost={serverResourcesRoleLost}
+          />
+        ) : undefined
+      }
       ownWork={
         showWork
           ? {

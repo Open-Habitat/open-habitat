@@ -12,10 +12,11 @@ import {
   passkeyErrorCode,
   passkeyPost,
   passkeysSupported,
+  readSignInSite,
   type SetupDescription,
-  signInSource,
 } from "./passkeys";
 import "./LocalSignIn.css";
+import { CensusDisclosure } from "./CensusDisclosure";
 import { isLinkRoute, keepConversationLinkForSignIn } from "./conversationLink";
 import { receivedShareRoute, signInReturn } from "./signInReturn";
 
@@ -165,6 +166,7 @@ export function SiteLoginCard(props: {
   const [source, setSource] = useState<"github" | "local" | "oidc" | undefined>(
     import.meta.env.VITE_SYNTHETIC_DEMO === "true" ? "github" : undefined,
   );
+  const [census, setCensus] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const t = useText(localSignInText);
@@ -173,21 +175,32 @@ export function SiteLoginCard(props: {
     if (import.meta.env.VITE_SYNTHETIC_DEMO === "true") return;
     const c = new AbortController();
     setError(false);
-    void signInSource(c.signal)
-      .then((value) => {
-        if (!c.signal.aborted) setSource(value);
+    void readSignInSite(c.signal)
+      .then((site) => {
+        if (!c.signal.aborted) {
+          setCensus(site.server_census === true);
+          setSource(site.source);
+        }
       })
       .catch(() => {
         if (!c.signal.aborted) setError(true);
       });
     return () => c.abort();
   }, [attempt]);
-  if (source === "github") return <LoginCard {...props} />;
+  const notice = census ? (
+    <>
+      {props.notice}
+      <CensusDisclosure enabled />
+    </>
+  ) : (
+    props.notice
+  );
+  if (source === "github") return <LoginCard {...props} notice={notice} />;
   if (source === "local" || source === "oidc")
     return (
       <PasskeySignIn
         organisation={source === "oidc"}
-        notice={props.notice}
+        notice={notice}
         signedOut={new URLSearchParams(location.search).has("passkey_removed")}
         onSignedIn={() => {
           const path = window.location.pathname;
@@ -338,7 +351,12 @@ export function SetupPage({ secret }: { secret: string }) {
     return (
       <main className="local-setup-page">
         <PasskeySignIn
-          notice={<p role="status">{t.saved}</p>}
+          notice={
+            <>
+              <p role="status">{t.saved}</p>
+              <CensusDisclosure />
+            </>
+          }
           onSignedIn={() => window.location.replace("/")}
         />
       </main>
@@ -375,6 +393,7 @@ export function SetupPage({ secret }: { secret: string }) {
                         : t.setupTitle}
             </h1>
           </header>
+          <CensusDisclosure />
           {error && <PasskeyProblem code={error} />}
           {!supported ? (
             <p>{t.unsupportedHint}</p>

@@ -1334,6 +1334,31 @@ that audit receipt either.
 The text guides people and agents. It does not detect or block material.
 Teksti ohjaa ihmisiä ja agentteja. Se ei tunnista eikä estä aineistoa.
 
+### Optional administrator process census
+
+The **Server** page always shows the machine and the signed-in
+administrator's own work. To also show the programs running under other
+accounts and system services, set the top-level `"server_census": true` in
+`site.json` and apply the declaration. Leave it out to keep the reader off.
+The ordinary account still has no Server page; sign-in and Settings →
+Account tell people what an administrator can see while this policy is on.
+
+Only the separate, unprivileged process reader receives the proc visibility
+exemption. Do not assign the group to any login, daemon or the gateway, and
+do not relax `hidepid` to fill missing readings. The reader sends fixed
+program labels, never commands, paths or titles. Running daemons may report
+their own measurements and how many pieces of work are active. Missing
+reports make some readings unknown; these measurements are not enforcement
+or permission to stop someone else's work.
+
+Use `host check` and `host doctor` to check the optional socket and service.
+If the reader is unavailable, the rest of the site and own-work reads do not
+depend on it. To remove the reader, set `server_census` to `false` or omit it
+and apply again. This stops and removes the reader units; the reserved
+non-login account remains so its UID is not recycled. For a test-server
+trial, qualify the upgrade with the setting omitted, then opt in with a
+separate apply and check both an administrator and an ordinary account.
+
 ### Applying the site declaration
 
 When an admitted person's GitHub login in lower case is already a local

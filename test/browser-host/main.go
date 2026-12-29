@@ -38,6 +38,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/procreader"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/testgitenv"
 	"github.com/open-habitat/open-habitat/internal/testoidc"
@@ -974,6 +975,7 @@ esac
 	serverResources := newServerResourcesFixture()
 	serverResourcesHistory := newServerResourcesHistoryFixture()
 	accountResources := newAccountResourcesFixture()
+	var census censusFixture
 	fixtureProvider := &provider{origin: origin}
 	adminPath := filepath.Join(tmp, "administration.json")
 	siteName := "Synthetic lab"
@@ -1026,7 +1028,12 @@ esac
 			cfg.OIDC = &gateway.OIDCConfig{Issuer: oidcFixture.Issuer, ClientID: testoidc.ClientID, ClientSecret: testoidc.ClientSecret, OrganisationRestricted: true, MigrationEmails: map[string]string{"42": "alice@example.invalid"}}
 			oidcHTTP = oidcFixture.Client()
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, ServerResourcesFixture: serverResources, ServerResourcesHistoryFixture: serverResourcesHistory, AccountResourcesFixture: accountResources, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, ServerCensus: true, ServerCensusSiteFixture: census.enabled, ServerCensusSource: func(context.Context) (procreader.Snapshot, error) {
+			if census.mode.Load() == 3 {
+				return procreader.Snapshot{}, procreader.ErrUnavailable
+			}
+			return census.read(now()), nil
+		}, IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, ServerResourcesFixture: serverResources, ServerResourcesHistoryFixture: serverResourcesHistory, AccountResourcesFixture: accountResources, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -1468,6 +1475,13 @@ esac
 				return
 			case "/fixture/server-resources":
 				serverResources.serve(w, r)
+				return
+			case "/fixture/server-processes":
+				if !census.set(r.URL.Query().Get("state")) {
+					http.Error(w, "unknown fixture state", 400)
+					return
+				}
+				w.WriteHeader(204)
 				return
 			case "/fixture/server-resources-history":
 				serverResourcesHistory.serve(w, r)

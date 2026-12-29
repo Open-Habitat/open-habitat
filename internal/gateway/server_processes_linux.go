@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/procmetrics"
 	"github.com/open-habitat/open-habitat/internal/procreader"
 )
 
@@ -210,6 +211,20 @@ func (c *serverCensus) loadProjection(ctx context.Context, a *Auth, reader Censu
 	}
 	groups := map[accountIdentity]int{}
 	reports := c.reports.aligned(binding, snapshot.Boot, snapshot.SampledAt, a.now())
+	if c.siteFixture != nil {
+		if fixture, ok := reader.(interface {
+			CensusReportsFixture(procreader.Snapshot) map[uint32]procmetrics.Report
+		}); ok {
+			reports = map[uint32]receivedCensusReport{}
+			for uid, report := range fixture.CensusReportsFixture(snapshot) {
+				rows := map[uint32]procmetrics.Row{}
+				for _, row := range report.Rows {
+					rows[row.PID] = row
+				}
+				reports[uid] = receivedCensusReport{value: report, byPID: rows}
+			}
+		}
+	}
 	type association struct {
 		uid   uint32
 		kind  uint8
