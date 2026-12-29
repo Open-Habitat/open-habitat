@@ -108,6 +108,27 @@ func TestCensusPagesArePrivateAndBindingFenced(t *testing.T) {
 	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &page) != nil || len(page.Accounts[0].Rows) != 1 || page.Next != nil {
 		t.Fatalf("last page: %d %.256s", res.Code, res.Body)
 	}
+	setRole := func(admins []string) {
+		h.auth.mu.Lock()
+		next := h.auth.settings
+		next.Administrators = admins
+		h.auth.installAdministrationLocked(next)
+		h.auth.mu.Unlock()
+	}
+	setRole(nil)
+	reads := b.n.Load()
+	if res = h.request(http.MethodGet, path, nil); res.Code != 403 || b.n.Load() != reads {
+		t.Fatalf("revoked second page reached the broker: %d", res.Code)
+	}
+	setRole([]string{"42"})
+	if res = h.request(http.MethodGet, path, nil); res.Code != 503 {
+		t.Fatalf("old cursor revived on role restoration: %d", res.Code)
+	}
+	res = h.request(http.MethodGet, serverProcessesPath, nil)
+	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &page) != nil || page.Next == nil {
+		t.Fatalf("fresh cursor unavailable: %d", res.Code)
+	}
+	path = fmt.Sprintf("%s?cursor=%s", serverProcessesPath, *page.Next)
 	b.gen.Store(2)
 	if res = h.request(http.MethodGet, path, nil); res.Code != 503 || strings.Contains(res.Body.String(), "node") {
 		t.Fatalf("old binding page still usable: %d %s", res.Code, res.Body)

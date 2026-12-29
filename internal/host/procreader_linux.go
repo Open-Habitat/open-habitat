@@ -164,12 +164,41 @@ func censusAccountSafe(ctx context.Context, s Site) error {
 		db, number string
 		record     []byte
 	}{{"passwd", p[2], passwd}, {"group", p[3], group}} {
-		b, absent, err := readProcNSS(ctx, 4096, check.db, check.number)
-		if err != nil || absent || string(b) != string(check.record) {
+		b, absent, err := readProcNSS(ctx, 1<<20, check.db)
+		if err != nil || absent || !uniqueReaderAccountID(b, check.record, check.number) {
 			return ErrUnitPolicy
 		}
 	}
 	return nil
+}
+
+// A lookup by number can stop at the right name even if a second account
+// shares the ID. The reader needs a dedicated identity, not just the first
+// result in NSS order.
+func uniqueReaderAccountID(all, record []byte, number string) bool {
+	id, err := strconv.ParseUint(number, 10, 32)
+	if err != nil {
+		return false
+	}
+	match := false
+	for _, line := range strings.Split(strings.TrimSuffix(string(all), "\n"), "\n") {
+		fields := strings.SplitN(line, ":", 4)
+		if len(fields) != 4 {
+			return false
+		}
+		n, err := strconv.ParseUint(fields[2], 10, 32)
+		if err != nil {
+			return false
+		}
+		if n != id {
+			continue
+		}
+		if match || line != strings.TrimSuffix(string(record), "\n") {
+			return false
+		}
+		match = true
+	}
+	return match
 }
 
 func verifyCensusPolicies(ctx context.Context, s Site) ([]policyFile, error) {

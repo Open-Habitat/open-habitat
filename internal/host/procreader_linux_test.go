@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+func TestCensusReaderUIDMustBeDedicated(t *testing.T) {
+	const account = "open-habitat-procreader:x:997:997::/nonexistent:/usr/sbin/nologin\n"
+	const other = "other:x:998:998::/nonexistent:/usr/sbin/nologin\n"
+	if !uniqueReaderAccountID([]byte(other+account), []byte(account), "997") {
+		t.Fatal("unique account refused")
+	}
+	if uniqueReaderAccountID([]byte(account+strings.Replace(other, "998:", "997:", 1)), []byte(account), "997") {
+		t.Fatal("duplicate native UID trusted")
+	}
+}
+
 func TestCensusPredecessorTemplatesAreOptionalButExact(t *testing.T) {
 	s := Site{}
 	base := append(preparePolicies(s), applyUnitPolicies(s)...)
