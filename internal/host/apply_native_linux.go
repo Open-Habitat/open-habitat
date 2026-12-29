@@ -881,20 +881,29 @@ func (n *nativeApply) revalidate(ctx context.Context, path string) error {
 	if e != nil {
 		return e
 	}
-	for _, c := range inspection.Checks {
+	if e = revalidateApplyChecks(inspection.Checks); e != nil {
+		return e
+	}
+	_, e = loadRelease(s)
+	return e
+}
+
+func revalidateApplyChecks(checks []Check) error {
+	for _, c := range checks {
+		// Diagnostics may describe the drift this apply will converge. A
+		// warning is not a qualification failure. Unsafe unit inputs still
+		// fail installation.units, independently of census health.
+		if c.Status == "pass" || c.Status == "warning" {
+			continue
+		}
 		if c.Code == "installation.identity" && c.Reason == "foreign_installation_state" {
 			continue
 		}
 		switch c.Code {
-		case "operation.fence", "broker.state", "installation.generation", "release.runtime", "installation.collisions", "server_browser.chrome", "server_browser.chrome_policy", chromeUpdatesCode:
+		case "operation.fence", "broker.state", "installation.generation", "release.runtime", "installation.collisions":
 			continue
 		}
-		if c.Status != "pass" {
-			return ErrApplyBlocked
-		}
-	}
-	if _, e = loadRelease(s); e != nil {
-		return e
+		return ErrApplyBlocked
 	}
 	return nil
 }

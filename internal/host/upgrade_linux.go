@@ -143,21 +143,7 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 	if e != nil {
 		return p, e
 	}
-	for _, c := range inspection.Checks {
-		// The successor is not active yet, so selector/unit checks belong to
-		// predecessor authentication. Keep target Ubuntu requirement/solver checks.
-		switch c.Code {
-		case "installation.generation", "installation.units", "storage.boot_policy", "server.census", "server_browser.chrome", "server_browser.chrome_policy", chromeUpdatesCode:
-			continue
-		}
-		p.Checks = append(p.Checks, c)
-		if strings.HasPrefix(c.Code, "ubuntu.package.") {
-			p.Actions = append(p.Actions, Action{c.Code, "planned", c.Reason})
-		}
-		if c.Status != "pass" {
-			p.Approvable = false
-		}
-	}
+	p.addInspectionChecks(inspection.Checks)
 	// A release upgrade publishes no login shells; a changed declaration is
 	// host apply's, before or after the transition.
 	if shell, subjects := s.LoginShellPolicy(); !provision.LoginShellsPublished(ctx, shell, subjects) {
@@ -213,6 +199,26 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 	p.PlanID = hex.EncodeToString(sum[:])
 	p.binding = binding
 	return p, nil
+}
+
+func (p *UpgradePlan) addInspectionChecks(checks []Check) {
+	for _, c := range checks {
+		// The successor is not active yet. Authenticate installed units,
+		// including a declared reader, against the serving predecessor;
+		// a successor health check cannot qualify those units. Keep target
+		// Ubuntu requirement/solver checks.
+		switch c.Code {
+		case "installation.generation", "installation.units", "storage.boot_policy", "server.census", "server_browser.chrome", "server_browser.chrome_policy", chromeUpdatesCode:
+			continue
+		}
+		p.Checks = append(p.Checks, c)
+		if strings.HasPrefix(c.Code, "ubuntu.package.") {
+			p.Actions = append(p.Actions, Action{c.Code, "planned", c.Reason})
+		}
+		if c.Status != "pass" {
+			p.Approvable = false
+		}
+	}
 }
 
 // Upgrade deliberately stages first and returns an explicit immutable owner.
