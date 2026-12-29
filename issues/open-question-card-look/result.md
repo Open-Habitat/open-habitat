@@ -13,3 +13,28 @@ Two questions wait: which direction, and whether *Lisätietoa* may be a link alt
 The round's page was opened as a Habitat view, in a sandboxed frame under the view policy, at 390, 760, 900 and 1280 px in both themes: every direction and case on the card and on the question's page, answering, the double press, asking, the unsent own answer, keyboard order and focus, and 44 px press areas on the phone. `check-round.mjs` passes. The pictures were read by eye.
 
 Not verified: high contrast, a real phone, a screen reader, the read-only view of a shared conversation and an offline card. The round does not draw the last two.
+
+## Round 2: the question's own page in a wide panel, waiting for the maintainer's choice
+
+The maintainer on 29.12.2026, translated, about the question's own page in a wide panel:
+
+> Look also at the widening of the buttons here. This too must be prototyped.
+
+> Have I already mentioned the uneven widths of the buttons and fields here? This must be prototyped and fixed.
+
+> The message field here does not have the usual buttons: dictate, attach; the commands' autocompletion does not work, and so on. Let us prototype whether it is exactly the same here or limited in some way.
+
+`design-system/prototypes/rounds/2026-12-29-question-page-2/` keeps round 1's choice (*Yksi lista*, light links, the transition) and asks for two separate choices:
+
+1. The page: **Yksi palsta** (one column of at most 600 px), **Kaksi puolta** (text on the left and answering beside it from 760 px of panel, one column below that) or **Vastaukset alhaalla** (the answers stay at the panel's foot).
+2. The field, switched with *Kenttä* in every direction: **Sama kenttä** (the conversation's field as it is), **Sama kirjoittaminen** (dictation, attachments, skills, files and growth, nothing that steers the agent) or **Kevyt** (one line with dictation that opens into the second).
+
+Recommendation: **Kaksi puolta** and **Sama kirjoittaminen**. The first is the only one that gains from the width: the explanation and the answers are in sight together, and in a narrow panel it is the one column. The second has everything a text is made with; the whole conversation field would add an Escape that stops the agent and commands that leave the question open.
+
+`NOTES.md` there has the costs, the widths, every control of today's message field for each alternative, the calls that open any state, the implementation list and what changes in the card being built now. One item of that list is on the host: an answer that begins with `/` is refused today as an invalid request, although an answer can never run as a command.
+
+### Verified
+
+The page was opened as a Habitat view, in a sandboxed frame under the view policy, at 390, 760, 900, 1280 and 1920 px in both themes, with every case in every direction and the field's cases in every field. The text, the answers and the field share their edges at 390, 420, 600, 900 and 1200 px of panel; today's page is measured beside them and its field is 672 px under a list of 867 px at 900. Answering, the double press, Enter, asking, an answer that is a question, unsent words, an arriving reply, dictation, an attached picture, the skill list, keyboard order and focus were exercised. `check-round.mjs` passes. The pictures were read by eye.
+
+Not verified: a real phone and its keyboard, a screen reader, high contrast, the read-only view of a shared conversation and an offline page.
