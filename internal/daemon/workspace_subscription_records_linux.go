@@ -120,6 +120,13 @@ func (r workspaceSubscriptionRecords) save(home string) error {
 	return writeStateFile(home, workspaceSubscriptionFile, b)
 }
 
+// includesPersonalWorkspace filters advisory catalogs. An unchosen or
+// separately signed workspace is not an input for personal inference.
+func (r workspaceSubscriptionRecords) includesPersonalWorkspace(id string) bool {
+	choice, saved := r.Choices[id]
+	return len(r.SignIns) == 0 || (saved && choice.SubscriptionID == "")
+}
+
 // choice returns what the exact checkout is permitted to use. It must not be
 // called with an unverified workspace ID in place of its filesystem identity.
 func (r workspaceSubscriptionRecords) choice(checkout subscriptionCheckout) (workspaceSignInAssignment, string) {

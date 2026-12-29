@@ -186,6 +186,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(WorkspaceStartPageCheckPath, controller.WorkspaceStartPageCheck())
 	mux.Handle(WorkspaceIconSuggestionsPath, controller.WorkspaceIconSuggestions())
 	terminals := newTerminalHost(ctx, cfg, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "terminal"))
+	terminals.controller, controller.subscriptionTerminals = controller, terminals
 	mux.Handle(TerminalsPath, terminals.TerminalsHandler(server.TrustedPeer))
 	mux.Handle(TerminalClosePath, terminals.TerminalCloseHandler(server.TrustedPeer))
 	mux.Handle(TerminalPath, terminals.TerminalHandler(server.TrustedPeer))

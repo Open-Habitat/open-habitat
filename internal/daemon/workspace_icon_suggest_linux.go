@@ -120,6 +120,12 @@ func (c *ConversationController) WorkspaceIconSuggestions() http.Handler {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		release, err := c.reserveSubscriptionHelper(in.WorkspaceID)
+		if err != nil {
+			subscriptionProblem(w, err.Error())
+			return
+		}
+		defer release()
 		ws, cwd, err := c.workspaceFD(in.WorkspaceID)
 		if err != nil {
 			snapshotError(w, 404, "resource_not_found")
@@ -364,10 +370,15 @@ func seenFacts(f iconFacts) map[string]any {
 // model does not repeat them.
 func (c *ConversationController) otherWorkspaceIcons(id string) []string {
 	var icons []string
+	records, err := readWorkspaceSubscriptionRecords(c.home)
+	if err != nil {
+		return icons
+	}
 	cfg := c.cfg
 	cfg.Home = c.home
 	for _, e := range DiscoverListing(cfg).Entries {
-		if workspaceIDOf(c.cfg, e) == id || e.Icon.Source != "config" {
+		other := workspaceIDOf(cfg, e)
+		if other == id || e.Icon.Source != "config" || !records.includesPersonalWorkspace(other) {
 			continue
 		}
 		if e.Icon.Kind == "image" {

@@ -81,6 +81,7 @@ type terminalHost struct {
 	log        *slog.Logger
 	// startServer, when set, starts the server instead (the synthetic host).
 	startServer func(socket string) error
+	controller  *ConversationController // workspace sign-in admission; nil in standalone fixtures
 
 	mu    sync.Mutex
 	conns int
@@ -666,6 +667,12 @@ func (h *terminalHost) TerminalHandler(trusted func(*http.Request) bool) http.Ha
 		}
 		target := terminalTarget{workspace: id, dir: dir, base: base, shell: shell}
 		if tf != "" {
+			if h.controller != nil {
+				if problem := h.controller.subscriptionWorkspaceFeature(id); problem != "" {
+					subscriptionProblem(w, problem)
+					return
+				}
+			}
 			if m := terminalTaskfleetParam.FindStringSubmatch(tf); m[3] != "" {
 				target.taskfleet = h.taskfleetPane(r.Context(), dir, m[1], m[2], m[3])
 			} else {
@@ -809,6 +816,12 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 		return
 	}
 	if target.taskfleet != nil {
+		if h.controller != nil {
+			if problem := h.controller.subscriptionWorkspaceFeature(target.workspace); problem != "" {
+				ws.close(4409, problem)
+				return
+			}
+		}
 		h.watch(ws, target, logClose)
 		return
 	}
@@ -825,6 +838,28 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 	}
 	helper := h.browserHelper(socket)
 	shell := target.shell
+	var assignedEnv []string
+	unlock := func() {}
+	if c := h.controller; c != nil {
+		c.mu.Lock()
+		unlock = func() { c.mu.Unlock(); unlock = func() {} }
+		defer func() { unlock() }()
+		route, problem := c.subscriptionRouteForWorkspace(target.workspace)
+		if problem == "" && route.assigned() {
+			var dir string
+			dir, problem = c.subscriptionAgent(ctx, route)
+			if problem == "" {
+				assignedEnv, err = setupSubscriptionTools(c.home, dir)
+				if err != nil {
+					problem = "subscription_enforcement_unavailable"
+				}
+			}
+		}
+		if problem != "" {
+			ws.close(4409, problem)
+			return
+		}
+	}
 	if shell == "new" {
 		existing, err := h.shells(ctx, socket, target.base)
 		if err != nil {
@@ -847,17 +882,28 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 		sess := target.base + "-" + shell
 		// Set workspace defaults per session, not on the shared tmux server:
 		// it can outlive this daemon and also serves non-workspace places.
-		args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home), "-e", taskfleetModelResolverEnv}
-		if dir, err := filepath.EvalSymlinks(target.dir); err == nil && managedWorkspaceDir(h.cfg.Home, dir) {
-			args = append(args, "-e", taskfleetManagedTrustEnv)
+		args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home)}
+		if len(assignedEnv) > 0 {
+			for _, entry := range assignedEnv {
+				args = append(args, "-e", entry)
+			}
+		} else {
+			args = append(args, "-e", taskfleetModelResolverEnv)
+			if dir, err := filepath.EvalSymlinks(target.dir); err == nil && managedWorkspaceDir(h.cfg.Home, dir) {
+				args = append(args, "-e", taskfleetManagedTrustEnv)
+			}
 		}
 		if helper != "" {
 			args = append(args, "-e", "BROWSER="+helper)
 		}
 		// prepareSession repeats status and mouse; set here they are
 		// already in place for the first redraw.
-		args = append(args, "-s", sess, "-c", target.dir, "-x", strconv.Itoa(size.Cols), "-y", strconv.Itoa(size.Rows), ";",
-			"set-option", "status", "off", ";", "set-option", "mouse", "on")
+		args = append(args, "-s", sess, "-c", target.dir, "-x", strconv.Itoa(size.Cols), "-y", strconv.Itoa(size.Rows))
+		if len(assignedEnv) > 0 {
+			// Login dotfiles may silently replace PATH or select a credential store.
+			args = append(args, terminalShell, "--noprofile", "--norc", "-i")
+		}
+		args = append(args, ";", "set-option", "status", "off", ";", "set-option", "mouse", "on")
 		if _, err := h.run(ctx, socket, args...); err != nil {
 			ws.close(4503, "terminal_unavailable")
 			logClose("failed", "create_failed")
@@ -866,6 +912,14 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 	}
 	target.shell = shell
 	name = target.base + "-" + shell
+	if len(assignedEnv) > 0 {
+		env, err := h.run(ctx, socket, "show-environment", "-t", "="+name, "PI_CODING_AGENT_DIR")
+		if err != nil || strings.TrimSpace(string(env)) != assignedEnv[0] {
+			ws.close(4409, "subscription_workspace_busy")
+			return
+		}
+	}
+	unlock()
 	h.prepareSession(ctx, socket, name, helper)
 	cmd = h.command(ctx, socket, "attach-session", "-t", "="+name)
 	pty, err := startOnPTY(cmd, size.Cols, size.Rows)

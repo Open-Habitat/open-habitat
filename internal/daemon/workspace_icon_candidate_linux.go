@@ -190,11 +190,18 @@ func (c *ConversationController) iconWorkspaces() []map[string]string {
 	cfg := c.cfg
 	cfg.Home = c.home
 	var out []map[string]string
+	records, err := readWorkspaceSubscriptionRecords(c.home)
+	if err != nil {
+		return out
+	}
 	for _, e := range DiscoverListing(cfg).Entries {
 		if e.Error != "" {
 			continue
 		}
 		id := workspaceIDOf(cfg, e)
+		if !records.includesPersonalWorkspace(id) {
+			continue
+		}
 		item := map[string]string{"id": id, "name": e.Name}
 		if e.DisplayName != "" {
 			item["display_name"] = e.DisplayName

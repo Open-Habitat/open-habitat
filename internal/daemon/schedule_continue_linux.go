@@ -205,6 +205,12 @@ func (c *ConversationController) continuedIdleLocked(s *conversation) bool {
 }
 
 func (c *ConversationController) claimContinuedTarget(ctx context.Context, workspace, id string, lease *continuedScheduleLease) (*conversation, string) {
+	if problem := c.subscriptionWorkspaceFeature(workspace); problem != "" {
+		return nil, problem
+	}
+	if problem := c.subscriptionConversationFeature(id); problem != "" {
+		return nil, problem
+	}
 	// Do not open a stale path solely because an old handle names it. A
 	// stopped target is reopened via the same native writer proof as a wake.
 	source, err := c.noticeSource(id)

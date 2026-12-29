@@ -1441,6 +1441,17 @@ func (c *ConversationController) resolveUndelivered(w http.ResponseWriter, r *ht
 		historyJSON(w, reply)
 		return
 	}
+	if route, problem := c.subscriptionConversation(id); problem != "" {
+		c.mu.Unlock()
+		subscriptionProblem(w, problem)
+		return
+	} else if route.assigned() {
+		if _, problem := c.subscriptionAgent(r.Context(), route); problem != "" {
+			c.mu.Unlock()
+			subscriptionProblem(w, problem)
+			return
+		}
+	}
 	if c.closed || c.runtime == nil || archive != "active" || m.Kind == "bash" || s.state == "stopping" || s.state == "uncertain" || s.aborting || len(s.held) >= maxHeldMessages || s.handoffOpening || s.handoff != nil && s.handoff.claimed {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")

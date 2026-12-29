@@ -284,7 +284,8 @@ func (c *ConversationController) drain(s *conversation) {
 				} `json:"message"`
 			}
 			if json.Unmarshal(raw, &result) == nil && result.Message.Role == "assistant" && result.Message.StopReason == "error" {
-				if modelAuthFailure(result.Message.ErrorMessage) {
+				errorText := result.Message.ErrorMessage
+				if modelAuthFailure(errorText) || s.rpc.assigned && (strings.Contains(errorText, "OAuth refresh failed for openai-codex") || strings.Contains(errorText, `No API key found for "openai-codex"`)) {
 					s.authError = "pi_auth_failed"
 					// A provider may have emitted provisional text before the
 					// failure. Do not preserve it in the private status tail.

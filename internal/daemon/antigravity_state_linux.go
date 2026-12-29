@@ -72,6 +72,7 @@ type acpView struct {
 type acpSession struct {
 	mu            sync.Mutex
 	peer          *acpPeer
+	workspace     string // assigned before publication, not changed by ACP
 	native        string
 	view          acpView
 	changed       chan struct{}

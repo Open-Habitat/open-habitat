@@ -89,6 +89,8 @@ type ConversationController struct {
 	fixtureMultiplayer            func(string) (string, string)
 	fixtureWorkspaceSubscriptions bool                                    // explicitly enabled only in synthetic hosts
 	subscriptionAttempt           *workspaceSubscriptionAttempt           // protected by mu
+	subscriptionTerminals         *terminalHost                           // set when wiring the person's managed terminal
+	subscriptionHelperWork        map[string]int                          // personal workspace helpers in progress, under mu
 	iconSuggester                 iconSuggester                           // unit fixture only
 	site                          func() (siteFacts, error)               // fixtures only; nil reads the installed site's facts
 	guestParked                   map[string][]guestHeld                  // participants' messages a site rule holds back; under mu
@@ -1019,7 +1021,6 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 	goalModelUnavailable := false
 	if route.assigned() {
 		if body.Model == "" {
-			body.Model = "gpt-5.5"
 			if choice := storedPiStartupChoice(c.home); choice != nil && choice.Provider == body.Provider {
 				body.Model, body.Thinking = choice.Model, choice.Thinking
 			}
@@ -2738,7 +2739,7 @@ func (c *ConversationController) ClearPiAuthFailures() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, s := range c.sessions {
-		if s.authError == "pi_auth_failed" {
+		if s.authError == "pi_auth_failed" && (s.rpc == nil || !s.rpc.assigned) && !insidePath(s.historyPath, filepath.Join(c.home, subscriptionHistoryRoot)) {
 			s.authError = ""
 		}
 	}

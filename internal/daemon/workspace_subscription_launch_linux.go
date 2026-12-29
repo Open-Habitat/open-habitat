@@ -4,6 +4,8 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -112,6 +114,31 @@ func (c *ConversationController) subscriptionWorkspaceFeature(workspace string) 
 	return problem
 }
 
+type workspaceSubscriptionRefusal string
+
+func (e workspaceSubscriptionRefusal) Error() string { return string(e) }
+
+// A non-conversation helper cannot outlive an assignment change. Reserve
+// the existing personal route before it reads inputs or starts a process.
+func (c *ConversationController) reserveSubscriptionHelper(workspace string) (func(), error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if problem := c.subscriptionWorkspaceFeature(workspace); problem != "" {
+		return nil, workspaceSubscriptionRefusal(problem)
+	}
+	if c.subscriptionHelperWork == nil {
+		c.subscriptionHelperWork = map[string]int{}
+	}
+	c.subscriptionHelperWork[workspace]++
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.subscriptionHelperWork[workspace]--; c.subscriptionHelperWork[workspace] == 0 {
+			delete(c.subscriptionHelperWork, workspace)
+		}
+	}, nil
+}
+
 func (c *ConversationController) subscriptionTransfer(from, to string) string {
 	f, fProblem := c.subscriptionConversation(from)
 	t, tProblem := c.subscriptionConversation(to)
@@ -128,7 +155,7 @@ func (s workspaceSubscriptionRoute) historyProblem(origin browserOrigin) string 
 }
 
 func (s workspaceSubscriptionRoute) revisionProblem(revision *uint64) string {
-	if revision == nil && s.choice.Revision == 0 || revision != nil && *revision == s.choice.Revision {
+	if revision == nil && !s.assigned() || revision != nil && *revision == s.choice.Revision {
 		return ""
 	}
 	return "subscription_checkout_changed"
@@ -219,7 +246,28 @@ func (c *ConversationController) launchWorkspacePi(ctx context.Context, prefix [
 func setupSubscriptionTools(home, dir string) ([]string, error) {
 	// Never link auth.json, models.json, settings.json, sessions, packages or
 	// executable extensions. They can select another provider, run a helper,
-	// or load the original history. Prose instructions and skills are shared.
+	// or load the original history. Copy only known native settings here.
+	settings := map[string]string{"defaultProvider": "openai-codex"}
+	if choice := storedPiStartupChoice(home); choice != nil && choice.Provider == "openai-codex" {
+		settings["defaultModel"], settings["defaultThinkingLevel"] = choice.Model, choice.Thinking
+	}
+	if config, err := os.Open(filepath.Join(home, ".pi", "agent", "settings.json")); err == nil {
+		var personal struct {
+			Transport string `json:"transport"`
+		}
+		if data, err := io.ReadAll(io.LimitReader(config, 65537)); err == nil && len(data) <= 65536 && json.Unmarshal(data, &personal) == nil {
+			switch personal.Transport {
+			case "sse", "websocket", "auto":
+				settings["transport"] = personal.Transport
+			}
+		}
+		_ = config.Close()
+	}
+	encoded, _ := json.Marshal(settings)
+	if err := writeSubscriptionToolFile(filepath.Join(dir, "settings.json"), encoded, 0600); err != nil {
+		return nil, err
+	}
+	// Prose instructions and skills are shared.
 	for _, name := range []string{"AGENTS.md", "SYSTEM.md", "APPEND_SYSTEM.md", "skills", "prompts", "themes"} {
 		origin := filepath.Join(home, ".pi", "agent", name)
 		target := filepath.Join(dir, name)
@@ -238,7 +286,46 @@ func setupSubscriptionTools(home, dir string) ([]string, error) {
 			return nil, errSubscriptionRecords
 		}
 	}
-	return []string{"PI_CODING_AGENT_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(dir, "claude"), "CODEX_HOME=" + filepath.Join(dir, "codex"), "OH_WORKSPACE_SUBSCRIPTION=1"}, nil
+	// Standalone Codex can use an OS keyring. The bound shell selects the
+	// empty, private file store instead, even on a desktop with a keyring.
+	if err := writeSubscriptionToolFile(filepath.Join(dir, "codex", "config.toml"), []byte("cli_auth_credentials_store = \"file\"\n"), 0600); err != nil {
+		return nil, err
+	}
+	bin := filepath.Join(dir, "bin")
+	if err := os.Mkdir(bin, 0700); err != nil && !os.IsExist(err) {
+		return nil, err
+	}
+	if st, err := os.Lstat(bin); err != nil || !st.IsDir() || st.Mode().Perm() != 0700 {
+		return nil, errSubscriptionRecords
+	}
+	guard := filepath.Join(bin, "taskfleet")
+	if err := writeSubscriptionToolFile(guard, []byte("#!/bin/sh\nprintf '%s\\n' 'Taskfleet is unavailable in this workspace with a separate sign-in.' >&2\nexit 1\n"), 0700); err != nil {
+		return nil, err
+	}
+	path := bin + ":" + strings.TrimPrefix(agentPath(home), "PATH=")
+	if tools := agentCoreToolsDir(agentRelease(), agentSelectedRuntime()); tools != "" {
+		// Use the pinned wrapper before any user-installed Pi launcher.
+		path = bin + ":" + tools + ":" + strings.TrimPrefix(agentPath(home), "PATH=")
+	}
+	return []string{"PI_CODING_AGENT_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(dir, "claude"), "CODEX_HOME=" + filepath.Join(dir, "codex"), "OH_WORKSPACE_SUBSCRIPTION=1", "PATH=" + path}, nil
+}
+
+func writeSubscriptionToolFile(path string, data []byte, mode os.FileMode) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	if os.IsExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(path)
+	}
+	return err
 }
 
 func subscriptionPiArgs(prefix []string, sessionDir string) ([]string, string) {

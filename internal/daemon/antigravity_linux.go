@@ -234,7 +234,11 @@ func (c *ConversationController) acpOpen(w http.ResponseWriter, r *http.Request,
 	s, code := c.acpLaunch(ws, cwd, b, existing)
 	if code != "" {
 		ws.Close()
-		snapshotError(w, 503, code)
+		if strings.HasPrefix(code, "subscription_") {
+			subscriptionProblem(w, code)
+		} else {
+			snapshotError(w, 503, code)
+		}
 		return
 	}
 	go c.acpWatch(s, ws, b.ID)
@@ -293,6 +297,11 @@ func (c *ConversationController) acpLaunch(ws *os.File, cwd string, b acpBinding
 	if !c.admits(ws, cwd) {
 		return nil, "acp_workspace"
 	}
+	if route, problem := c.subscriptionRoute(b.Workspace, ws); problem != "" {
+		return nil, problem
+	} else if route.assigned() {
+		return nil, subscriptionUnsupported
+	}
 	for _, fence := range c.fileFences {
 		if editorOverlap(ws, fence) {
 			return nil, "acp_workspace"
@@ -310,7 +319,7 @@ func (c *ConversationController) acpLaunch(ws *os.File, cwd string, b acpBinding
 		return nil, "acp_unavailable"
 	}
 	s := newACPSession(b.Native, instance)
-	s.peer = p
+	s.peer, s.workspace = p, b.Workspace
 	if c.acpSessions == nil {
 		c.acpSessions = map[string]*acpSession{}
 	}

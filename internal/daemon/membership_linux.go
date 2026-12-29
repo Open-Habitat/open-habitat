@@ -682,6 +682,11 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	removal := in.Action == "take_back" || in.Action == "remove"
+	if !removal {
+		if problem := c.subscriptionConversationFeature(id); problem != "" {
+			return nil, nil, 409, problem
+		}
+	}
 	if live := c.sessions[id]; !removal && live != nil && live.scheduleLease != nil {
 		return nil, nil, 409, "schedule_admitted" // internal retry, not a wire error
 	}
@@ -881,6 +886,9 @@ func (c *ConversationController) authorizeGuestLocked(id, cwd string, p guestPar
 // authorizeGuestUnderLocked is the check under one reading of the site's rule,
 // for a caller that must tell a pause from a lost membership.
 func (c *ConversationController) authorizeGuestUnderLocked(mode siterules.SharedMode, id, cwd string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
+	if c.subscriptionConversationFeature(id) != "" {
+		return memberRecord{}, false
+	}
 	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
 		return memberRecord{}, false
 	}

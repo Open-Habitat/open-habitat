@@ -96,6 +96,10 @@ func (c *ConversationController) handoffAnswerRoute(w http.ResponseWriter, id *s
 	if link.To == "" || link.To == source {
 		return false
 	}
+	if problem := c.subscriptionTransfer(source, link.To); problem != "" {
+		subscriptionProblem(w, problem)
+		return true
+	}
 	c.mu.Lock()
 	if entry := c.lateHandoffs[link.To]; entry != nil {
 		for _, pending := range entry.pendingAnswers {
@@ -213,6 +217,17 @@ func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target, 
 		return
 	}
 	deliver := func(answer handoffPendingAnswer, to string) bool {
+		from := fallback
+		if from == "" {
+			from = target
+		}
+		if c.subscriptionTransfer(from, to) != "" {
+			return false
+		}
+		route, problem := c.subscriptionConversation(to)
+		if problem != "" {
+			return false
+		}
 		reply := map[string]any{"entry_key": answer.EntryKey}
 		if answer.Path != "" {
 			reply["path"] = answer.Path
@@ -223,7 +238,11 @@ func (c *ConversationController) flushHandoffAnswers(o *handoffAttempt, target, 
 		var encoded bytes.Buffer
 		encoder := json.NewEncoder(&encoded)
 		encoder.SetEscapeHTML(false)
-		if encoder.Encode(map[string]any{"message": answer.Message, "command_id": answer.CommandID, "reply_to": reply}) != nil {
+		payload := map[string]any{"message": answer.Message, "command_id": answer.CommandID, "reply_to": reply}
+		if route.assigned() {
+			payload["expected_assignment_revision"] = route.choice.Revision
+		}
+		if encoder.Encode(payload) != nil {
 			return false
 		}
 		body := bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))

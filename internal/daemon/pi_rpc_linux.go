@@ -94,6 +94,7 @@ func habitatPromptExtension(context, site string) string {
 // A caller must not expose it as an agent capability until that fence exists.
 type piRPC struct {
 	reloadManaged                                bool // this child launched in the managed trust domain
+	assigned                                     bool // independent native sign-in; not repaired by personal login
 	processParentID, processWorkspace            string
 	processSocket, processDir, processGeneration string
 	cmd                                          *exec.Cmd
@@ -429,7 +430,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		return nil, err
 	}
 	cmd.Stdout, cmd.Stdin = outW, inR
-	p := &piRPC{reloadManaged: managed != "", stderrDiagnostics: stderrDiagnostics, launched: time.Now().UnixMilli(), processWorkspace: cwd, processSocket: processSocket, processDir: processDir, processGeneration: generation, cmd: cmd, in: inW, out: outR, frames: make(chan json.RawMessage, 8), events: make(chan json.RawMessage, 128), eventsDrained: make(chan struct{}), done: make(chan struct{}), exited: make(chan struct{}), stoppingOutput: make(chan struct{})}
+	p := &piRPC{reloadManaged: managed != "", assigned: assigned, stderrDiagnostics: stderrDiagnostics, launched: time.Now().UnixMilli(), processWorkspace: cwd, processSocket: processSocket, processDir: processDir, processGeneration: generation, cmd: cmd, in: inW, out: outR, frames: make(chan json.RawMessage, 8), events: make(chan json.RawMessage, 128), eventsDrained: make(chan struct{}), done: make(chan struct{}), exited: make(chan struct{}), stoppingOutput: make(chan struct{})}
 	p.titleCommand = titleCommand
 	if owner != nil {
 		p.processParentID = owner.id

@@ -148,6 +148,11 @@ func (c *ConversationController) taskfleetOwnerRequest(w http.ResponseWriter, r 
 }
 
 func taskfleetOwnerHTTPError(w http.ResponseWriter, err error) {
+	var subscription workspaceSubscriptionRefusal
+	if errors.As(err, &subscription) {
+		subscriptionProblem(w, string(subscription))
+		return
+	}
 	switch {
 	case errors.Is(err, errTaskfleetOwnerBusy), errors.Is(err, errTaskfleetOwnerStale):
 		snapshotError(w, 409, "taskfleet_owner_conflict")

@@ -580,6 +580,9 @@ func parseWakeTime(at string) (time.Time, bool) {
 // idempotency key returns the stored wake (replayed) when its time and note
 // agree and is refused when they do not.
 func (c *ConversationController) createWake(q agentConversationQuery, at, note, key string) (map[string]any, int, string) {
+	if problem := c.subscriptionConversationFeature(q.id); problem != "" {
+		return nil, 409, problem
+	}
 	when, ok := parseWakeTime(at)
 	if !ok || !validWakeNote(note) || key != "" && !sessionIDPattern.MatchString(key) {
 		return nil, 400, "invalid_arguments"
@@ -1310,6 +1313,9 @@ func (c *ConversationController) fireWake(ctx context.Context, w scheduledWake, 
 // cancelled meanwhile. "" is delivered; otherwise the problem, and whether to
 // try again later.
 func (c *ConversationController) deliverWake(ctx context.Context, w scheduledWake, now time.Time, late int64, still func() bool) (string, bool) {
+	if problem := c.subscriptionConversationFeature(w.AgentID); problem != "" {
+		return problem, false
+	}
 	id := strings.TrimPrefix(w.AgentID, "pi:")
 	if c.wakeDeliver != nil {
 		return c.wakeDeliver(w, late)

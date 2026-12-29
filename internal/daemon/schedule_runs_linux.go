@@ -773,6 +773,10 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 			if s.ID != id {
 				continue
 			}
+			if problem := c.subscriptionWorkspaceFeature(s.WorkspaceID); problem != "" {
+				status, code = 409, problem
+				return false, nil
+			}
 			if r := s.runningRun(); r != nil && !r.expireContinuation(now) {
 				status, code = 409, "run_in_progress"
 				return false, nil

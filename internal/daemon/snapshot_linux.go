@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -711,7 +712,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				}
 			}
 			if ok {
-				scans = append(scans, scan)
+				// An assigned store's refusal must never put the personal
+				// composer or sign-in flow into recovery.
+				if !insidePath(session.path, filepath.Join(nativeHome, subscriptionHistoryRoot)) {
+					scans = append(scans, scan)
+				}
 				if len(scan.questions) > 0 && agent["archive"] == "active" {
 					var pending map[string]string
 					if controller != nil {
@@ -913,6 +918,18 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		if controller != nil {
 			if u := controller.upgradeView(); u != nil {
 				body["upgrade"] = u
+			}
+		}
+		if wireAdditionsOptIn && controller != nil {
+			if subscriptions, err := readWorkspaceSubscriptionRecords(nativeHome); err == nil {
+				if controller.subscriptionEnrolment() {
+					body["workspace_subscriptions"] = controller.subscriptionState(subscriptions, observation)
+				}
+				if len(subscriptions.SignIns) != 0 {
+					for _, raw := range agents {
+						controller.projectSubscription(subscriptions, raw.(map[string]any))
+					}
+				}
 			}
 		}
 		b, err := json.Marshal(body)

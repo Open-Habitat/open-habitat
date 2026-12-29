@@ -145,6 +145,15 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 	if launchDir != cwd {
 		return unresolved
 	}
+	if records, err := readWorkspaceSubscriptionRecords(home); err != nil {
+		return workerModelReply{Code: "subscription_enforcement_unavailable", Message: "Habitat could not check workspace sign-ins."}
+	} else if len(records.SignIns) != 0 {
+		workspace, proof := workerWorkspace(ctx, cfg, cwd)
+		choice, saved := records.Choices[workspace]
+		if !proof || workspace != "" && !saved || choice.SubscriptionID != "" {
+			return workerModelReply{Code: subscriptionUnsupported, Message: "Managed workers require a workspace on the personal sign-in."}
+		}
+	}
 	if req.Harness == "claude" {
 		return resolveClaudeWorkerModel(home, cwd, "/etc/claude-code", req, unresolved, warnUnknownClaudeWorkerGateway, limits)
 	}

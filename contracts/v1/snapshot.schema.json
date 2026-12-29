@@ -69,6 +69,10 @@
         "$ref": "common.schema.json#/$defs/sourceFact"
       }
     },
+    "workspace_subscriptions": {
+      "description": "Owner-only workspace sign-in settings when the experiment is available and the browser opts into wire additions.",
+      "$ref": "workspace-subscriptions.schema.json#/$defs/state"
+    },
     "workspaces": {
       "type": "array",
       "items": {

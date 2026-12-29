@@ -33,6 +33,14 @@ type workspaceSubscriptionAttempt struct {
 	cancel          context.CancelFunc
 }
 
+// FixtureEnableWorkspaceSubscriptions enables the otherwise withheld feature
+// in a disposable browser host, using its pinned synthetic native runtime.
+func (c *ConversationController) FixtureEnableWorkspaceSubscriptions() {
+	if c.fixture {
+		c.fixtureWorkspaceSubscriptions = true
+	}
+}
+
 func (c *ConversationController) subscriptionEnrolment() bool {
 	return c.runtime != nil && (experimentOn(c.home, workspaceSubscriptionsExperiment) || c.fixture && c.fixtureWorkspaceSubscriptions)
 }
@@ -75,6 +83,10 @@ func (c *ConversationController) workspaceSubscriptionsState(w http.ResponseWrit
 		snapshotError(w, 503, "subscription_enforcement_unavailable")
 		return
 	}
+	historyJSON(w, c.subscriptionState(records, c.discover(c.cfg)))
+}
+
+func (c *ConversationController) subscriptionState(records workspaceSubscriptionRecords, observation Discovery) map[string]any {
 	signIns := []map[string]string{}
 	for id, signIn := range records.SignIns {
 		status := "ready"
@@ -85,7 +97,7 @@ func (c *ConversationController) workspaceSubscriptionsState(w http.ResponseWrit
 	}
 	sort.Slice(signIns, func(i, j int) bool { return signIns[i]["id"] < signIns[j]["id"] })
 	workspaces := []map[string]any{}
-	for _, workspace := range c.discover(c.cfg).Entries {
+	for _, workspace := range observation.Entries {
 		if !subscriptionListed(workspace) {
 			continue
 		}
@@ -100,7 +112,31 @@ func (c *ConversationController) workspaceSubscriptionsState(w http.ResponseWrit
 		}
 		workspaces = append(workspaces, row)
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "subscriptions": signIns, "workspaces": workspaces})
+	return map[string]any{"schema_version": 1, "subscriptions": signIns, "workspaces": workspaces}
+}
+
+func (c *ConversationController) projectSubscription(records workspaceSubscriptionRecords, agent map[string]any) {
+	id, _ := agent["agent_id"].(string)
+	workspace, _ := agent["workspace_id"].(string)
+	choice := records.Choices[workspace]
+	if choice.Revision == 0 {
+		return
+	}
+	origin, err := peekBrowserOrigin(c.home, strings.TrimPrefix(id, "pi:"))
+	if err != nil || origin.AssignmentRevision != choice.Revision || origin.SubscriptionID != choice.SubscriptionID {
+		agent["subscription"] = map[string]any{"send_state": "read_only", "reason": "subscription_history_read_only"}
+		return
+	}
+	if choice.SubscriptionID != "" {
+		signIn := records.SignIns[choice.SubscriptionID]
+		view := map[string]any{"label": signIn.Label, "assignment_revision": choice.Revision, "send_state": "ready"}
+		if !c.subscriptionEnrolment() {
+			view["send_state"], view["reason"] = "blocked", "subscription_enforcement_unavailable"
+		} else if _, err := subscriptionAgentDir(c.home, signIn.Store, false); err != nil {
+			view["send_state"], view["reason"] = "blocked", "subscription_reconnect_required"
+		}
+		agent["subscription"] = view
+	}
 }
 
 func subscriptionListed(w Workspace) bool {
@@ -234,9 +270,59 @@ func (c *ConversationController) subscriptionWorkspaceBusy(workspace string) boo
 			}
 		}
 	}
+	for id := range places {
+		if c.subscriptionHelperWork[id] > 0 {
+			return true
+		}
+	}
+	for _, s := range c.acpSessions {
+		if places[s.workspace] {
+			select {
+			case <-s.released:
+			default:
+				return true
+			}
+		}
+	}
 	for _, s := range c.sessions {
 		if liveChild(s) && (places[s.workspace] || s.worktreeOf == workspace) {
 			return true
+		}
+	}
+	ctx, cancel := context.WithTimeout(c.life, 3*time.Second)
+	defer cancel()
+	var paths []string
+	for id := range places {
+		dir, base, ok := terminalWorkspace(c.nativeCfg(), id)
+		if !ok {
+			continue
+		}
+		paths = append(paths, dir)
+		if h := c.subscriptionTerminals; h != nil {
+			for _, socket := range []string{h.socket(false), h.socket(true)} {
+				if alive(socket) {
+					rows, err := h.shells(ctx, socket, base)
+					if err != nil || len(rows) > 0 {
+						return true
+					}
+				}
+			}
+		}
+	}
+	if taskfleetBinary(c.home) != "" && len(paths) > 0 {
+		runs, ok := listTaskfleetRuns(ctx, c.home)
+		if !ok {
+			return true
+		}
+		for _, run := range runs {
+			if run.Status != "pending" && run.Status != "running" && !run.Supervisor.Alive {
+				continue
+			}
+			for _, path := range paths {
+				if run.SourceRepo == path || insidePath(run.WorktreePath, path) {
+					return true
+				}
+			}
 		}
 	}
 	return false

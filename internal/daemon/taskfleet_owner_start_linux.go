@@ -32,6 +32,9 @@ func (s taskfleetOwnerScope) open(ctx context.Context, r taskfleetOwnerRoute) (*
 	if s.controller == nil || s.current == nil || ctx.Err() != nil || !s.current(ctx) {
 		return nil, errTaskfleetOwnerUnavailable
 	}
+	if problem := s.controller.subscriptionWorkspaceFeature(r.Workspace); problem != "" {
+		return nil, workspaceSubscriptionRefusal(problem)
+	}
 	ws, err := r.reopen(s.controller)
 	if err == nil && (ctx.Err() != nil || !s.current(ctx)) {
 		ws.Close()
@@ -117,6 +120,14 @@ func (p taskfleetOwnerPolicy) permitsStoredCreate(r taskfleetOwnerRoute) bool {
 // ambiguous, or the owner never becomes available. A replay uses the same
 // key, checkout and tuple, never a new preview or a silently refreshed input.
 func (s taskfleetOwnerScope) start(ctx context.Context, id, workspace string, p taskfleetOwnerPolicy, cli taskfleetOwnerCLI) error {
+	if s.controller == nil {
+		return errTaskfleetOwnerUnavailable
+	}
+	release, err := s.controller.reserveSubscriptionHelper(workspace)
+	if err != nil {
+		return err
+	}
+	defer release()
 	return s.withRoute(ctx, id, true, func(d *os.File, r *taskfleetOwnerRoute) error {
 		if r == nil {
 			var err error
