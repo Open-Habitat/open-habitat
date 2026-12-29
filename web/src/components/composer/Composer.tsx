@@ -1474,11 +1474,12 @@ export function Composer({
                 onStopWaiting ?? (!recheckingStop ? onStopPending : undefined),
             }
           : null;
-  const send = async (otherWay = false) => {
+  const send = async (otherWay = false, focusEditor?: () => void) => {
     if (dictating) {
       // Send during a dictation ends it first and sends what was said;
       // a second press while it ends sends nothing more.
       if (endingToSend.current) return;
+      if (sendReady) focusEditor?.();
       endingToSend.current = true;
       setSendingDictation(true);
       try {
@@ -1492,12 +1493,13 @@ export function Composer({
         setSendingDictation(false);
       }
     }
-    return sendDraft(otherWay, shownDraft, recalled?.text);
+    return sendDraft(otherWay, shownDraft, recalled?.text, focusEditor);
   };
   const sendDraft = async (
     otherWay: boolean,
     content: string,
     recalledText?: string,
+    focusEditor?: () => void,
   ) => {
     if (shellOn) {
       if (running) return;
@@ -1549,12 +1551,16 @@ export function Composer({
       else if (parts.attachments.length || (args && !action.acceptsArguments))
         setNotice(t.commandAlone(action.name));
       else {
+        focusEditor?.();
         setOpen(null);
         setText("", false);
         action.run(args);
       }
       return;
     }
+    // Return focus during the press, not on command resolution or a reply:
+    // by then the person may be typing or may have left this conversation.
+    focusEditor?.();
     const cut = cutPreparedPlaceholder(
       parts.text,
       selected?.placeholder ?? preparedPlaceholder,
@@ -2177,10 +2183,26 @@ export function Composer({
       title={sendTip}
       aria-disabled={!sendReady || undefined}
       aria-busy={resolving || sendState === "pending" || undefined}
-      onClick={() => {
+      onClick={(event) => {
+        const button = event.currentTarget;
+        const pointer = event.nativeEvent as PointerEvent;
+        const focusEditor =
+          event.detail > 0 && pointer.pointerType !== "touch" && !touchScreen()
+            ? () => {
+                const input = field.current;
+                const active = document.activeElement;
+                if (
+                  input &&
+                  !input.disabled &&
+                  !input.readOnly &&
+                  (active === button || active === document.body)
+                )
+                  input.focus({ preventScroll: true });
+              }
+            : undefined;
         // A press on a blocked send hears why (sendDraft).
         if (sendReady || (shellOn && running) || (!shellOn && value.trim()))
-          send();
+          void send(false, focusEditor);
       }}
     >
       <Icon name={shellOn ? "run" : "up"} />

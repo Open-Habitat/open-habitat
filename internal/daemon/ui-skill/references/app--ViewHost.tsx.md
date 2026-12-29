@@ -208,6 +208,7 @@ const QuestionsSlotContext = createContext<{
   active: boolean;
   toggle: (opener: HTMLElement) => void;
   close: () => void;
+  closeEmpty: () => void;
   revealConversation: () => void;
 } | null>(null);
 export const useQuestionsSlot = () => useContext(QuestionsSlotContext);
@@ -737,10 +738,14 @@ export function ViewHost({
       before?.kind === "questions"
     ) {
       // The phone layer must be gone before the opener can take focus.
-      focusReturn.current = before.opener;
+      focusReturn.current = { opener: before.opener };
     }
   }, [transition]);
-  const focusReturn = useRef<HTMLElement | null>(null);
+  const focusReturn = useRef<{
+    opener: HTMLElement | null;
+    editor?: HTMLTextAreaElement;
+    from?: Element | null;
+  } | null>(null);
   const opened =
     resident?.kind === "view" || resident?.kind === "file"
       ? resident
@@ -784,10 +789,18 @@ export function ViewHost({
   useLayoutEffect(() => {
     if (current) title.current?.focus();
     else if (empty && focusReturn.current) {
-      const opener = focusReturn.current;
+      const { opener, editor, from } = focusReturn.current;
       focusReturn.current = null;
-      if (opener.isConnected) opener.focus();
-      else
+      if (
+        from &&
+        document.activeElement !== from &&
+        document.activeElement !== document.body
+      )
+        return;
+      if (editor?.isConnected && !editor.disabled && !editor.readOnly)
+        editor.focus({ preventScroll: true });
+      else if (opener?.isConnected) opener.focus();
+      else if (opener || editor)
         document
           .querySelector<HTMLElement>(
             ".ah-view-conversation .ah-conversation-stream",
@@ -1128,12 +1141,31 @@ export function ViewHost({
   useLayoutEffect(() => {
     if (questionsActive) title.current?.focus();
   }, [questionsActive]);
+  const closeEmptyQuestions = useCallback(() => {
+    if (residentRef.current?.kind !== "questions") return;
+    close();
+    // On a phone, closing the sheet must not raise the keyboard. On
+    // desktop return to writing, but not if focus has already moved away.
+    if (phone || window.matchMedia("(pointer: coarse)").matches) return;
+    const from = document.activeElement;
+    if (
+      from !== document.body &&
+      !from?.closest('[data-testid="open-questions-panel"]')
+    ) {
+      focusReturn.current = null;
+      return;
+    }
+    const editor = panelComposer();
+    if (editor instanceof HTMLTextAreaElement)
+      focusReturn.current = { opener: null, editor, from };
+  }, [close, phone]);
   const questionsSlot = useMemo(
     () => ({
       host: questionsHost,
       active: questionsActive,
       toggle: toggleQuestions,
       close,
+      closeEmpty: closeEmptyQuestions,
       revealConversation,
     }),
     [
@@ -1141,6 +1173,7 @@ export function ViewHost({
       questionsActive,
       toggleQuestions,
       close,
+      closeEmptyQuestions,
       revealConversation,
     ],
   );

@@ -130,11 +130,13 @@ export function ConversationStream({
   streamRef,
   onScroll,
   label,
+  onPointerDown,
 }: {
   children: ReactNode;
   label?: string;
   streamRef?: React.Ref<HTMLElement>;
   onScroll?: () => void;
+  onPointerDown?: React.PointerEventHandler<HTMLElement>;
 }) {
   return (
     <section
@@ -144,6 +146,7 @@ export function ConversationStream({
       aria-label={label ?? textNow(conversationFrameText).conversation}
       ref={streamRef}
       onScroll={onScroll}
+      onPointerDown={onPointerDown}
     >
       <ConversationTimeFormats>{children}</ConversationTimeFormats>
     </section>

@@ -1225,7 +1225,7 @@ async function openQuestion(page: Page) {
 }
 
 for (const width of [1440, 390]) {
-  test(`@question-panel-close answering the last question closes the panel and focuses the conversation (${width}px)`, async ({
+  test(`@question-panel-close answering the last question returns focus without raising a phone keyboard (${width}px)`, async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -1246,8 +1246,14 @@ for (const width of [1440, 390]) {
     await panel(page).getByTestId("open-question-choice").first().click();
     await expect(panel(page)).toHaveCount(0);
     await expect(notice(page)).toHaveCount(0);
-    await expect(page.getByTestId("conversation-stream")).toBeFocused();
-    await expect(page.getByTestId("message-input")).not.toBeFocused();
+    if (width > 800) {
+      await expect(page.getByTestId("message-input")).toBeFocused();
+      await page.keyboard.type("a b");
+      await expect(page.getByTestId("message-input")).toHaveValue("a b");
+    } else {
+      await expect(page.getByTestId("conversation-stream")).toBeFocused();
+      await expect(page.getByTestId("message-input")).not.toBeFocused();
+    }
     release();
   });
 }
@@ -1445,9 +1451,12 @@ test("@question-panel-close the agent closing the last question closes the panel
   const { key } = await openQuestion(page);
   await notice(page).click();
   await expect(panel(page)).toBeVisible();
+  const stream = page.getByTestId("conversation-stream");
+  await stream.focus();
   await sendForFixture(page, `Fixture: close question ${key}`);
   await expect(panel(page)).toHaveCount(0, { timeout: 20000 });
   await expect(notice(page)).toHaveCount(0);
+  await expect(stream).toBeFocused();
 });
 
 test("@question-recovery leaving before admission cannot leave an answered mark in the rail", async ({

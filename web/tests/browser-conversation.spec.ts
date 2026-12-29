@@ -3196,6 +3196,176 @@ test("@browser-conversation a send that arrives twice is delivered once and neve
   expect(statuses).toEqual([200, 200]);
 });
 
+function focusTestGate() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
+
+test("@composer-focus pointer Send and the bare transcript keep the desktop editing flow", async ({
+  page,
+}) => {
+  await open(page);
+  await startEmptyConversation(page);
+  await readyConversation(page);
+  const editor = page.getByTestId("message-input");
+  const send = page.getByTestId("send");
+  const stream = page.getByTestId("conversation-stream");
+  const seed = "synthetic long history seed";
+  const gate = focusTestGate();
+  const sent = page.waitForRequest((request) =>
+    request.url().endsWith("/send"),
+  );
+  await page.route(
+    "**/api/v1/conversations/*/send",
+    async (route) => {
+      await gate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await editor.fill(seed);
+    await send.click();
+    // No locator action that would put focus back on the field for us.
+    await page.keyboard.type("a b");
+    await expect(editor).toHaveValue("a b");
+    await sent;
+  } finally {
+    gate.resolve();
+  }
+  await expect
+    .poll(() => stream.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(1500);
+  await editor.fill("first third");
+  await editor.evaluate((input: HTMLTextAreaElement) =>
+    input.setSelectionRange(6, 6),
+  );
+  const bounds = await stream.boundingBox();
+  if (!bounds) throw new Error("transcript not visible");
+  const margin = { x: bounds.x + 3, y: bounds.y + bounds.height / 2 };
+  expect(
+    await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.getAttribute("data-testid"),
+      margin,
+    ),
+  ).toBe("conversation-stream");
+  await page.mouse.click(margin.x, margin.y);
+  await page.keyboard.type("second ");
+  await expect(editor).toHaveValue("first second third");
+
+  const scroll = () => stream.evaluate((el) => el.scrollTop);
+  await stream.evaluate((el) => {
+    el.scrollTop = 500;
+  });
+  const jump = page.getByTestId("jump-latest");
+  await jump.focus();
+  await page.keyboard.press("Enter");
+  await expect(stream).toBeFocused();
+  await expect
+    .poll(() =>
+      stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(3);
+  const bottom = await scroll();
+  await page.keyboard.press("Shift+Space");
+  await expect.poll(scroll).toBeLessThan(bottom - 100);
+  const up = await scroll();
+  await page.keyboard.press("Space");
+  await expect.poll(scroll).toBeGreaterThan(up);
+  await expect(editor).toHaveValue("first second third");
+
+  const copy = "Synthetic long history seeded.";
+  const text = stream.getByText(copy, { exact: true });
+  await text.scrollIntoViewIfNeeded();
+  const letters = await text.evaluate((el, words) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(words) ?? -1;
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + words.length);
+      const box = range.getBoundingClientRect();
+      return { x: box.left, end: box.right, y: box.top + box.height / 2 };
+    }
+    throw new Error("fixture reply is not in the transcript");
+  }, copy);
+  await editor.focus();
+  await page.mouse.move(letters.x + 1, letters.y);
+  await page.mouse.down();
+  await page.mouse.move(letters.end - 1, letters.y, { steps: 6 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe(copy);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(copy);
+});
+
+test("@composer-focus refusal keeps the draft and a late reply does not move focus after navigation", async ({
+  page,
+}) => {
+  await open(page);
+  await startEmptyConversation(page);
+  await readyConversation(page);
+  const editor = page.getByTestId("message-input");
+  const send = page.getByTestId("send");
+  await page.route(
+    "**/api/v1/conversations/*/send",
+    (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { code: "reply_target_gone" } },
+      }),
+    { times: 1 },
+  );
+  const refused = page.waitForResponse(
+    (response) => response.url().endsWith("/send") && response.status() === 409,
+  );
+  await editor.fill("keep this draft");
+  await send.click();
+  await refused;
+  await expect(editor).toHaveValue("keep this draft");
+  await expect(editor).toBeFocused();
+  await expect(send).toBeEnabled();
+
+  const gate = focusTestGate();
+  const arrived = focusTestGate();
+  const replied = focusTestGate();
+  await page.route(
+    "**/api/v1/conversations/*/send",
+    async (route) => {
+      const response = await route.fetch();
+      arrived.resolve();
+      await gate.promise;
+      await route.fulfill({ response });
+      replied.resolve();
+    },
+    { times: 1 },
+  );
+  try {
+    await editor.press("Enter");
+    await arrived.promise;
+    await expect(editor).toBeFocused();
+    await page.getByTestId("new-conversation-plus").click();
+    await expect(page).toHaveURL(/conversation=new/);
+    await editor.fill("next conversation");
+    const elsewhere = page.getByTestId("send");
+    await elsewhere.focus();
+    gate.resolve();
+    await replied.promise;
+    await expect(editor).toHaveValue("next conversation");
+    await expect(elsewhere).toBeFocused();
+  } finally {
+    gate.resolve();
+  }
+});
+
 test("@browser-conversation queue-clear 401 reaches login", async ({
   page,
 }) => {

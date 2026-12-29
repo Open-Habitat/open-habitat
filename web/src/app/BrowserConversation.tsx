@@ -2795,11 +2795,11 @@ function BrowserConversationContent({
     (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
   );
   const questionsSettled =
-    !!id && opened && !!archive && !offline && !statusLost;
+    !!id && opened && !!archive && !offline && !statusStale;
   useLayoutEffect(() => {
     if (!questionsSlot?.active || !questionsSettled) return;
     if (openPanelQuestions.length > 0 || keepQuestionsOpen) return;
-    questionsSlot.close();
+    questionsSlot.closeEmpty();
   }, [
     questionsSlot,
     questionsSettled,
@@ -5391,6 +5391,32 @@ function BrowserConversationContent({
           ) : null}
           <ConversationStream
             streamRef={feed}
+            onPointerDown={(event) => {
+              const stream = event.currentTarget;
+              const field = section.current?.querySelector<HTMLTextAreaElement>(
+                '[data-testid="message-input"]',
+              );
+              if (
+                event.pointerType !== "mouse" ||
+                event.button !== 0 ||
+                event.target !== stream ||
+                !field ||
+                document.activeElement !== field ||
+                field.readOnly ||
+                window.getSelection()?.isCollapsed === false
+              )
+                return;
+              // Leave the native scrollbar and text/control gestures alone.
+              const rect = stream.getBoundingClientRect();
+              if (
+                event.clientX >=
+                  rect.left + stream.clientLeft + stream.clientWidth ||
+                event.clientX < rect.left + stream.clientLeft
+              )
+                return;
+              // Suppress the browser's focus transfer, not any key or scroll.
+              event.preventDefault();
+            }}
             onScroll={() => {
               const el = feed.current;
               if (!el || positioningHistory.current || isReadingIntro(el))
