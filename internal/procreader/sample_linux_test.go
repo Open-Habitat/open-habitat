@@ -118,7 +118,12 @@ func TestContractUsesFixedProgramLabels(t *testing.T) {
 			t.Errorf("%q is not a reader label", program)
 		}
 	}
-	for _, unknown := range []string{"private-canary", "node-client", "node (private)", "node\n", "/bin/bash"} {
+	for name, want := range map[string]string{"podman": "podman", "npm run build": "npm", "Xtigervnc": "tigervnc", "cat": "shell-tools", "head": "shell-tools"} {
+		if label(name) != want || !ValidProgram(want) {
+			t.Errorf("%q not projected as %q", name, want)
+		}
+	}
+	for _, unknown := range []string{"private-canary", "node-client", "node (private)", "node\n", "/bin/bash", "npm run private"} {
 		if label(unknown) != "unknown" || ValidProgram(unknown) {
 			t.Errorf("not a whole-name match: %q", unknown)
 		}

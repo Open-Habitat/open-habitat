@@ -61,6 +61,12 @@ func label(comm string) string {
 		return "codex"
 	case "node":
 		return "node"
+	case "npm", "npm run build", "npm run check", "npm run dev", "npm run lint", "npm run start", "npm run test", "npm install":
+		return "npm"
+	case "podman", "conmon":
+		return "podman"
+	case "tigervnc", "Xtigervnc":
+		return "tigervnc"
 	case "bun":
 		return "bun"
 	case "deno":
@@ -157,6 +163,8 @@ func label(comm string) string {
 		return "caddy"
 	case "sleep":
 		return "sleep"
+	case "shell-tools", "awk", "basename", "cat", "chmod", "cp", "cut", "dirname", "find", "grep", "head", "ln", "ls", "mkdir", "mv", "printf", "readlink", "sed", "sort", "tail", "tee", "tr", "uname", "wc", "xargs":
+		return "shell-tools"
 	default:
 		return "unknown"
 	}
