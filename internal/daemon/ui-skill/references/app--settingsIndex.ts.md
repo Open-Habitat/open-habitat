@@ -794,6 +794,12 @@ export const settingsSections = [
         kw: ["Pi", "oma keskustelu", "private", "trial"],
         desc: "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
       },
+      {
+        id: "schedule-continuation",
+        label: "Jatkuvat ajastukset",
+        kw: ["ajastus", "keskustelu", "schedule", "continuation"],
+        desc: "Anna ajastuksen jatkaa samassa keskustelussa.",
+      },
     ],
   },
   {

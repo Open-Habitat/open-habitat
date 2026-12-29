@@ -44,6 +44,7 @@ const examplePictures = new Set([
   "antigravity-conversations",
   "microsoft-folder-pin",
   "microsoft-protected",
+  "schedule-continuation",
   "taskfleet-owner-pi",
 ]);
 
@@ -58,16 +59,7 @@ export function experimentalFeatureHasPicture(id: string): boolean {
  * decoration: the facts beside it say the same in words. */
 function Picture({ id, on }: { id: string; on: boolean }) {
   let body: ReactNode;
-  if (experimentalFeatureHasPicture(id))
-    body = (
-      <>
-        <span className="ex-ghost" />
-        <b>{txt.features[id as keyof typeof txt.features].caption}</b>
-        <span className="ex-ghost" />
-        <span className="ex-ghost" style={{ width: "70%" }} />
-      </>
-    );
-  else if (id === "schedule-continuation")
+  if (id === "schedule-continuation")
     body = (
       <div className="ex-schedule-picture">
         <div>
@@ -84,6 +76,15 @@ function Picture({ id, on }: { id: string; on: boolean }) {
           <Icon name="pencil" />
         </div>
       </div>
+    );
+  else if (experimentalFeatureHasPicture(id))
+    body = (
+      <>
+        <span className="ex-ghost" />
+        <b>{txt.features[id as keyof typeof txt.features].caption}</b>
+        <span className="ex-ghost" />
+        <span className="ex-ghost" style={{ width: "70%" }} />
+      </>
     );
   else body = null;
   return (

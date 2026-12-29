@@ -354,6 +354,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "私人Pi試用",
         desc: "在只有你能開啟的獨立對話中試用Pi。",
       },
+      "schedule-continuation": {
+        label: "在同一個對話中繼續執行排程",
+        desc: "讓排程回到同一個對話繼續執行。",
+      },
     },
   },
   palvelin: {

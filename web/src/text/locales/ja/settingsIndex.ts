@@ -369,6 +369,10 @@ export default settingsIndexLocale("ja", {
         label: "自分だけのPi試用",
         desc: "自分だけが開ける別の会話でPiを試します。",
       },
+      "schedule-continuation": {
+        label: "同じ会話で続けるスケジュール",
+        desc: "スケジュールの実行を同じ会話で続けます。",
+      },
     },
   },
   palvelin: {

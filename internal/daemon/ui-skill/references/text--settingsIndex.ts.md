@@ -382,6 +382,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Private Pi trial",
         desc: "Try Pi in a separate conversation that only you can open.",
       },
+      "schedule-continuation": {
+        label: "Continuing schedules",
+        desc: "Let a schedule return to the same conversation.",
+      },
     },
   },
   palvelin: {

@@ -371,6 +371,37 @@ const fi = {
       know: "Voit poistaa varamallin valitsemalla Ei varamallia. Ajastuksen oma malli ei kelpaa varamalliksi.",
       try: "Avaa mallilista",
     },
+    SR21: {
+      name: "Keskustelu",
+      lead: "Valitse, alkaako seuraava ajo uudessa keskustelussa vai jatkaako se edellistä.",
+    },
+    SR22: {
+      name: "Vaihda keskusteluvalinta",
+      lead: "Valinta tallentuu heti ja koskee tulevia ajoja.",
+      know: "Vanhoja keskusteluja ei yhdistetä. Jaettuun tai arkistoituun keskusteluun ei tule uusia ajoja.",
+    },
+    SR23: {
+      name: "Muistiinpano",
+      lead: "Avaa lista siitä, mitä agentti muistaa aiemmasta keskustelusta.",
+      know: "Alkuperäiset viestit ovat yhä keskustelussa.",
+    },
+    SR24: {
+      name: "Alkuperäinen kohta",
+      lead: "Siirtyy viestiin, johon muistiinpanon rivi perustuu.",
+    },
+    SR25: {
+      name: "Muuta muistiinpanon riviä",
+      lead: "Avaa korjaus tai poiston vahvistus. Muisti ei muutu vielä.",
+    },
+    SR26: {
+      name: "Tallenna muutos",
+      lead: "Korjaa tai poista tämä rivi agentin muistista.",
+      know: "Alkuperäiset viestit eivät muutu.",
+    },
+    SR27: {
+      name: "Peruuta",
+      lead: "Sulkee korjauksen tai poiston muuttamatta muistiinpanoa.",
+    },
     WK01: {
       name: "Herätykset",
       lead: "Näyttää seuraavan herätyksen ajan. +N laskee muut odottavat herätykset.",
@@ -3982,6 +4013,37 @@ export const explainModeText = catalog(
         lead: "Opens a list of models that can run the schedule when its own model cannot be used.",
         know: "Choose No fallback to clear it. The schedule’s own model cannot be its fallback.",
         try: "Open model list",
+      },
+      SR21: {
+        name: "Conversation",
+        lead: "Choose whether the next run starts a new conversation or returns to the last one.",
+      },
+      SR22: {
+        name: "Change conversation setting",
+        lead: "Saves the choice for future runs.",
+        know: "It doesn't combine old conversations. New runs don't enter a shared or archived conversation.",
+      },
+      SR23: {
+        name: "Memory note",
+        lead: "Opens a list of what the agent remembers from earlier in the conversation.",
+        know: "The original messages are still in the conversation.",
+      },
+      SR24: {
+        name: "Original entry",
+        lead: "Goes to the message the row was based on.",
+      },
+      SR25: {
+        name: "Change a row in the note",
+        lead: "Opens a correction or asks you to confirm removal. The note stays unchanged for now.",
+      },
+      SR26: {
+        name: "Save change",
+        lead: "Corrects or removes this row from the agent's memory.",
+        know: "The original messages don't change.",
+      },
+      SR27: {
+        name: "Cancel",
+        lead: "Closes the correction or removal without changing the note.",
       },
       WK01: {
         name: "Wakes",
