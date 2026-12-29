@@ -3,12 +3,14 @@ created: 2026-12-29
 updated: 2026-12-29
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: duplicate
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:taskfleet@0.37.0
+closed: 2026-12-29
+duplicate_of: taskfleet-0370-pin
 ---
 
 # Runtime pin: taskfleet 0.37.0 is available (pinned 0.36.0)
@@ -27,3 +29,9 @@ A research run assesses this release before it is scheduled and writes its
 findings and a verdict (safe-to-bump, needs-work or hold) to research.md in
 this issue directory. A safe-to-bump release is raised automatically; anything
 else stays here for the conductor.
+
+## Comments
+
+### 2026-12-29T08:24:35Z · @intake
+
+Duplicate of taskfleet-0370-pin
