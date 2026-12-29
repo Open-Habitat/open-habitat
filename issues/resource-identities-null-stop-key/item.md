@@ -1,0 +1,21 @@
+---
+created: 2026-12-29
+updated: 2026-12-29
+type: bug
+reporter: conductor
+status: untriaged
+priority: normal
+provenance: other
+provenance_detail: observed in focused node test on main
+source_ref: taskfleet:01mb06c3wf3eargrtev6y65t4p/unrelated:resource-identities-stop-key
+originating_run: 01mb06c3wf3eargrtev6y65t4p
+originating_run_kind: spinoff
+---
+
+# Resource identities test expects stop_key omitted while the companion sends null
+
+## Description
+
+## Description
+
+Running `node --test --test-name-pattern="resource identities carry only launch identities" internal/daemon/pi-device-test/process-extension.test.mjs` fails on main. The companion's `resource_identities` response includes `"stop_key": null` for processes without a stop key, while the test expects the property to be absent. This is unrelated to the handoff-waits change; the focused node check cannot pass until either the companion omits an absent `stop_key` or the test expects null.

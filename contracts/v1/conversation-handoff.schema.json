@@ -4,404 +4,140 @@
   "title": "ConversationHandoff",
   "description": "Owner-only GET and POST /api/v1/conversations/{id}/handoff. GET reads an offer and links; POST starts or dismisses the named offer. An interrupted dispatch is never replayed.",
   "oneOf": [
-    {
-      "$ref": "#/$defs/read"
-    },
-    {
-      "$ref": "#/$defs/write"
-    },
-    {
-      "$ref": "#/$defs/result"
-    }
+    { "$ref": "#/$defs/read" },
+    { "$ref": "#/$defs/write" },
+    { "$ref": "#/$defs/result" }
   ],
   "$defs": {
-    "uuid": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-    },
-    "conversation": {
-      "type": "string",
-      "pattern": "^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-    },
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "conversation": { "type": "string", "pattern": "^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
     "stopProcess": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "process_token"
-      ],
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "process_token"],
       "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^proc_[a-f0-9]{4}$"
-        },
-        "process_token": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
+        "id": { "type": "string", "pattern": "^proc_[a-f0-9]{4}$" },
+        "process_token": { "type": "string", "minLength": 1, "maxLength": 200 }
       }
     },
     "processInstance": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "name",
-        "command_preview",
-        "process_token",
-        "status"
-      ],
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "command_preview", "process_token", "status"],
       "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^proc_[a-f0-9]{4}$"
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "command_preview": {
-          "type": "string",
-          "maxLength": 1000
-        },
-        "directory": {
-          "type": "string",
-          "maxLength": 4096
-        },
-        "process_token": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "status": {
-          "enum": [
-            "running",
-            "terminating",
-            "terminate_timeout",
-            "exited",
-            "killed"
-          ]
-        },
-        "wait": {
-          "description": "Companion classification when a process is wait-like: other waits for other Taskfleet runs, unknown cannot be proved pure; absent for ordinary work.",
-          "enum": [
-            "own",
-            "other",
-            "unknown"
-          ]
-        }
+        "id": { "type": "string", "pattern": "^proc_[a-f0-9]{4}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "command_preview": { "type": "string", "maxLength": 1000 },
+        "directory": { "type": "string", "maxLength": 4096 },
+        "process_token": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": { "enum": ["running", "terminating", "terminate_timeout", "exited", "killed"] },
+        "wait": { "description": "Companion classification when a process is wait-like: other waits for other Taskfleet runs, unknown cannot be proved pure; absent for ordinary work.", "enum": ["own", "other", "unknown"] }
       }
     },
-    "phase": {
-      "description": "Observed transition phase; an independently archived source also counts as archived.",
-      "enum": [
-        "opening",
-        "archived",
-        "source_kept",
-        "continued"
-      ]
-    },
+    "phase": { "description": "Observed transition phase; an independently archived source also counts as archived.", "enum": ["opening", "archived", "source_kept", "continued"] },
     "model_choice": {
       "description": "A concrete model on the person's native Pi route. Omit thinking to use Pi's level for the chosen model.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "provider",
-        "model"
-      ],
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "model"],
       "properties": {
-        "provider": {
-          "$ref": "https://open-habitat.invalid/contracts/v1/pi-models.schema.json#/$defs/provider"
-        },
-        "model": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "thinking": {
-          "enum": [
-            "off",
-            "minimal",
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ]
-        }
+        "provider": { "$ref": "https://open-habitat.invalid/contracts/v1/pi-models.schema.json#/$defs/provider" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "thinking": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"] }
       }
     },
     "offer": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "idempotency_key",
-        "title",
-        "preview",
-        "prompt"
-      ],
-      "dependentRequired": {
-        "model_name": [
-          "model_choice"
-        ]
-      },
+      "type": "object", "additionalProperties": false,
+      "required": ["idempotency_key", "title", "preview", "prompt"],
+      "dependentRequired": { "model_name": ["model_choice"] },
       "properties": {
-        "idempotency_key": {
-          "$ref": "#/$defs/uuid"
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "preview": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 360
-        },
-        "prompt": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 12000
-        },
-        "model_choice": {
-          "$ref": "#/$defs/model_choice"
-        },
-        "model_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "Daemon-provided display name when the selected model differs from the source."
-        }
+        "idempotency_key": { "$ref": "#/$defs/uuid" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "preview": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "model_choice": { "$ref": "#/$defs/model_choice" },
+        "model_name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Daemon-provided display name when the selected model differs from the source." }
       }
     },
     "opening": {
       "description": "The offer the successor opens with, while its stored history may not yet carry it. Present only during the opening phase.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "title",
-        "prompt"
-      ],
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "prompt"],
       "properties": {
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "prompt": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 12000
-        }
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 12000 }
       }
     },
     "transition": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "from",
-        "to",
-        "key",
-        "archived"
-      ],
+      "type": "object", "additionalProperties": false,
+      "required": ["from", "to", "key", "archived"],
       "properties": {
-        "from": {
-          "$ref": "#/$defs/uuid"
-        },
-        "to": {
-          "$ref": "#/$defs/uuid"
-        },
-        "key": {
-          "$ref": "#/$defs/uuid"
-        },
-        "archived": {
-          "type": "boolean",
-          "description": "The handoff itself completed the source archive; this is not the current archive observation."
-        },
-        "continued_title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160,
-          "description": "Initial title of the proved successor when the source was kept open."
-        },
+        "from": { "$ref": "#/$defs/uuid" },
+        "to": { "$ref": "#/$defs/uuid" },
+        "key": { "$ref": "#/$defs/uuid" },
+        "archived": { "type": "boolean", "description": "The handoff itself completed the source archive; this is not the current archive observation." },
+        "continued_title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Initial title of the proved successor when the source was kept open." },
         "stopped_processes": {
           "description": "Work processes stopped when the person agreed to the handoff.",
-          "type": "array",
-          "maxItems": 200,
-          "items": {
-            "$ref": "#/$defs/processInstance"
-          }
+          "type": "array", "maxItems": 200,
+          "items": { "$ref": "#/$defs/processInstance" }
         }
       }
     },
     "read": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "schema_version",
-        "ancestors"
-      ],
-      "dependentRequired": {
-        "opening": [
-          "previous"
-        ],
-        "previous": [
-          "previous_state"
-        ],
-        "transition": [
-          "transition_state",
-          "next_available"
-        ]
-      },
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "ancestors"],
+      "dependentRequired": { "opening": ["previous"], "previous": ["previous_state"], "transition": ["transition_state", "next_available"] },
       "properties": {
-        "schema_version": {
-          "const": 1
-        },
-        "ancestors": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/conversation"
-          },
-          "uniqueItems": true
-        },
-        "offer": {
-          "$ref": "#/$defs/offer"
-        },
-        "previous": {
-          "$ref": "#/$defs/conversation"
-        },
-        "previous_state": {
-          "$ref": "#/$defs/phase"
-        },
+        "schema_version": { "const": 1 },
+        "ancestors": { "type": "array", "items": { "$ref": "#/$defs/conversation" }, "uniqueItems": true },
+        "offer": { "$ref": "#/$defs/offer" },
+        "previous": { "$ref": "#/$defs/conversation" },
+        "previous_state": { "$ref": "#/$defs/phase" },
         "previous_stopped_processes": {
           "description": "Work processes stopped before the successor opened, so the person reads what stopped if the opening was not proven.",
-          "type": "array",
-          "maxItems": 200,
-          "items": {
-            "$ref": "#/$defs/processInstance"
-          }
+          "type": "array", "maxItems": 200,
+          "items": { "$ref": "#/$defs/processInstance" }
         },
-        "opening": {
-          "$ref": "#/$defs/opening"
-        },
-        "transition": {
-          "$ref": "#/$defs/transition"
-        },
-        "transition_state": {
-          "$ref": "#/$defs/phase"
-        },
-        "next_available": {
-          "type": "boolean"
-        }
+        "opening": { "$ref": "#/$defs/opening" },
+        "transition": { "$ref": "#/$defs/transition" },
+        "transition_state": { "$ref": "#/$defs/phase" },
+        "next_available": { "type": "boolean" }
       }
     },
     "write": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "offer_id",
-        "action"
-      ],
+      "type": "object", "additionalProperties": false,
+      "required": ["offer_id", "action"],
       "properties": {
-        "offer_id": {
-          "$ref": "#/$defs/uuid"
-        },
-        "action": {
-          "enum": [
-            "start",
-            "dismiss"
-          ]
-        },
+        "offer_id": { "$ref": "#/$defs/uuid" },
+        "action": { "enum": ["start", "dismiss"] },
         "stop_processes": {
           "description": "Exact running process-tool instances the person agreed to stop before the successor opens; absent means agreement to nothing.",
-          "type": "array",
-          "maxItems": 200,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/stopProcess"
-          }
+          "type": "array", "maxItems": 200, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/stopProcess" }
         }
       },
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "action": {
-                "const": "dismiss"
-              }
-            },
-            "required": [
-              "action"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "stop_processes"
-              ]
-            }
-          }
+          "if": { "properties": { "action": { "const": "dismiss" } }, "required": ["action"] },
+          "then": { "not": { "required": ["stop_processes"] } }
         }
       ]
     },
     "result": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "schema_version",
-        "state"
-      ],
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "state"],
       "properties": {
-        "schema_version": {
-          "const": 1
-        },
-        "state": {
-          "enum": [
-            "dismissed",
-            "opening",
-            "archived",
-            "source_kept",
-            "continued",
-            "unconfirmed"
-          ]
-        },
-        "transition": {
-          "$ref": "#/$defs/transition"
-        },
-        "opening": {
-          "$ref": "#/$defs/opening"
-        },
+        "schema_version": { "const": 1 },
+        "state": { "enum": ["dismissed", "opening", "archived", "source_kept", "continued", "unconfirmed"] },
+        "transition": { "$ref": "#/$defs/transition" },
+        "opening": { "$ref": "#/$defs/opening" },
         "stopped_processes": {
           "description": "Work processes stopped before this opening was sent.",
-          "type": "array",
-          "maxItems": 200,
-          "items": {
-            "$ref": "#/$defs/processInstance"
-          }
+          "type": "array", "maxItems": 200,
+          "items": { "$ref": "#/$defs/processInstance" }
         }
       },
-      "if": {
-        "properties": {
-          "state": {
-            "const": "dismissed"
-          }
-        }
-      },
-      "then": {
-        "not": {
-          "required": [
-            "transition"
-          ]
-        }
-      },
-      "else": {
-        "required": [
-          "transition"
-        ]
-      }
+      "if": { "properties": { "state": { "const": "dismissed" } } },
+      "then": { "not": { "required": ["transition"] } },
+      "else": { "required": ["transition"] }
     }
   }
 }
