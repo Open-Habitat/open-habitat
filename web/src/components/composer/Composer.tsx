@@ -1050,7 +1050,7 @@ export function Composer({
     };
     const drop = (event: DragEvent) => {
       if (!event.dataTransfer?.files.length) return;
-      if (box.current?.closest("[hidden], [inert]")) return;
+      if (!box.current || box.current.closest("[hidden], [inert]")) return;
       event.preventDefault();
       void addFiles(
         Array.from(event.dataTransfer.files),
@@ -1848,7 +1848,7 @@ export function Composer({
       const target = e.target as HTMLElement | null;
       if (target?.closest?.(".ah-choice-in")) return;
       // A composer held hidden under a question keeps its keys to itself.
-      if (box.current?.closest("[hidden]")) return;
+      if (!box.current || box.current.closest("[hidden], [inert]")) return;
       if (
         target &&
         target !== field.current &&
@@ -1880,7 +1880,7 @@ export function Composer({
     const onKey = (e: KeyboardEvent) => {
       if (!shortcutMatches.current(e) || e.defaultPrevented) return;
       const run = dictationKey.current;
-      if (box.current?.closest("[hidden], [inert]")) return;
+      if (!box.current || box.current.closest("[hidden], [inert]")) return;
       const target = e.target as HTMLElement | null;
       // A dialog or list over the conversation keeps its own keys.
       const over = target?.closest?.('dialog, [role="dialog"], .ah-choice-in');
