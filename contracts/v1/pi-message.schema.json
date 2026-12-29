@@ -18,6 +18,10 @@
       "type": "string",
       "format": "uuid"
     },
+    "expected_assignment_revision": {
+      "description": "Required for an owner's message in an assigned conversation. It cannot change the payer or authorize a stale draft. Agent-route messages derive both assignments from verified launch context and do not accept this field.",
+      "$ref": "workspace-subscriptions.schema.json#/$defs/assignmentRevision"
+    },
     "reply_to": {
       "type": "object",
       "additionalProperties": false,

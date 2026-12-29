@@ -219,6 +219,9 @@ checks = {
     "pi-credentials-registered-routes.json": "pi-credentials.schema.json",
     "experimental-features.json": "experimental-features.schema.json",
     "experimental-feature-update.json": "experimental-features.schema.json",
+    "workspace-subscriptions.json": "workspace-subscriptions.schema.json",
+    "workspace-subscription-change.json": "workspace-subscriptions.schema.json",
+    "workspace-subscription-login-refused.json": "workspace-subscription-login.schema.json",
     "recap-settings.json": "recap-settings.schema.json",
     "recap-settings-update.json": "recap-settings.schema.json",
     "pi-conversation-create.json": "pi-conversation-create.schema.json",
@@ -350,7 +353,7 @@ required_coverage = {
     "confirmation mismatch", "session expiry during SSE",
     "schema version rejection", "Last-Event-ID reconnect", "empty account create",
     "user observation token", "native GitHub disconnect", "registered AI routes",
-    "named export sharing", "named grant withdrawal"
+    "named export sharing", "named grant withdrawal", "workspace sign-in isolation"
 }
 covered = {label for scenario in scenarios for label in scenario["covers"]}
 missing = required_coverage - covered
@@ -366,6 +369,17 @@ def must_reject(schema: str, instance: object) -> None:
     except ValidationError:
         return
     raise AssertionError(f"{schema} unexpectedly accepted negative fixture: {instance!r}")
+
+# A browser revision is not a payer selector and a cancelled login has no code.
+workspace_sign_ins = json.loads((BASE / "examples" / "workspace-subscriptions.json").read_text())
+personal, assigned, pending = workspace_sign_ins["workspaces"]
+for row in ({**assigned, "revision": 0}, {**personal, "subscription_id": assigned["subscription_id"]},
+            {**pending, "choice": "assigned"}):
+    must_reject("workspace-subscriptions.schema.json", {**workspace_sign_ins, "workspaces": [row]})
+for login in ({"intent": "reconnect", "label": "Other"},
+              {"schema_version": 1, "id": "00000000-0000-4000-8000-000000000001", "status": "cancelled", "user_code": "ABCD"}):
+    must_reject("workspace-subscription-login.schema.json", login)
+must_reject("pi-conversation-create.schema.json", {"workspace_id": assigned["workspace_id"], "expected_assignment_revision": 0})
 
 # Messaging Settings never carries pairing outside linking, a provider
 # identity in place of an opaque id, or chats without their generation.

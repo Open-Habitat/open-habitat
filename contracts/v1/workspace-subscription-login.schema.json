@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/workspace-subscription-login.schema.json",
+  "title": "Add or reconnect a named ChatGPT sign-in (experimental)",
+  "description": "Owner-only POST /api/v1/account/workspace-subscriptions/login starts the targeted attempt and GET or DELETE on its attempt ID reads or cancels it. All replies are no-store. Cancellation and expiry leave the prior credential unchanged. Reconnect commits only the verified original principal and payer, without resuming or sending work.",
+  "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" }],
+  "$defs": {
+    "request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["intent"],
+      "properties": {
+        "intent": { "enum": ["add", "reconnect"] },
+        "label": { "$ref": "workspace-subscriptions.schema.json#/$defs/label" },
+        "subscription_id": { "$ref": "workspace-subscriptions.schema.json#/$defs/subscriptionId" }
+      },
+      "if": { "properties": { "intent": { "const": "add" } } },
+      "then": { "required": ["label"], "not": { "required": ["subscription_id"] } },
+      "else": { "required": ["subscription_id"], "not": { "required": ["label"] } }
+    },
+    "result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "id", "status"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+        "id": { "$ref": "common.schema.json#/$defs/uuid" },
+        "status": { "enum": ["pending", "code", "connected", "refused", "expired", "cancelled"] },
+        "user_code": { "type": "string", "pattern": "^[A-Z0-9-]{4,24}$" },
+        "verification_uri": { "const": "https://auth.openai.com/codex/device" },
+        "subscription_id": { "$ref": "workspace-subscriptions.schema.json#/$defs/subscriptionId" },
+        "reason": { "enum": ["subscription_identity_unverified", "subscription_identity_mismatch", "subscription_enforcement_unavailable"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "code" } } },
+          "then": { "required": ["user_code", "verification_uri"] },
+          "else": { "not": { "anyOf": [{ "required": ["user_code"] }, { "required": ["verification_uri"] }] } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "connected" } } },
+          "then": { "required": ["subscription_id"] },
+          "else": { "not": { "required": ["subscription_id"] } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "refused" } } },
+          "then": { "required": ["reason"] },
+          "else": { "not": { "required": ["reason"] } }
+        }
+      ]
+    }
+  }
+}

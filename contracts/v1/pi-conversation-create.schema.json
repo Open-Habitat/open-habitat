@@ -15,6 +15,10 @@
       "description": "Optional UUID chosen by the browser for this creation attempt. The daemon keeps it with the new conversation and returns it in opted-in snapshots (X-Open-Habitat-Wire-Additions: 1) and the person's live GET /api/v1/conversations catalog. This lets a page match the attempt even when the create commits between the snapshot and catalog reads. Old create requests without the key work as before.",
       "$ref": "common.schema.json#/$defs/uuid"
     },
+    "expected_assignment_revision": {
+      "description": "Required for an assigned workspace. A stale or missing revision cannot authorize creation or replay there; it does not select a sign-in.",
+      "$ref": "workspace-subscriptions.schema.json#/$defs/assignmentRevision"
+    },
     "multiplayer": {
       "description": "Explicitly start a new multiplayer conversation. Does not convert an existing conversation.",
       "const": true

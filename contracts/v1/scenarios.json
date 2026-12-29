@@ -1143,5 +1143,18 @@
       "no raw process names, commands, paths, Unix identities, conversation titles or stop controls are returned"
     ],
     "fixtures": ["examples/server-processes-off.json", "examples/server-processes.json"]
+  },
+  {
+    "id": "CT-066",
+    "covers": ["workspace sign-in isolation"],
+    "given": ["a personal workspace, one assigned workspace and a new clone with no choice yet"],
+    "when": ["the owner starts an assigned chat, tries to forward text to the personal chat, then reconnects under a different paying account"],
+    "then": [
+      "the assigned chat uses only its recorded sign-in including after refresh",
+      "a forward across sign-ins is refused before either recipient is started or prompted",
+      "the wrong reconnect does not replace the credential or send the retained draft",
+      "personal work continues unaltered and the clone asks before its first AI use"
+    ],
+    "fixtures": ["examples/workspace-subscriptions.json", "examples/workspace-subscription-change.json", "examples/workspace-subscription-login-refused.json"]
   }
 ]

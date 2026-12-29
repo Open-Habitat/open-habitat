@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/workspace-subscriptions.schema.json",
+  "title": "Workspace sign-in choices (experimental)",
+  "description": "Owner-only GET and PUT /api/v1/account/workspace-subscriptions. The daemon owns the choice. Adding a sign-in does not move existing workspaces. A personal choice uses the original routing; a separate clone does not inherit a choice. PUT refuses stale revisions, unverified sign-ins and changes while managed work is still running. Neither request sends work. An older client cannot start an assigned conversation without its current assignment revision.",
+  "oneOf": [{ "$ref": "#/$defs/state" }, { "$ref": "#/$defs/change" }],
+  "$defs": {
+    "subscriptionId": { "type": "string", "pattern": "^sub_[0-9a-f]{32}$" },
+    "label": {
+      "type": "string", "minLength": 1, "maxLength": 80,
+      "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$"
+    },
+    "assignmentRevision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "subscription": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "label", "status", "usage"],
+      "properties": {
+        "id": { "$ref": "#/$defs/subscriptionId" },
+        "label": { "$ref": "#/$defs/label" },
+        "status": { "enum": ["ready", "reconnect_required", "disconnected", "exhausted"] },
+        "usage": { "const": "unknown" }
+      }
+    },
+    "workspace": {
+      "type": "object", "additionalProperties": false,
+      "required": ["workspace_id", "choice", "revision"],
+      "properties": {
+        "workspace_id": { "$ref": "common.schema.json#/$defs/workspaceId" },
+        "choice": { "enum": ["personal", "assigned", "choose"] },
+        "revision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "subscription_id": { "$ref": "#/$defs/subscriptionId" }
+      },
+      "if": { "properties": { "choice": { "const": "assigned" } } },
+      "then": { "required": ["subscription_id"], "properties": { "revision": { "$ref": "#/$defs/assignmentRevision" } } },
+      "else": { "not": { "required": ["subscription_id"] } }
+    },
+    "state": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "subscriptions", "workspaces"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+        "subscriptions": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/subscription" } },
+        "workspaces": { "type": "array", "items": { "$ref": "#/$defs/workspace" } }
+      }
+    },
+    "change": {
+      "type": "object", "additionalProperties": false,
+      "required": ["workspace_id", "expected_revision", "subscription_id"],
+      "properties": {
+        "workspace_id": { "$ref": "common.schema.json#/$defs/workspaceId" },
+        "expected_revision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "subscription_id": { "description": "Null explicitly selects personal.", "oneOf": [{ "$ref": "#/$defs/subscriptionId" }, { "type": "null" }] }
+      }
+    },
+    "conversation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["send_state"],
+      "dependentRequired": { "label": ["assignment_revision"], "assignment_revision": ["label"] },
+      "properties": {
+        "label": { "$ref": "#/$defs/label" },
+        "assignment_revision": { "$ref": "#/$defs/assignmentRevision" },
+        "send_state": { "enum": ["ready", "read_only", "blocked"] },
+        "reason": { "enum": ["subscription_history_read_only", "subscription_reconnect_required", "subscription_quota_exhausted", "subscription_enforcement_unavailable"] }
+      },
+      "if": { "properties": { "send_state": { "const": "ready" } } },
+      "then": { "required": ["label", "assignment_revision"], "not": { "required": ["reason"] } },
+      "else": { "required": ["reason"] }
+    }
+  }
+}

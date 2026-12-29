@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "subscriptions": [
+    { "id": "sub_00000000000000000000000000000001", "label": "Lunar Workshop", "status": "ready", "usage": "unknown" }
+  ],
+  "workspaces": [
+    { "workspace_id": "ws_example123", "choice": "personal", "revision": 0 },
+    { "workspace_id": "ws_example456", "choice": "assigned", "revision": 2, "subscription_id": "sub_00000000000000000000000000000001" },
+    { "workspace_id": "ws_example789", "choice": "choose", "revision": 3 }
+  ]
+}

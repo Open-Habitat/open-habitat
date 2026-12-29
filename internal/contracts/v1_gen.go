@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "25ec841aa0137f576d3c6552d61a271f098801cb921f8a11ea76e3b12b540c74"
+const V1SchemaFingerprint = "d56768c4f4898766ff93433fcf13c4af036a4bdf08073e3f8cbdb02d7caa4bf2"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -163,6 +163,8 @@ var V1SchemaFiles = []string{
 	"workspace-git.schema.json",
 	"workspace-icon-suggestions.schema.json",
 	"workspace-quick-choices.schema.json",
+	"workspace-subscription-login.schema.json",
+	"workspace-subscriptions.schema.json",
 	"workspace-worktrees.schema.json",
 }
 
@@ -336,4 +338,6 @@ type WorkspaceEditorFiles = json.RawMessage
 type WorkspaceGit = json.RawMessage
 type WorkspaceIconSuggestions = json.RawMessage
 type WorkspaceQuickChoices = json.RawMessage
+type WorkspaceSubscriptionLogin = json.RawMessage
+type WorkspaceSubscriptions = json.RawMessage
 type WorkspaceWorktrees = json.RawMessage
