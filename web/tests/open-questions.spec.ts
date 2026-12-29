@@ -282,14 +282,294 @@ for (const width of [1440, 390]) {
     if (width === 390) {
       await field.fill(answer);
       await questionPage.getByTestId("open-question-send-answer").click();
-    } else
+    } else {
       await questionPage.getByTestId("open-question-choice").first().click();
+      // A preset answer does not consume an unrelated draft.
+      await expect(
+        questionPage.getByTestId("open-question-move-draft"),
+      ).toBeVisible();
+      await expect(questionPage).toHaveCount(0);
+      await detail.click();
+      await panel(page).getByTestId("open-question-move-draft").click();
+      await expect(page.getByTestId("message-input")).toHaveValue(
+        "Could we keep both?",
+      );
+    }
     await expect(questionPage).toHaveCount(0);
     await expect(panel(page)).toHaveCount(0);
     await expect(notice(page)).toHaveCount(0);
     await expect(page.getByText(answer, { exact: true })).toBeVisible();
   });
 }
+
+test("@question-writing page edges follow panel width, not viewport width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1720, height: 900 });
+  await open(page, "en-US");
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  const question = panel(page).getByTestId("open-question-page");
+  for (const [width, textWidth, answerWidth] of [
+    [390, 357, 357],
+    [420, 387, 387],
+    [600, 567, 567],
+    [759, 600, 600],
+    [760, 395, 300],
+    [900, 488, 347],
+    [1200, 600, 360],
+  ]) {
+    await panel(page).evaluate((panel, size) => {
+      panel
+        .closest<HTMLElement>(".ah-view-slot")
+        ?.style.setProperty("--ah-view-width", `${size}px`);
+    }, width);
+    const measure = () =>
+      question.evaluate((node) => {
+        function rect(selector: string) {
+          const box = node.querySelector(selector)?.getBoundingClientRect();
+          return box
+            ? {
+                left: box.left,
+                right: box.right,
+                top: box.top,
+                width: box.width,
+              }
+            : null;
+        }
+        return {
+          text: rect(".ah-question-explanation"),
+          answers: rect(".ah-question-answers"),
+          field: rect(".ah-question-ask-field, .ah-question-field .ah-cbox"),
+          send: rect('[data-testid="open-question-send-answer"]'),
+        };
+      });
+    await question.getByTestId("open-question-own").click();
+    await expect
+      .poll(
+        async () => {
+          const { text, answers, field, send } = await measure();
+          if (!text || !answers || !field || !send) return false;
+          return (
+            Math.abs(text.width - textWidth) <= 1 &&
+            Math.abs(answers.width - answerWidth) <= 1 &&
+            Math.abs(answers.left - field.left) <= 1 &&
+            Math.abs(answers.right - field.right) <= 1 &&
+            send.width < 0.75 * field.width &&
+            send.right <= field.right &&
+            field.right - send.right <= 15 &&
+            (width >= 760
+              ? Math.abs(answers.left - text.right - 32) <= 1
+              : text.left === answers.left && answers.top > text.top)
+          );
+        },
+        { message: `answer edges at ${width}px` },
+      )
+      .toBe(true);
+    await question.getByTestId("open-question-ask").click();
+    await expect
+      .poll(
+        async () => {
+          const { text, field } = await measure();
+          return !!(
+            text &&
+            field &&
+            text.left === field.left &&
+            text.right === field.right
+          );
+        },
+        { message: `clarification edges at ${width}px` },
+      )
+      .toBe(true);
+    await question
+      .getByTestId("open-question-clarification-input")
+      .press("Escape");
+    await expect(question.getByTestId("open-question-ask")).toBeFocused();
+  }
+});
+
+test("@question-writing the live answer Composer owns attachments and sends slash text literally", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "en-US");
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  await page.route("**/api/v1/**/commands*", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        answered_by: "helper",
+        commands: [
+          {
+            name: "skill:alpha",
+            description: "Check the sample",
+            source: "skill",
+            scope: "project",
+            terminal_only: false,
+          },
+          {
+            name: "a-template",
+            description: "A sample template",
+            source: "prompt",
+            scope: "project",
+            terminal_only: false,
+          },
+        ],
+      },
+    }),
+  );
+  const message = page.getByTestId("message-input");
+  await message.fill("Unsent conversation draft");
+  await message.evaluate((input: HTMLTextAreaElement) =>
+    input.setSelectionRange(2, 6),
+  );
+  await notice(page).click();
+  const detail = panel(page).getByTestId("open-question-details");
+  await detail.click();
+  const question = panel(page).getByTestId("open-question-page");
+  const opener = question.getByTestId("open-question-own");
+  await opener.click();
+  const answer = question.getByTestId("open-question-answer-input");
+  await expect(answer).toBeFocused();
+  await expect(message).toBeHidden();
+  await expect(question.getByTestId("composer-stop")).toHaveCount(0);
+  await expect(question.getByTestId("dictation-mic")).toBeVisible();
+  await expect(question.getByTestId("file-picker")).toBeVisible();
+  await answer.fill("Use the notes");
+  await answer.press("Home");
+  await answer.press("ArrowRight");
+  await answer.press("ArrowRight");
+  await answer.press("ArrowRight");
+  await answer.press("ArrowRight");
+  const skills = question.getByRole("button", { name: "Skills", exact: true });
+  await skills.click();
+  await expect(question.getByRole("listbox").getByRole("option")).toHaveCount(
+    1,
+  );
+  await question.getByTestId("composer-command-skill:alpha").click();
+  await expect(answer).toHaveValue("Use /skill:alpha the notes");
+  const chooser = page.waitForEvent("filechooser");
+  await question.getByTestId("attach-file").click();
+  await (await chooser).setFiles({
+    name: "chosen.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("A synthetic attachment"),
+  });
+  await expect(question.getByTestId("attachment-chips")).toContainText(
+    "chosen.txt",
+  );
+  for (const [kind, name] of [
+    ["paste", "pasted.png"],
+    ["drop", "dropped.txt"],
+  ]) {
+    await answer.evaluate(
+      (input, { kind, name }) => {
+        const data = new DataTransfer();
+        const png =
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+        data.items.add(
+          kind === "paste"
+            ? new File(
+                [Uint8Array.from(atob(png), (c) => c.charCodeAt(0))],
+                name,
+                { type: "image/png" },
+              )
+            : new File(["A synthetic attachment"], name, {
+                type: "text/plain",
+              }),
+        );
+        input.dispatchEvent(
+          kind === "paste"
+            ? new ClipboardEvent("paste", {
+                bubbles: true,
+                cancelable: true,
+                clipboardData: data,
+              })
+            : new DragEvent("drop", {
+                bubbles: true,
+                cancelable: true,
+                dataTransfer: data,
+              }),
+        );
+      },
+      { kind, name },
+    );
+    await expect(question.getByTestId("attachment-chips")).toContainText(name);
+  }
+  await page.getByTestId("open-question-return-to-message").click();
+  await expect(message).toBeFocused();
+  await expect(message).toHaveValue("Unsent conversation draft");
+  await expect(message).toHaveJSProperty("selectionStart", 2);
+  await expect(message).toHaveJSProperty("selectionEnd", 6);
+  await expect(
+    page.locator(".ah-composer-hold").getByTestId("attachment-chips"),
+  ).toHaveCount(0);
+  await opener.click();
+  await expect(question.getByTestId("attachment-chips")).toContainText(
+    "dropped.txt",
+  );
+  await page.reload();
+  await expect(answer).toBeVisible();
+  await expect(question.getByTestId("attachment-chips")).toContainText(
+    "pasted.png",
+  );
+  await answer.fill("/compact is just text");
+  await answer.press("Enter");
+  await expect(answer).toHaveValue("/compact is just text\n");
+  const sent = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/send") &&
+      response.request().method() === "POST",
+  );
+  await answer.press("Control+Enter");
+  const response = await sent;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({
+    message: expect.stringMatching(/^\/compact is just text/),
+    reply_to: { entry_key: expect.any(String) },
+  });
+  await expect(panel(page)).toHaveCount(0);
+  await expect(message).toHaveValue("Unsent conversation draft");
+});
+
+test("@question-writing a question-shaped answer can ask without closing the decision", async ({
+  page,
+}) => {
+  await open(page, "en-US");
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  const question = panel(page).getByTestId("open-question-page");
+  const own = question.getByTestId("open-question-own");
+  await own.click();
+  const answer = question.getByTestId("open-question-answer-input");
+  await answer.fill("What is in the backups?");
+  await answer.press("Control+Enter");
+  await expect(
+    question.getByRole("status").filter({ hasText: "Did you mean" }),
+  ).toBeVisible();
+  const sent = page.waitForResponse(
+    (response) =>
+      /\/(send|follow_up)$/.test(response.url()) &&
+      response.request().method() === "POST",
+  );
+  await question.getByTestId("open-question-ask-instead").click();
+  const response = await sent;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({
+    message: "What is in the backups?",
+    reply_to: { clarify: true },
+  });
+  await expect(question.getByTestId("open-question-thread")).toContainText(
+    "What is in the backups?",
+  );
+  await expect(
+    question.getByTestId("open-question-choice").first(),
+  ).toBeEnabled();
+  await expect(answer).toHaveCount(0);
+  await expect(own).toHaveText("Answer in your own words");
+});
 
 for (const width of [1440, 390]) {
   test(`Ketju queues, replies and leaves the decision open (${width}px)`, async ({
@@ -817,11 +1097,17 @@ for (const kind of ["agent", "worker"] as const) {
     refused = true;
     await page.unroute("**/api/v1/conversations/*/send");
     await page.reload();
-    await notice(page).click();
+    await expect(notice(page)).toBeVisible();
+    if (!(await panel(page).isVisible())) await notice(page).click();
     if (kind === "agent") {
-      await panel(page).getByTestId("open-question-details").click();
+      const restored = panel(page).getByTestId("open-question-page");
+      const details = panel(page).getByTestId("open-question-details");
+      // A quick refusal can restore the page before its answered transition
+      // returns to the list. Either path must make the same choice usable.
+      await expect(restored.or(details)).toBeVisible();
+      if (await details.isVisible()) await details.click();
       await expect(
-        panel(page).getByTestId("open-question-choice").first(),
+        restored.getByTestId("open-question-choice").first(),
       ).toBeEnabled();
     } else {
       await panel(page).getByTestId("open-question-reply").click();
@@ -1526,12 +1812,14 @@ test("@question-recovery leaving before admission cannot leave an answered mark 
   await expect(notice(page)).toContainText(/1 (avoin|open)/);
 });
 
-test("@question-panel-close a refused answer brings the question back above the field with its text", async ({
+test("@question-panel-close a refused own answer returns to its own field", async ({
   page,
 }) => {
   test.setTimeout(120000);
   await open(page);
   await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  const message = page.getByTestId("message-input");
+  await message.fill("An unrelated conversation draft");
   await notice(page).click();
   await panel(page).getByTestId("open-question-details").click();
   const questionPage = panel(page).getByTestId("open-question-page");
@@ -1546,17 +1834,12 @@ test("@question-panel-close a refused answer brings the question back above the 
     }),
   );
   await questionPage.getByTestId("open-question-send-answer").click();
-  await expect(panel(page)).toHaveCount(0);
-  await expect(notice(page)).toBeVisible();
   await expect(notice(page)).toContainText(/1 (avoin|open)/);
-  await expect(page.getByTestId("message-input")).toHaveValue(
-    "Keep both archives for now.",
-  );
-  await notice(page).click();
-  await panel(page).getByTestId("open-question-details").click();
-  await expect(
-    panel(page).getByTestId("open-question-answer-input"),
-  ).toHaveValue("Keep both archives for now.");
+  await expect(questionPage).toBeVisible();
+  await expect(answer).toBeVisible();
+  await expect(answer).toHaveValue("Keep both archives for now.");
+  await expect(message).toBeHidden();
+  await expect(message).toHaveValue("An unrelated conversation draft");
 });
 
 for (const width of [1440, 390]) {
@@ -2023,8 +2306,10 @@ test("@open-question-look the last card is seen answered before the panel closes
       ).__closeTimes,
   );
   expect(times.done).toBeGreaterThan(0);
-  expect(times.gone).toBeGreaterThan(times.done + 80);
-  expect(times.gone - times.done).toBeLessThan(1000);
+  // A page deliberately gives the answer about a second to be read,
+  // including the card's much shorter collapse transition.
+  expect(times.gone - times.done).toBeGreaterThan(850);
+  expect(times.gone - times.done).toBeLessThan(1600);
   expect(Date.now() - started).toBeLessThan(5000);
   await expect(page.getByTestId("message-input")).toBeFocused();
 });
