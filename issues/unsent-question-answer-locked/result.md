@@ -16,6 +16,21 @@ The conductor chose to keep existing daemon idempotency and not add a wire opera
 - `scripts/test-web-fast.sh` passed (3,238 tests); final type check, UI reference check and Project View validation passed.
 - The return-to-panel regression failed on desktop and phone after `6f947714f`. Both sizes passed two isolated repeats just before it, and both passed three repeats after the fix with 2× CPU throttling and up to 250 ms reply jitter. The last-question notice test also passed with a reachable unsent draft and no open questions.
 
+## Follow-up: first send in an empty conversation
+
+The first send could stay locked after a send-only outage, even after reloading or pressing Check. The host did not know the command and reported no history file, but the recovery verdict required present history. That prerequisite also existed in v0.4.0 (`9cec10146`); it was not introduced by the question-page repair.
+
+The same receipt check now accepts `native_history: missing` as evidence only for an idle, empty conversation with no command or queued/held work. It returns the first message instead of replaying it automatically. The field keeps its attachments and draft model, and an unchanged explicit resend keeps its command ID on that conversation. An unreadable history, a conversation that already started, and an unconfirmed receipt are not evidence of non-delivery. Stop and the existing offline creation path are unchanged.
+
+The shell command, late steer and Claude sign-in failures all reproduced with a single browser worker on both `79a018f3e` and `f8c74bff4`. They are not regressions from `6f947714f`. The shell test pressed a visible but disabled control; the sign-in fixture held a status read needed to make the resend possible; and the stale steer card also reproduced in a controlled hook test on both revisions when native history arrived before acceptance.
+
+The edited-opening cases now wait for the real write. The original captured POST and its explicit retry remain the same command; the edit is a distinct command only after pressing Send. The assertion checks the exact text sent and verifies the native record, so seeing an optimistic edited bubble cannot make it pass.
+
+The four new ordinary Chromium cases passed: five lost POSTs over 32 browser seconds with an attachment and non-default model, recovery within the retry budget, a lost reply after admission with another tab open, and reload during the outage. Against `f8c74bff4` the blackout still hid the model picker and reload still left Send disabled. All 32 ordinary first-message, offline outbox, reconnect and uncertain-delivery cases passed, including reconnect, reload and remove of the edited opening. The four app-shell offline first-send cases and all three existing first-send Stop cases passed as well.
+
+Each new case, including the start-page goal, passed three times at 4× Chromium CPU throttling with up to 250 ms reply jitter. The edited-opening cases passed two repeats each after the reconnect fixture was made to deliver a normal invalidation after its new stream opened. The earlier reconnect run saw a seamless rejoin with no fresh receipt read, so it never reached the assertion about the edit. No test timeout changed. `scripts/test-web-fast.sh` passed (3,239 tests), as did UI reference and Project View validation.
+
 ## Changelog
 
 - Fixed question answers, clarifications and chat messages staying locked after an unsuccessful send retry. If another tab answers the last question, the unsent draft and its attachments stay available to copy or move.
+- Fixed the first message staying locked after a send-only outage. If the server never received it, you can resend it in the same conversation with its attachments and model choice.

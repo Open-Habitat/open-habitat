@@ -2,7 +2,7 @@
 created: 2026-12-29
 updated: 2026-12-29
 type: bug
-status: testing
+status: in-progress
 priority: high
 provenance: other
 provenance_detail: Observed during synthetic browser fault testing
