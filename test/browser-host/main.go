@@ -975,6 +975,7 @@ esac
 	}
 	sonioxBase.Store(&origin)
 	serverResources := newServerResourcesFixture()
+	serverResourcesHistory := newServerResourcesHistoryFixture()
 	accountResources := newAccountResourcesFixture()
 	fixtureProvider := &provider{origin: origin}
 	adminPath := filepath.Join(tmp, "administration.json")
@@ -1028,7 +1029,7 @@ esac
 			cfg.OIDC = &gateway.OIDCConfig{Issuer: oidcFixture.Issuer, ClientID: testoidc.ClientID, ClientSecret: testoidc.ClientSecret, OrganisationRestricted: true, MigrationEmails: map[string]string{"42": "alice@example.invalid"}}
 			oidcHTTP = oidcFixture.Client()
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, ServerResourcesFixture: serverResources, AccountResourcesFixture: accountResources, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, IdentityFile: filepath.Join(tmp, "sign-in-identities.json"), OIDCHTTPClient: oidcHTTP, MessagingFixture: messaging, MicrosoftFixture: microsoftProtected.call, MicrosoftAppsFile: microsoftProtected.apps, ServerResourcesFixture: serverResources, ServerResourcesHistoryFixture: serverResourcesHistory, AccountResourcesFixture: accountResources, Version: version, ReleaseTransport: noFixtureReleases{}, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, AuditDir: tmp, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -1470,6 +1471,9 @@ esac
 				return
 			case "/fixture/server-resources":
 				serverResources.serve(w, r)
+				return
+			case "/fixture/server-resources-history":
+				serverResourcesHistory.serve(w, r)
 				return
 			case "/fixture/account-resources":
 				accountResources.serve(w, r)
@@ -2435,7 +2439,7 @@ func (b *fixtureBroker) ReadSiteRulesSnapshot() (siterules.Snapshot, error) {
 	for _, row := range b.ruleStateLocked().Rows {
 		switch row.ID {
 		case siterules.AIProviders, siterules.AIOwnKeys, siterules.MailAccounts, siterules.SharedConversations, siterules.ExperimentSet, siterules.MicrosoftMaxLevel,
-			siterules.ServerBrowser, siterules.ReadPage, siterules.Editor, siterules.OwnMachines, siterules.ScheduledRuns:
+			siterules.ServerBrowser, siterules.ServerHistory, siterules.ReadPage, siterules.Editor, siterules.OwnMachines, siterules.ScheduledRuns:
 			s.Entries = append(s.Entries, row.Fact)
 		}
 		// The fixture's own link and extension configuration wins until
@@ -2529,6 +2533,9 @@ func (b *fixtureBroker) ReadQuota(_ context.Context, id string) (gateway.Quota, 
 func (b *fixtureBroker) SetQuota(_ context.Context, id string, limit uint64) error {
 	b.limits.Store(id, limit)
 	return nil
+}
+func (b *fixtureBroker) ReadFilesystem(context.Context) (gateway.QuotaFilesystem, error) {
+	return gateway.QuotaFilesystem{CapacityBytes: 40 << 30, FreeBytes: 32 << 30}, nil
 }
 
 // seedSeveralHistories writes three short settled native histories, titled

@@ -113,7 +113,8 @@ type serverResourcesSampler struct {
 	diskBusy        bool
 	lastDiskAttempt time.Time
 
-	rate map[string]*serverResourcesBucket
+	rate    map[string]*serverResourcesBucket
+	history *serverResourcesHistory
 }
 
 type serverResourcesCaller struct {
@@ -187,13 +188,16 @@ func newServerResourcesSampler(a *Auth) *serverResourcesSampler {
 	if clock == nil {
 		clock = realServerResourcesClock{now: a.now}
 	}
-	return &serverResourcesSampler{
+	s := &serverResourcesSampler{
 		a:       a,
 		clock:   clock,
 		callers: map[string]serverResourcesCaller{},
 		waiters: map[chan struct{}]struct{}{},
 		rate:    map[string]*serverResourcesBucket{},
+		history: newServerResourcesHistory(a),
 	}
+	s.history.load(clock.Now())
+	return s
 }
 
 func (a *Auth) serverResources() *serverResourcesSampler {
@@ -725,6 +729,7 @@ func (s *serverResourcesSampler) startLocked(now time.Time) {
 	s.warning.resetStreaks()
 	s.cpu = cpuBaseline{}
 	s.latest = nil
+	s.history.noteRunStart()
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -745,10 +750,13 @@ func (s *serverResourcesSampler) stopCondition(now time.Time) bool {
 	if !running {
 		return true
 	}
-	if last.IsZero() || now.Sub(last) >= serverResourcesStopAfter {
+	if serverResourcesWithheld() || !s.a.experiments().Allows(serverResourcesExperiment) {
 		return true
 	}
-	return serverResourcesWithheld() || !s.a.experiments().Allows(serverResourcesExperiment)
+	if s.a.serverHistoryCollectionEnabled() {
+		return false
+	}
+	return last.IsZero() || now.Sub(last) >= serverResourcesStopAfter
 }
 
 func (s *serverResourcesSampler) finish(runID uint64) {
@@ -838,6 +846,7 @@ func (s *serverResourcesSampler) tick(gap bool) {
 	memPSI := s.readPSI("memory", func() time.Time { return s.clock.Now() })
 	cpuPSI := s.readPSI("cpu", func() time.Time { return s.clock.Now() })
 	tickTime := s.clock.Now()
+	collection := s.a.serverHistoryCollectionEnabled()
 
 	s.mu.Lock()
 	var disk *serverDiskReading
@@ -860,13 +869,19 @@ func (s *serverResourcesSampler) tick(gap bool) {
 	s.closeWaitersLocked()
 
 	launch := false
+	unattended := false
 	var caller serverResourcesCaller
-	if !s.diskBusy && (s.lastDiskAttempt.IsZero() || tickTime.Sub(s.lastDiskAttempt) >= serverResourcesDiskEvery) && len(s.callers) > 0 {
+	if !s.diskBusy && (s.lastDiskAttempt.IsZero() || tickTime.Sub(s.lastDiskAttempt) >= serverResourcesDiskEvery) && (len(s.callers) > 0 || collection) {
 		caller = s.pickCallerLocked(tickTime)
 		if caller.key != "" {
+			launch = true
+		} else if collection {
+			launch = true
+			unattended = true
+		}
+		if launch {
 			s.lastDiskAttempt = tickTime
 			s.diskBusy = true
-			launch = true
 		}
 	}
 	s.mu.Unlock()
@@ -874,26 +889,57 @@ func (s *serverResourcesSampler) tick(gap bool) {
 		s.diskWg.Add(1)
 		go func() {
 			defer s.diskWg.Done()
-			s.diskProbe(caller)
+			s.diskProbeFor(caller, unattended)
 		}()
+	}
+	if s.a.serverHistoryFeaturePermitted() {
+		s.history.record(t, gap)
 	}
 }
 
 func (s *serverResourcesSampler) diskProbe(caller serverResourcesCaller) {
+	s.diskProbeFor(caller, false)
+}
+
+func (s *serverResourcesSampler) diskProbeFor(caller serverResourcesCaller, unattended bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), serverResourcesDiskTimeout)
 	defer cancel()
-	subject, permitted := s.a.serverResourcesPermittedSubject(ctx, caller)
 	ok := false
-	if permitted {
-		if broker, isQuota := s.a.broker.(BrokerQuota); isQuota {
-			_, f, err := broker.ReadQuota(ctx, subject)
+	store := func(f QuotaFilesystem, observed time.Time) bool {
+		if observed.IsZero() || f.CapacityBytes == 0 || f.CapacityBytes > maxJSONQuota || f.FreeBytes > f.CapacityBytes {
+			return false
+		}
+		s.mu.Lock()
+		s.disk = serverDiskCache{valid: true, reading: serverDiskReading{observed: observed, capacity: f.CapacityBytes, free: f.FreeBytes}}
+		s.diskBusy = false
+		s.mu.Unlock()
+		return true
+	}
+	if broker, isFS := s.a.broker.(BrokerFilesystem); isFS {
+		permitted := false
+		if unattended {
+			permitted = s.a.serverHistoryCollectionEnabled()
+		} else if caller.key != "" {
+			_, permitted = s.a.serverResourcesPermittedSubject(ctx, caller)
+		}
+		if permitted {
+			f, err := broker.ReadFilesystem(ctx)
 			observed := s.clock.Now()
-			if (err == nil || errors.Is(err, ErrQuotaNotInUse)) && f.CapacityBytes > 0 && f.CapacityBytes <= maxJSONQuota && f.FreeBytes <= f.CapacityBytes {
-				s.mu.Lock()
-				s.disk = serverDiskCache{valid: true, reading: serverDiskReading{observed: observed, capacity: f.CapacityBytes, free: f.FreeBytes}}
-				s.diskBusy = false
-				s.mu.Unlock()
-				ok = true
+			if err == nil && (!unattended || s.a.serverHistoryCollectionEnabled()) {
+				ok = store(f, observed)
+			}
+		}
+	}
+	if !ok && !unattended && caller.key != "" {
+		// Brokers without the fixed filesystem read keep the live caller read.
+		subject, permitted := s.a.serverResourcesPermittedSubject(ctx, caller)
+		if permitted {
+			if broker, isQuota := s.a.broker.(BrokerQuota); isQuota {
+				_, f, err := broker.ReadQuota(ctx, subject)
+				observed := s.clock.Now()
+				if err == nil || errors.Is(err, ErrQuotaNotInUse) {
+					ok = store(f, observed)
+				}
 			}
 		}
 	}

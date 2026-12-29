@@ -280,6 +280,8 @@ type AuthOptions struct {
 	MicrosoftAppsFile string
 	// ServerResourcesFixture replaces machine sampling in the synthetic browser host.
 	ServerResourcesFixture ServerResourcesFixture
+	// ServerResourcesHistoryFixture replaces machine history in the synthetic browser host.
+	ServerResourcesHistoryFixture ServerResourcesHistoryFixture
 	// AccountResourcesFixture replaces the own-work sweep in the synthetic browser host.
 	AccountResourcesFixture AccountResourcesFixture
 }
@@ -436,8 +438,10 @@ type Auth struct {
 	multiplayer             bool // configured; the shared_conversations rule applies
 	access                  *accessVerifier
 	resourcesFixture        ServerResourcesFixture
+	historyFixture          ServerResourcesHistoryFixture
 	accountResourcesFixture AccountResourcesFixture
 	resourcesProcRoot       string
+	resourcesHistoryPath    string
 	resourcesClock          serverResourcesClock
 	resources               *serverResourcesSampler
 	resourcesOnce           sync.Once
@@ -534,7 +538,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, errors.New("oauth.sign_in_client_ip: " + err.Error())
 	}
-	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access, resourcesFixture: opts.ServerResourcesFixture, accountResourcesFixture: opts.AccountResourcesFixture}
+	a := &Auth{serverReleases: serverrelease.NewCache(opts.ReleaseTransport), messagingFixture: opts.MessagingFixture, microsoft: microsoftSignIns{call: opts.MicrosoftFixture, appsFile: opts.MicrosoftAppsFile}, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, multiplayer: opts.Multiplayer, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, rechecker: opts.AdmissionRechecker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[netip.Addr]*admission{}, signInClientIP: signInClientIP, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access, resourcesFixture: opts.ServerResourcesFixture, historyFixture: opts.ServerResourcesHistoryFixture, accountResourcesFixture: opts.AccountResourcesFixture}
 	a.absoluteTTL = sessionAbsolute
 	if cfg.SessionAbsoluteDays != nil {
 		a.absoluteTTL = time.Duration(*cfg.SessionAbsoluteDays) * sessionDay
@@ -580,6 +584,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 		a.log.Warn("session_store_discarded", "outcome", "rejected", "reason", "invalid_session_store")
 		a.sessions = map[string]session{}
 	}
+	a.serverResources().syncHistoryCollection()
 	return a, nil
 }
 func (a *Auth) secret() (string, error) {

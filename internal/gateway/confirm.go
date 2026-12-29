@@ -84,6 +84,7 @@ func (a *Auth) administratorRoutes() []adminRoute {
 		{integrationTenantsPath + "/remove", a.integrationAppsHTTP},
 		{"/api/v1/server/storage", a.quotaHTTP},
 		{liveLimitsPath, a.liveLimitsHTTP},
+		{serverResourcesHistoryPath, a.serverResourcesHistoryHTTP},
 		{adminPublicationsDelete, a.adminViewLinksHTTP},
 	}
 	for _, path := range a.accessPaths() {

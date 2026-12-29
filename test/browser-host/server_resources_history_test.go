@@ -1,0 +1,68 @@
+//go:build linux
+
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestServerResourcesHistoryLabStates(t *testing.T) {
+	f := newServerResourcesHistoryFixture()
+	now := time.Date(2026, 1, 1, 14, 0, 0, 0, time.UTC)
+	for state := range serverResourcesHistoryLabStates {
+		w := httptest.NewRecorder()
+		f.serve(w, httptest.NewRequest(http.MethodGet, "/fixture/server-resources-history?state="+state, nil))
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("%s: %d", state, w.Code)
+		}
+		for _, rangeName := range []string{"hour", "day"} {
+			reply := f.ServerResourcesHistoryReply(now, rangeName)
+			if reply.Status != 0 || reply.Silence || len(reply.Body) == 0 {
+				t.Fatalf("%s/%s: %+v", state, rangeName, reply)
+			}
+			var root struct {
+				SchemaVersion     int               `json:"schema_version"`
+				Range             string            `json:"range"`
+				ResolutionSeconds int               `json:"resolution_seconds"`
+				From              string            `json:"from"`
+				To                string            `json:"to"`
+				Collection        string            `json:"collection"`
+				Buckets           []json.RawMessage `json:"buckets"`
+				Gaps              []json.RawMessage `json:"gaps"`
+				Warnings          []json.RawMessage `json:"warnings"`
+			}
+			if err := json.Unmarshal(reply.Body, &root); err != nil || root.SchemaVersion != 1 || root.Range != rangeName || root.To != shStamp(now) || root.From != shStamp(now.Add(-map[string]time.Duration{"hour": time.Hour, "day": 24 * time.Hour}[rangeName])) || (root.Collection != "on" && root.Collection != "off") {
+				t.Fatalf("%s/%s: %v %s", state, rangeName, err, reply.Body)
+			}
+			if rangeName == "hour" && root.ResolutionSeconds != 2 || rangeName == "day" && root.ResolutionSeconds != 60 {
+				t.Fatalf("%s/%s: resolution %d", state, rangeName, root.ResolutionSeconds)
+			}
+			switch state {
+			case "nothing_measured", "collection_off":
+				if len(root.Buckets) != 0 || len(root.Gaps) != 0 || len(root.Warnings) != 0 {
+					t.Fatalf("%s/%s not empty: %s", state, rangeName, reply.Body)
+				}
+				if (state == "collection_off") != (root.Collection == "off") {
+					t.Fatalf("%s/%s collection %q", state, rangeName, root.Collection)
+				}
+			case "slowdown_gap":
+				if len(root.Buckets) == 0 || len(root.Gaps) == 0 || len(root.Warnings) == 0 {
+					t.Fatalf("%s/%s missing slowdown shape: buckets=%d gaps=%d warnings=%d", state, rangeName, len(root.Buckets), len(root.Gaps), len(root.Warnings))
+				}
+			case "ordinary_day":
+				if len(root.Buckets) == 0 || len(root.Gaps) != 0 || len(root.Warnings) != 0 {
+					t.Fatalf("%s/%s ordinary day shape", state, rangeName)
+				}
+			}
+		}
+	}
+	w := httptest.NewRecorder()
+	f.serve(w, httptest.NewRequest(http.MethodGet, "/fixture/server-resources-history?state=unknown", nil))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown state: %d", w.Code)
+	}
+}

@@ -212,6 +212,9 @@ func (a *Auth) adminSiteRulesHTTP(w http.ResponseWriter, r *http.Request) {
 	if err == nil && edit.ID == siterules.Editor && string(edit.Value) == "false" {
 		a.forgetEditorSessions()
 	}
+	if err == nil && (edit.ID == siterules.ServerHistory || edit.ID == siterules.ExperimentSet) {
+		a.serverResources().syncHistoryCollection()
+	}
 	if ar := requestAudit(r.Context()); ar != nil && err == nil {
 		// Publication succeeded even if the session cannot receive the
 		// administrator-only list that follows it.
