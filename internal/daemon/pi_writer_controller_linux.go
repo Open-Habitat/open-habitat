@@ -2,6 +2,8 @@
 
 package daemon
 
+import "os"
+
 // The current daemon knows which of its own Pi children are pinned to other
 // sessions. They cannot switch sessions through our RPC whitelist; skipping
 // them avoids treating every conversation in one workspace as ambiguous.
@@ -70,15 +72,31 @@ func (c *ConversationController) piWriter(path, cwd string) string {
 		proc = "/proc"
 	}
 	var result string
-	scan := func(own map[int]bool) { result = scanPiWriterExcept(proc, path, cwd, c.cfg.UID, own) }
+	var pending []*os.File
+	var persistent bool
+	scan := func(own map[int]bool) {
+		result, pending, persistent = scanPiWriterPending(proc, path, cwd, c.cfg.UID, own)
+	}
 	c.censusOwnPIDs(scan)
 	if result != "unknown" {
 		return result
 	}
 	// Like workspace deletion, let a dying task finish before treating a
-	// transient denied fd read as an opaque writer. Persistent uncertainty
-	// still refuses the write; refresh the owned-child set for the new census.
+	// transient denied fd read as an opaque writer. Look again at the same
+	// pinned processes, so another process exiting elsewhere does not turn a
+	// settled one into a refusal.
 	settleWait()
+	if len(pending) > 0 {
+		result = reinspectPiWriterPending(pending, path, cwd)
+		pending = nil
+		if !persistent || result == "writer_present" || result == "unknown" {
+			return result
+		}
+	}
+	// Only uncertainty not tied to a process remained, or pinned processes
+	// cleared while an outer error persisted: retry the whole census once for
+	// it, refreshing the owned-child set.
 	c.censusOwnPIDs(scan)
+	closePiWriterPending(pending)
 	return result
 }

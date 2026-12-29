@@ -307,3 +307,51 @@ func TestPiWriterSettlesOnlyTransientUncertainty(t *testing.T) {
 		t.Fatalf("persistent uncertainty: %s, waits=%d", got, waits)
 	}
 }
+
+func TestPiWriterRetriesSamePendingProcessNotAFreshScan(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("daemon census runs as nonroot")
+	}
+	proc, cwd := t.TempDir(), t.TempDir()
+	path := filepath.Join(cwd, "session.jsonl")
+	if err := os.WriteFile(path, []byte("synthetic"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	unreadable := func(name string) string {
+		t.Helper()
+		dir := filepath.Join(proc, name)
+		if err := os.MkdirAll(filepath.Join(dir, "fd"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "cmdline"), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "stat"), []byte("123 (dying) R 1"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(cwd, filepath.Join(dir, "cwd")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(filepath.Join(dir, "fd"), 0000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "fd"), 0700) })
+		return dir
+	}
+	first := unreadable(strconv.Itoa(os.Getpid() + 100000))
+	c := &ConversationController{writerProc: proc, cfg: transport.Config{UID: os.Geteuid()}}
+	original := settleWait
+	t.Cleanup(func() { settleWait = original })
+	waits := 0
+	settleWait = func() {
+		waits++
+		if err := os.RemoveAll(first); err != nil {
+			t.Fatal(err)
+		}
+		// Another unrelated process is exiting when the settling look happens.
+		unreadable(strconv.Itoa(os.Getpid() + 100001))
+	}
+	if got := c.piWriter(path, cwd); got != "not_observed" || waits != 1 {
+		t.Fatalf("archive writer after one process exited while another exits: %s, waits=%d", got, waits)
+	}
+}

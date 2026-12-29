@@ -43,18 +43,27 @@ func scanPiWriter(proc, path, cwd string, uid int) string {
 }
 
 func scanPiWriterExcept(proc, path, cwd string, uid int, ownPIDs map[int]bool) string {
+	result, pending, _ := scanPiWriterPending(proc, path, cwd, uid, ownPIDs)
+	closePiWriterPending(pending)
+	return result
+}
+
+// scanPiWriterPending is scanPiWriterExcept with the pinned directories of
+// processes whose details could not be read. The caller owns pending and must
+// close them; a new process appearing in another look is not part of this
+// observation. persistent reports uncertainty not tied to a pinned process.
+func scanPiWriterPending(proc, path, cwd string, uid int, ownPIDs map[int]bool) (result string, pending []*os.File, persistent bool) {
 	if uid != os.Geteuid() || uid == 0 || !filepath.IsAbs(path) || !filepath.IsAbs(cwd) {
-		return "unknown"
+		return "unknown", nil, true
 	}
 	target, err := os.Stat(path)
 	if err != nil || !target.Mode().IsRegular() {
-		return "unknown"
+		return "unknown", nil, true
 	}
 	entries, err := os.ReadDir(proc)
 	if err != nil {
-		return "unknown"
+		return "unknown", nil, true
 	}
-	unknown := false
 	for _, entry := range entries {
 		pid, err := strconv.Atoi(entry.Name())
 		if err != nil || pid <= 0 || pid == os.Getpid() || ownPIDs[pid] {
@@ -66,12 +75,12 @@ func scanPiWriterExcept(proc, path, cwd string, uid int, ownPIDs map[int]bool) s
 			continue // exited during enumeration
 		}
 		if err != nil {
-			unknown = true
+			persistent = true
 			continue
 		}
 		owner, ok := fileOwner(info)
 		if !ok {
-			unknown = true
+			persistent = true
 			continue
 		}
 		if owner != uid {
@@ -84,34 +93,79 @@ func scanPiWriterExcept(proc, path, cwd string, uid int, ownPIDs map[int]bool) s
 			continue
 		}
 		if err != nil {
-			unknown = true
+			persistent = true
 			continue
 		}
 		pinnedInfo, err := pinned.Stat()
+		if procEntryGone(err) {
+			_ = pinned.Close()
+			continue
+		}
 		if err != nil || !os.SameFile(info, pinnedInfo) {
 			_ = pinned.Close()
-			unknown = true
+			persistent = true
 			continue
 		}
 		pinnedOwner, ok := fileOwner(pinnedInfo)
 		if !ok || pinnedOwner != uid {
 			_ = pinned.Close()
-			unknown = true
+			persistent = true
 			continue
 		}
-		result := inspectOwnedPi(filepath.Join("/proc/self/fd", strconv.Itoa(int(pinned.Fd()))), path, cwd, target)
-		_ = pinned.Close()
-		if result == "writer_present" {
-			return result
+		state := inspectOwnedPi(filepath.Join("/proc/self/fd", strconv.Itoa(int(pinned.Fd()))), path, cwd, target)
+		if state == "writer_present" {
+			_ = pinned.Close()
+			closePiWriterPending(pending)
+			return "writer_present", nil, false
 		}
-		if result == "unknown" {
-			unknown = true
+		if state == "unknown" {
+			pending = append(pending, pinned)
+			continue
+		}
+		_ = pinned.Close()
+	}
+	if len(pending) > 0 || persistent {
+		return "unknown", pending, persistent
+	}
+	return "not_observed", nil, false
+}
+
+func closePiWriterPending(pending []*os.File) {
+	for i, pinned := range pending {
+		if pinned != nil {
+			_ = pinned.Close()
+			pending[i] = nil
 		}
 	}
-	if unknown {
+}
+
+// reinspectPiWriterPending looks once more at the very processes that were
+// unreadable before settling. A process that exited clears; one that is still
+// unreadable, or that became a Pi writer, still decides the answer.
+func reinspectPiWriterPending(pending []*os.File, path, cwd string) string {
+	target, err := os.Stat(path)
+	if err != nil || !target.Mode().IsRegular() {
+		closePiWriterPending(pending)
 		return "unknown"
 	}
-	return "not_observed"
+	result := "not_observed"
+	for i, pinned := range pending {
+		if pinned == nil {
+			continue
+		}
+		base := filepath.Join("/proc/self/fd", strconv.Itoa(int(pinned.Fd())))
+		state := inspectOwnedPi(base, path, cwd, target)
+		_ = pinned.Close()
+		pending[i] = nil
+		if state == "writer_present" {
+			closePiWriterPending(pending[i+1:])
+			return "writer_present"
+		}
+		if state == "unknown" {
+			result = "unknown"
+		}
+	}
+	return result
 }
 
 // base is a pinned process directory descriptor, not a recycled PID pathname.
