@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { lstat, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -110,6 +110,16 @@ test('one-use refresh survives side cancellation and is shared by the main Pi an
   for (const worker of workers) assert.deepEqual(await worker.complete, [0,null], worker.role);
   assert.equal(provider.calls(),1);
   assert.equal(JSON.parse(await readFile(file,'utf8')).fixture.refresh,'fictional-refresh-2');
+});
+
+test('refusing an unsafe credential file does not spend its refresh token', async t => {
+  const { file } = await setup(t);
+  await chmod(file, 0o640);
+  const provider = await oneUseProvider(t);
+  const store = AuthStorage.create(file);
+  await assert.rejects(refreshStoredOAuthCredential(store, 'fixture', oauthStub(provider.url), needsRefresh, new AbortController().signal));
+  assert.equal(provider.calls(),0);
+  assert.equal(await readFile(file,'utf8'),credential(1));
 });
 
 test('new native sign-in waiting on refresh is the final credential', {timeout: 12_000}, async t => {

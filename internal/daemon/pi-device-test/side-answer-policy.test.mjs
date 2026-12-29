@@ -65,6 +65,33 @@ test('side request uses only finished recent text and rejects executable values 
   assert.equal(resolveConfigValueUncached(command), 'synthetic-command');
 });
 
+test('a side image read passes the bytes or reports that it could not read them', async t => {
+  const cwd = await fixture(t);
+  const image = {type:'image',mimeType:'image/png',data:'c3ludGhldGlj'};
+  const answer = createSideAnswerHandler(async () => ({ ...pi, createReadToolDefinition: () => ({
+    name:'read', description:'Fixture read tool', parameters:{ type:'object' },
+    async execute() { return { content:[{type:'text',text:'Read image file'},image] }; },
+  }) }));
+  for (const input of [['text','image'],['text']]) {
+    let followup;
+    const ctx = { cwd, model:{provider:'fixture',api:'openai-completions',input}, sessionManager:{getBranch:()=>[]},
+      modelRegistry:{streamSimple(_model, context) {
+        if (context.messages.length === 1) return stream({role:'assistant',stopReason:'toolUse',content:[{type:'toolCall',id:'file',name:'read',arguments:{path:'fixture.png'}}]});
+        followup=context.messages.at(-1);
+        return stream({stopReason:'stop',content:[{type:'text',text:'Fictional answer'}]});
+      }},
+    };
+    assert.equal((await answer(ctx,'Fixture image?',new AbortController().signal)).answer,'Fictional answer');
+    if (input.includes('image')) {
+      assert.deepEqual(followup.content.at(-1),image);
+      assert.equal(followup.isError,false);
+    } else {
+      assert.doesNotMatch(text(followup),/Read image file/);
+      assert.equal(followup.isError,true);
+    }
+  }
+});
+
 test('the outgoing multiplayer request has web tools for the ordinary turn only', async t => {
   const root = await fixture(t);
   const path = join(root, 'inference.sock');

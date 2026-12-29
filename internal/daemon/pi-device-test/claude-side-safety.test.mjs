@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -97,28 +97,51 @@ test('Claude one-shot isolation keeps the native OAuth store but not user custom
   child.stderr.on('data',chunk => { stderr+=chunk; });
   const exited = once(child,'close');
   const output = createInterface({input:child.stdout});
-  child.stdin.write(JSON.stringify({type:'prompt',message:'/fixture-side',id:'side'})+'\n');
-  let answer;
+  const send = (id,message) => child.stdin.write(JSON.stringify({type:'prompt',message,id})+'\n');
+  const markerNames = ['user-hook','plugin-hook','mcp-start'];
+  const transcripts = async () => (await readdir(config,{recursive:true})).filter(name=>name.endsWith('.jsonl')).sort();
+  const settingsPath = join(config,'settings.json');
+  const originalSettings = await readFile(settingsPath,'utf8');
+  let phase=0, side, filesBefore, requestsBefore;
+  send('main','Ordinary route probe');
   try {
     for await (const line of output) {
       const frame=JSON.parse(line);
-      if (frame.type === 'extension_ui_request' && frame.message?.startsWith('fixture-side:')) {
-        answer=JSON.parse(frame.message.slice('fixture-side:'.length));
-        break;
+      if (phase === 0 && frame.type === 'agent_settled') {
+        phase++;
+        for (const name of markerNames) await rm(marker(name),{force:true});
+        filesBefore = await transcripts();
+        requestsBefore = captured.length;
+        send('side','/fixture-side');
+      } else if (frame.type === 'extension_ui_request' && frame.message?.startsWith('fixture-side:')) {
+        const result=JSON.parse(frame.message.slice('fixture-side:'.length));
+        if (phase === 1) {
+          phase++;
+          assert.equal(result.answer,'Fictional answer.',JSON.stringify(result)+' '+stderr);
+          for (const name of markerNames) await assert.rejects(access(marker(name)), {code:'ENOENT'});
+          assert.equal(captured.length,requestsBefore+1);
+          side=captured.at(-1);
+          assert.equal(side.auth,'Bearer fictional-native-access');
+          assert.deepEqual(side.body.tools ?? [],[]);
+          assert.ok(side.body.max_tokens <= 4096,`max_tokens=${side.body.max_tokens}`);
+          assert.doesNotMatch(JSON.stringify(side.body),/INSTRUCTION SENTINEL/);
+          assert.deepEqual(await transcripts(),filesBefore);
+          await json(settingsPath,{...JSON.parse(originalSettings),env:{ANTHROPIC_BASE_URL:env.ANTHROPIC_BASE_URL}});
+          send('side-refused','/fixture-side');
+        } else {
+          assert.equal(result.failure,'side_answer_failed');
+          assert.equal(captured.length,requestsBefore+1,'an alternate connection received a side request');
+          phase++;
+          break;
+        }
       }
     }
   } finally { child.stdin.end(); }
   assert.deepEqual(await exited,[0,null],stderr);
-  assert.equal(answer?.answer,'Fictional answer.',JSON.stringify(answer));
-  for (const name of ['user-hook','plugin-hook','mcp-start']) await assert.rejects(access(marker(name)), {code:'ENOENT'});
-  const side = captured.at(-1);
-  assert.equal(side.auth,'Bearer fictional-native-access');
-  assert.deepEqual(side.body.tools ?? [],[]);
-  assert.doesNotMatch(JSON.stringify(side.body),/INSTRUCTION SENTINEL/);
-  const nativeFiles = await readdir(config,{recursive:true});
-  assert.equal(nativeFiles.some(name => name.endsWith('.jsonl')),false);
+  assert.equal(phase,3,stderr);
 
+  await writeFile(settingsPath,originalSettings);
   await runAnswer(['--setting-sources','user,project,local']);
-  for (const name of ['user-hook','plugin-hook','mcp-start']) await access(marker(name));
+  for (const name of markerNames) await access(marker(name));
   assert.equal(captured.at(-1).auth,side.auth);
 });

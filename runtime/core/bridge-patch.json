@@ -6,8 +6,28 @@
   },
   {
     "path": "pi-claude-bridge/src/index.ts",
+    "old": "import { dirname } from \"path\";",
+    "new": "import { dirname, join } from \"path\";\nimport { homedir } from \"node:os\";\nimport { closeSync, constants, fstatSync, openSync, readSync } from \"node:fs\";"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "async function runIsolatedSummary(\n",
+    "new": "// With settings off, do not silently infer through a different Claude account\n// or endpoint. Bind a side request to the ordinary query's launch facts.\nconst sideRoutes = new Map<string, string>();\nconst ignoredSideSettings = new Set([\"$schema\", \"attribution\", \"autoUpdatesChannel\", \"claudeMdExcludes\", \"disableAllHooks\", \"enabledPlugins\", \"extraKnownMarketplaces\", \"hooks\", \"includeCoAuthoredBy\", \"outputStyle\", \"permissions\", \"skipDangerousModePermissionPrompt\", \"spinnerTipsEnabled\", \"statusLine\"]);\nfunction nativeSideRoute(executable: string | undefined, overrides: Record<string, string> | undefined): string | undefined {\n\tif (!executable || executable !== bundledClaudeExecutable()) return;\n\tconst settings = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), \".claude\"), \"settings.json\");\n\tlet data = Buffer.alloc(65537), used = 0;\n\ttry {\n\t\tconst handle = openSync(settings, constants.O_RDONLY | constants.O_NONBLOCK);\n\t\ttry {\n\t\t\tif (!fstatSync(handle).isFile()) return;\n\t\t\twhile (used < data.length) {\n\t\t\t\tconst length = readSync(handle, data, used, data.length - used, used);\n\t\t\t\tif (!length) break;\n\t\t\t\tused += length;\n\t\t\t}\n\t\t} finally { closeSync(handle); }\n\t\tif (used === data.length) return;\n\t\tconst parsed = JSON.parse(data.toString(\"utf8\", 0, used));\n\t\tif (!parsed || typeof parsed !== \"object\" || Array.isArray(parsed) || Object.keys(parsed).some(k => !ignoredSideSettings.has(k))) return;\n\t} catch (error) {\n\t\tif ((error as NodeJS.ErrnoException).code !== \"ENOENT\") return;\n\t}\n\t// The admitted settings keys have no connection effect. Compare the\n\t// effective child connection environment, not SDK logging/session vars.\n\t// Never log or persist these values.\n\tconst routing = /^(?:ANTHROPIC_|AWS_|AZURE_|GOOGLE_|CLOUDSDK_|GCP_|CLAUDE_(?:CONFIG_DIR$|SECURESTORAGE_|LOCAL_OAUTH_|CODE_(?:API_|OAUTH_|USE_|SKIP_|ACCOUNT_|USER_EMAIL$|ORGANIZATION_|GATEWAY_|CUSTOM_OAUTH_|HOST_AUTH_))|HOME$|USERPROFILE$|USE_(?:LOCAL|STAGING)_OAUTH$|(?:HTTP|HTTPS|NO|ALL)_PROXY$)/i;\n\tconst entries = Object.entries(ccChildEnv(overrides)).filter(([key]) => routing.test(key)).sort(([a],[b]) => a.localeCompare(b));\n\treturn createHash(\"sha256\").update(JSON.stringify(entries)).digest(\"hex\");\n}\n\nasync function runIsolatedSummary(\n"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
     "old": "\t\tconst cwd = sessionCwdFor(summarySessionFor(options?.signal) ?? options?.sessionId);\n\t\tconst claudeExecutable = providerSettings.pathToClaudeCodeExecutable || bundledClaudeExecutable();",
-    "new": "\t\tconst sideAnswer = globalThis[Symbol.for(\"open-habitat.side-request\")]?.getStore() === true;\n\t\tconst cwd = sessionCwdFor(summarySessionFor(options?.signal) ?? options?.sessionId);\n\t\tconst claudeExecutable = (sideAnswer ? undefined : providerSettings.pathToClaudeCodeExecutable) || bundledClaudeExecutable();\n\t\tif (sideAnswer && !claudeExecutable) throw new Error(\"Bundled Claude Code is unavailable\");"
+    "new": "\t\tconst sideAnswer = globalThis[Symbol.for(\"open-habitat.side-request\")]?.getStore() === true;\n\t\tconst cwd = sessionCwdFor(summarySessionFor(options?.signal) ?? options?.sessionId);\n\t\tconst claudeExecutable = providerSettings.pathToClaudeCodeExecutable || bundledClaudeExecutable();\n\t\tconst route = sideAnswer && nativeSideRoute(claudeExecutable, options?.env);\n\t\tif (sideAnswer && (!route || !options?.sessionId || sideRoutes.get(options.sessionId) !== route)) throw new Error(\"Claude side answer cannot use this connection safely\");"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "\t\tlet sdkQuery: ReturnType<typeof query>;\n\t\ttry { sdkQuery = queryImpl({ prompt: promptStream.stream, options: queryOptions }); }",
+    "new": "\t\tlet sdkQuery: ReturnType<typeof query>;\n\t\tif (piSessionId) {\n\t\t\tconst route = nativeSideRoute(executable, options?.env);\n\t\t\tsideRoutes.delete(piSessionId);\n\t\t\tif (route) {\n\t\t\t\tif (sideRoutes.size >= 64) sideRoutes.delete(sideRoutes.keys().next().value!);\n\t\t\t\tsideRoutes.set(piSessionId, route);\n\t\t\t}\n\t\t}\n\t\ttry { sdkQuery = queryImpl({ prompt: promptStream.stream, options: queryOptions }); }"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "\t\t\t\tenv: traceQueryStart(traceQueryId, { kind: \"isolated-summary\", callId: traceCallId, model: cliModel }, ccChildEnv(options?.env)),",
+    "new": "\t\t\t\tenv: traceQueryStart(traceQueryId, { kind: \"isolated-summary\", callId: traceCallId, model: cliModel }, { ...ccChildEnv(options?.env), ...(sideAnswer ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: \"4096\" } : {}) }),"
   },
   {
     "path": "pi-claude-bridge/src/index.ts",

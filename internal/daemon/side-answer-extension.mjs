@@ -17,6 +17,7 @@ const MAX_STEPS = 5;
 const MAX_TOOL_CALLS = 16;
 const MAX_TOOL_BYTES = 16_000;
 const MAX_IMAGE_SOURCE_BYTES = 4 << 20;
+const MAX_IMAGE_RESULT_CHARS = 256_000;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -641,6 +642,9 @@ export function createSideAnswerHandler(loadSDK = loadPinnedSDK) {
           const oversized = new AbortController();
           const stream = ctx.modelRegistry.streamSimple(model, { systemPrompt: instruction, messages, tools }, {
             signal: AbortSignal.any([signal, oversized.signal]), cacheRetention: 'none', maxTokens: 4096,
+            // Claude uses this only to compare the live route and inherit
+            // its cwd. The isolated path never resumes that native session.
+            ...(claude ? { sessionId: ctx.sessionManager.getSessionId() } : {}),
             ...(thinking && thinking !== 'off' ? { reasoning: thinking } : {}),
           });
           // Drain deltas without feeding them to the conversation. Limit a
@@ -666,16 +670,22 @@ export function createSideAnswerHandler(loadSDK = loadPinnedSDK) {
           for (const call of requested) {
             signal.throwIfAborted();
             const tool = toolDefs.find(t => t.name === call.name);
-            let isError = false, output;
+            let isError = false, content;
             try {
               if (!tool) throw new Error('Unavailable tool');
               const result = await tool.execute(call.id, call.arguments, signal, undefined, { cwd: ctx.cwd });
-              output = boundedUTF8(answerText(result), MAX_TOOL_BYTES) || 'No text result.';
+              const images = result.content.filter(block => block.type === 'image');
+              if (images.length && (!model.input?.includes('image') || images.length > 1 || images[0].data.length > MAX_IMAGE_RESULT_CHARS)) {
+                throw new Error('This side answer cannot read that image');
+              }
+              const text = boundedUTF8(answerText(result), MAX_TOOL_BYTES);
+              content = text ? [{ type: 'text', text }, ...images] : images;
+              if (!content.length) content = [{ type: 'text', text: 'No text result.' }];
             } catch (error) {
               isError = true;
-              output = boundedUTF8(String(error?.message ?? 'Tool failed'), 1024);
+              content = [{ type: 'text', text: boundedUTF8(String(error?.message ?? 'Tool failed'), 1024) }];
             }
-            messages.push({ role: 'toolResult', toolCallId: call.id, toolName: call.name, isError, content: [{ type: 'text', text: output }], timestamp: Date.now() });
+            messages.push({ role: 'toolResult', toolCallId: call.id, toolName: call.name, isError, content, timestamp: Date.now() });
           }
         }
         return { failure: timeout.aborted ? 'side_answer_timeout' : 'side_answer_failed' };

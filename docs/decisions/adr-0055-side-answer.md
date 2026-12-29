@@ -38,9 +38,11 @@ resume, transcript persistence or tools. Give it only recent conversation
 text. If a file is needed, it says it has not read it and suggests asking the
 main agent. Do not enlarge its excerpt on an assumption about cache savings.
 The bundled Claude Code runs in safe mode, with no user/project settings or
-MCP configuration, skills or plugins. Administrator-managed policy and its
-hooks still apply in Claude Code; safe mode does not bypass them. In contrast,
-bare mode would turn off native subscription sign-in and is not used.
+MCP configuration, skills or plugins. Decline if dropping user settings
+could change the connection, or if the live query used a different native
+executable or connection environment. Administrator-managed policy and its
+hooks still apply; safe mode does not bypass them. Bare mode would turn off
+native subscription sign-in and is not used.
 
 ## Sign-in and read-only boundaries
 
