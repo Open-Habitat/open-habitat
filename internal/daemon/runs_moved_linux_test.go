@@ -409,16 +409,17 @@ func TestTakeoverReportsUnknownWaitRunsAndUnreadableWaits(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		command string
+		want    string
 		setup   func(*heldHarness, string)
 	}{
-		{"wait run not in inventory", "taskfleet run wait " + unknownRun + " --output json", nil},
-		{"wait inventory unreadable", "taskfleet run wait " + moved + " --output json", func(h *heldHarness, old string) {
+		{"wait run not in inventory", "taskfleet run wait " + unknownRun + " --output json", "unknown", nil},
+		{"wait inventory unreadable", "taskfleet run wait " + moved + " --output json", "unknown", func(h *heldHarness, old string) {
 			h.setFile("background-state", "unknown")
 		}},
-		{"shell-expanded wait naming moved run", `taskfleet run wait "$ID" --output json`, func(h *heldHarness, old string) {
+		{"shell-expanded wait naming moved run", `taskfleet run wait "$ID" --output json`, "stopped", func(h *heldHarness, old string) {
 			h.setFile("background-wait-run-ids", moved)
 		}},
-		{"shell-expanded wait with unknown run ids", `taskfleet run wait "$ID" --output json`, func(h *heldHarness, old string) {
+		{"shell-expanded wait with unknown run ids", `taskfleet run wait "$ID" --output json`, "unknown", func(h *heldHarness, old string) {
 			h.setFile("background-wait-run-ids", "")
 		}},
 	} {
@@ -440,8 +441,8 @@ func TestTakeoverReportsUnknownWaitRunsAndUnreadableWaits(t *testing.T) {
 				tc.setup(h, old)
 			}
 			_, cleanups := heldTakeOver(t, c, dest, moved)
-			if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != "unknown" || !cleanups[0].LineWritten {
-				t.Fatalf("old_waits: %+v", cleanups)
+			if len(cleanups) != 1 || cleanups[0].ConversationID != "pi:"+old || cleanups[0].Outcome != tc.want || !cleanups[0].LineWritten {
+				t.Fatalf("old_waits: %+v, want %q", cleanups, tc.want)
 			}
 			if got, _ := ownerOfRun(t, c, moved); got != dest {
 				t.Fatalf("takeover did not apply: %q", got)

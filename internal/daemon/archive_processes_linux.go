@@ -29,6 +29,7 @@ type archiveProcessWire struct {
 	Directory      string `json:"directory,omitempty"`
 	ProcessToken   string `json:"process_token"`
 	Status         string `json:"status"`
+	Wait           string `json:"wait,omitempty"`
 }
 
 // archiveProcessNative is what the companion reports for archive decisions.
@@ -86,7 +87,7 @@ func validArchiveProcessWire(p archiveProcessWire) bool {
 	}
 	switch p.Status {
 	case "running", "terminating", "terminate_timeout", "exited", "killed":
-		return true
+		return p.Wait == "" || p.Wait == "own" || p.Wait == "other" || p.Wait == "unknown"
 	}
 	return false
 }
@@ -148,7 +149,7 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 		Records  []nativeProcess `json:"records"`
 		Protocol int             `json:"protocol"`
 	}
-	if err := p.processRequest(ctx, map[string]string{"op": "list"}, &reply); err != nil {
+	if err := p.processRequest(ctx, map[string]any{"op": "list", "fresh": true}, &reply); err != nil {
 		if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) || err.Error() == "extension_missing" {
 			return nil, true
 		}
@@ -167,6 +168,7 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 		default:
 			return nil, false
 		}
+		wait := companionWait(r)
 		records = append(records, processRecord{
 			ID:            r.ID,
 			Name:          prefixBytes(r.Name, 200),
@@ -176,7 +178,8 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 			Start:         r.Start,
 			Wakes:         r.Wakes,
 			RunIDs:        r.RunIDs,
-			taskfleetWait: len(taskfleetWaitOperands(r.Command)) > 0,
+			Wait:          wait,
+			taskfleetWait: wait == "own",
 			rawCommand:    r.Command,
 			runIDsKnown:   r.RunIDsKnown != nil && *r.RunIDsKnown,
 		})

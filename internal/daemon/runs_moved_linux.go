@@ -292,6 +292,29 @@ func (e oldWaitOwnership) leftOld(id, oldBare string) bool {
 	return e.creator[id] == oldBare
 }
 
+// waitIDsMoved is the same decision for a wait whose operands were already
+// resolved by the companion (a wrapped wait, or a named worker).
+func waitIDsMoved(ids []string, e oldWaitOwnership, oldBare string) (allLeft, stays, known, touched bool) {
+	if len(ids) == 0 {
+		return false, false, false, false
+	}
+	known, allLeft = true, true
+	for _, id := range ids {
+		if !e.known(id) {
+			known = false
+			continue
+		}
+		if !e.leftOld(id, oldBare) {
+			stays = true
+			allLeft = false
+		}
+		if e.touched[id] {
+			touched = true
+		}
+	}
+	return allLeft && known && !stays, stays, known, touched
+}
+
 // waitOperandsMoved decides an automatic wait: all named runs are known and
 // left oldBare, and at least one came from this takeover. A run that never
 // belonged to oldBare keeps the wait alive, like one that stayed.
@@ -550,7 +573,12 @@ func (c *ConversationController) cleanupOldWaits(preRuns []nativeSpinoff, preOwn
 							continue
 						}
 						if p.taskfleetWait {
-							allLeft, stays, known, touched := waitOperandsMoved(p.rawCommand, preRuns, evidence, oldBare)
+							var allLeft, stays, known, touched bool
+							if (p.Wait == "own" || p.runIDsKnown) && len(p.RunIDs) > 0 {
+								allLeft, stays, known, touched = waitIDsMoved(p.RunIDs, evidence, oldBare)
+							} else {
+								allLeft, stays, known, touched = waitOperandsMoved(p.rawCommand, preRuns, evidence, oldBare)
+							}
 							if !known {
 								unknown = true
 								continue
@@ -561,9 +589,10 @@ func (c *ConversationController) cleanupOldWaits(preRuns []nativeSpinoff, preOwn
 							targets = append(targets, archiveProcessStop{ID: p.ID, Token: p.Token})
 							continue
 						}
-						// A shell-expanded wait is not killed: the shell may do
-						// more after it. Naming a moved run, or being unable
-						// to read its runs, still has to be said.
+						// A wait for another conversation's run, or a process
+						// whose tree cannot be told apart, is not stopped here.
+						// Naming a moved run, or being unable to read its runs,
+						// still has to be said.
 						if !p.runIDsKnown {
 							unknown = true
 						}

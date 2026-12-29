@@ -79,6 +79,15 @@ def queue_update(): out(dict(type="queue_update",**QUEUE))
 if os.path.exists(os.path.join(home,"background")):
     import socket,threading
     proc_state={"child":None,"stopped":False,"stopped_waits":set()}
+    def wait_kind(command):
+        kp=os.path.join(home,"background-wait-kind")
+        if os.path.exists(kp): return open(kp).read().strip()
+        cmd=str(command).strip()
+        if cmd.startswith("taskfleet run wait ") and not any(x in cmd for x in ("&&","||",";","|","&","$",">","<")): return "own"
+        rp=os.path.join(home,"background-wait-run-ids")
+        if "taskfleet run wait" in cmd and os.path.exists(rp):
+            return "own" if open(rp).read().split() else "unknown"
+        return ""
     def background_records():
         forpath=os.path.join(home,"background-for")
         if os.path.exists(forpath) and open(forpath).read().strip()!=sid: return []
@@ -91,13 +100,13 @@ if os.path.exists(os.path.join(home,"background")):
             command=open(os.path.join(home,"background-wait-command")).read().strip()
         elif os.path.exists(os.path.join(home,"background-wait")):
             command="taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
-        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1)]
+        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1,wait=wait_kind(command))]
         if os.path.exists(os.path.join(home,"background-wait-run-ids")):
             ids=open(os.path.join(home,"background-wait-run-ids")).read().split()
             for p in records:
                 p["run_ids"]=ids; p["run_ids_known"]=len(ids)>0
         if os.path.exists(os.path.join(home,"background-extra")):
-            records.append(dict(id="proc_2b3c",name="testit",command="npm test",cwd=cwd,status="running",startTime=2))
+            records.append(dict(id="proc_2b3c",name="testit",command="npm test",cwd=cwd,status="running",startTime=2,wait=""))
         return [p for p in records if p["id"] not in proc_state["stopped_waits"]]
     if os.path.exists(os.path.join(home,"background-real")):
         proc_state["child"]=subprocess.Popen(["/bin/sleep","300"])
@@ -278,7 +287,7 @@ if os.path.exists(os.path.join(home,"background")):
             if q.get("op")=="archive_stop" and q.get("waits_only") is True:
                 recs=background_records() or []
                 agreed={x["id"]:x["token"] for x in q.get("processes",[])}
-                targets=[p for p in recs if agreed.get(p["id"])=="pt_"+str(p["startTime"]) and str(p["command"]).startswith("taskfleet run wait")]
+                targets=[p for p in recs if agreed.get(p["id"])=="pt_"+str(p["startTime"]) and p.get("wait")=="own"]
                 if os.path.exists(os.path.join(home,"background-wait-fail")):
                     conn.sendall((json.dumps(dict(ok=True,data=dict(result="failed",stopped=[],remaining=[brief(p) for p in targets])))+"\n").encode()); conn.close()
                     continue
@@ -292,7 +301,7 @@ if os.path.exists(os.path.join(home,"background")):
                     open(os.path.join(home,"background-stop-started"),"w").write("1")
                     time.sleep(float(open(delay_path).read()))
                 if os.path.exists(os.path.join(home,"background-arrives")):
-                    extra=dict(id="proc_3c4d",name="myöhäinen",command="sleep 99",status="running",startTime=3)
+                    extra=dict(id="proc_3c4d",name="myöhäinen",command="sleep 99",status="running",startTime=3,wait="")
                     recs=recs+[extra]
                     conn.sendall((json.dumps(dict(ok=True,data=dict(result="refused",processes=[brief(p) for p in recs])))+"\n").encode()); conn.close()
                     continue
@@ -300,7 +309,7 @@ if os.path.exists(os.path.join(home,"background")):
                     conn.sendall((json.dumps(dict(ok=True,data=dict(result="failed",stopped=[],remaining=[brief(p) for p in recs])))+"\n").encode()); conn.close()
                     continue
                 agreed={x["id"]:x["token"] for x in q.get("processes",[])}
-                work=[p for p in recs if not str(p["command"]).startswith("taskfleet run wait")]
+                work=[p for p in recs if p.get("wait")!="own"]
                 if any(agreed.get(p["id"])!="pt_"+str(p["startTime"]) for p in work):
                     conn.sendall((json.dumps(dict(ok=True,data=dict(result="refused",processes=[brief(p) for p in work])))+"\n").encode()); conn.close()
                     continue

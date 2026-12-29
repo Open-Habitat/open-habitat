@@ -723,3 +723,140 @@ func TestHandoffRefusalBeforeClaimStopsNoProcess(t *testing.T) {
 		t.Fatalf("refused continuation left a handoff link: %+v %v", handoffAnnotation(state, from), err)
 	}
 }
+
+func TestHandoffRecognisesWrappedWaitAndStillAsksForWaitThenWork(t *testing.T) {
+	const runID = "01m53wnktnxb4w2xgdd79a66de"
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-wait-command", "while true; do taskfleet run wait "+runID+" --output json; [ $? -eq 5 ] || exit $?; sleep 1; done")
+	h.setFile("background-wait-run-ids", runID)
+	c, stop := h.daemon()
+	defer stop()
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
+		t.Fatal(err)
+	}
+	from, _ := heldSettledSource(t, h, c, "Odota skriptillä")
+	const key = "22222222-2222-4222-8222-222222222231"
+	handoffTestOffer(t, h, c, from, key)
+	started := handoffStartRequest(t, c, from, key, nil)
+	if started.Code != 200 || !strings.Contains(started.Body.String(), `"transition"`) {
+		t.Fatalf("wrapped wait-only handoff asked or refused: %d %s", started.Code, started.Body.String())
+	}
+	h.eventually("source archived after opening proof", func() bool {
+		state, err := loadVisibility(h.root)
+		return err == nil && archiveFact(state, nil, "pi:"+from) == "archived"
+	})
+	if _, err := os.Stat(filepath.Join(h.root, "handoff-stopped-source.log")); !os.IsNotExist(err) {
+		t.Fatal("wrapped automatic wait was named to the source")
+	}
+
+	// The same tree with work after the wait is work and asks.
+	h2 := newHeldHarness(t)
+	h2.setFile("background", "1")
+	h2.setFile("background-wait-command", "taskfleet run wait "+runID+" --output json && ./deploy.sh")
+	h2.setFile("background-wait-kind", "work")
+	c2, stop2 := h2.daemon()
+	defer stop2()
+	if _, err := applyPreferences(h2.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
+		t.Fatal(err)
+	}
+	from2, _ := heldSettledSource(t, h2, c2, "Odota ja julkaise")
+	const key2 = "22222222-2222-4222-8222-222222222232"
+	handoffTestOffer(t, h2, c2, from2, key2)
+	refused := handoffStartRequest(t, c2, from2, key2, nil)
+	code, details := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("wait-then-work handoff did not ask: %d %s", refused.Code, refused.Body.String())
+	}
+}
+
+func TestHandoffMixesWaitAndWorkAndNamesOnlyWorkWhenStopped(t *testing.T) {
+	const runID = "01m53wnktnxb4w2xgdd79a66de"
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-wait-command", "taskfleet run wait "+runID+" --output json")
+	h.setFile("background-wait-run-ids", runID)
+	h.setFile("background-extra", "1")
+	c, stop := h.daemon()
+	defer stop()
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
+		t.Fatal(err)
+	}
+	from, _ := heldSettledSource(t, h, c, "Odota ja käännä")
+	const key = "22222222-2222-4222-8222-222222222233"
+	handoffTestOffer(t, h, c, from, key)
+	refused := handoffStartRequest(t, c, from, key, nil)
+	code, details := archiveRefusal(t, refused.Body.String())
+	ids := archiveProcessIDs(details, "processes")
+	if refused.Code != 409 || code != "process_stop_required" || len(ids) != 1 || ids[0] != "proc_2b3c" {
+		t.Fatalf("mix refusal named the wait or lost the work: %d %v %s", refused.Code, ids, refused.Body.String())
+	}
+	started := handoffStartRequest(t, c, from, key, []archiveProcessStop{{ID: "proc_2b3c", Token: "pt_2"}})
+	if started.Code != 200 || !strings.Contains(started.Body.String(), `"stopped_processes"`) {
+		t.Fatalf("mix handoff: %d %s", started.Code, started.Body.String())
+	}
+	if strings.Contains(started.Body.String(), "proc_1a2b") || strings.Contains(started.Body.String(), "kääntäjä") {
+		t.Fatalf("the stopped list named the pure wait: %s", started.Body.String())
+	}
+	h.eventually("source archived after opening proof", func() bool {
+		state, err := loadVisibility(h.root)
+		return err == nil && archiveFact(state, nil, "pi:"+from) == "archived"
+	})
+}
+
+func TestHandoffAsksForAnotherConversationsWait(t *testing.T) {
+	const foreign = "01m53wnktnxb4w2xgdd79a66df"
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-wait-command", "taskfleet run wait "+foreign+" --output json")
+	h.setFile("background-wait-kind", "other")
+	c, stop := h.daemon()
+	defer stop()
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
+		t.Fatal(err)
+	}
+	from, _ := heldSettledSource(t, h, c, "Odota toisen ajoa")
+	const key = "22222222-2222-4222-8222-222222222234"
+	handoffTestOffer(t, h, c, from, key)
+	refused := handoffStartRequest(t, c, from, key, nil)
+	code, details := archiveRefusal(t, refused.Body.String())
+	if refused.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("foreign wait was not asked about: %d %s", refused.Code, refused.Body.String())
+	}
+	raw, _ := json.Marshal(details["processes"])
+	if !strings.Contains(string(raw), `"wait":"other"`) {
+		t.Fatalf("foreign wait refused without its truthful kind: %s", raw)
+	}
+}
+
+func TestHandoffProcessEndingAfterTheQuestionNeedsNoAgreement(t *testing.T) {
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	c, stop := h.daemon()
+	defer stop()
+	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
+		t.Fatal(err)
+	}
+	from, _ := heldSettledSource(t, h, c, "Käynnistä ja lopeta")
+	const key = "22222222-2222-4222-8222-222222222235"
+	handoffTestOffer(t, h, c, from, key)
+	first := handoffStartRequest(t, c, from, key, nil)
+	code, details := archiveRefusal(t, first.Body.String())
+	if first.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("first handoff refusal: %d %s", first.Code, first.Body.String())
+	}
+	h.setFile("background-state", "finished")
+	// The person confirms with the token from the dialog; the process had
+	// already ended, so nothing is stopped or named.
+	second := handoffStartRequest(t, c, from, key, []archiveProcessStop{{ID: "proc_1a2b", Token: "pt_1"}})
+	if second.Code != 200 {
+		t.Fatalf("handoff after process ended: %d %s", second.Code, second.Body.String())
+	}
+	if strings.Contains(second.Body.String(), `"stopped_processes"`) {
+		t.Fatalf("ended process was named as stopped: %s", second.Body.String())
+	}
+	h.eventually("source archived after opening proof", func() bool {
+		state, err := loadVisibility(h.root)
+		return err == nil && archiveFact(state, nil, "pi:"+from) == "archived"
+	})
+}

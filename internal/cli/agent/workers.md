@@ -63,6 +63,19 @@ working, and they need a fresh wait. A worker can end with status
 If it has no successor, create one with `taskfleet run create
 --continue-from <run-id>`.
 
+Habitat recognises a wait from what the process does. Start the wait directly,
+or in a small loop whose only work is `taskfleet run wait`, shells, condition
+tests and sleeps (for example repeating the wait after a check-in or
+context-size exit). Then at a handoff it stops without a question, it does not
+appear as an ordinary background process row, and it still counts as the wait
+in Habitat's reminder. Do not chain work after the wait
+(`taskfleet run wait … && ./deploy.sh`) or make the loop do anything else
+such as write a file when it ends: that process is work, and Habitat asks the
+person before stopping it. A wait for another conversation's run is not this
+conversation's own wait and is asked about too. Habitat reads the live
+process tree and exits conservatively: if it cannot tell a pure wait from
+work, it asks rather than stopping silently.
+
 ## A worker's question
 
 A wait that settles with `asked: true` is the worker asking you a blocking

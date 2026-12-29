@@ -121,6 +121,27 @@ func taskfleetWaitOperands(command string) []string {
 	return ids
 }
 
+// companionWait is the companion's classification of what a process does:
+// "own" is a pure wait for this conversation's runs, "other" a pure wait for
+// other runs, "unknown" a wait-like tree that cannot be proved pure. Older or
+// synthetic companions may omit wait; their expanded own run ids and the
+// direct grammar remain the fallback.
+func companionWait(r nativeProcess) string {
+	switch r.Wait {
+	case "own", "other", "unknown":
+		return r.Wait
+	case "work":
+		return ""
+	}
+	if len(r.RunIDs) > 0 && (r.RunIDsKnown == nil || *r.RunIDsKnown) {
+		return "own"
+	}
+	if len(taskfleetWaitOperands(r.Command)) > 0 {
+		return "own"
+	}
+	return ""
+}
+
 type nativeProcess struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -138,6 +159,7 @@ type nativeProcess struct {
 	WakesOnExit bool     `json:"wakes_on_exit"`
 	RunIDsKnown *bool    `json:"run_ids_known"`
 	RunIDs      []string `json:"run_ids"`
+	Wait        string   `json:"wait"`
 	// LastOutput is when the companion last saw the process write output.
 	LastOutput *int64 `json:"last_output_at"`
 }
@@ -155,6 +177,7 @@ type processRecord struct {
 	EndReason *string          `json:"end_reason"`
 	Wakes     *bool            `json:"wakes_agent"`
 	RunIDs    []string         `json:"run_ids"`
+	Wait      string           `json:"wait,omitempty"`
 	// LastOutput says whether the process still prints (null: not seen).
 	LastOutput    *int64 `json:"last_output_at"`
 	verifiedWake  bool
@@ -259,6 +282,7 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 		}
 		// The companion uses the reminder's live-argv detection for shell
 		// expansions. Keep the static fallback for native fixture records.
+		wait := companionWait(r)
 		ids := r.RunIDs
 		if len(ids) > 200 {
 			return result
@@ -268,8 +292,8 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 				return result
 			}
 		}
-		if ids == nil {
-			ids = taskfleetWait(r.Command)
+		if wait != "own" {
+			ids = []string{}
 		}
 		if ids == nil {
 			ids = []string{}
@@ -281,7 +305,7 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 		// Neither an uncertain Taskfleet lookup nor a one-sided wake rule
 		// proves that the process will wake the agent when it exits.
 		verified := r.WakesOnExit && r.RunIDsKnown != nil && *r.RunIDsKnown
-		records = append(records, processRecord{nil, r.ID, prefixBytes(r.Name, 200), commandPreview(r.Command), "pt_" + strconv.FormatInt(r.Start, 10), r.Status, r.Start, r.End, r.ExitCode, signal, reason, r.Wakes, ids, last, verified, len(ids) > 0 || len(taskfleetWait(r.Command)) > 0, r.Command, r.RunIDsKnown != nil && *r.RunIDsKnown})
+		records = append(records, processRecord{nil, r.ID, prefixBytes(r.Name, 200), commandPreview(r.Command), "pt_" + strconv.FormatInt(r.Start, 10), r.Status, r.Start, r.End, r.ExitCode, signal, reason, r.Wakes, ids, wait, last, verified, wait == "own", r.Command, r.RunIDsKnown != nil && *r.RunIDsKnown})
 	}
 	home, env := processRunHome(p)
 	for i := range records {

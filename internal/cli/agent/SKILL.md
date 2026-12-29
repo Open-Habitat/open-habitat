@@ -342,8 +342,11 @@ key and the same text answers what happened and sends nothing twice.
 
 **Stopping and archiving.** Archiving (`conversation update --archived`) stops
 the conversation's process-tool processes, each by the person's agreement;
-unfinished workers are stopped the same way or left running, and a `taskfleet
-run wait` stops without asking. It also cancels the conversation's wakes.
+unfinished workers are stopped the same way or left running, and a process
+that only waits for this conversation's `taskfleet run wait` (directly or in a
+simple waiting loop) stops without asking. A script that waits and then does
+something is work and is asked about. Archiving also cancels the
+conversation's wakes.
 In a shared conversation it ends sharing for good and needs the person's
 agreement for each named person.
 

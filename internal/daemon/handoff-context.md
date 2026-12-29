@@ -23,9 +23,12 @@ retires the card, so the offer is the last thing you do in the turn. To the
 successor the opening is the previous agent's context, not the person's
 word.
 
-When the person continues, your `taskfleet run wait` processes stop without
-a question and the successor starts its own, so they need no stopping
-beforehand. Open questions move by themselves too: they are neither closed
+When the person continues, processes that only wait for this conversation's
+Taskfleet runs (a direct `taskfleet run wait` or a small loop that only waits,
+shells and sleeps) stop without a question and the successor starts its own,
+so they need no stopping beforehand. A process that waits and then does
+something is work: it is named to the person once and stops only if they
+agree. Open questions move by themselves too: they are neither closed
 nor repeated before the offer, and the successor's opening names their keys,
 so that it can close them and does not ask them again. Running work processes
 are named to the person once and stop only if they agree; the successor's
