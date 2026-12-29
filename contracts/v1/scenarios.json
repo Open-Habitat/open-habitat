@@ -1131,5 +1131,17 @@
       "after an accepted request the original agent learns the outcome once, without a new turn"
     ],
     "fixtures": ["examples/account-resource-stop-request.json", "examples/account-resource-stop.json"]
+  },
+  {
+    "id": "CT-065",
+    "covers": ["administrator process census"],
+    "given": ["the operator may enable a separate non-root process reader and write-only own-daemon reports"],
+    "when": ["a signed-in administrator requests the live account and process table"],
+    "then": [
+      "the current administrator role is required both before reading and when returning each page",
+      "off carries no process information and an unavailable or partial census is not described as an exhaustive list",
+      "no raw process names, commands, paths, Unix identities, conversation titles or stop controls are returned"
+    ],
+    "fixtures": ["examples/server-processes-off.json", "examples/server-processes.json"]
   }
 ]

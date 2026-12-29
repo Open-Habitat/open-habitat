@@ -152,6 +152,8 @@ checks = {
     "server-resources-unavailable.json": "server-resources.schema.json",
     "server-resources-history-hour.json": "server-resources-history.schema.json",
     "server-resources-history-day.json": "server-resources-history.schema.json",
+    "server-processes-off.json": "server-processes.schema.json",
+    "server-processes.json": "server-processes.schema.json",
     "account-resource-stop-request.json": "account-resource-stop-request.schema.json",
     "account-resource-stop.json": "account-resource-stop.schema.json",
     "account-resources.json": "account-resources.schema.json",
@@ -1434,6 +1436,13 @@ for change in (
 
 # Machine history: the two ranges have distinct closed bucket shapes, gaps
 # name only the three causes, and no account or process field may appear.
+census = json.loads((BASE / "examples" / "server-processes.json").read_text())
+account = census["accounts"][0]
+row = account["rows"][0]
+for field in ("pid", "uid", "title", "command", "path", "stop_target", "conversation_id"):
+    must_reject("server-processes.schema.json", {**census, "accounts": [{**account, "rows": [{**row, field: "canary"}]}]})
+must_reject("server-processes.schema.json", {**census, "state": "off"})
+
 history_hour = json.loads((BASE / "examples" / "server-resources-history-hour.json").read_text())
 history_day = json.loads((BASE / "examples" / "server-resources-history-day.json").read_text())
 must_accept("server-resources-history.schema.json", history_day)

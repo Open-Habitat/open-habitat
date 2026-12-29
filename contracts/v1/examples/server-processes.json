@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "state": "partial",
+  "sampled_at": "2026-01-02T03:04:05.000Z",
+  "next": null,
+  "accounts": [{
+    "key": "AAAAAAAAAAAAAAAAAAAAAA",
+    "kind": "account",
+    "label": "Example Account",
+    "pss_bytes": null,
+    "cpu_bp": null,
+    "disk_bytes_per_second": null,
+    "work_count": null,
+    "rows": [{
+      "key": "BBBBBBBBBBBBBBBBBBBBBB",
+      "program": "node",
+      "age_seconds": 47,
+      "rss_bytes": 16777216,
+      "pss_bytes": null,
+      "cpu_bp": 420,
+      "disk_bytes_per_second": null,
+      "work_kind": "unknown",
+      "work_key": null
+    }]
+  }]
+}
