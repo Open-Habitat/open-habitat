@@ -1186,6 +1186,350 @@ for (const kind of ["agent", "worker"] as const) {
   });
 }
 
+const recoveryKinds = ["own", "choice", "clarification", "message"] as const;
+
+async function recoveryQuestionPage(page: Page) {
+  const question = panel(page).getByTestId("open-question-page");
+  const details = panel(page).getByTestId("open-question-details");
+  await expect(notice(page)).toBeVisible();
+  if (!(await panel(page).isVisible())) await notice(page).click();
+  await expect(question.or(details)).toBeVisible();
+  if (await details.isVisible()) await details.click();
+  return question;
+}
+
+async function prepareRecoverySend(
+  page: Page,
+  kind: (typeof recoveryKinds)[number],
+  attach: boolean,
+) {
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  const conversation =
+    new URL(page.url()).searchParams.get("conversation") ?? "";
+  const text =
+    kind === "clarification"
+      ? "What is in the backups?"
+      : "Keep a separate copy of the sample index.";
+  const question = panel(page).getByTestId("open-question-page");
+  const field =
+    kind === "message"
+      ? page.getByTestId("message-input")
+      : question.getByTestId(
+          kind === "own"
+            ? "open-question-answer-input"
+            : "open-question-clarification-input",
+        );
+  if (kind !== "message") await recoveryQuestionPage(page);
+  if (kind === "own") await question.getByTestId("open-question-own").click();
+  if (kind === "clarification")
+    await question.getByTestId("open-question-ask").click();
+  if (kind !== "choice") await field.fill(text);
+  if (attach) {
+    const chooser = page.waitForEvent("filechooser");
+    await question.getByTestId("attach-file").click();
+    await (await chooser).setFiles({
+      name: "sample-index.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("A fictional catalogue index"),
+    });
+    await expect(question.getByTestId("attachment-chips")).toContainText(
+      "sample-index.txt",
+    );
+  }
+  const button =
+    kind === "message"
+      ? page.getByTestId("send")
+      : question
+          .getByTestId(
+            kind === "own"
+              ? "open-question-send-answer"
+              : kind === "clarification"
+                ? "open-question-send-clarification"
+                : "open-question-choice",
+          )
+          .first();
+  const receiptPath = (command: string) =>
+    `/api/v1/conversations/${conversation.replace(/^pi:/, "")}/receipt?command_id=${command}`;
+  return { button, field, question, text, conversation, receiptPath };
+}
+
+const recoverySendRoute = "**/api/v1/conversations/*/send";
+type RecoveryPost = { command_id: string; message: string };
+
+async function expectOneNativeSend(
+  page: Page,
+  conversation: string,
+  text: string,
+) {
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        `/api/v1/agents/${conversation}/history`,
+      );
+      if (!response.ok()) return [];
+      const { entries } = await response.json();
+      return entries.filter(
+        (entry: { kind: string; content?: { text?: string } }) =>
+          entry.kind === "user" && entry.content?.text?.includes(text),
+      );
+    })
+    .toHaveLength(1);
+}
+
+for (const kind of recoveryKinds) {
+  test(`@question-send-receipt a dropped ${kind} send returns an actionable draft after its repeat also misses`, async ({
+    page,
+  }) => {
+    const { button, field, question, text, conversation, receiptPath } =
+      await prepareRecoverySend(page, kind, kind === "own");
+    const posts: RecoveryPost[] = [];
+    const absences: string[] = [];
+    await page.route("**/api/v1/conversations/*/receipt?*", async (route) => {
+      const response = await route.fetch();
+      if (response.status() === 404)
+        absences.push(
+          new URL(route.request().url()).searchParams.get("command_id") ?? "",
+        );
+      await route.fulfill({ response });
+    });
+    await page.route(recoverySendRoute, async (route) => {
+      posts.push(route.request().postDataJSON());
+      // Neither automatic attempt goes to the host. A gateway error is
+      // not a known refusal and does not trigger fetch's transit backoff.
+      // For the ordinary field, lose the first manual retry too: it took
+      // the draft out of the field and has to give it back again.
+      if (posts.length <= (kind === "message" ? 3 : 2))
+        await route.fulfill({ status: posts.length === 1 ? 502 : 503 });
+      else await route.continue();
+    });
+    await button.click();
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts[1]).toEqual(posts[0]);
+    const command = posts[0].command_id;
+    await expect
+      .poll(() => absences.filter((id) => id === command).length)
+      .toBeGreaterThanOrEqual(2);
+    expect((await page.request.get(receiptPath(command))).status()).toBe(404);
+    if (kind !== "message") await recoveryQuestionPage(page);
+    else await expect(page.getByTestId("send-receipt")).toBeVisible();
+    await expect(button).toBeEnabled();
+    if (kind === "own") {
+      await page.reload();
+      await recoveryQuestionPage(page);
+      await expect(question.getByTestId("attachment-chips")).toContainText(
+        "sample-index.txt",
+      );
+    }
+    if (kind !== "choice") await expect(field).toHaveValue(text);
+    expect(posts).toHaveLength(2);
+    await button.click();
+    await expect.poll(() => posts.length).toBe(3);
+    expect(posts[2]).toEqual(posts[0]);
+    if (kind === "message") {
+      await expect(page.getByTestId("send-receipt")).toBeVisible();
+      await expect(field).toHaveValue(text);
+      await button.click();
+      await expect.poll(() => posts.length).toBe(4);
+      expect(posts[3]).toEqual(posts[0]);
+    }
+    await expectOneNativeSend(
+      page,
+      conversation,
+      kind === "choice" ? posts[0].message : text,
+    );
+    if (kind === "own" || kind === "choice")
+      await expect(notice(page)).toHaveCount(0);
+  });
+
+  for (const fault of ["late", "lost-reply", "offline"] as const) {
+    test(`@question-send-receipt ${kind} settles exactly once after ${fault}`, async ({
+      page,
+      context,
+    }) => {
+      const { button, conversation, receiptPath, text } =
+        await prepareRecoverySend(page, kind, false);
+      const posts: RecoveryPost[] = [];
+      let release!: () => void;
+      let failed!: () => void;
+      const aborted = new Promise<void>((resolve) => {
+        failed = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(recoverySendRoute, async (route) => {
+        posts.push(route.request().postDataJSON());
+        if (posts.length > 1) return route.continue();
+        if (fault === "lost-reply") {
+          const forwarded = await route.fetch();
+          expect(forwarded.ok()).toBe(true);
+          return route.fulfill({ status: 504 });
+        }
+        await gate;
+        if (fault === "offline") {
+          await route.abort("internetdisconnected");
+          failed();
+        } else await route.continue();
+      });
+      await button.click();
+      await expect.poll(() => posts.length).toBe(1);
+      if (fault === "late") {
+        expect(
+          (await page.request.get(receiptPath(posts[0].command_id))).status(),
+        ).toBe(404);
+        if (kind === "message" || kind === "clarification")
+          await expect(button).toBeDisabled();
+        else await expect(button).toBeHidden();
+        release();
+      } else if (fault === "offline") {
+        await context.setOffline(true);
+        await expect(
+          page.locator('[data-testid^="connection-"][data-state]'),
+        ).toBeVisible();
+        release();
+        await aborted;
+        expect(posts).toHaveLength(1);
+        await context.setOffline(false);
+      }
+      await expectOneNativeSend(
+        page,
+        conversation,
+        kind === "choice" ? posts[0].message : text,
+      );
+      await expect
+        .poll(async () => {
+          const receipt = await page.request.get(
+            receiptPath(posts[0].command_id),
+          );
+          return receipt.ok() ? (await receipt.json()).state : receipt.status();
+        })
+        .toBe("accepted");
+      if (kind === "own" || kind === "choice")
+        await expect(notice(page)).toHaveCount(0);
+      if (kind === "clarification")
+        await expect(
+          panel(page).getByTestId("open-question-thread"),
+        ).toContainText(text);
+      if (kind === "message")
+        await expect(page.getByTestId("message-input")).toHaveValue("");
+      expect(posts).toHaveLength(fault === "offline" ? 2 : 1);
+      if (fault === "offline") expect(posts[1]).toEqual(posts[0]);
+    });
+  }
+}
+
+test("@question-send-receipt recheck after reload returns a clarification and an edit sends a new command", async ({
+  page,
+  context,
+}) => {
+  const { button, field, question, text, conversation, receiptPath } =
+    await prepareRecoverySend(page, "clarification", false);
+  const posts: RecoveryPost[] = [];
+  let checking = false;
+  await page.route("**/api/v1/conversations/*/receipt?*", async (route) => {
+    if (checking) return route.continue();
+    // The browser has an inconclusive observation until the check can see
+    // the real receipt again. It must not resend just because of a reload.
+    const command_id = new URL(route.request().url()).searchParams.get(
+      "command_id",
+    );
+    await route.fulfill({
+      json: { schema_version: 1, command_id, state: "uncertain" },
+    });
+  });
+  await page.route(recoverySendRoute, async (route) => {
+    posts.push(route.request().postDataJSON());
+    if (posts.length <= 2) await route.fulfill({ status: 504 });
+    else await route.continue();
+  });
+  await button.click();
+  const check = question.getByTestId("conversation-recheck");
+  await expect(check).toBeVisible();
+  await page.reload();
+  await recoveryQuestionPage(page);
+  await expect(check).toBeVisible();
+  await expect(button).toBeDisabled();
+  await expect(field).toHaveValue(text);
+  expect(posts).toHaveLength(1);
+  checking = true;
+  await check.click();
+  await expect(button).toBeEnabled();
+  expect(posts).toHaveLength(2);
+  expect(posts[1]).toEqual(posts[0]);
+  expect(
+    (await page.request.get(receiptPath(posts[0].command_id))).status(),
+  ).toBe(404);
+
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await recoveryQuestionPage(other);
+  const edited = "Can we move them to cold storage?";
+  await field.fill(edited);
+  await button.click();
+  await expect.poll(() => posts.length).toBe(3);
+  expect(posts[2].command_id).not.toBe(posts[0].command_id);
+  await expectOneNativeSend(page, conversation, edited);
+  const thread = (p: Page) => panel(p).getByTestId("open-question-thread");
+  await expect(thread(page)).toContainText(edited);
+  await expect(thread(other)).toContainText(edited);
+  await other.close();
+});
+
+test("@question-send-receipt a late refused answer stays reachable after another tab answers the last question", async ({
+  page,
+  context,
+}) => {
+  const { button, field, question, text, conversation } =
+    await prepareRecoverySend(page, "own", true);
+  const posts: RecoveryPost[] = [];
+  let release!: () => void;
+  let refused = 0;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(recoverySendRoute, async (route) => {
+    posts.push(route.request().postDataJSON());
+    if (posts.length === 1) return route.fulfill({ status: 504 });
+    await gate;
+    const response = await route.fetch();
+    refused = response.status();
+    await route.fulfill({ response });
+  });
+  await button.click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]).toEqual(posts[0]);
+
+  const other = await context.newPage();
+  await other.goto(page.url());
+  const otherQuestion = await recoveryQuestionPage(other);
+  const choice = "Keep the backups";
+  await otherQuestion.getByTestId("open-question-choice").first().click();
+  await expectOneNativeSend(other, conversation, choice);
+  await expect(notice(other)).toHaveCount(0);
+  release();
+  await expect.poll(() => refused).toBe(409);
+  await expect(panel(page)).toBeVisible();
+  await recoveryQuestionPage(page);
+  await expect(field).toHaveValue(text);
+  await expect(question.getByTestId("attachment-chips")).toContainText(
+    "sample-index.txt",
+  );
+  await notice(page).click();
+  await expect(panel(page)).toBeHidden();
+  await page.reload();
+  await recoveryQuestionPage(page);
+  await expect(field).toHaveValue(text);
+  await expect(field).toHaveJSProperty("readOnly", true);
+  await question.getByTestId("open-question-move-draft").click();
+  await expect(page.getByTestId("message-input")).toHaveValue(text);
+  await expect(
+    page.locator(".ah-composer-hold").getByTestId("attachment-chips"),
+  ).toContainText("sample-index.txt");
+  expect(posts).toHaveLength(2);
+  await other.close();
+});
+
 test("a blocking Pi question is named and opens the existing response control", async ({
   page,
 }) => {
