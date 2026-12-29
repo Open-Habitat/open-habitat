@@ -23,12 +23,11 @@ An architecture decision on what is read, by whom and how long it is kept, with 
 ## Acceptance Criteria
 
 - [ ] An administrator can inspect available memory, processor use, disk space and memory pressure now, over the last hour and over the last day. Readings carry their observation times and gaps stay visible. A past warning and loss of contact can be located by time without inferring a cause.
-- [ ] A person can tell a nearly full server disk from a personal storage quota, and gets plain advice without percentages or pressure metrics.
-- [ ] A person is warned before new heavy work, and the administrator once at the change, while the server still answers.
-- [ ] The left rail has a server entry. A red dot and accessible warning identify dwindling memory or disk, a runaway job or sustained contention, not just a busy processor. Recovery clears the warning without flapping.
-- [ ] Everyone sees machine totals and their own work by conversation, worker and process, including unassociated processes. An ordinary account otherwise receives just one residual total, not other accounts, counts or commands, even in hidden fields.
-- [ ] Administrators can group and sort all activity by account, conversation and process, with system services separate. Compare memory, processor and disk activity. For other accounts show program, age and work association without titles, command arguments or paths by default. Never send secrets.
-- [ ] Stopping a recognised own process explains what could be lost, requires confirmation and reports the outcome to the person and the associated agent. A terminal shortcut uses the person's own account and handles btop being absent.
+- [ ] An administrator can tell a nearly full server disk from a personal storage quota, and gets plain advice without percentages or pressure metrics.
+- [ ] An administrator gets advice before new heavy work and one notice at the change, while the server still answers.
+- [ ] The administrator’s left rail and phone menu have a server entry. A red dot and accessible warning identify dwindling memory or disk, a runaway job or sustained contention, not just a busy processor. Recovery clears the warning without flapping.
+- [ ] Current administrators see machine totals and their own work by conversation, worker and process, including unassociated processes. Ordinary accounts see no page, warning or advice and cannot read the routes. No other account's work is shown; the proposed cross-account view is on hold.
+- [ ] Stopping a recognised own process explains what could be lost, requires confirmation and reports the outcome to the person and the associated agent.
 - [ ] When the server goes silent, the page says so within about 15 seconds with the time and the last known state, claims no cause and no end of the work, keeps what was written and sends nothing twice on return. A silent network, a gateway that answers 503 and one job that hit its limit are told apart.
 - [ ] A missing reading is shown as missing, not as zero or good.
 
@@ -49,3 +48,7 @@ An architecture decision on what is read, by whom and how long it is kept, with 
 ### 2026-12-28T19:04:26Z · @jari
 
 28.12.2026: round 3, one page (*Yksi sivu*): the gauges at the top and all processes right below, in the main content.
+
+### 2026-12-29T04:11:40Z · @jari
+
+29.12.2026: Server state ships normally for administrators only, replacing acceptance criteria that gave ordinary accounts access, warnings or notices. Remove Open btop: the Server page does that job.
