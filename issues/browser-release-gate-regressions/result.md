@@ -17,7 +17,10 @@
 ## Evidence
 
 - The held-acknowledgement daemon test failed with 409 on both `f8c74bff4` and `004065040` (before `8683c5881a`); the daemon refused a `follow_up` on the former and a `send` on the latter, both in `pending`. It passed with the repair and verified that repeated answers leave one copy in the successor and none in the source.
-- The turn-mark tests, generated contracts check and UI reference check passed.
+- The original focused Chromium selection passed 15 of 16. The side case exposed a pending main prompt being returned into the same field on reload; after the side-entry guard, all three side cases passed. The full affected selection then passed all 48 runs (three repeats, one browser worker, 2× CPU and 0–250 ms reply jitter).
+- The turn-mark tests and adjacent handoff checks passed three repeats. The review's negative-acknowledgement case timed out before the second handoff repair and passed all three repeats after it. Generated contracts and the UI reference were clean.
+- `scripts/test-web-fast.sh` passed all 3,239 tests on the final web changes.
+- The maintainer chose to keep explicit Cancel as an exit to the ordinary field. Connection changes and reloads do not do that.
 
 ## Changelog
 
