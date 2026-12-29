@@ -29,12 +29,18 @@ only matching live measurements and anonymous work groups. Missing figures
 are not zero; per-program RSS is approximate and overlapping disk counters
 are not added into a total.
 
-On Server, the all-programs table is grouped by account under the gauges,
-with search and separate account and program sorting. Work grouping uses
-anonymous names. If the reader is off or cannot answer, the administrator
-sees what to check and can still use their own work and history. Everybody
-gets the same disclosure before sign-in and in Settings → Account when the
-operator has enabled the read; an ordinary account never gets the table.
+On Server one table lists the accounts and system services under the gauges,
+largest memory use first. Press a heading to sort, and open an account to see
+one row per program name with its count. Reported proportional memory adds
+up from programs to accounts; a resident-memory estimate is marked ≈. Disk
+shows the largest process reading, not a sum of overlapping counters. The
+separate **Omat työt** table is immediately below, with the same conversation
+names and own Stop as before; the first table can take the administrator
+straight to it. When the reader is off or unavailable, the page says what to
+check and own work and history stay available.
+
+The sign-in notice and **Mitä ylläpitäjä näkee** in Settings → Account explain
+what the operator’s choice reveals. An ordinary account never gets the table.
 The Finnish phone heading, dot, time, Historia and return stay in one row at
 390 CSS pixels; tighter widths wrap between controls, not through the title.
 
@@ -58,8 +64,9 @@ qualified host and was not filed. Verified assessment receipt:
   changes, stale and foreign claims, kernel datagram credentials, own-work
   and Stop regressions, site-schema parity and archived predecessor policy.
 - Contracts and generated clients passed (158 schemas, 257 fixtures, 61
-  scenarios). The UI reference is current and Japanese, Simplified Chinese
-  and Traditional Chinese have no untranslated or stale messages.
+  scenarios). The UI reference is current, and the census copy is present
+  and current in Finnish, English, Japanese, Simplified Chinese and
+  Traditional Chinese.
 - The isolated Ubuntu 24.04 systemd guest ran the shipped reader service
   and socket with two synthetic UIDs and a system service. The gateway had
   socket access but still could not read foreign proc entries; ordinary users
@@ -70,13 +77,15 @@ qualified host and was not filed. Verified assessment receipt:
 - The synthetic amd64 archive passed the release verifier, including the
   optional reader unit, socket and separate account template.
 - `scripts/test-web-fast.sh` passed (362 files, 3,222 tests).
-- Five focused Chromium cases passed under 4× CPU throttling and up to
-  250 ms response jitter. Role loss and the phone heading passed two further
-  repeats under the same load. Device-scale-2 pictures show three accounts
-  plus system services, the off state and the ordinary account disclosure
-  before sign-in and in Settings, in both themes at 1280 and 390 CSS pixels.
-  The Explain card was opened on the controls and visually checked in Finnish
-  and English at 1440 and 390 CSS pixels.
+- Focused Chromium checks under 4× CPU throttling and up to 250 ms response
+  jitter cover the two-account roster with 200 processes per account, its
+  keyboard expansion, search and sorting, named own work and own Stop,
+  off and unavailable states, administrator role loss and the phone heading.
+  At device scale 2, the light and dark 1280/390 CSS pixel pictures show
+  both tables together, a third-account example, the off state and the two
+  ordinary-account disclosures. A desktop picture shows an open account
+  next to the chosen prototype direction for comparison. Explain was checked
+  in Finnish and English at 1440 and 390 CSS pixels.
 
 ### What to try on a test server
 
