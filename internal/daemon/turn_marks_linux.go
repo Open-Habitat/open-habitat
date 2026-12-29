@@ -172,6 +172,10 @@ func saveTurnMarks(home string, value turnMarks) error {
 // setTurnMark stores the conversation's mark, or removes it when mark is
 // nil, and says whether anything changed.
 func setTurnMark(home, key string, mark *turnMark) (bool, error) {
+	return changeTurnMark(home, key, mark, time.Time{})
+}
+
+func changeTurnMark(home, key string, mark *turnMark, before time.Time) (bool, error) {
 	turnMarksLock.Lock()
 	defer turnMarksLock.Unlock()
 	value, err := readTurnMarks(home)
@@ -182,6 +186,12 @@ func setTurnMark(home, key string, mark *turnMark) (bool, error) {
 	if mark == nil {
 		if !had {
 			return false, nil
+		}
+		if !before.IsZero() {
+			at, _ := time.Parse(time.RFC3339Nano, old.At)
+			if !at.Before(before) {
+				return false, nil
+			}
 		}
 		delete(value.Marks, key)
 	} else {
@@ -219,14 +229,15 @@ func setTurnMark(home, key string, mark *turnMark) (bool, error) {
 	return true, saveTurnMarks(home, value)
 }
 
-// clearTurnMark removes the conversation's mark after the person replied or
-// archived it. The caller publishes the change. A failed write leaves the
-// mark, which the person can still take down by hand.
-func (c *ConversationController) clearTurnMark(id string) bool {
+// clearTurnMark removes a mark after send or archive. A send consumes only
+// an earlier mark: Pi can finish a new reply before acknowledging the send,
+// and the person may already have marked that reply. Archive passes no limit.
+// The caller publishes the change.
+func (c *ConversationController) clearTurnMark(id string, before time.Time) bool {
 	if c.home == "" {
 		return false
 	}
-	changed, err := setTurnMark(c.home, "pi:"+id, nil)
+	changed, err := changeTurnMark(c.home, "pi:"+id, nil, before)
 	return err == nil && changed
 }
 

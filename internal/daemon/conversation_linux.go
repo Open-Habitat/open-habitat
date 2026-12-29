@@ -1937,7 +1937,7 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			go c.wakesTold(told)
 		}
 		go func() {
-			if c.clearTurnMark(s.id) && c.journal != nil {
+			if c.clearTurnMark(s.id, sentAt) && c.journal != nil {
 				c.journal.appendInvalidation("pi:" + s.id)
 			}
 		}()

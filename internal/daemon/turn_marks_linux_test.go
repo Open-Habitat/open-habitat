@@ -114,7 +114,20 @@ func TestTurnMarkIsOneDaemonMarkEveryDeviceSees(t *testing.T) {
 	if err != nil || st.Mode().Perm() != 0600 {
 		t.Fatalf("marks file: %v %v", st, err)
 	}
-	if c.clearTurnMark(turnTestID) != true || c.clearTurnMark(turnTestID) != false {
+	// A late send acknowledgement must not erase the decision made for
+	// the reply that already arrived while that acknowledgement was pending.
+	marked, err := readTurnMarks(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, err := time.Parse(time.RFC3339Nano, marked.Marks["pi:"+turnTestID].At)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.clearTurnMark(turnTestID, at.Add(-time.Millisecond)) {
+		t.Fatal("late acknowledgement cleared a newer mark")
+	}
+	if c.clearTurnMark(turnTestID, at.Add(time.Millisecond)) != true || c.clearTurnMark(turnTestID, time.Time{}) != false {
 		t.Fatal("clearing reports the wrong change")
 	}
 	if mark := snapshotMark(t, cfg, home); mark != nil {
