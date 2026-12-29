@@ -366,7 +366,32 @@ test("@server-resources the phone menu carries Palvelin with its dot and opens t
   await expect(page.getByTestId("server-resources-page")).toBeVisible();
   await expect(page.getByTestId("server-memory")).toBeVisible();
   await expect(page.locator(".ah-mobile-toolbar")).toHaveCount(0);
-  await expect(page.locator("h1", { hasText: "Palvelin" })).toHaveCount(1);
+  const title = page.locator("h1", { hasText: "Palvelin" });
+  await expect(title).toHaveCount(1);
+  await expect(title.locator(".alarm-dot")).toBeVisible();
+  await expect(page.getByTestId("server-history-toggle")).toBeVisible();
+  await expect(page.getByTestId("server-back")).toBeVisible();
+  expect(
+    await title.evaluate((heading) => {
+      const range = document.createRange();
+      const text = heading.firstChild;
+      if (!text || text.nodeType !== Node.TEXT_NODE) return 0;
+      range.selectNodeContents(text);
+      return range.getClientRects().length;
+    }),
+  ).toBe(1);
+  expect(
+    await title.evaluate((heading) => {
+      const center = (node: Element) => {
+        const { top, height } = node.getBoundingClientRect();
+        return top + height / 2;
+      };
+      const back = heading
+        .closest("header")
+        ?.querySelector('[data-testid="server-back"]');
+      return !!back && Math.abs(center(back) - center(heading)) < 1;
+    }),
+  ).toBe(true);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

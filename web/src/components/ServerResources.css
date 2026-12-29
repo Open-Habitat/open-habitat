@@ -458,6 +458,23 @@
   }
   .srv-header {
     min-height: calc(var(--ah-touch) + 2 * var(--ah-s2));
+    flex-wrap: wrap;
+    column-gap: 4px;
+  }
+  .srv-title {
+    flex: none;
+    white-space: nowrap;
+  }
+  .srv-stamp {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+@media (min-width: 390px) and (max-width: 800px) {
+  .srv-header {
+    flex-wrap: nowrap;
   }
 }
 
