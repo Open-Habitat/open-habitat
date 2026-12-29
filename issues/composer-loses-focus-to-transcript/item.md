@@ -3,7 +3,7 @@ created: 2026-12-29
 updated: 2026-12-29
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 provenance: chat
 source_ref: taskfleet:01mb01k2rcxkk0884dsg4h3n7h/report:composer-loses-focus-to-transcript

@@ -24,6 +24,9 @@ process); the command remains in the opened process details.
 - The 12 focused browser cases passed three repeats each at 2× CPU throttling
   and 0–100 ms reply jitter. `scripts/test-web-fast.sh` passed 3,212 tests,
   the catalogs, and the generated reference check.
+- The 12 focused browser cases also passed at ordinary speed. The headed
+  synthetic lab showed just wait → working during pointer Send. The named
+  chip and the working state were also checked visually there.
 
 ## Changelog
 

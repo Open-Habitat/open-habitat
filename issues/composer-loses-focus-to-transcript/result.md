@@ -20,7 +20,12 @@ keyboard opened by this change.
 - The last-question tests cover desktop, phone and focus already moved out of
   the panel.
 - The 12 focused browser cases passed three repeats each at 2× CPU throttling
-  and 0–100 ms reply jitter. `scripts/test-web-fast.sh` passed 3,212 tests.
+  and 0–100 ms reply jitter. The same 12 cases passed at ordinary speed.
+  `scripts/test-web-fast.sh` passed 3,212 tests.
+- The headed synthetic lab walkthrough checked pointer Send and immediate
+  typing, the margin/caret, drag selection and copy, keyboard transcript
+  scrolling, refusal, switching conversations during a held reply, and
+  the last question closing back to the editor.
 
 ## Changelog
 
