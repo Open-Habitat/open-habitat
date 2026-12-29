@@ -160,6 +160,56 @@ machine history contract and server route, an hour in gateway memory, a
 private atomic rolling-day file with explicit gaps, warning times and expiry,
 and the off-by-default `server_history` site rule. The browser history view
 follows later; nothing visible changes until then.
+## Slice 3 · stop one managed process
+
+- On **Palvelin**, open a process row for its program, elapsed time, last
+  readings and conversation. **Pysäytä…** asks before sending, names what
+  can be left unfinished, and says that children may keep running. The
+  result distinguishes an observed exit after the request, an earlier
+  exit, a pending request, refusal and an unknown outcome. The grouped
+  table says the conversation's title once; child rows show the program.
+- Stop is part of the existing off-by-default `server-resources` switch.
+  The app holds onto the exact row selected before confirmation. It makes
+  one CSRF-protected write and only reads the result if that write's reply
+  is lost. Workers have no Stop here; their row explains Taskfleet's role
+  and links to the existing worker view when the conversation is known.
+  Other read-only rows say why there is no Stop.
+- The native spawner holds its child's `/proc` directory from launch.
+  The adapter opens a pidfd and proves it against the pinned directory,
+  launch ticks, UID and direct parent before sending a single SIGTERM.
+  No group signal, escalation or raw-PID fallback. The kernel proof and
+  why it also covers PID reuse within a tick are in ADR 0060. The native
+  child's `exit` event, not the signal reply, confirms exit and adds a
+  private context notice to the same agent with no new turn. Losing the
+  daemon's receipt gives unknown, never permission to send again.
+- The independent Astra review found no supported defects. The same
+  reviewer received the full patched native source to settle the only
+  open question, whether capture could yield to child reaping (it cannot).
+  Calls `d5339367094e4a45b12a127f1a62b7d6` and
+  `fb6c52d72bb44f2a9136528a0b974674`; verified receipt
+  `2026-12-28-llm-review-server-state-3-stop`. Local proofs use harmless
+  test-owned children, no installation.
+- Contracts and generated schema checks passed; the focused daemon and
+  gateway tests passed with `-race`, including eight repeats of the new
+  Stop cases and three repeats with the real pinned Pi and process owner.
+  They cover process identity reuse, a child that ignores SIGTERM, a live
+  descendant left alone, Taskfleet, guest and login-session refusal, lost
+  acknowledgement, concurrent presses and loss of the daemon receipt.
+  `scripts/test-web-fast.sh` passed (360 files, 3205 tests), including
+  catalog checks; the generated UI reference is current. Focused browser
+  checks passed: 19 ordinary Server/Settings cases, 11 affected lab cases
+  and 10 Stop lab cases. The six Stop behaviour cases passed three times
+  with `OH_CPU_THROTTLE=4`, `OH_REPLY_DELAY_MS=250` and
+  `OH_REPLY_SEED=server-stop`, without changing test timeouts.
+- Visual evidence: `~/.local/state/oh-conductor/proto/server-state-3/`
+  has 36 synthetic PNGs and their inert HTML twins, at device scale 2 in
+  both themes at 1280 and 390 CSS pixels. It includes the opened row,
+  confirmation, all five outcomes, a read-only worker and grouped rows.
+
+### Changelog
+
+Server state: inspect your processes and request a stop for one managed
+process, with confirmation and a result even when the initial reply is lost.
 
 ## Browser half of slice 2 · implemented
 
