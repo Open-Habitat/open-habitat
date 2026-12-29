@@ -49,7 +49,7 @@
   overflow: hidden;
 }
 .ex-pic[data-off] > * {
-  opacity: 0.45;
+  opacity: 0.7;
   filter: grayscale(1);
 }
 .ex-ghost {
