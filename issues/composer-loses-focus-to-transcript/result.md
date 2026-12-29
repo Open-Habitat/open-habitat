@@ -47,9 +47,9 @@ pen are untouched.
   selection; card padding, copy control, code block and link presses; and pen
   and touch presses staying outside the editor.
 - The 4 focused `@composer-focus` browser cases passed at ordinary speed
-  (51.8s). The same cases passed 3 repeats each (12 tests) at 4× CPU
-  throttling, 0–250 ms reply jitter (`OH_REPLY_SEED=composer-empty-1`) and one
-  worker. `scripts/test-web-fast.sh` passed 3,212 tests.
+  (59.4s). The same cases passed 3 repeats each (12 tests) at 4× CPU
+  throttling, 0–250 ms reply jitter (`OH_REPLY_SEED=composer-empty-2`) and one
+  worker. `scripts/test-web-fast.sh` passed 3,222 tests.
 - The headed synthetic lab walkthrough checked pointer Send and immediate
   typing, the margin/caret, drag selection and copy, keyboard transcript
   scrolling, refusal, switching conversations during a held reply, and the
