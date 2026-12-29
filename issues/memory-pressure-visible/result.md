@@ -161,96 +161,58 @@ private atomic rolling-day file with explicit gaps, warning times and expiry,
 and the off-by-default `server_history` site rule. The browser history view
 follows later; nothing visible changes until then.
 
-## Slice 3 · revised scope: stop the job (not implemented)
+## Slice 3 · stop one managed job · implemented
 
-The parent declined to land the single-process candidate below: stopping
-its shell can leave the actual work running. Stop must apply to the managed
-process group, from any of its rows, on Ubuntu 24.04's Linux 6.8. The issue
-is in progress again. The existing commits are an unlanded starting point,
-not approval to ship the single-process action.
+On **Palvelin**, open a row to see its program, running time, readings and
+conversation. **Pysäytä…** on any eligible row names the job's programs and
+asks before requesting Stop for the entire managed group. It distinguishes
+stopped, already ended, waiting, refused, unknown and programs still running.
+Grouped rows no longer repeat the conversation title. Stop stays under the
+existing off-by-default `server-resources` experiment.
 
-The reaping check is narrower than a live-member check followed by a group
-signal in a helper. Node's synchronous subprocess loop does not reap the
-main loop's children, but the Pi parent could die while the helper runs.
-Verify the pinned leader's identity and issue the native group signal
-synchronously **in the spawning Pi process** instead. A leader already
-reaped before the press leaves the job read-only on 6.8. ADR 0060 records
-the upstream kernel and pinned Node source reasoning.
+A single target covers the group. In the unprivileged daemon sandbox, the
+native owner verifies the original launch and signals the group once in the
+same spawning thread. Only group absence confirms Stop; survivors are named
+from verified membership. A lost reply triggers reads, never another write.
+The owning agent gets one private result without a new turn. A reaped leader
+with surviving members, an unmanaged process and a Worker are read-only;
+the page points to the conversation's Stop for turn work and to the agent
+that started the Worker for cancellation. ADR 0060 explains the kernel fence.
 
-A small `job-reaping-proof.mjs` ran three times with the pinned Node
-v22.24.0 on Linux 6.8, using only its own disposable children. It proved
-that `spawnSync` does not reap the zombie leader, then stopped the shell,
-child and grandchild with one parent-context group signal. It also checked
-a member that ignored the request and a reaped leader whose child stayed
-up. This proves the primitive, not its product integration. To repeat,
-pass the script a fresh directory made by `mktemp -d` below
-`/var/tmp/agent-scratch`.
+### Evidence
 
-Remaining: use the primitive in the native manager; attach one Stop target
-to the verified group's rows and recheck all Taskfleet membership; confirm
-the group is gone or name proven survivors, and notify the agent once.
-Show the job names, explain unmanaged work's conversation Stop, and redo
-the focused proofs and the confirmation and remaining-work pictures before
-asking to land again. The pictures below show the earlier single-process
-candidate, not this revised scope.
+- Native pinned Pi and Node 22.24.0 on Linux 6.8: a shell, child and grandchild
+  share one target and stop; a separate job stays up; an ignoring member is
+  named after the leader exits; a reaped leader with live members is read-only.
+  Focused daemon and gateway tests with `-race` also cover stale identity,
+  Taskfleet, guests, two tabs, lost replies and daemon restart. They passed
+  three repeats and again after the rebase. Only disposable test children
+  were signalled.
+- Contracts, generated schemas, UI reference and all catalogs checked.
+  `scripts/test-web-fast.sh` passed (360 files, 3205 tests); 19 ordinary and
+  21 lab browser cases passed at the rebased tip. The six Stop behavior cases
+  also passed three times with CPU throttled 4× and 0–250 ms reply jitter
+  (`OH_REPLY_SEED=server-job-stop`), without changing timeouts.
+- Forty synthetic screenshots and inert HTML twins cover the open row,
+  confirmation, six outcomes, read-only Worker and grouped rows at 1280 and
+  390 CSS pixels in both themes, at device scale 2. Four more pairs cover
+  Explain in Finnish and English. Evidence is in the conductor's
+  `server-state-3/` pictures directory, not in git.
+- One independent Astra reviewer found no actionable defect in the group
+  identity, authority, replay and survivor proof. Local checks included the
+  pinned Taskfleet pane-launch paths and the daemon privilege boundary.
+  Verified receipt: `2026-12-29-llm-review-server-state-3-job-stop`.
 
-### Release packaging
+### Runtime archives
 
-The carried patch in `runtime/core/bridge-patch.json` changes the bundled
-native process owner. Build new core runtime archives for **amd64 and
-arm64** at the next release that includes the change. No archive or
-installation was updated in this run.
+`runtime/core/bridge-patch.json` changes the bundled native process owner.
+Rebuild the core runtime archives for **amd64 and arm64** in the next release
+that contains Slice 3. No archive or installation was updated here.
 
-## Slice 3 · original single-process candidate (preserved, not approved)
+### Changelog
 
-- On **Palvelin**, open a process row for its program, elapsed time, last
-  readings and conversation. **Pysäytä…** asks before sending, names what
-  can be left unfinished, and says that children may keep running. The
-  result distinguishes an observed exit after the request, an earlier
-  exit, a pending request, refusal and an unknown outcome. The grouped
-  table says the conversation's title once; child rows show the program.
-- Stop is part of the existing off-by-default `server-resources` switch.
-  The app holds onto the exact row selected before confirmation. It makes
-  one CSRF-protected write and only reads the result if that write's reply
-  is lost. Workers have no Stop here; their row explains Taskfleet's role
-  and links to the existing worker view when the conversation is known.
-  Other read-only rows say why there is no Stop.
-- The native spawner holds its child's `/proc` directory from launch.
-  The adapter opens a pidfd and proves it against the pinned directory,
-  launch ticks, UID and direct parent before sending a single SIGTERM.
-  No group signal, escalation or raw-PID fallback. Reading through the
-  pinned launch directory protects against reuse even within the same tick.
-  The native child's `exit` event, not the signal reply, confirms exit and adds a
-  private context notice to the same agent with no new turn. Losing the
-  daemon's receipt gives unknown, never permission to send again.
-- The independent Astra review found no supported defects. The same
-  reviewer received the full patched native source to settle the only
-  open question, whether capture could yield to child reaping (it cannot).
-  Calls `d5339367094e4a45b12a127f1a62b7d6` and
-  `fb6c52d72bb44f2a9136528a0b974674`; verified receipt
-  `2026-12-28-llm-review-server-state-3-stop`. Local proofs use harmless
-  test-owned children, no installation.
-- Contracts and generated schema checks passed; the focused daemon and
-  gateway tests passed with `-race`, including eight repeats of the new
-  Stop cases and three repeats with the real pinned Pi and process owner.
-  They cover process identity reuse, a child that ignores SIGTERM, a live
-  descendant left alone, Taskfleet, guest and login-session refusal, lost
-  acknowledgement, concurrent presses and loss of the daemon receipt.
-  `scripts/test-web-fast.sh` passed (360 files, 3205 tests), including
-  catalog checks; the generated UI reference is current. Focused browser
-  checks passed: 19 ordinary Server/Settings cases, 11 affected lab cases
-  and 10 Stop lab cases. The six Stop behaviour cases passed three times
-  with `OH_CPU_THROTTLE=4`, `OH_REPLY_DELAY_MS=250` and
-  `OH_REPLY_SEED=server-stop`, without changing test timeouts.
-- Visual evidence: `~/.local/state/oh-conductor/proto/server-state-3/`
-  has 36 synthetic PNGs and their inert HTML twins, at device scale 2 in
-  both themes at 1280 and 390 CSS pixels. It includes the opened row,
-  confirmation, all five outcomes, a read-only worker and grouped rows.
-
-### Changelog (provisional for the revised scope)
-
-Server state: inspect your processes and stop a managed job, with
-confirmation and a result even when the initial reply is lost.
+Server state: stop a whole managed job from any of its rows, and see which
+programs are still running if it does not stop completely.
 
 ## Browser half of slice 2 · implemented
 
