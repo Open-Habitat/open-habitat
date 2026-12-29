@@ -3365,6 +3365,436 @@ test("@composer-focus refusal keeps the draft and a late reply does not move foc
   }
 });
 
+async function seedLongTranscript(page: import("@playwright/test").Page) {
+  await open(page);
+  await startEmptyConversation(page);
+  await readyConversation(page);
+  const editor = page.getByTestId("message-input");
+  await editor.fill("synthetic long history seed");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const stream = page.getByTestId("conversation-stream");
+  await expect(
+    stream.getByText("Synthetic long history seeded.").last(),
+  ).toBeVisible({ timeout: 30000 });
+  await expect
+    .poll(() => stream.evaluate((el) => el.scrollHeight))
+    .toBeGreaterThan(1500);
+  return { editor, stream };
+}
+
+type TranscriptPoint = {
+  name: string;
+  x: number;
+  y: number;
+  target: "stream" | "child" | "outside";
+};
+
+test("@composer-focus empty transcript places keep the editor at every desktop width", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const { editor, stream } = await seedLongTranscript(page);
+  const widths = [
+    [390, 844],
+    [900, 720],
+    [1280, 720],
+    [1920, 1080],
+  ] as const;
+  for (const [width, height] of widths) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await stream.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await expect.poll(() => stream.evaluate((el) => el.scrollTop)).toBe(0);
+    const top = (await page.evaluate(() => {
+      const stream = document.querySelector(
+        '[data-testid="conversation-stream"]',
+      ) as HTMLElement;
+      const sr = stream.getBoundingClientRect();
+      const points: TranscriptPoint[] = [];
+      const add = (name: string, x: number, y: number) => {
+        const el = document.elementFromPoint(x, y);
+        points.push({
+          name,
+          x,
+          y,
+          target:
+            el === stream
+              ? "stream"
+              : el && stream.contains(el)
+                ? "child"
+                : "outside",
+        });
+      };
+      const rows = [...stream.querySelectorAll(".ah-feed > li")];
+      const visible = rows
+        .map((row) => ({ row, box: row.getBoundingClientRect() }))
+        .filter(
+          ({ box }) => box.bottom > sr.top + 10 && box.top < sr.bottom - 10,
+        );
+      for (let i = 0; i < visible.length - 1; i++) {
+        const a = visible[i];
+        const b = visible[i + 1];
+        if (b.box.top - a.box.bottom > 5) {
+          add(
+            "between",
+            sr.left + sr.width / 2,
+            (a.box.bottom + b.box.top) / 2,
+          );
+          break;
+        }
+      }
+      const user = visible.find(
+        ({ row }) => row.getAttribute("data-kind") === "user",
+      );
+      const bubble = user?.row.firstElementChild?.getBoundingClientRect();
+      if (bubble && bubble.left - sr.left > 30)
+        add(
+          "userLeft",
+          (sr.left + bubble.left) / 2,
+          bubble.top + Math.min(bubble.height / 2, 30),
+        );
+      const day = stream.querySelector(
+        '[data-testid="day-separator"]',
+      ) as HTMLElement | null;
+      if (day) {
+        const dr = day.getBoundingClientRect();
+        add("dayHairline", dr.left + 10, dr.top + dr.height / 2);
+      }
+      return points;
+    })) as TranscriptPoint[];
+    await pressPoints(width, top);
+
+    await stream.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() =>
+        stream.evaluate(
+          (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+        ),
+      )
+      .toBeLessThan(3);
+    const bottom = (await page.evaluate(() => {
+      const stream = document.querySelector(
+        '[data-testid="conversation-stream"]',
+      ) as HTMLElement;
+      const sr = stream.getBoundingClientRect();
+      const points: TranscriptPoint[] = [];
+      const add = (name: string, x: number, y: number) => {
+        const el = document.elementFromPoint(x, y);
+        points.push({
+          name,
+          x,
+          y,
+          target:
+            el === stream
+              ? "stream"
+              : el && stream.contains(el)
+                ? "child"
+                : "outside",
+        });
+      };
+      const rows = [...stream.querySelectorAll(".ah-feed > li")].filter(
+        (row) => row.getBoundingClientRect().height > 0,
+      );
+      const last = rows.at(-1);
+      if (!last) throw new Error("last transcript row missing");
+      const row = last.getBoundingClientRect();
+      const card = last
+        .querySelector('[data-testid="message"]')
+        ?.getBoundingClientRect();
+      if (!card) throw new Error("short reply card missing");
+      add(
+        "besideReplyLeft",
+        card.left - 6,
+        card.top + Math.min(card.height / 2, 20),
+      );
+      add(
+        "belowLast",
+        sr.left + sr.width / 2,
+        row.bottom + Math.max(1, Math.min((sr.bottom - row.bottom) / 2, 20)),
+      );
+      return points;
+    })) as TranscriptPoint[];
+
+    expect([...top, ...bottom].map((point) => point.name)).toEqual(
+      expect.arrayContaining([
+        "between",
+        "userLeft",
+        "dayHairline",
+        "besideReplyLeft",
+        "belowLast",
+      ]),
+    );
+    await pressPoints(width, bottom);
+  }
+
+  async function pressPoints(width: number, points: TranscriptPoint[]) {
+    for (const point of points) {
+      await test.step(`${width}px ${point.name}`, async () => {
+        if (point.name !== "belowLast")
+          expect(point.target, `${width}px ${point.name}`).toBe("child");
+        await editor.fill("draft");
+        await editor.evaluate((input: HTMLTextAreaElement) =>
+          input.setSelectionRange(2, 2),
+        );
+        await page.mouse.move(point.x, point.y);
+        await page.mouse.down();
+        await page.mouse.up();
+        await expect(editor).toBeFocused();
+        await page.keyboard.type("x");
+        await expect(editor).toHaveValue("drxaft");
+      });
+    }
+  }
+});
+
+test("@composer-focus text, selection and content presses keep their behavior", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const { editor, stream } = await seedLongTranscript(page);
+  await stream.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() =>
+      stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(3);
+  const copy = "Synthetic long history seeded.";
+  const geometry = await page.evaluate((copy) => {
+    const stream = document.querySelector(
+      '[data-testid="conversation-stream"]',
+    ) as HTMLElement;
+    const rows = [...stream.querySelectorAll(".ah-feed > li")].filter(
+      (row) => row.getBoundingClientRect().height > 0,
+    );
+    const last = rows.at(-1);
+    if (!last) throw new Error("last transcript row missing");
+    const card = last
+      .querySelector('[data-testid="message"]')
+      ?.getBoundingClientRect();
+    const paragraph = [...last.querySelectorAll("p")].find((el) =>
+      (el.textContent ?? "").includes(copy),
+    );
+    if (!card || !paragraph) throw new Error("short reply text missing");
+    const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+    let box: DOMRect | null = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(copy) ?? -1;
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + copy.length);
+      box = range.getBoundingClientRect();
+      break;
+    }
+    if (!box) throw new Error("reply text box missing");
+    return {
+      card: {
+        left: card.left,
+        top: card.top,
+        right: card.right,
+        bottom: card.bottom,
+      },
+      text: {
+        left: box.left,
+        top: box.top,
+        right: box.right,
+        bottom: box.bottom,
+      },
+    };
+  }, copy);
+  const textX = geometry.text.left + 3;
+  const textY = (geometry.text.top + geometry.text.bottom) / 2;
+  const clear = () =>
+    page.evaluate(() => {
+      getSelection()?.removeAllRanges();
+    });
+  const selection = () => page.evaluate(() => getSelection()?.toString() ?? "");
+
+  await editor.focus();
+  await clear();
+  await page.mouse.move(textX, textY);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(stream).toBeFocused();
+  expect(await page.evaluate(() => getSelection()?.isCollapsed)).toBe(true);
+
+  await editor.focus();
+  await clear();
+  await page.mouse.dblclick(textX, textY);
+  await expect.poll(selection).toBe("Synthetic");
+  await expect(stream).toBeFocused();
+
+  await editor.focus();
+  await clear();
+  await page.mouse.click(textX, textY, { clickCount: 3 });
+  await expect.poll(selection).toContain(copy);
+  await expect(stream).toBeFocused();
+
+  await editor.focus();
+  await clear();
+  await page.mouse.move(geometry.card.left - 6, geometry.card.top + 20);
+  await page.mouse.down();
+  await page.mouse.move(geometry.text.right - 2, textY, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(selection).toContain("Synthetic");
+  await expect(stream).toBeFocused();
+
+  await editor.focus();
+  await clear();
+  const paddingX = geometry.card.right - 10;
+  const paddingY = geometry.card.bottom - 10;
+  expect(
+    await page.evaluate(
+      ({ x, y }) =>
+        !!document.elementFromPoint(x, y)?.closest('[data-testid="message"]'),
+      { x: paddingX, y: paddingY },
+    ),
+  ).toBe(true);
+  await page.mouse.move(paddingX, paddingY);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(stream).toBeFocused();
+  await expect(editor).not.toBeFocused();
+
+  const copyButton = stream
+    .locator(".ah-feed > li")
+    .filter({ has: page.getByText(copy, { exact: true }) })
+    .last()
+    .getByTestId("message-copy")
+    .first();
+  const copyBox = await copyButton.boundingBox();
+  if (!copyBox) throw new Error("message copy control missing");
+  await editor.focus();
+  await page.mouse.move(
+    copyBox.x + copyBox.width / 2,
+    copyBox.y + copyBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(copyButton).toBeFocused();
+  await expect(editor).not.toBeFocused();
+
+  await editor.fill("koodilohkot kansiolinkki");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const code = stream.locator("pre").last();
+  await expect(code).toBeVisible({ timeout: 30000 });
+  await stream.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() =>
+      stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(3);
+  const codeBox = await code.boundingBox();
+  if (!codeBox) throw new Error("code block missing");
+  await editor.focus();
+  await page.mouse.move(
+    codeBox.x + codeBox.width - 4,
+    codeBox.y + codeBox.height - 4,
+  );
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(editor).not.toBeFocused();
+  await expect(stream).not.toBeFocused();
+
+  const link = stream
+    .locator("a[href]")
+    .filter({ hasText: "Directory" })
+    .first();
+  await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const linkBox = await link.boundingBox();
+  if (!linkBox) throw new Error("reply link missing");
+  const linkX = linkBox.x + linkBox.width / 2;
+  const linkY = linkBox.y + linkBox.height / 2;
+  expect(
+    await page.evaluate(
+      ({ x, y }) => !!document.elementFromPoint(x, y)?.closest("a[href]"),
+      { x: linkX, y: linkY },
+    ),
+  ).toBe(true);
+  await page.evaluate(() => {
+    document.addEventListener(
+      "click",
+      (event) => {
+        if ((event.target as Element).closest("a")) event.preventDefault();
+      },
+      true,
+    );
+  });
+  await editor.focus();
+  await page.mouse.move(linkX, linkY);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(editor).not.toBeFocused();
+
+  await stream.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() =>
+      stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(3);
+  const empty = await page.evaluate(() => {
+    const stream = document.querySelector(
+      '[data-testid="conversation-stream"]',
+    ) as HTMLElement;
+    const rows = [...stream.querySelectorAll(".ah-feed > li")].filter(
+      (row) => row.getBoundingClientRect().height > 0,
+    );
+    const last = rows.at(-1);
+    const card = last
+      ?.querySelector('[data-testid="message"]')
+      ?.getBoundingClientRect();
+    if (!card) throw new Error("last message card missing");
+    return { x: card.left - 6, y: card.top + 20 };
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await editor.focus();
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: empty.x,
+    y: empty.y,
+    button: "left",
+    clickCount: 1,
+    pointerType: "pen",
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: empty.x,
+    y: empty.y,
+    button: "left",
+    clickCount: 1,
+    pointerType: "pen",
+  });
+  await expect(editor).not.toBeFocused();
+  await expect(stream).not.toBeFocused();
+  await editor.focus();
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: empty.x, y: empty.y }],
+  });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(editor).not.toBeFocused();
+  await expect(stream).not.toBeFocused();
+});
+
 test("@browser-conversation queue-clear 401 reaches login", async ({
   page,
 }) => {

@@ -322,6 +322,10 @@ import { requestSideAnswer, SideAnswerFailed } from "./sideAnswer";
 import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { taskfleetReplyKey } from "./spinoffs";
 import { TurnChangesRoot } from "./TurnChangesSource";
+import {
+  keepEditorAfterEmptyPress,
+  transcriptPointIsEmpty,
+} from "./transcriptPress";
 import { useTurnIdentity } from "./turnIdentity";
 import { repliesToGuide, useAttachmentGuide } from "./useAttachmentGuide";
 import { historyCardDelay, useConversation } from "./useConversation";
@@ -622,6 +626,8 @@ function BrowserConversationContent({
   const firstBusy = useRef(false);
   // This mount began as a creation; a conversation reopened later is not.
   const createdInView = useRef(!id);
+  const emptyPressCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => emptyPressCleanup.current?.(), []);
   const {
     current,
     statusStale,
@@ -5398,7 +5404,6 @@ function BrowserConversationContent({
               if (
                 event.pointerType !== "mouse" ||
                 event.button !== 0 ||
-                event.target !== stream ||
                 !field ||
                 document.activeElement !== field ||
                 field.readOnly ||
@@ -5413,8 +5418,24 @@ function BrowserConversationContent({
                 event.clientX < rect.left + stream.clientLeft
               )
                 return;
-              // Suppress the browser's focus transfer, not any key or scroll.
-              event.preventDefault();
+              const target = event.target;
+              if (target === stream) {
+                // Suppress the browser's focus transfer, not any key or scroll.
+                event.preventDefault();
+                return;
+              }
+              if (
+                !(target instanceof Node) ||
+                !stream.contains(target) ||
+                !transcriptPointIsEmpty(stream, event.clientX, event.clientY)
+              )
+                return;
+              // Let a drag that starts here select text; a press that selects
+              // nothing returns to the editor once the pointer is released.
+              emptyPressCleanup.current = keepEditorAfterEmptyPress(
+                field,
+                event.pointerId,
+              );
             }}
             onScroll={() => {
               const el = feed.current;
