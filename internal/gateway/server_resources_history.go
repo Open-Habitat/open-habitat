@@ -12,17 +12,14 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
-	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 const (
 	serverResourcesHistoryPath       = "/api/v1/server/resources/history"
-	serverHistoryExperiment          = "server-history"
 	serverHistoryStoreName           = "server-history.json"
 	serverHistoryHourInterval        = 2 * time.Second
 	serverHistoryDayInterval         = 60 * time.Second
@@ -43,18 +40,6 @@ const (
 	serverHistoryMaxMetricValue      = int64(9007199254740991)
 	serverHistoryCompleteDayCoverage = serverHistoryExpectedDaySamples
 )
-
-var serverHistoryWithheldState atomic.Int32 // 0 release catalog, 1 false, 2 true
-
-func serverHistoryWithheld() bool {
-	switch serverHistoryWithheldState.Load() {
-	case 1:
-		return false
-	case 2:
-		return true
-	}
-	return experimental.Withheld(serverHistoryExperiment)
-}
 
 // ServerResourcesHistoryFixture replaces the machine history in the synthetic
 // browser host only. Production leaves AuthOptions.ServerResourcesHistoryFixture nil.
@@ -1436,14 +1421,13 @@ func (a *Auth) serverHistorySiteOptIn() bool {
 	return siterules.ServerHistoryCollection(snap, err)
 }
 
-// serverHistoryFeaturePermitted is the catalog release gate plus the site's
-// experiment permission for both the Server state page and its history.
+// serverHistoryFeaturePermitted is the release and site permission gate of
+// the Server state page, which also owns the administrator's history.
 func (a *Auth) serverHistoryFeaturePermitted() bool {
-	if serverHistoryWithheld() {
+	if serverResourcesWithheld() {
 		return false
 	}
-	ex := a.experiments()
-	return ex.Allows(serverResourcesExperiment) && ex.Allows(serverHistoryExperiment)
+	return a.experiments().Allows(serverResourcesExperiment)
 }
 
 func (a *Auth) serverHistoryCollectionEnabled() bool {

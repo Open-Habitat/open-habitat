@@ -21,16 +21,6 @@ import (
 	"github.com/open-habitat/open-habitat/internal/testpython"
 )
 
-func srHistorySetWithheld(t *testing.T, value bool) {
-	old := serverHistoryWithheldState.Load()
-	if value {
-		serverHistoryWithheldState.Store(2)
-	} else {
-		serverHistoryWithheldState.Store(1)
-	}
-	t.Cleanup(func() { serverHistoryWithheldState.Store(old) })
-}
-
 func srHistoryFacts(optIn bool) siterules.Snapshot {
 	v := "false"
 	if optIn {
@@ -80,7 +70,7 @@ m['Draft202012Validator'](schema,registry=m['registry'],format_checker=m['format
 
 func TestSRHistoryHour(t *testing.T) {
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	s := h.auth.serverResources()
 	base := h.clock.Now()
 	onset := base.Add(6 * time.Second)
@@ -171,7 +161,7 @@ func TestSRHistoryHour(t *testing.T) {
 func TestSRHistoryDayRestartExpiry(t *testing.T) {
 	dir := t.TempDir()
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	s := h.auth.serverResources()
 	base := h.clock.Now()
@@ -200,7 +190,7 @@ func TestSRHistoryDayRestartExpiry(t *testing.T) {
 
 	// A second gateway starts later from the same private state.
 	h2 := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h2.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	h2.clock.mu.Lock()
 	h2.clock.t = base.Add(6 * time.Minute)
@@ -277,7 +267,7 @@ func TestSRHistoryBrokenFileWriteFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.auth.resourcesHistoryPath = store
 	w := h.historyRequest(h.clock.Now(), "day")
 	if w.Code != 200 {
@@ -308,7 +298,7 @@ func TestSRHistoryBrokenFileWriteFail(t *testing.T) {
 	// A write that cannot happen leaves the gateway running and the readings
 	// in memory.
 	h3 := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h3.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	s3 := h3.auth.serverResources()
 	s3.history.path = filepath.Join(t.TempDir(), "missing", serverHistoryStoreName)
@@ -355,7 +345,7 @@ func TestSRHistoryNewAuthBrokenFile(t *testing.T) {
 
 func TestSRHistoryRouteChecks(t *testing.T) {
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.auth.settings.Administrators = []string{"42"}
 	base := "https://host.test" + serverResourcesHistoryPath
 	// Missing, expired, denied and revoked sessions are 401.
@@ -420,14 +410,11 @@ func TestSRHistoryRouteChecks(t *testing.T) {
 		}
 	}
 	// Withheld and site-masked features are refused for an administrator.
-	srHistorySetWithheld(t, true)
+	srSetWithheld(t, true)
 	w = h.request(http.MethodGet, serverResourcesHistoryPath+"?range=hour", nil)
 	srError(t, w, 403, "experiment_disabled")
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.broker.setFacts(without("server-resources"), nil)
-	w = h.request(http.MethodGet, serverResourcesHistoryPath+"?range=hour", nil)
-	srError(t, w, 403, "experiment_disabled")
-	h.broker.setFacts(without("server-history"), nil)
 	w = h.request(http.MethodGet, serverResourcesHistoryPath+"?range=hour", nil)
 	srError(t, w, 403, "experiment_disabled")
 	h.broker.setFacts(siterules.Snapshot{}, nil)
@@ -461,7 +448,7 @@ func TestSRHistoryRouteChecks(t *testing.T) {
 	h.auth.settings.Administrators = []string{"42"}
 	h.auth.mu.Unlock()
 	h.auth.historyFixture = srHistoryFixtureFunc(func(time.Time, string) ServerResourcesFixtureReply {
-		h.broker.setFacts(without("server-history"), nil)
+		h.broker.setFacts(without("server-resources"), nil)
 		return ServerResourcesFixtureReply{Body: valid}
 	})
 	w = h.historyRequest(h.clock.Now(), "hour")
@@ -515,7 +502,7 @@ func (b *srHistoryFilesystemBroker) ReadFilesystem(context.Context) (QuotaFilesy
 
 func TestSRHistoryUnattended(t *testing.T) {
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.healthyProc()
 	fb := &srHistoryFilesystemBroker{srBroker: h.broker, fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 40 << 30}}
 	h.auth.broker = fb
@@ -558,12 +545,12 @@ func TestSRHistoryUnattended(t *testing.T) {
 
 func TestSRHistoryNeedsPermission(t *testing.T) {
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.healthyProc()
 	fb := &srHistoryFilesystemBroker{srBroker: h.broker, fs: QuotaFilesystem{CapacityBytes: 100 << 30, FreeBytes: 40 << 30}}
 	h.auth.broker = fb
 	facts := srHistoryFacts(true)
-	facts.Entries = append(facts.Entries, siterules.Fact{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ExperimentSet}, Value: json.RawMessage(`["server-resources"]`)}, Source: siterules.Declared})
+	facts.Entries = append(facts.Entries, siterules.Fact{Entry: siterules.Entry{Key: siterules.Key{For: siterules.Everyone, ID: siterules.ExperimentSet}, Value: json.RawMessage(`["server-history"]`)}, Source: siterules.Declared})
 	fb.setFacts(facts, nil)
 	if h.auth.serverHistoryCollectionEnabled() {
 		t.Fatal("collection started without the site experiment permission")
@@ -574,7 +561,7 @@ func TestSRHistoryNeedsPermission(t *testing.T) {
 		t.Fatal("sampler started without the site experiment permission")
 	}
 	// A withheld release also refuses collection.
-	srHistorySetWithheld(t, true)
+	srSetWithheld(t, true)
 	fb.setFacts(srHistoryFacts(true), nil)
 	if h.auth.serverHistoryCollectionEnabled() {
 		t.Fatal("withheld history collected")
@@ -583,7 +570,7 @@ func TestSRHistoryNeedsPermission(t *testing.T) {
 
 func TestSRHistoryWarningNoIdentifiers(t *testing.T) {
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.auth.sessionFile = ""
 	s := h.auth.serverResources()
 	base := h.clock.Now()
@@ -707,7 +694,7 @@ func TestSRHistoryCommitOrder(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newSRHarness(t)
-			srHistorySetWithheld(t, false)
+			srSetWithheld(t, false)
 			h.auth.settings.Administrators = []string{"42"}
 			hb := &srHistoryRuleHookBroker{srBroker: h.broker}
 			h.auth.broker = hb
@@ -730,7 +717,7 @@ func TestSRHistoryCommitOrder(t *testing.T) {
 func TestSRHistoryMaintenanceExpiresWithoutReadsOrSampling(t *testing.T) {
 	dir := t.TempDir()
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.auth.resourcesHistoryPath = filepath.Join(dir, serverHistoryStoreName)
 	s := h.auth.serverResources()
 	base := h.clock.Now()
@@ -763,7 +750,7 @@ func TestSRHistoryDirtyWriteRetriesWhenSpaceReturns(t *testing.T) {
 	dir := t.TempDir()
 	stateDir := filepath.Join(dir, "state")
 	h := newSRHarness(t)
-	srHistorySetWithheld(t, false)
+	srSetWithheld(t, false)
 	h.auth.resourcesHistoryPath = filepath.Join(stateDir, serverHistoryStoreName)
 	s := h.auth.serverResources()
 	base := h.clock.Now()

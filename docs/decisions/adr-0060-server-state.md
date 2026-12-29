@@ -264,7 +264,8 @@ stay private. These are advice, not admission control.
 While only live readings are enabled, sample on demand. For unattended
 history require separate operator enablement and site permission: the site
 rule `server_history` (off by default) together with the site's experiment
-permission for Server state and Server history. Reuse the
+permission for Server state, the one person's switch that owns both the
+page and its administrator history. Reuse the
 broker's capacity probe behind a fixed volume-only read, never a remembered
 user's credentials. Keep one hour of two-second machine samples in RAM.
 For post-restart diagnosis

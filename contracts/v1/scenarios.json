@@ -1110,7 +1110,7 @@
   {
     "id": "CT-063",
     "covers": ["machine history over the hour and the day"],
-    "given": ["a gateway has sampled machine readings, possibly across a restart, with an explicit site collection opt-in and the Server state and Server history experiments allowed"],
+    "given": ["a gateway has sampled machine readings, possibly across a restart, with an explicit site collection opt-in and the Server state experiment allowed"],
     "when": ["an administrator reads GET /api/v1/server/resources/history with range=hour or range=day"],
     "then": [
       "only an authenticated current administrator whose session and role still hold at commitment receives the reply; everyone else is refused",

@@ -13,7 +13,6 @@ var source []byte
 const SideAnswerID = "side-answer"
 const ScheduleContinuationID = "schedule-continuation"
 const ServerResourcesID = "server-resources"
-const ServerHistoryID = "server-history"
 
 type Text struct {
 	FI string `json:"fi"`
@@ -107,6 +106,7 @@ var retired = map[string]bool{
 	"reply-to-message":        true,
 	"rewind-conversation":     true,
 	"scheduled-runs":          true,
+	"server-history":          true,
 	"server-update-bell":      true,
 	"site-api-keys":           true,
 	"site-rules":              true,
