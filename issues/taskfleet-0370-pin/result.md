@@ -19,6 +19,12 @@ The routine completion wait and the unwaited-run reminder use `--ignore-context-
 
 Habitat does not decode the Taskfleet wait envelope into its own run state. The process bridge decodes its own typed records and keeps command stdout and stderr as separate text streams; catch-up and ownership read the native `run list`/`run show` records instead. The captured 0.37.0 output combines a JSONL notice on stderr with `context_size_notices` in stdout's final envelope. The pinned Pi device replay keeps the notice visible during the live wait and wakes once at ordinary exit.
 
+## Focused checks
+
+- The two released amd64 binaries, the host pin/manifest tests, the Rust lock tests, and the focused Go wait, inventory, archive, takeover, and restart catch-up cases passed. The native Pi fixture proves that the flagged wait has the verified wake attention used by Running.
+- The focused browser wait-row case passed with one worker and reply jitter. `scripts/test-web-fast.sh` passed Biome and TypeScript; 3,221 Vitest tests passed and the unrelated `typeScale` scan hit its existing five-second limit under load. It passed unchanged in a one-worker focused rerun alongside the wait UI tests (59 tests). Contract and UI reference checks passed; no browser copy changed. The broader Node probe found the existing resource-identity fixture mismatch already tracked by `@resource-identities-null-stop-key`.
+- The watch intake `@runtime-pin-taskfleet-0-37-0` is closed as a duplicate with `duplicate_of: taskfleet-0370-pin`; its watch source reference is retained for deduplication.
+
 ## Release handoff
 
 Build fresh **core runtime archives for Linux amd64 and arm64**, including updated closure descriptors and bundled Taskfleet skills. Do not reuse the v0.4.0 core archives. Use v0.4.0's 0.36.0 pin for the router-only cutover. No push, release, deploy or installation change in this worktree.
