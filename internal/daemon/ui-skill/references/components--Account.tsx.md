@@ -32,12 +32,14 @@ import { ExperimentalFeatures } from "../app/ExperimentalFeatures";
 import { OwnMachines } from "../app/OwnMachines";
 import { ServerBrowserSettingsNotice } from "../app/ServerBrowser";
 import { SoundSummary } from "../app/SoundStatus";
+import type { WorkspaceSubscriptions } from "../app/workspaceSubscriptions";
 import { modelsText } from "../text/models";
 import { navigationText } from "../text/navigation";
 import { quickModelChoiceText } from "../text/quickModelChoice";
 import { serverSettingsText } from "../text/serverSettings";
 import { SubscriptionUsage, useUsageMenu } from "./SubscriptionUsage";
 import { Surface } from "./Surface";
+import { WorkspaceSubscriptionSettings } from "./WorkspaceSubscriptions";
 import "./Settings.css";
 import "./AccountSheet.css";
 import {
@@ -572,6 +574,7 @@ export function AccountSettings({
   routeRow,
   onNavigate,
   workspaces,
+  workspaceSubscriptions,
   onNewWorkspace,
   onAskAgent,
   onStartNote,
@@ -609,6 +612,7 @@ export function AccountSettings({
   onNavigate?: (path: string, options?: { replace?: boolean }) => void;
   /** The snapshot's workspaces, for Koodipalvelut's imported list. */
   workspaces?: readonly Workspace[];
+  workspaceSubscriptions?: WorkspaceSubscriptions;
   onNewWorkspace?: () => void;
   /** Opens a new conversation in the workspace with text in its field,
    * unsent: Storage's clean-up request. */
@@ -1254,6 +1258,14 @@ export function AccountSettings({
                 </div>
               </div>
             </Surface>
+            {workspaceSubscriptions && csrf && onWorkspacesChanged && (
+              <WorkspaceSubscriptionSettings
+                state={workspaceSubscriptions}
+                workspaces={workspaces ?? []}
+                csrf={csrf}
+                refresh={onWorkspacesChanged}
+              />
+            )}
             <AIConnections
               csrf={csrf}
               onPiSignIn={onPiSignIn}

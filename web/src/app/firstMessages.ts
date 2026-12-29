@@ -63,6 +63,7 @@ type PendingRecord = {
   owner?: string;
   agentId?: string;
   returned?: boolean;
+  assignmentRevision?: number;
   choice?: LocalHeld["choice"];
   held: string | null;
   draft: string | null;
@@ -77,6 +78,7 @@ export type PendingCreationSeed = {
   uiWorkspaceId?: string;
   workspaceName?: string;
   firstMessage?: boolean;
+  assignmentRevision?: number;
   /** The create reply was already received before the first Send. */
   agentId?: string;
 };
@@ -132,6 +134,12 @@ function parsePendingRecord(raw: string | null): PendingRecord | null {
       owner: typeof record.owner === "string" ? record.owner : undefined,
       agentId: typeof record.agentId === "string" ? record.agentId : undefined,
       returned: record.returned === true ? true : undefined,
+      assignmentRevision:
+        typeof record.assignmentRevision === "number" &&
+        Number.isSafeInteger(record.assignmentRevision) &&
+        record.assignmentRevision > 0
+          ? record.assignmentRevision
+          : undefined,
       choice: parseChoice(record.choice),
       held: typeof record.held === "string" ? record.held : null,
       draft: typeof record.draft === "string" ? record.draft : null,
@@ -331,6 +339,9 @@ export async function rememberPendingCreation(
         ...(seed?.workspaceName ? { workspaceName: seed.workspaceName } : {}),
         ...(seed?.firstMessage ? { firstMessage: true } : {}),
         ...(seed?.agentId ? { agentId: seed.agentId } : {}),
+        ...(seed?.assignmentRevision
+          ? { assignmentRevision: seed.assignmentRevision }
+          : {}),
         ...(choice ? { choice } : {}),
         held,
         draft: seed?.agentId ? null : draft,
@@ -850,6 +861,9 @@ export async function flushFirstMessages(
                 entry.reply_to,
                 AbortSignal.timeout(30000),
                 entry.replaces,
+                ...(bound.assignmentRevision === undefined
+                  ? []
+                  : [bound.assignmentRevision]),
               );
             if (!entry.posted) {
               if (!changeBoundMessage(key, agent, command, "posted")) return;

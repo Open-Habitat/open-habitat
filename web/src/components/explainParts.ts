@@ -293,6 +293,16 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="conversation-workspace"], [data-testid="menu-workspace"], [data-testid="menu-fact-workspace"], [data-testid="workspace-card-open"]',
   },
   Y03: { kind: "info", sel: '[data-testid="header-activity"]' },
+  Y44: {
+    kind: "panel",
+    sel: '[data-testid="workspace-subscription-chip"]',
+    opens: true,
+  },
+  Y45: {
+    kind: "once",
+    sel: '[data-workspace-sign-in-choice], [data-testid="workspace-sign-in-prompt"], [data-testid="workspace-subscriptions"]',
+  },
+  Y46: { kind: "once", sel: "[data-workspace-subscription-login]" },
   Y04: {
     kind: "panel",
     sel: '[data-testid="git-chip"], [data-testid="menu-fact-git"]',
@@ -1530,6 +1540,8 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "Y45",
+  "Y46",
   "QM05",
   "QM06",
   "QM08",

@@ -210,6 +210,7 @@ export function useHeldMessages({
   onLogin,
   onSendOutcome,
   openingTarget,
+  assignmentRevision,
 }: {
   id?: string;
   identity: string;
@@ -227,6 +228,7 @@ export function useHeldMessages({
   onLogin: () => void;
   onSendOutcome?: (event: import("./nextWaiting").SendWindowEvent) => void;
   openingTarget?: () => { agentId: string; creationKey: string } | undefined;
+  assignmentRevision?: number;
 }) {
   // Before the conversation has an ID, its messages wait under the
   // workspace's creation key; the created conversation adopts them.
@@ -333,6 +335,7 @@ export function useHeldMessages({
     id,
     refresh,
     entries,
+    assignmentRevision,
   });
   // The still-mounted creation view must not post through an ID that only
   // exists in a speculative render. Adoption commits before the passive flush.
@@ -346,8 +349,19 @@ export function useHeldMessages({
       id,
       refresh,
       entries,
+      assignmentRevision,
     };
-  }, [key, draftNow, changeDraft, restoreReturned, csrf, id, refresh, entries]);
+  }, [
+    key,
+    draftNow,
+    changeDraft,
+    restoreReturned,
+    csrf,
+    id,
+    refresh,
+    entries,
+    assignmentRevision,
+  ]);
   useEffect(() => {
     setLocalState(readTabHeld(key));
     setNotice("");
@@ -409,6 +423,7 @@ export function useHeldMessages({
     const forKey = latest.current.key;
     const agent = latest.current.id;
     const token = latest.current.csrf;
+    const revision = latest.current.assignmentRevision;
     if (!agent || !token) return chain.current;
     chain.current = chain.current.then(async () => {
       await flushFirstMessages(
@@ -445,6 +460,7 @@ export function useHeldMessages({
             next.reply_to,
             undefined,
             next.replaces,
+            ...(revision === undefined ? [] : [revision]),
           );
           ownSends.current.get(next.command_id)?.("accepted");
         } catch (error) {

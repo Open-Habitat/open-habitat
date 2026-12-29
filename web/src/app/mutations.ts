@@ -130,6 +130,8 @@ export const mutationClasses = {
   "editor.checkStartPage": "confirmed",
   "account.preferences": "confirmed",
   "account.workspace_quick_choices": "confirmed",
+  "account.workspace_subscriptions": "confirmed",
+  "account.workspace_subscription_login": "confirmed",
   "account.first_route": "confirmed",
   // Which of the person's tabs they are using; only the sound reads it.
   "account.active_device": "confirmed",
@@ -179,7 +181,11 @@ export async function mutationFetch(
   const response = await fetch(url, init);
   // The Antigravity code and the own-work Stop capability belong only to
   // this attempt. Do not retain or replay either after signing in again.
-  if (command === "antigravity.login" || command === "account.resource_stop")
+  if (
+    command === "antigravity.login" ||
+    command === "account.workspace_subscription_login" ||
+    command === "account.resource_stop"
+  )
     return response;
   const refusal = await confirmRefusal(response);
   if (!refusal) return response;

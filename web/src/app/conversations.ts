@@ -637,6 +637,7 @@ export async function createTracked(
   name?: string,
   signal?: AbortSignal,
   creationKey?: string,
+  assignmentRevision?: number,
 ): Promise<Session | undefined> {
   if (!stillCurrent()) return;
   const marker = `create:${creationKey ?? crypto.randomUUID()}`;
@@ -655,6 +656,7 @@ export async function createTracked(
       name,
       signal,
       creationKey,
+      ...(assignmentRevision === undefined ? [] : [assignmentRevision]),
     );
     if (!stillCurrent()) return;
     clearOwnMarker();
@@ -680,6 +682,7 @@ export async function create(
   name?: string,
   signal?: AbortSignal,
   creationKey?: string,
+  assignmentRevision?: number,
 ): Promise<Session> {
   if (!ws.test(workspace)) throw new Error("invalid workspace");
   if (name !== undefined && (!name || conversationName(name) !== name))
@@ -699,6 +702,9 @@ export async function create(
           : {}),
         ...(name !== undefined ? { name } : {}),
         ...(creationKey !== undefined ? { creation_key: creationKey } : {}),
+        ...(assignmentRevision !== undefined
+          ? { expected_assignment_revision: assignmentRevision }
+          : {}),
       },
       csrf,
       { signal },
@@ -1049,6 +1055,7 @@ export async function send(
   replyTo?: ReplyTo,
   signal?: AbortSignal,
   replaces?: string[],
+  assignmentRevision?: number,
 ): Promise<"pending" | "held"> {
   if (
     !message ||
@@ -1064,6 +1071,9 @@ export async function send(
     message,
     command_id: commandId,
     ...(choice ? { first_choice: choice } : {}),
+    ...(assignmentRevision !== undefined
+      ? { expected_assignment_revision: assignmentRevision }
+      : {}),
     ...(replyTo ? { reply_to: replyTo } : {}),
     ...(replaces?.length ? { replaces } : {}),
   };
@@ -1359,6 +1369,7 @@ export async function queueMessage(
   kind: "steer" | "follow_up",
   replyTo?: ReplyTo,
   replaces?: string[],
+  assignmentRevision?: number,
 ) {
   if (
     !message ||
@@ -1379,7 +1390,9 @@ export async function queueMessage(
   const v = await request(
     `${path(id)}/${kind}`,
     undefined,
-    body,
+    assignmentRevision === undefined
+      ? body
+      : { ...body, expected_assignment_revision: assignmentRevision },
     csrf,
     keepaliveBody(body) ? { keepalive: true } : undefined,
   );

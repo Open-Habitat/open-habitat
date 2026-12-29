@@ -56,6 +56,7 @@ import {
   UpgradeBanner,
   type UpgradeSchedule,
 } from "../components/UpgradeNotice";
+import { workspaceSubscriptionReason } from "../components/WorkspaceSubscriptions";
 import { setPersonalLanguage, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { agentNoteText } from "../text/agentNote";
@@ -328,6 +329,7 @@ import {
   quickIds,
   resolvePlace,
 } from "./workspaceQuickChoicesState";
+import { choiceForWorkspace } from "./workspaceSubscriptions";
 import {
   readWorkspaceResult,
   sendWorkspace,
@@ -2816,7 +2818,22 @@ export function App() {
   const antigravityShown =
     antigravityEnabled ||
     (!syntheticDemo && !!confirmedPreferences.experimentalPaused[acpFeature]);
+  const workspaceSignIn = (id: string) => {
+    const entry = snapshot?.workspaces.find(
+      (w) =>
+        w.workspace_id === id || w.worktrees?.some((p) => p.worktree_id === id),
+    );
+    return (
+      entry && choiceForWorkspace(snapshot?.workspace_subscriptions, entry)
+    );
+  };
+  const usesPersonalAI = (id: string) =>
+    !(
+      workspaceSignIn(id)?.choice === "assigned" ||
+      workspaceSignIn(id)?.choice === "choose"
+    );
   const canChooseACP = (workspaceId: string) =>
+    usesPersonalAI(workspaceId) &&
     antigravityEnabled &&
     !!csrf &&
     phase === "authenticated" &&
@@ -2845,6 +2862,7 @@ export function App() {
       sessionStorage.getItem(`nah:${identity}:uncertain:${workspaceId}`)
     )
       return "createUncertain";
+    if (!usesPersonalAI(workspaceId)) return;
     if (defaultStart?.identity !== identity)
       return defaultReadFailed ? "modelsUnconfirmed" : "loadingDefaultAgent";
     if (defaultStart?.unavailable) return "modelsUnconfirmed";
@@ -2869,7 +2887,6 @@ export function App() {
       flushSync?: boolean;
     },
   ) => {
-    if (aiGap) return void navigate("/workspaces");
     if (!identity) return;
     const currentWs =
       selectedId && visible.some((w) => w.workspace_id === selectedId)
@@ -2950,6 +2967,7 @@ export function App() {
         why = place?.why ?? "usual";
       }
       if (!target) {
+        if (aiGap) return void navigate("/workspaces");
         navigate("/workspaces/first", {
           replace: options?.replace ?? false,
           flushSync: options?.flushSync,
@@ -2957,6 +2975,7 @@ export function App() {
         return;
       }
     }
+    if (aiGap && usesPersonalAI(target)) return void navigate("/workspaces");
     const key = creationKeys(identity, target).draft;
     if (options?.text !== undefined) {
       const previous = sessionStorage.getItem(key);
@@ -3089,7 +3108,8 @@ export function App() {
     navigate,
   ]);
   const startInteractive = (workspaceId: string) => {
-    if (aiGap) return void navigate("/workspaces");
+    if (aiGap && usesPersonalAI(workspaceId))
+      return void navigate("/workspaces");
     if (canChooseACP(workspaceId)) setNewChoiceWorkspace(workspaceId);
     else openNewConversation(workspaceId);
   };
@@ -3123,7 +3143,7 @@ export function App() {
     newWorktree?: string,
     startedGoal?: StartGoal,
   ) => {
-    if (aiGap) {
+    if (aiGap && usesPersonalAI(workspaceId)) {
       navigate("/workspaces");
       return false;
     }
@@ -3133,13 +3153,25 @@ export function App() {
       createReason(workspaceId)
     )
       return false;
+    const signIn = workspaceSignIn(workspaceId);
+    if (signIn?.choice === "choose") {
+      navigate(
+        `/workspaces/${workspaceId}?conversation=${newWorktree === undefined ? "new" : "new-worktree"}`,
+      );
+      return false;
+    }
+    const assignedRevision =
+      signIn?.choice === "assigned" ? signIn.revision : undefined;
+    if (assignedRevision !== undefined) choice = undefined;
     // A goal chosen in the new conversation's field leaves its guide, name
     // and model for the conversation its first message starts.
     const goal = identity
       ? readGuide(creationGuideOwner(identity, workspaceId))?.goal
       : undefined;
-    const chosenGoal = startedGoal ?? goal;
+    const chosenGoal =
+      assignedRevision === undefined ? (startedGoal ?? goal) : undefined;
     if (
+      assignedRevision === undefined &&
       !choice &&
       !chosenGoal?.model &&
       newWorktree === undefined &&
@@ -3188,7 +3220,13 @@ export function App() {
     const pendingRoute = `/workspaces/${workspaceId}?conversation=${newWorktree === undefined ? "new" : "new-worktree"}`;
     let creationKey: string | undefined;
     const pendingCreation = person
-      ? rememberPendingCreation(person, workspaceId)
+      ? rememberPendingCreation(
+          person,
+          workspaceId,
+          assignedRevision === undefined
+            ? undefined
+            : { assignmentRevision: assignedRevision },
+        )
       : Promise.resolve(undefined);
     navigate(pendingRoute);
     // A conversation started from a start-page goal is named after it.
@@ -3212,6 +3250,7 @@ export function App() {
           name,
           undefined,
           creationKey,
+          assignedRevision,
         );
       })
       .then((session) => {
@@ -3271,7 +3310,9 @@ export function App() {
             writeDraftModelChoice(modelKey, choice);
           const message = refusal
             ? t.app.createRefused(
-                refusalReason(error.code, error.status, error.rule),
+                error.code.startsWith("subscription_")
+                  ? workspaceSubscriptionReason(error.code)
+                  : refusalReason(error.code, error.status, error.rule),
               )
             : sessionStorage.getItem(uncertainKey)
               ? t.app.createUncertainNoResend
@@ -4127,6 +4168,7 @@ export function App() {
       routeRow={route.hash.slice(1) || undefined}
       onNavigate={navigate}
       workspaces={snapshot?.workspaces}
+      workspaceSubscriptions={snapshot?.workspace_subscriptions}
       onNewWorkspace={() => navigate("/workspaces/new")}
       profile={
         profile ?? {
@@ -4741,6 +4783,7 @@ export function App() {
         serverUnavailable={phase === "stale"}
         connectionQuiet={connectionNotice.quiet || suspecting}
         recoverySnapshot={snapshot}
+        onWorkspaceSignInChanged={refresh}
         onStatusEvent={onStatusEvent}
         nextWaiting={{ yours: now.yours }}
         onSessionCreated={(session) => {
@@ -5088,6 +5131,7 @@ export function App() {
                     serverUnavailable={phase === "stale"}
                     connectionQuiet={connectionNotice.quiet || suspecting}
                     recoverySnapshot={snapshot}
+                    onWorkspaceSignInChanged={refresh}
                     onStatusEvent={onStatusEvent}
                     title={(() => {
                       const open = snapshot?.agents.find(

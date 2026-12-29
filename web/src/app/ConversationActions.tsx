@@ -10,6 +10,7 @@ import type { NavigateFunction } from "react-router";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { WarningBanner } from "../components/WarningBanner";
+import { workspaceSubscriptionReason } from "../components/WorkspaceSubscriptions";
 import { type Language, liveText } from "../i18n";
 import { conversationActionsText } from "../text/conversationActions";
 import { heldMessagesText } from "../text/heldMessages";
@@ -80,6 +81,8 @@ const quietReceipt = (receipt: string) =>
 function messageRefusal({ code, rule }: NotAdmitted, kind: "send" | "queue") {
   if (code === "capability_off") return refusalReason(code, 409, rule);
   if (code === "read_only_history") return txt.readOnlyRefusal;
+  if (code.startsWith("subscription_"))
+    return workspaceSubscriptionReason(code);
   if (messageContentRefused(code)) return refusalReason(code, 400);
   return kind === "send" ? txt.sendRefusal : txt.queueRefusal;
 }
@@ -97,6 +100,7 @@ export type RestoredQueue = { id: string; revision: number };
 // Write outcomes stay distinct: an unacknowledged send must not be retried automatically.
 export function useConversationActions({
   firstChoice,
+  assignmentRevision,
   workspace,
   id,
   csrf,
@@ -138,6 +142,7 @@ export function useConversationActions({
   navigate,
 }: {
   firstChoice?: { provider?: string; model: string; thinking?: string };
+  assignmentRevision?: number;
   workspace: Workspace;
   id?: string;
   csrf?: string;
@@ -390,7 +395,17 @@ export function useConversationActions({
       onSent({ command, text, before: userKeys(entries) });
       setReceipt(txt.awaitingAck);
       const request = () =>
-        send(agent, text, command, token, choice, replyTo, undefined, replaces);
+        send(
+          agent,
+          text,
+          command,
+          token,
+          choice,
+          replyTo,
+          undefined,
+          replaces,
+          ...(assignmentRevision === undefined ? [] : [assignmentRevision]),
+        );
       if (sessionStorage.getItem(resentKey) === command) await request();
       else await retrying(request, command, agent);
       answered(command);
@@ -587,7 +602,16 @@ export function useConversationActions({
       onSendOutcome?.("pending");
       const agent = current.agent_id;
       const request = () =>
-        queueMessage(agent, text, command, token, kind, replyTo, replaces);
+        queueMessage(
+          agent,
+          text,
+          command,
+          token,
+          kind,
+          replyTo,
+          replaces,
+          ...(assignmentRevision === undefined ? [] : [assignmentRevision]),
+        );
       if (sessionStorage.getItem(resentKey) === command) await request();
       else await retrying(request, command, agent);
       answered(command);

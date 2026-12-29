@@ -724,6 +724,21 @@ const fi = {
       know: "Napauta pistettä, niin tila näkyy sanoina ja vuoron kesto sen vieressä.",
       try: "Näytä tila",
     },
+    Y44: {
+      name: "Tilauksen nimi",
+      lead: "Näet, millä kirjautumisella keskustelu toimii.",
+      know: "Nimen takaa näet käytön. Ei tietoa tarkoittaa, ettei käyttöä ole mitattu.",
+    },
+    Y45: {
+      name: "Työtilan kirjautuminen",
+      lead: "Valitse, käytätkö työtilassa omaa vai lisättyä kirjautumista.",
+      know: "Vaihto vaatii työn pysäyttämistä. Aiemmat keskustelut jäävät luettaviksi.",
+    },
+    Y46: {
+      name: "ChatGPT-kirjautuminen",
+      lead: "Lisää erillinen kirjautuminen tai yhdistä se uudelleen ChatGPT:ssä.",
+      know: "Kirjautuminen ei vielä muuta työtilan valintaa.",
+    },
     Y04: {
       name: "Git-tila",
       lead: "Näyttää työtilan haaran: ↑ lähettämättä, ↓ tulossa ja muuttuneiden tiedostojen määrän.",
@@ -4431,6 +4446,21 @@ export const explainModeText = catalog(
         lead: "Shows with one dot whether the agent is working, waiting for you or done.",
         know: "Tap the dot to see the state in words, with how long the turn has taken.",
         try: "Show the state",
+      },
+      Y44: {
+        name: "Subscription name",
+        lead: "Shows the sign-in this conversation uses.",
+        know: "Open the name to see usage. Unknown means usage has not been measured.",
+      },
+      Y45: {
+        name: "Workspace sign-in",
+        lead: "Choose your personal or added sign-in for this workspace.",
+        know: "Stop work before switching. Earlier conversations remain readable.",
+      },
+      Y46: {
+        name: "ChatGPT sign-in",
+        lead: "Add or reconnect a separate sign-in in ChatGPT.",
+        know: "Signing in does not change any workspace choice.",
       },
       Y04: {
         name: "Git state",

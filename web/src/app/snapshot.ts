@@ -21,6 +21,10 @@ import type { GitSummaryFacts } from "../components/GitStatus";
 import type { UpgradeSchedule } from "../components/UpgradeNotice";
 import type { AIProvider } from "./aiSignIn";
 import { LazyAjv } from "./lazyAjv";
+import type {
+  ConversationSubscription,
+  WorkspaceSubscriptions,
+} from "./workspaceSubscriptions";
 
 const ajv = new LazyAjv({ strict: false, allErrors: false, addFormats: true });
 ajv.addSchema(processEventSchema);
@@ -167,6 +171,7 @@ export type TurnMark =
   | { state: "raised"; at: string }
   | { state: "not_now"; at: string; reply_id?: string };
 export interface Agent {
+  subscription?: ConversationSubscription;
   agent_id: string;
   workspace_id: string;
   /** The creation_key this browser gave when creating the conversation, sent
@@ -266,6 +271,7 @@ export function browserOwned(
   );
 }
 export interface Snapshot {
+  workspace_subscriptions?: WorkspaceSubscriptions;
   schema_version: 1;
   snapshot_id?: string;
   event_cursor: string;

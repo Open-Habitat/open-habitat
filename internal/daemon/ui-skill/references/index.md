@@ -340,6 +340,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/workspaceLanding.ts](text--workspaceLanding.ts.md)
 - [text/workspaceModel.ts](text--workspaceModel.ts.md)
 - [text/workspacePage.ts](text--workspacePage.ts.md)
+- [text/workspaceSubscriptions.ts](text--workspaceSubscriptions.ts.md)
 - [text/worktreeAttention.tsx](text--worktreeAttention.tsx.md)
 - [text/worktreeCleanup.ts](text--worktreeCleanup.ts.md)
 - [text/worktreeRule.ts](text--worktreeRule.ts.md)

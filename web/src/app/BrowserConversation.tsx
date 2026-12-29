@@ -114,6 +114,11 @@ import { SpinoffContext } from "../components/Spinoffs";
 import { goalRequest } from "../components/StartHere";
 import { WarningBanner, WarningBannerView } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
+import {
+  WorkspaceSignInPrompt,
+  WorkspaceSubscriptionChip,
+  workspaceSubscriptionReason,
+} from "../components/WorkspaceSubscriptions";
 import { wakeFull } from "../components/wakeTime";
 import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator, sentences } from "../i18n/facts";
@@ -385,6 +390,7 @@ import {
   useReplaceNotes,
 } from "./WorkspaceEditor";
 import { requestPhases, requestText } from "./workerRequests";
+import { choiceForWorkspace } from "./workspaceSubscriptions";
 
 const txt = liveText(browserConversationText);
 const permissionTxt = liveText(permissionQuestionText);
@@ -567,6 +573,7 @@ function BrowserConversationContent({
   csrf,
   onLogin,
   onSessionCreated,
+  onWorkspaceSignInChanged,
   onHandoffStarted,
   onNativeHistory,
   github,
@@ -582,6 +589,7 @@ function BrowserConversationContent({
 }: {
   /** Opens Settings on the conversation links row, over this view. */
   onOpenLinkSetting?: () => void;
+  onWorkspaceSignInChanged?: () => void;
   /** Shows the hidden workspace a conversation link pointed at again. */
   onRestoreWorkspace?: () => void;
   /** A conversation this tab is creating, shown until it has an ID. */
@@ -643,6 +651,26 @@ function BrowserConversationContent({
 }) {
   const transientNotices = useAgentNotices(store, id ?? "");
   const creating = !id && !!creation;
+  const subscriptionState = recoverySnapshot?.workspace_subscriptions;
+  const workspaceSignIn = choiceForWorkspace(subscriptionState, workspace);
+  const conversationSignIn = id
+    ? (archive?.subscription ??
+      recoverySnapshot?.agents.find((agent) => agent.agent_id === id)
+        ?.subscription)
+    : undefined;
+  const assignmentRevision = conversationSignIn?.assignment_revision;
+  const subscriptionLabel = id
+    ? conversationSignIn?.label
+    : subscriptionState?.subscriptions.find(
+        (sub) => sub.id === workspaceSignIn?.subscription_id,
+      )?.label;
+  const subscriptionRefusal =
+    conversationSignIn && conversationSignIn.send_state !== "ready"
+      ? workspaceSubscriptionReason(conversationSignIn.reason)
+      : undefined;
+  const subscriptionChip = subscriptionLabel ? (
+    <WorkspaceSubscriptionChip label={subscriptionLabel} />
+  ) : undefined;
   // The first message with no workspace waits for workspace creation before
   // anything is sent; the field keeps its text on refusal.
   const firstBusy = useRef(false);
@@ -921,7 +949,9 @@ function BrowserConversationContent({
   // A goal's model is a suggestion with a daemon fallback; only an applied
   // choice can block this send.
   const modelBlocked =
-    refused(selectedCatalogModel) && (!goalChoice || !!modelChoice);
+    !subscriptionLabel &&
+    refused(selectedCatalogModel) &&
+    (!goalChoice || !!modelChoice);
   const chatOnly = models?.routes?.some(
     (r) => r.provider === selectedProvider && r.interactive_only,
   );
@@ -1662,7 +1692,9 @@ function BrowserConversationContent({
     notices,
     sendUncertain,
   } = useConversationActions({
-    firstChoice: canChooseFirstModel ? modelChoice : undefined,
+    firstChoice:
+      canChooseFirstModel && !subscriptionLabel ? modelChoice : undefined,
+    assignmentRevision,
     workspace,
     id,
     csrf,
@@ -1707,6 +1739,7 @@ function BrowserConversationContent({
     id,
     identity,
     workspaceId: workspace.workspace_id,
+    assignmentRevision,
     openingTarget: creating ? creation?.openingTarget : undefined,
     csrf,
     current,
@@ -1944,6 +1977,7 @@ function BrowserConversationContent({
       current.native_history === "missing" &&
       (held.waiting.length > 0 || heldOthers > 0));
   const canSend =
+    !subscriptionRefusal &&
     controlled &&
     archive?.archive !== "archived" &&
     archive?.archive !== "unknown" &&
@@ -1961,7 +1995,8 @@ function BrowserConversationContent({
       current.state === "accepted" ||
       notStarted);
   const sendBlocked =
-    archive?.archive === "archived"
+    subscriptionRefusal ??
+    (archive?.archive === "archived"
       ? txt.archived
       : archive?.archive === "unknown"
         ? txt.archiveUnknown
@@ -1971,7 +2006,7 @@ function BrowserConversationContent({
             ? txt.serverLost
             : statusStale
               ? txt.statusStale
-              : txt.waitIdleUncertain;
+              : txt.waitIdleUncertain);
   // While the conversation opens, an earlier send or Stop is on its way, or
   // a status is being read again (every turn event starts one), the view
   // cannot act on a message yet; one sent meanwhile is kept (below) and goes
@@ -2135,6 +2170,7 @@ function BrowserConversationContent({
     // A snapshot taken after the refusal that no longer names the provider:
     // signed in elsewhere, or answered since.
     !(
+      !subscriptionLabel &&
       ownFailure.at &&
       capturedAt &&
       Date.parse(capturedAt) > Date.parse(ownFailure.at) &&
@@ -2143,10 +2179,12 @@ function BrowserConversationContent({
       ? ownFailure.provider
       : undefined;
   const refusedHere =
-    ownRefused ??
-    (chatProvider && aiSignIn.refused.includes(chatProvider)
-      ? chatProvider
-      : undefined);
+    subscriptionLabel || subscriptionRefusal
+      ? undefined
+      : (ownRefused ??
+        (chatProvider && aiSignIn.refused.includes(chatProvider)
+          ? chatProvider
+          : undefined));
   const waiting = useWaiting(identity, id);
   // The refused message comes back into the field once per failed reply.
   const inheritPanel = usePanelInheritance();
@@ -2154,7 +2192,7 @@ function BrowserConversationContent({
   viewId.current = id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per failed reply.
   useEffect(() => {
-    if (!id || !ownRefused || !ownFailure?.text) return;
+    if (!id || !ownRefused || !ownFailure?.text || subscriptionRefusal) return;
     const { key, text, provider } = ownFailure;
     const command = sessionStorage.getItem(sendKey);
     // Native history can be read before the status names the refused
@@ -2186,6 +2224,9 @@ function BrowserConversationContent({
     const field = draftNow();
     const next = field.includes(text) ? field : restoreToDraft([text], field);
     if (next !== field) changeDraft(next);
+    // An assigned draft stays for an explicit new press after repair, not
+    // a personal sign-in event or an automatic retry.
+    if (subscriptionLabel) return;
     // The marker keeps the refused message alone: anything else the field
     // held makes it an edited message, and the line under the field says
     // that all of it goes.
@@ -2202,6 +2243,8 @@ function BrowserConversationContent({
     ownFailure?.key,
     ownFailure?.text,
     refusedCommand,
+    subscriptionLabel,
+    subscriptionRefusal,
   ]);
   // A send while refused waits in the field, as it is.
   const holdForSignIn = (text: string) => {
@@ -2237,6 +2280,7 @@ function BrowserConversationContent({
     setSignedInNotice({ id, provider: went, went: true });
   }, [id]);
   const resendNow =
+    !subscriptionLabel &&
     !!id &&
     !!waiting &&
     !refusedHere &&
@@ -2272,6 +2316,7 @@ function BrowserConversationContent({
   // biome-ignore lint/correctness/useExhaustiveDependencies: when it becomes possible, as the field holds it then.
   useEffect(() => {
     if (
+      subscriptionLabel ||
       !lostSend ||
       !current ||
       !piNotRunning(current.state) ||
@@ -2288,9 +2333,23 @@ function BrowserConversationContent({
       return;
     retractRestored(command, text);
     endUnknown(command);
-  }, [lostSend, current, csrf, serverUnavailable, held.busy, heldSendBlocked]);
+  }, [
+    lostSend,
+    current,
+    csrf,
+    serverUnavailable,
+    held.busy,
+    heldSendBlocked,
+    subscriptionLabel,
+  ]);
   const aiNotice =
-    !statusStale && refusedHere ? (
+    !statusStale && subscriptionLabel && ownRefused ? (
+      <WarningBanner subject="workspace-subscription" tone="warning">
+        <Link to={settingsHref("tekoaly")}>
+          {workspaceSubscriptionReason("subscription_reconnect_required")}
+        </Link>
+      </WarningBanner>
+    ) : !statusStale && refusedHere ? (
       <AISignInWarning
         provider={refusedHere}
         onFix={() => aiSignIn.open(refusedHere)}
@@ -3599,7 +3658,7 @@ function BrowserConversationContent({
     store,
     runWorkspace,
   ]);
-  const goals = composerGoals(page);
+  const goals = subscriptionLabel ? [] : composerGoals(page);
   const preparedPlaceholder =
     startedGoal &&
     !startedGoal.skill &&
@@ -4930,9 +4989,13 @@ function BrowserConversationContent({
     />
   );
   const creationBlocked =
-    creation &&
-    (creationBlock(creation) ||
-      (modelBlocked ? txt.chooseOtherModel : undefined));
+    workspaceSignIn?.choice === "choose"
+      ? workspaceSubscriptionReason("subscription_choice_required")
+      : creation &&
+        (creationBlock(creation) ||
+          (modelBlocked && !subscriptionLabel
+            ? txt.chooseOtherModel
+            : undefined));
   const workerWorkspaceModel =
     preferences.workspaceModels[workspace.workspace_id];
   const workerRefusalRows = useWorkerRefusalRows(id, entries, {
@@ -4964,7 +5027,8 @@ function BrowserConversationContent({
         speech,
         onDictating: creation.onDictating,
         modelPicker:
-          (creation.onFirstMessage ||
+          subscriptionChip ??
+          ((creation.onFirstMessage ||
             creation.firstMessage ||
             creation.worktree?.onFirstMessage) &&
           csrf ? (
@@ -4978,7 +5042,7 @@ function BrowserConversationContent({
               {factSeparator()}
               {selectedThinking ?? txt.agent}
             </span>
-          ),
+          )),
         goals,
         preparedPlaceholder,
         idlePlaceholder: newShellPlaceShown
@@ -5011,12 +5075,13 @@ function BrowserConversationContent({
             return;
           }
           const first = !held.waiting.length;
-          sendHeld(text, modelChoice);
+          const openingChoice = subscriptionLabel ? undefined : modelChoice;
+          sendHeld(text, openingChoice);
           creationView.setNotice("");
           if (first)
             (creation.onFirstMessage ?? creation.worktree?.onFirstMessage)?.(
               text,
-              modelChoice,
+              openingChoice,
             );
         },
         onSteer: () => {},
@@ -5031,7 +5096,8 @@ function BrowserConversationContent({
         csrf,
         speech,
         modelPicker:
-          ownerModelFailed && controlled ? (
+          subscriptionChip ??
+          (ownerModelFailed && controlled ? (
             <QuickModelPicker
               quick={quick}
               value={
@@ -5069,7 +5135,7 @@ function BrowserConversationContent({
             >
               {txt.agent}
             </span>
-          ) : undefined,
+          ) : undefined),
         goals,
         preparedPlaceholder,
         onChange: (value) => {
@@ -6543,6 +6609,18 @@ function BrowserConversationContent({
             <div className="ncp-draft-tools">{newShellPlace(draftSource)}</div>
           ) : null}
           <div className="ah-composer-stack">
+            {creating &&
+              workspaceSignIn?.choice === "choose" &&
+              subscriptionState &&
+              csrf &&
+              onWorkspaceSignInChanged && (
+                <WorkspaceSignInPrompt
+                  choice={workspaceSignIn}
+                  subscriptions={subscriptionState.subscriptions}
+                  csrf={csrf}
+                  refresh={onWorkspaceSignInChanged}
+                />
+              )}
             <NoticeStack />
             {storagePressure.full ? (
               <WarningBanner
