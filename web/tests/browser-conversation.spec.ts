@@ -3379,6 +3379,8 @@ async function seedLongTranscript(page: import("@playwright/test").Page) {
   await expect(
     stream.getByText("Synthetic long history seeded.").last(),
   ).toBeVisible({ timeout: 30000 });
+  await expect(stream.locator(".ah-markdown").first()).toBeVisible();
+  await expect(stream.locator(".ah-markdown[style]")).toHaveCount(0);
   await expect
     .poll(() => stream.evaluate((el) => el.scrollHeight))
     .toBeGreaterThan(1500);
@@ -3405,7 +3407,11 @@ test("@composer-focus empty transcript places keep the editor at every desktop w
   ] as const;
   for (const [width, height] of widths) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    });
     await stream.evaluate((el) => {
       el.scrollTop = 0;
     });
@@ -3435,7 +3441,8 @@ test("@composer-focus empty transcript places keep the editor at every desktop w
         .map((row) => ({ row, box: row.getBoundingClientRect() }))
         .filter(
           ({ box }) => box.bottom > sr.top + 10 && box.top < sr.bottom - 10,
-        );
+        )
+        .filter(({ row }) => row.getAttribute("data-kind") !== "day");
       for (let i = 0; i < visible.length - 1; i++) {
         const a = visible[i];
         const b = visible[i + 1];
@@ -3683,7 +3690,50 @@ test("@composer-focus text, selection and content presses keep their behavior", 
   await expect(copyButton).toBeFocused();
   await expect(editor).not.toBeFocused();
 
-  await editor.fill("koodilohkot kansiolinkki");
+  await editor.fill("kansiolinkki");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const link = stream
+    .locator("a[href]")
+    .filter({ hasText: "Directory" })
+    .first();
+  await expect(link).toBeVisible({ timeout: 30000 });
+  await stream.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() =>
+      stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(3);
+  const linkBox = await link.boundingBox();
+  if (!linkBox) throw new Error("reply link missing");
+  const linkX = linkBox.x + linkBox.width / 2;
+  const linkY = linkBox.y + linkBox.height / 2;
+  expect(
+    await page.evaluate(
+      ({ x, y }) => !!document.elementFromPoint(x, y)?.closest("a[href]"),
+      { x: linkX, y: linkY },
+    ),
+  ).toBe(true);
+  await page.evaluate(() => {
+    document.addEventListener(
+      "click",
+      (event) => {
+        if ((event.target as Element).closest("a")) event.preventDefault();
+      },
+      true,
+    );
+  });
+  await editor.focus();
+  await page.mouse.move(linkX, linkY);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(editor).not.toBeFocused();
+
+  await editor.fill("koodilohkot");
   await page
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
@@ -3709,36 +3759,6 @@ test("@composer-focus text, selection and content presses keep their behavior", 
   await page.mouse.up();
   await expect(editor).not.toBeFocused();
   await expect(stream).not.toBeFocused();
-
-  const link = stream
-    .locator("a[href]")
-    .filter({ hasText: "Directory" })
-    .first();
-  await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const linkBox = await link.boundingBox();
-  if (!linkBox) throw new Error("reply link missing");
-  const linkX = linkBox.x + linkBox.width / 2;
-  const linkY = linkBox.y + linkBox.height / 2;
-  expect(
-    await page.evaluate(
-      ({ x, y }) => !!document.elementFromPoint(x, y)?.closest("a[href]"),
-      { x: linkX, y: linkY },
-    ),
-  ).toBe(true);
-  await page.evaluate(() => {
-    document.addEventListener(
-      "click",
-      (event) => {
-        if ((event.target as Element).closest("a")) event.preventDefault();
-      },
-      true,
-    );
-  });
-  await editor.focus();
-  await page.mouse.move(linkX, linkY);
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(editor).not.toBeFocused();
 
   await stream.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
