@@ -1993,6 +1993,11 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			}
 		}
 		s.ack = "rejected"
+		if !s.runActive && len(s.held) > 0 && s.held[0].kind != "" {
+			// The rejected prompt never took the turn that these messages
+			// were waiting beside. They still own their places in line.
+			go c.deliverHeld(s)
+		}
 	default:
 		s.state = "accepted"
 		s.ack = "accepted"

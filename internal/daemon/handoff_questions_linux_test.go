@@ -262,6 +262,11 @@ func TestHandoffRecoveryMovesQuestionsWithoutLivePi(t *testing.T) {
 }
 
 func TestHandoffAnswerReachesSuccessorOnceAcrossTheSwitch(t *testing.T) {
+	t.Run("prompt settles before acknowledgement", func(t *testing.T) { testMovedAnswer(t, false) })
+	t.Run("prompt rejected", func(t *testing.T) { testMovedAnswer(t, true) })
+}
+
+func testMovedAnswer(t *testing.T, reject bool) {
 	h := newHeldHarness(t)
 	h.setFile("background", "1")
 	h.setFile("background-state", "finished")
@@ -324,27 +329,47 @@ func TestHandoffAnswerReachesSuccessorOnceAcrossTheSwitch(t *testing.T) {
 	// The successor has started another turn but Pi has not answered the
 	// prompt RPC yet. The archived address must still admit the moved answer.
 	h.setFile("prompt-ack-hold", "1")
-	h.setFile("prompt-hold", "1")
 	defer h.setFile("prompt-ack-hold", "")
-	defer h.setFile("prompt-hold", "")
+	if reject {
+		h.setFile("prompt-reject", "1")
+	} else {
+		h.setFile("prompt-hold", "1")
+		defer h.setFile("prompt-hold", "")
+	}
+	const successorCommand = "aaaaaaaa-0000-4000-8000-0000000000a3"
 	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, to, "send") },
-		`{"message":"Work in the successor","command_id":"aaaaaaaa-0000-4000-8000-0000000000a3"}`); w.Code != 200 {
+		fmt.Sprintf(`{"message":"Work in the successor","command_id":%q}`, successorCommand)); w.Code != 200 {
 		t.Fatalf("start work in successor: %d %s", w.Code, w.Body.String())
 	}
-	h.eventually("successor running before Pi acknowledges", func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		s := c.sessions[to]
-		return s != nil && s.state == "pending" && s.runActive
-	})
+	if reject {
+		h.eventually("Pi has a rejection waiting", func() bool {
+			_, err := os.Stat(filepath.Join(h.root, "prompt-reject-seen"))
+			return err == nil
+		})
+	} else {
+		h.eventually("successor running before Pi acknowledges", func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			s := c.sessions[to]
+			return s != nil && s.state == "pending" && s.runActive
+		})
+	}
 	const secondCommand = "aaaaaaaa-0000-4000-8000-0000000000a2"
 	for range 2 {
 		if w := answer(from, secondCommand, secondQuestionKey, "Wednesday, just after the switch."); w.Code != 200 {
 			t.Fatalf("answer after switch: %d %s", w.Code, w.Body.String())
 		}
 	}
+	h.setFile("prompt-reject", "")
 	h.setFile("prompt-hold", "")
 	h.setFile("prompt-ack-hold", "")
+	if reject {
+		h.eventually("rejected prompt has a definite receipt", func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return c.sessions[to].receipts[successorCommand] == "rejected"
+		})
+	}
 	h.eventually("later answer reached successor", func() bool {
 		b, err := os.ReadFile(destPath)
 		return err == nil && strings.Contains(string(b), "Wednesday, just after the switch.")

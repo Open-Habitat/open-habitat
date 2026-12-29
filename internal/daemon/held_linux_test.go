@@ -339,11 +339,14 @@ for line in sys.stdin:
         current_thinking=r["level"]
         out(dict(type="response",id=r["id"],command="set_thinking_level",success=True))
     elif r["type"]=="prompt":
+        ack_hold=os.path.join(home,"prompt-ack-hold")
         if os.path.exists(os.path.join(home,"prompt-reject")):
+            if os.path.exists(ack_hold):
+                open(os.path.join(home,"prompt-reject-seen"),"w").close()
+                while os.path.exists(ack_hold): time.sleep(.02)
             out(dict(type="response",id=r["id"],command="prompt",success=False)); continue
         if os.path.exists(os.path.join(home,"prompt-exit")): sys.exit(4)
         open(os.path.join(home,"prompts.log"),"a").write(json.dumps(r["message"])+"\n")
-        ack_hold=os.path.join(home,"prompt-ack-hold")
         defer_ack=os.path.exists(ack_hold)
         if not defer_ack: out(dict(type="response",id=r["id"],command="prompt",success=True))
         out(dict(type="agent_start"))
