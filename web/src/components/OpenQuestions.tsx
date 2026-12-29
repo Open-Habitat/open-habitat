@@ -621,30 +621,32 @@ function QuestionChoices({
       typeof ResizeObserver === "undefined"
     )
       return;
-    const pen = document.createElement("canvas").getContext("2d");
-    if (!pen) return;
+    // Measure the widest label, effect and mark using the browser's real
+    // fonts and fallbacks. One natural-width probe gives all three widths
+    // in the same layout pass without drawing a second set of controls.
+    const probe = document.createElement("span");
+    probe.className = "ah-question-row-measure";
+    probe.setAttribute("aria-hidden", "true");
+    for (const column of [
+      labels,
+      descriptions ?? [],
+      recommended === undefined ? [] : [t.recommended],
+    ]) {
+      const samples = document.createElement("span");
+      samples.className = "ah-question-measure-column";
+      for (const text of column) {
+        const sample = document.createElement("span");
+        sample.textContent = text;
+        samples.append(sample);
+      }
+      probe.append(samples);
+    }
     const measure = () => {
-      const label = node.querySelector(".ah-question-choice > strong");
-      if (!label) return;
-      const { fontSize, fontFamily } = getComputedStyle(label);
-      const max = (values: readonly string[], font: string) => {
-        pen.font = `${font} ${fontFamily}`;
-        return Math.max(
-          0,
-          ...values.map((text) => pen.measureText(text).width),
-        );
-      };
-      // The label, effect and mark can be on one line only when every row
-      // fits with the same columns and space for the reply arrow.
-      const mark =
-        recommended === undefined ? 0 : max([t.recommended], "500 12.5px");
-      setFits(
-        max(labels, `600 ${fontSize}`) +
-          max(descriptions ?? [], "400 12.5px") +
-          mark +
-          100 <=
-          node.clientWidth,
-      );
+      node.append(probe);
+      const ideal = probe.getBoundingClientRect().width;
+      probe.remove();
+      // Keep space for the row padding, the gaps and the reply arrow.
+      setFits(ideal + 100 <= node.clientWidth);
     };
     measure();
     const resize = new ResizeObserver(measure);
