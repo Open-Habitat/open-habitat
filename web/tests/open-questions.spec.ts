@@ -1779,6 +1779,56 @@ for (const width of [1440, 390]) {
   });
 }
 
+// Sample the browser's real CSS transition at known positions. A slowed
+// browser can miss an entire 180 ms transition between two paint callbacks.
+async function recordCardSettle(page: Page) {
+  await page.evaluate(() => {
+    const card = document.querySelector<HTMLElement>(".ah-question-item");
+    const next = card?.nextElementSibling;
+    if (!card || !next) throw new Error("Expected two question cards");
+    const view = window as Window & {
+      cardSettle?: { h: number; next: number }[];
+    };
+    delete view.cardSettle;
+    function sample(event: TransitionEvent) {
+      if (event.propertyName !== "grid-template-rows") return;
+      card?.removeEventListener("transitionrun", sample);
+      const motions = card
+        ?.getAnimations({ subtree: true })
+        .filter(
+          (animation): animation is CSSTransition =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "grid-template-rows",
+        );
+      if (!motions?.length) throw new Error("Expected a card transition");
+      const clocks = motions.map((animation) => animation.currentTime);
+      view.cardSettle = [0, 0.25, 0.5, 0.75, 0.99].map((progress) => {
+        for (const animation of motions) {
+          animation.currentTime =
+            Number(animation.effect?.getTiming().duration) * progress;
+        }
+        return {
+          h: card?.getBoundingClientRect().height ?? 0,
+          next: next?.getBoundingClientRect().top ?? 0,
+        };
+      });
+      for (const [index, animation] of motions.entries())
+        animation.currentTime = clocks[index];
+    }
+    card.addEventListener("transitionrun", sample);
+  });
+  return async () => {
+    const frames = () =>
+      page.evaluate(
+        () =>
+          (window as Window & { cardSettle?: { h: number; next: number }[] })
+            .cardSettle ?? [],
+      );
+    await expect.poll(async () => (await frames()).length).toBe(5);
+    return frames();
+  };
+}
+
 test("@open-question-look the answer row and the card settle to the chosen answer and the cards below follow", async ({
   page,
 }) => {
@@ -1845,43 +1895,14 @@ test("@open-question-look the answer row and the card settle to the chosen answe
     (el) => getComputedStyle(el).backgroundColor,
   );
   expect(pressed).not.toBe(hover);
-  await page.evaluate(() => {
-    const frames: { t: number; h: number; next: number | null }[] = [];
-    const started = performance.now();
-    const tick = () => {
-      const items = [...document.querySelectorAll(".ah-question-item")];
-      const first = items[0];
-      const next = items[1];
-      if (!first) return;
-      frames.push({
-        t: performance.now() - started,
-        h: first.getBoundingClientRect().height,
-        next: next ? next.getBoundingClientRect().top : null,
-      });
-      if (performance.now() - started < 800) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-    (
-      window as unknown as { __cardMotion: { frames: typeof frames } }
-    ).__cardMotion = { frames };
-  });
+  const readFrames = await recordCardSettle(page);
   await page.mouse.up();
   const done = item.getByTestId("open-question-pending-answer");
   await expect(done).toBeVisible();
   await expect(done).toBeFocused();
   await expect(done.locator("svg")).toBeVisible();
-  await page.waitForTimeout(500);
-  const frames = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __cardMotion: {
-            frames: { t: number; h: number; next: number | null }[];
-          };
-        }
-      ).__cardMotion.frames,
-  );
-  expect(frames.length).toBeGreaterThan(2);
+  const frames = await readFrames();
+  await expect(item.locator(".ah-question-choice")).toHaveCount(0);
   const oldHeight = frames[0].h;
   const newHeight = frames.at(-1)?.h ?? oldHeight;
   expect(newHeight).toBeLessThan(oldHeight - 20);
@@ -2000,49 +2021,15 @@ test("@open-question-look a refused answer opens the list again with the same se
   await choice.click();
   await hit;
   await expect(item.getByTestId("open-question-pending-answer")).toBeVisible();
-  await page.waitForTimeout(250);
+  await expect(choice).toHaveCount(0);
   const answeredHeight = await item.evaluate(
     (el) => el.getBoundingClientRect().height,
   );
-  await page.evaluate(() => {
-    const frames: { t: number; h: number; next: number | null }[] = [];
-    const started = performance.now();
-    const tick = () => {
-      const items = [...document.querySelectorAll(".ah-question-item")];
-      const first = items[0];
-      const next = items[1];
-      if (!first) return;
-      frames.push({
-        t: performance.now() - started,
-        h: first.getBoundingClientRect().height,
-        next: next ? next.getBoundingClientRect().top : null,
-      });
-      if (performance.now() - started < 900) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-    (
-      window as unknown as {
-        __refusalMotion: {
-          frames: { t: number; h: number; next: number | null }[];
-        };
-      }
-    ).__refusalMotion = { frames };
-  });
+  const readFrames = await recordCardSettle(page);
   release();
   await expect(item.getByTestId("open-question-choice")).toHaveCount(2);
   await expect(item.getByTestId("open-question-pending-answer")).toHaveCount(0);
-  await page.waitForTimeout(500);
-  const frames = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __refusalMotion: {
-            frames: { t: number; h: number; next: number | null }[];
-          };
-        }
-      ).__refusalMotion.frames,
-  );
-  expect(frames.length).toBeGreaterThan(2);
+  const frames = await readFrames();
   const openedHeight = frames.at(-1)?.h ?? answeredHeight;
   expect(openedHeight).toBeGreaterThan(answeredHeight + 20);
   expect(
@@ -2106,7 +2093,8 @@ test("@open-question-look a real double press answers only the first question", 
 }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Exercise the guard even when the next row moves under the pointer at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await openQuestionsAndSettle(page, "Fixture: open guard questions");
   await page.request.get("/fixture/scenario?value=pi-visual-hold");
@@ -2122,26 +2110,30 @@ test("@open-question-look a real double press answers only the first question", 
   expect(box).not.toBeNull();
   const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
   const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
-  await page.mouse.click(x, y, { clickCount: 2, delay: 150 });
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
+  await page.mouse.click(x, y);
   await expect(first.getByTestId("open-question-pending-answer")).toBeVisible();
-  await page.waitForTimeout(400);
-  const over = await page.evaluate(
-    ({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      const under = el?.closest('[data-testid="open-question-choice"]');
-      const item = under?.closest(".ah-question-item");
-      return {
-        tag: el?.tagName ?? "",
-        choiceInSecond:
-          !!under && item === document.querySelectorAll(".ah-question-item")[1],
-        itemText: item?.querySelector("p")?.textContent ?? "",
-      };
-    },
+  const underPointer = second.getByTestId("open-question-choice");
+  const target = await underPointer.evaluateAll(
+    (rows, { x, y }) =>
+      rows.findIndex((row) => row.contains(document.elementFromPoint(x, y))),
     { x, y },
   );
-  expect(over.choiceInSecond, JSON.stringify(over)).toBe(true);
+  expect(target).toBeGreaterThanOrEqual(0);
+  await expect(underPointer.nth(target)).toBeEnabled();
+  await page.clock.runFor(250);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
   await expect(second.getByTestId("open-question-pending-answer")).toHaveCount(
     0,
   );
-  await expect(second.getByTestId("open-question-choice")).toHaveCount(2);
+  await expect(underPointer.nth(target)).toBeEnabled();
+  // Same coordinates after the guard expires really can answer that row.
+  await page.clock.runFor(251);
+  await page.mouse.click(x, y);
+  await expect(
+    second.getByTestId("open-question-pending-answer"),
+  ).toBeVisible();
 });

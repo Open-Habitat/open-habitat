@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import {
   OpenQuestionsList,
@@ -472,7 +472,8 @@ it("guards the next question from a double press after answering one", () => {
   }
 });
 
-it("settles answer swaps at their final state when a press or key interrupts them", () => {
+it("keeps the outgoing answer surface inert until the card settles", () => {
+  vi.useFakeTimers();
   const previous = window.matchMedia;
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -511,8 +512,15 @@ it("settles answer swaps at their final state when a press or key interrupts the
     );
     expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
     expect(view.getAllByTestId("open-question-choice")).toHaveLength(2);
+    expect(
+      view.getAllByTestId("open-question-choice")[0].closest("[inert]"),
+    ).not.toBeNull();
     fireEvent.keyDown(view.getByTestId("open-question-pending-answer"), {
       key: "Tab",
+    });
+    expect(view.getAllByTestId("open-question-choice")).toHaveLength(2);
+    act(() => {
+      vi.advanceTimersByTime(500);
     });
     expect(view.queryAllByTestId("open-question-choice")).toHaveLength(0);
     expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
@@ -520,10 +528,18 @@ it("settles answer swaps at their final state when a press or key interrupts the
     view.rerender(<OpenQuestionsList questions={[question]} />);
     expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
     expect(view.getAllByTestId("open-question-choice")).toHaveLength(2);
+    expect(
+      view.getByTestId("open-question-pending-answer").closest("[inert]"),
+    ).not.toBeNull();
     fireEvent.pointerDown(view.getAllByTestId("open-question-choice")[0]);
+    expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
     expect(view.queryByTestId("open-question-pending-answer")).toBeNull();
     expect(view.getAllByTestId("open-question-choice")).toHaveLength(2);
   } finally {
+    vi.useRealTimers();
     if (previous) window.matchMedia = previous;
     else delete (window as { matchMedia?: unknown }).matchMedia;
   }

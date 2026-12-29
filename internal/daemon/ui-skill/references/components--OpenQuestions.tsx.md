@@ -226,7 +226,6 @@ export function OpenQuestionsList({
           !page.readOnly &&
           !page.unavailable &&
           !page.withdrawn &&
-          pending === undefined &&
           (!question.options?.length || !!draft);
         const showAnswers =
           pending !== undefined || !!question.options?.length || offerOwn;
@@ -479,16 +478,8 @@ function AnswerSwap({
   }, [answered]);
   const showChoices = !(answered && settled);
   const showDone = answered || settled;
-  const finishNow = () => {
-    if (answered !== settled) setSettled(answered);
-  };
   return (
-    <div
-      ref={root}
-      className="ah-question-swap"
-      onPointerDownCapture={finishNow}
-      onKeyDownCapture={finishNow}
-    >
+    <div ref={root} className="ah-question-swap">
       <div
         className="ah-question-swap-pane"
         data-open={!answered || undefined}

@@ -192,8 +192,9 @@
   border-radius: var(--ah-r-sm);
   line-height: 1.35;
 }
-.ah-question-done:focus {
-  outline: none;
+.ah-question-done:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-offset);
 }
 .ah-question-done svg {
   flex: none;
