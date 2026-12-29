@@ -18,6 +18,11 @@
     "schema_version": {
       "const": 1
     },
+    "server_census": {
+      "type": "boolean",
+      "default": false,
+      "description": "Install the separate non-root process reader for the administrator-only server census."
+    },
     "site_id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{0,62}$(?![\\s\\S])"

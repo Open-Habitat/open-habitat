@@ -1,6 +1,6 @@
 # ADR 0060: Who can see work on the server?
 
-Administrator-only Server state approved · cross-account view on hold
+Administrator-only Server state and optional cross-account view approved
 
 When memory runs low, a person needs to know whether stopping their own
 work would help. An administrator may need to ask someone else to stop.
@@ -16,7 +16,10 @@ table cannot be read.
 
 Only current administrators get Server state: live machine readings, history,
 warning and composer advice, and their own work. An ordinary account gets no
-readings, page, advisory or notice, even if it used the earlier experiment.
+readings, page, or advisory, even if it used the earlier experiment. When the census is on,
+tell everyone at sign-in and in their settings what administrators can see:
+program labels, memory, processor and disk use, and how many pieces of work
+are active; never titles, commands, files or messages.
 There is no personal switch. A personal quota comes separately from account
 storage; it is neither the space left on the volume nor a machine warning.
 
@@ -41,13 +44,15 @@ native shell or agent. `hidepid` does not hide cgroup files; what those
 reveal depends on the installation. Nor does rounding prevent inference:
 even machine totals can reveal the timing of other work. No extra
 per-account data goes in errors, headers, push events, downloads or hidden
-fields. This release offers no cross-account census.
+fields.
 
-## Proposal on hold: a read of other accounts' work
+## The administrator's additional read
 
-Do not ship this projection. The maintainer has not decided whether
-administrators need to see anyone else’s work. The rest of this section
-records the proposed boundary if that question is taken up again.
+### All programs, not just totals per account · @jari
+
+On December 29, 2026 the maintainer approved the separate non-root reader
+and the daemons' own reports, subject to the isolation, operator opt-in,
+limited projection, disclosure and authorization conditions below.
 
 `open-habitat-proc.service` mounts procfs with `hidepid=invisible` (2) and
 an exemption GID. Neither the gateway nor a person's daemon has that group.
@@ -125,7 +130,7 @@ Only the dedicated administrator GET returns this projection. Register it in
 `administratorRoutes` for normal audit and confirmation policy. Check exact
 origin/route, current authenticated session, admission/deny, healthy
 administration, `isAdministratorLocked` on the session subject, site enablement
-and effective experiment **before** fetching and again at response commitment,
+**before** fetching and again at response commitment,
 including every page of a snapshot. Serialize the final session/role decision
 with revocation; don't hold the auth lock over reader I/O or slow clients.
 No role from browser state, Unix name or pending designation. Buffer a bounded

@@ -1,0 +1,44 @@
+[Unit]
+Description=Open Habitat administrator process reader
+Requires=open-habitat-proc.service
+After=open-habitat-proc.service open-habitat-procreader.socket
+BindsTo=open-habitat-procreader.socket
+
+[Service]
+Type=exec
+User=open-habitat-procreader
+Group=open-habitat-procreader
+SupplementaryGroups=open-habitat-proc
+ExecStart=/opt/open-habitat/current/open-habitat proc-reader @PROC_GID@
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+# Retain the host's qualified procfs in the sandbox, not an API remount.
+BindReadOnlyPaths=/proc
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=none
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+InaccessiblePaths=-/etc/open-habitat -/var/lib/open-habitat -/run/open-habitat -/run/oh-egress
+SystemCallArchitectures=native
+SystemCallFilter=~@mount @privileged @debug @reboot @swap socket socketpair fork vfork io_uring_setup
+SystemCallErrorNumber=EPERM
+LimitCORE=0
+LimitNOFILE=128
+TasksMax=32
+MemoryMax=128M
+CPUQuota=50%
+TimeoutStopSec=5s
+UMask=0077

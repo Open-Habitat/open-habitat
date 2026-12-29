@@ -620,6 +620,9 @@ func (n *nativeApply) activate(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
+	if e = censusBeforeReload(ctx, s); e != nil {
+		return e
+	}
 	units := applyUnitPolicies(s)
 	for _, p := range units {
 		if e = installPolicy("/", p, 0); e != nil {
@@ -641,6 +644,14 @@ func (n *nativeApply) activate(ctx context.Context) error {
 	}
 	if e = verifyInstalledUnits(ctx, s); e != nil {
 		return e
+	}
+	if s.ServerCensus {
+		if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "enable", "--now", censusSocket); e != nil {
+			return e
+		}
+		if !censusListenerReady(ctx, s) {
+			return ErrUnitPolicy
+		}
 	}
 	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "enable", "open-habitat-broker.socket", "open-habitat-broker.service", "open-habitat-revoke.socket", "open-habitat-gateway.service", "open-habitat-iron.service"); e != nil {
 		return e

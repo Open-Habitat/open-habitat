@@ -40,6 +40,21 @@ func mapped(path string, uid int, base string, mode os.FileMode, gateway bool) e
 	if uid <= 0 || !strings.HasPrefix(path, "/run/open-habitat/users/") || filepath.Clean(path) != path || filepath.Base(path) != base {
 		return ErrUntrusted
 	}
+	return socket(path, uid, os.Getegid(), mode, gateway)
+}
+
+const ProcReaderPath = "/run/open-habitat-census/reader.sock"
+
+// ProcReader is root-owned; the gateway group can connect but cannot replace
+// it. The accepting reader verifies the gateway's actual peer UID.
+func ProcReader(gid int) error {
+	if gid <= 0 {
+		return ErrUntrusted
+	}
+	return socket(ProcReaderPath, 0, gid, 0660, true)
+}
+
+func socket(path string, uid, gid int, mode os.FileMode, checkGroup bool) error {
 	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
 		info, e := os.Lstat(dir)
 		if e != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0022 != 0 {
@@ -58,7 +73,7 @@ func mapped(path string, uid int, base string, mode os.FileMode, gateway bool) e
 		return ErrUntrusted
 	}
 	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || int(st.Uid) != uid || (gateway && int(st.Gid) != os.Getegid()) {
+	if !ok || int(st.Uid) != uid || (checkGroup && int(st.Gid) != gid) {
 		return ErrUntrusted
 	}
 	return nil

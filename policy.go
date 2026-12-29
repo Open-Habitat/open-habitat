@@ -50,6 +50,15 @@ var DaemonService string
 //go:embed systemd/open-habitat-gateway.service
 var GatewayService string
 
+//go:embed systemd/open-habitat-procreader.service
+var ProcReaderService string
+
+//go:embed systemd/open-habitat-procreader.socket
+var ProcReaderSocket string
+
+//go:embed sysusers.d/open-habitat-procreader.conf
+var ProcReaderAccount string
+
 //go:embed systemd/open-habitat-iron.service
 var IronService string
 

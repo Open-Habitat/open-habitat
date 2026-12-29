@@ -11,11 +11,20 @@ import (
 	"github.com/open-habitat/open-habitat/internal/daemon"
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/host"
+	"github.com/open-habitat/open-habitat/internal/procreader"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
 )
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "proc-reader" {
+		if err := procreader.Run(os.Args[2]); err != nil {
+			// The reader returns only fixed diagnostics, never proc data.
+			fmt.Fprintf(os.Stderr, `{"component":"proc_reader","event":"stopped","reason":%q}`+"\n", err.Error())
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 8 && os.Args[1] == "upgrade-taskfleet-home" {
 		if !host.TaskfleetHomeStep(os.Args[2], os.Args[3], os.Args[4], os.Args[5], os.Args[6], os.Args[7]) {
 			os.Exit(1)

@@ -459,6 +459,16 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 				actions[1].Reason = "admission_change_required"
 			}
 		}
+		if src.journal == operationDir && !preparation {
+			_, installed, err := existingCensusPolicies(ctx)
+			if err != nil {
+				actions = append(actions, Action{"server.census", "blocked", "foreign_reader_policy"})
+			} else if s.ServerCensus {
+				actions = append(actions, Action{"server.census", "planned", "operator_opted_in_to_process_reader"})
+			} else if len(installed) > 0 {
+				actions = append(actions, Action{"server.census", "planned", "stop_and_remove_process_reader"})
+			}
+		}
 		hostID, _ := hostIdentity(src)
 		siteID, _ := observeReference(sitePath, src.owner)
 		binding := struct {
@@ -490,7 +500,13 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 		return Plan{}, ErrUnstable
 	}
 	if src.journal == operationDir && !preparation {
-		actions = []Action{{"installation.apply", "planned", "qualified_fresh_installation_or_convergence"}, serverBrowserAction(), chromeUpdatesAction()}
+		var optional []Action
+		for _, a := range actions {
+			if a.Code == "server.census" {
+				optional = append(optional, a)
+			}
+		}
+		actions = append([]Action{{"installation.apply", "planned", "qualified_fresh_installation_or_convergence"}, serverBrowserAction(), chromeUpdatesAction()}, optional...)
 		for _, check := range r.Checks {
 			if strings.HasPrefix(check.Code, "ubuntu.package.") {
 				actions = append(actions, Action{check.Code, "planned", check.Reason})

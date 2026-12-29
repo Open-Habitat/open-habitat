@@ -113,6 +113,10 @@ func inspectDoctor(ctx context.Context, s Site, path, serving string) DoctorRepo
 			Effect:        "A new repair or upgrade cannot safely take ownership. An interrupted operation may still hold entry closed.",
 			FixSuggestion: doctorOperationCommand(), Verification: verify})
 	}
+	if f := doctorCensus(ctx, s); f.Outcome != "" {
+		f.Verification = verify
+		r.add(f)
+	}
 	checkHost := doctorBinary + " host check --site " + shellWord(path) + " --json"
 	mount, reason, storage := observeStorage(s, productionSources())
 	r.storageIdentity = storage.token

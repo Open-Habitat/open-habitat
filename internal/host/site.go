@@ -335,6 +335,7 @@ type Site struct {
 	Rules         *siterules.Declarations `json:"rules,omitempty"`
 	UI            *UI                     `json:"ui,omitempty"`
 	Multiplayer   *Multiplayer            `json:"multiplayer,omitempty"`
+	ServerCensus  bool                    `json:"server_census,omitempty"`
 }
 
 // BrowserSetup is the site's integrations.browser_setup, on by default.

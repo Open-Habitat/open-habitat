@@ -75,7 +75,7 @@ const (
 	probeInstance = "0-host-qualification"
 )
 
-var productUnitFragments = []string{"open-habitat-proc.service", "open-habitat-storage.service", "open-habitat-binding@.service", "open-habitat-broker.service", "open-habitat-broker.socket", "open-habitat-revoke.socket", "open-habitat-gateway.service", "open-habitat-daemon@.service", "open-habitat-daemon@.socket", "open-habitat-agent@.socket", "open-habitat-guest@.socket", "open-habitat-secrets@.socket", "open-habitat-secrets@.service", "open-habitat-iron.service"}
+var productUnitFragments = []string{"open-habitat-proc.service", "open-habitat-storage.service", "open-habitat-binding@.service", "open-habitat-broker.service", "open-habitat-broker.socket", "open-habitat-revoke.socket", "open-habitat-gateway.service", "open-habitat-daemon@.service", "open-habitat-daemon@.socket", "open-habitat-agent@.socket", "open-habitat-guest@.socket", "open-habitat-secrets@.socket", "open-habitat-secrets@.service", "open-habitat-iron.service", censusService, censusSocket}
 
 func unitSearchPaths(ctx context.Context) ([]string, error) {
 	b, e := nativeCommand(ctx, "/usr/bin/systemd-analyze", "--system", "unit-paths")
@@ -196,6 +196,9 @@ func productDaemonSlice(dir, name string, members []os.DirEntry, owner uint32) b
 }
 
 func nativeUnitInputs(ctx context.Context, s Site, initialized bool) error {
+	if _, present, err := existingCensusPolicies(ctx); err != nil || len(present) > 0 && !initialized {
+		return ErrUnitPolicy
+	}
 	for _, p := range applyUnitPolicies(s) {
 		got, e := policyBytes("/", p, 0)
 		if errors.Is(e, os.ErrNotExist) {
@@ -220,7 +223,11 @@ func verifyInstalledUnits(ctx context.Context, s Site) error {
 	if err != nil {
 		return err
 	}
-	return verifyUnitPolicies(ctx, append(ps, applyUnitPolicies(s)...))
+	census, err := verifyCensusPolicies(ctx, s)
+	if err != nil {
+		return err
+	}
+	return verifyUnitPolicies(ctx, append(append(ps, applyUnitPolicies(s)...), census...))
 }
 func verifyUnitPolicies(ctx context.Context, policies []policyFile) error {
 	if !policiesMatch("/", policies, 0) {
@@ -240,7 +247,7 @@ func verifyUnitPolicies(ctx context.Context, policies []policyFile) error {
 	for _, base := range productUnitFragments {
 		// A predecessor generation that predates a unit has no fragment for
 		// it; only such a unit may be absent from the verified list.
-		if path := "/etc/systemd/system/" + base; predecessorOptionalPolicies[path] && !listed[path] {
+		if path := "/etc/systemd/system/" + base; (predecessorOptionalPolicies[path] || base == censusService || base == censusSocket) && !listed[path] {
 			continue
 		}
 		// The probe instance is no possible account name (those start with a
