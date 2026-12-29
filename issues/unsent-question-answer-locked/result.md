@@ -30,6 +30,8 @@ The four new ordinary Chromium cases passed: five lost POSTs over 32 browser sec
 
 Each new case, including the start-page goal, passed three times at 4× Chromium CPU throttling with up to 250 ms reply jitter. The edited-opening cases passed two repeats each after the reconnect fixture was made to deliver a normal invalidation after its new stream opened. The earlier reconnect run saw a seamless rejoin with no fresh receipt read, so it never reached the assertion about the edit. No test timeout changed. `scripts/test-web-fast.sh` passed (3,239 tests), as did UI reference and Project View validation.
 
+After rebasing onto `a21da9923`, 31 focused ordinary Chromium cases passed, and the five new cases passed again at 4× and 250 ms jitter. The edited-opening reload had reached the right POST before its overall budget elapsed; after removing a wait for the unused workspace list to render, all 14 `first-message-close` cases and all three edited-opening stress cases passed, including a replay of the timeout's seed. Of the 16 rebased lab cases, 15 passed. The desktop guide closing on reload also failed on unchanged `a21da9923` with the same seed and was filed separately; the phone slow-start navigation failure from the earlier lab run did not recur. The final `scripts/test-web-fast.sh` passed all 3,240 tests, including the static and UI reference checks.
+
 ## Changelog
 
 - Fixed question answers, clarifications and chat messages staying locked after an unsuccessful send retry. If another tab answers the last question, the unsent draft and its attachments stay available to copy or move.
