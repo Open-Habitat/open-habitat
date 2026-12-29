@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { noticeSnapshotChange, openWorkspacePage } from "./workspaces";
 
 const test = createHostTest();
 
@@ -394,11 +394,20 @@ for (const mode of ["reconnect", "reload", "remove"] as const) {
     await page.unroute(receiptUrl);
     if (mode === "reload") await page.reload();
     else {
+      const reconnected = page.waitForResponse(
+        (reply) =>
+          reply.ok() && new URL(reply.url()).pathname === "/api/v1/events",
+      );
       expect(
         (
           await page.request.get("/fixture/daemon-restart?transport_only=1")
         ).status(),
       ).toBe(204);
+      await reconnected;
+      // A transport-only rejoin can be seamless and need no snapshot read.
+      // Deliver the normal invalidation after it, so the opening is rechecked
+      // rather than depending on a snapshot already crossing at the abort.
+      await noticeSnapshotChange(page);
     }
     await expect(warning.getByTestId("opening-resend")).toBeVisible();
     const shots = process.env.OH_FIRST_MESSAGE_SHOTS;
