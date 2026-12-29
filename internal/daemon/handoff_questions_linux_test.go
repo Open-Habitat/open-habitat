@@ -321,10 +321,30 @@ func TestHandoffAnswerReachesSuccessorOnceAcrossTheSwitch(t *testing.T) {
 		c.mu.Unlock()
 		return idle
 	})
-	const secondCommand = "aaaaaaaa-0000-4000-8000-0000000000a2"
-	if w := answer(from, secondCommand, secondQuestionKey, "Wednesday, just after the switch."); w.Code != 200 {
-		t.Fatalf("answer after switch: %d %s", w.Code, w.Body.String())
+	// The successor has started another turn but Pi has not answered the
+	// prompt RPC yet. The archived address must still admit the moved answer.
+	h.setFile("prompt-ack-hold", "1")
+	h.setFile("prompt-hold", "1")
+	defer h.setFile("prompt-ack-hold", "")
+	defer h.setFile("prompt-hold", "")
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, to, "send") },
+		`{"message":"Work in the successor","command_id":"aaaaaaaa-0000-4000-8000-0000000000a3"}`); w.Code != 200 {
+		t.Fatalf("start work in successor: %d %s", w.Code, w.Body.String())
 	}
+	h.eventually("successor running before Pi acknowledges", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		s := c.sessions[to]
+		return s != nil && s.state == "pending" && s.runActive
+	})
+	const secondCommand = "aaaaaaaa-0000-4000-8000-0000000000a2"
+	for range 2 {
+		if w := answer(from, secondCommand, secondQuestionKey, "Wednesday, just after the switch."); w.Code != 200 {
+			t.Fatalf("answer after switch: %d %s", w.Code, w.Body.String())
+		}
+	}
+	h.setFile("prompt-hold", "")
+	h.setFile("prompt-ack-hold", "")
 	h.eventually("later answer reached successor", func() bool {
 		b, err := os.ReadFile(destPath)
 		return err == nil && strings.Contains(string(b), "Wednesday, just after the switch.")

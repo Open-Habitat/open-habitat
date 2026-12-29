@@ -1422,6 +1422,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		}
 	}
 	excerpt, questionSource := "", ""
+	originalID := id
 	clarify := body.ReplyTo != nil && body.ReplyTo.Clarify
 	if clarify && (!clarificationID.MatchString(body.CommandID) || body.ReplyTo.Path != "" || body.FirstChoice != nil || !boundedQuestionText(body.Message, clarificationLimit)) {
 		snapshotError(w, 400, "invalid_request")
@@ -1643,6 +1644,16 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		snapshotError(w, 400, code)
 		return
 	}
+	// The archived source only names the destination. Decide whether this
+	// answer goes beside a running turn using the successor's state at
+	// admission, not the state we saw while finding the moved question.
+	forwardedAnswer := id != originalID && questionSource != ""
+	if forwardedAnswer {
+		kind = "send"
+		if liveChild(s) && (s.runActive || s.state == "accepted" || s.state == "pending") {
+			kind = "follow_up"
+		}
+	}
 	// Ordinary words sent during a scheduled turn wait as a new turn, even
 	// if the UI sent them as a steer/follow-up. A blocking answer uses the
 	// separate question path and stays with the turn that requested it.
@@ -1728,8 +1739,11 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		return
 	}
 	// Messages from before a restart are on their way into Pi's queue again:
-	// a newer one does not overtake them.
-	if kind != "send" && (len(s.held) > 0 && s.held[0].kind != "") && (s.state == "accepted" || s.state == "pending") && archiveState == "active" && !c.closed && !s.aborting && len(s.commands) < maxConversationCommands && len(s.held) < maxHeldMessages {
+	// a newer one does not overtake them. A moved answer also waits here
+	// when the successor's new turn is visible before Pi acknowledges it.
+	waitingForQueue := len(s.held) > 0 && s.held[0].kind != ""
+	waitingForPrompt := forwardedAnswer && s.state == "pending" && s.pendingKind == "send"
+	if kind != "send" && (waitingForQueue || waitingForPrompt) && (s.state == "accepted" || s.state == "pending") && archiveState == "active" && !c.closed && !s.aborting && len(s.commands) < maxConversationCommands && len(s.held) < maxHeldMessages {
 		h := heldMessage{id: body.CommandID, text: body.Message, seq: s.nextHeldSeq(), questionReply: questionSource != "", kind: kind, alone: true}
 		if err := c.keepAdmittedUnsentLocked(s, unsentMessage{ID: h.id, Kind: kind, Text: h.text, Seq: h.seq, QuestionReply: h.questionReply, Delivery: agentDelivery(agent)}, nil, body.Replaces); err != nil {
 			c.mu.Unlock()
@@ -1994,6 +2008,8 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			} else {
 				go c.deliverMemberLines(s)
 			}
+		} else if len(s.held) > 0 && s.held[0].kind != "" {
+			go c.feedQueue(s)
 		}
 	}
 	if kind == "send" && s.state != "accepted" {
