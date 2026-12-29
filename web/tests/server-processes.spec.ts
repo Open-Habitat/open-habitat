@@ -212,7 +212,7 @@ test("@census an ordinary account sees the disclosure but never reads the table"
   await expect(notice).toContainText("montako työtä on käynnissä");
   await pictures(page, "sign-in-disclosure", "server-process-disclosure");
   await enter(page, "43");
-  await page.goto("/settings/tili");
+  await page.goto("/settings/account");
   await expect(
     notice.getByRole("heading", { name: "Mitä ylläpitäjä näkee" }),
   ).toBeVisible();
