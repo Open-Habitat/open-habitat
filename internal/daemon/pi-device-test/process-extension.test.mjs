@@ -206,7 +206,7 @@ test('a wait started after a Pi restart wakes the agent and names its run', asyn
   companion(api);
   const now = Date.now();
   const run = '01m531x6y92ggdqcmb1exzmn10';
-  const command = `taskfleet run wait ${run} --output json --check-in 30m`;
+  const command = `taskfleet run wait ${run} --ignore-context-notices --output json --check-in 30m`;
   const records = [{ id: 'proc_b2df', name: 'odota', command, startTime: now, status: 'running' }];
   api.events.on('processes:request:list', q => q.reply(records));
   const start = (process, notify) => ({ message: { role: 'toolResult', toolName: 'process', details: { action: 'start', process, notify } } });
@@ -475,7 +475,7 @@ test('archive_stop exempts a named wait but not a pipeline containing one', asyn
   companion(api);
   const now = Date.now();
   const records = [
-    { id: 'proc_a11a', name: 'wait', command: 'taskfleet run wait preview --output json', startTime: now, status: 'running' },
+    { id: 'proc_a11a', name: 'wait', command: 'taskfleet run wait preview --ignore-context-notices --output json', startTime: now, status: 'running' },
     { id: 'proc_b22b', name: 'pipeline', command: 'taskfleet run wait 01m531x6y92ggdqcmb1exzmn10 && ./deploy.sh', startTime: now + 1, status: 'running' },
   ];
   const kills = [];

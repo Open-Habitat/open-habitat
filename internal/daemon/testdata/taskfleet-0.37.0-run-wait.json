@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "data": {
+    "waited_ms": 7,
+    "condition": "any",
+    "outcome": "condition-met",
+    "runs": [
+      {
+        "run_id": "01mb0cqkwtank32h984b4hyhsc",
+        "status": "pending",
+        "merged": false,
+        "report_only": false,
+        "preserved_work": [],
+        "landed": false,
+        "landed_method": "unverified",
+        "stalled": false,
+        "attention_required": false,
+        "awaiting_input": false,
+        "startup_blocked": false,
+        "no_progress": false,
+        "turn_error": false,
+        "context_size_notices": [
+          {
+            "kind": "size",
+            "threshold": 1000,
+            "tokens": 1500,
+            "window": null,
+            "model": "example/model",
+            "turns": 3,
+            "growth_tokens": null,
+            "growth_secs": null,
+            "growth_tokens_per_minute": null,
+            "observed_at": "2026-12-29T08:00:00Z",
+            "last_commit_at": null,
+            "compacted": false,
+            "compacted_from": null,
+            "hint": "worker is still running and was not stopped; weigh the remaining work, the room left in the window and the model's price before letting it finish, steering it to commit and close, or replacing it from its commits"
+          }
+        ]
+      },
+      {
+        "run_id": "01mb0cqkxesxh20m7g5dngdxcx",
+        "status": "done",
+        "merged": false,
+        "report_only": true,
+        "preserved_work": [],
+        "landed": false,
+        "landed_method": "unverified",
+        "stalled": false,
+        "attention_required": false,
+        "awaiting_input": false,
+        "startup_blocked": false,
+        "no_progress": false,
+        "turn_error": false
+      }
+    ]
+  },
+  "warnings": []
+}

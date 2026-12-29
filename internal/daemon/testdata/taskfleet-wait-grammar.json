@@ -8,6 +8,18 @@
    ]
   },
   {
+   "command": "taskfleet run wait --ignore-context-notices 01m51veyk0hsa1br34epkr2rpg --any --output json",
+   "run_ids": ["01m51veyk0hsa1br34epkr2rpg"]
+  },
+  {
+   "command": "taskfleet run wait --ignore-context-notices --output json",
+   "run_ids": []
+  },
+  {
+   "command": "taskfleet run wait 01m51veyk0hsa1br34epkr2rpg --ignore-context-notices && echo done",
+   "run_ids": []
+  },
+  {
    "command": "taskfleet run wait 01m51veyk0hsa1br34epkr2rpg --output json",
    "run_ids": [
     "01m51veyk0hsa1br34epkr2rpg"

@@ -789,6 +789,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	"agent process list": {
 		Reply: []string{
 			"Reads owned process inventory with owner_generation and each row's process_token; later output and stop commands need both with the process ID. With --output - the rows stream as JSONL.",
+			"To be woken when a worker is ready, start taskfleet run wait <run-id> --ignore-context-notices --output json with Pi's process tool and turn notifications. Omit --ignore-context-notices to wake on context-size notices too.",
 		},
 	},
 	"agent process show": {

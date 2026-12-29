@@ -751,7 +751,7 @@ test("@spinoffs waits on runs the unread list misses keep the wait mark, and the
         processes: ids.map((id, i) => ({
           id: `proc_w${i}`,
           name: `odota ${i}`,
-          command_preview: `taskfleet run wait ${id} --output json --check-in 30m`,
+          command_preview: `taskfleet run wait ${id} --ignore-context-notices --output json --check-in 30m`,
           process_token: `pt_w${i}`,
           status: "running",
           started_at: Date.now() - (3 - i) * 60000,

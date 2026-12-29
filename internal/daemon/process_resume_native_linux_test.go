@@ -91,7 +91,7 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 	reply := map[int]string{} // request number → tool command, else text
 	devArgs, _ := json.Marshal(map[string]string{"name": "dev-server", "command": devCommand})
 	reply[1] = string(devArgs)
-	reply[2] = `{"name":"spinoff-wait","command":"taskfleet run wait ` + resumeWaitedRun + ` --output json"}`
+	reply[2] = `{"name":"spinoff-wait","command":"taskfleet run wait ` + resumeWaitedRun + ` --ignore-context-notices --output json"}`
 	// Request 4 answers the turn-end reminder about the unwaited spinoff with text.
 	reply[5] = reply[2] // the agent restores the wait the catch-up names
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -194,7 +194,7 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 	// The other spinoff runs with nothing waiting for it: the turn ends with
 	// one reminder naming only that run, and the agent's answer settles it.
 	reminder := request(first, id, 4)
-	if !strings.Contains(reminder, "taskfleet run wait "+resumeSettledRun+" --any --output json") || strings.Count(reminder, "nothing is waiting for") != 1 {
+	if !strings.Contains(reminder, "taskfleet run wait "+resumeSettledRun+" --any --ignore-context-notices --output json") || strings.Count(reminder, "nothing is waiting for") != 1 {
 		t.Fatalf("turn end without the wait reminder:\n%s", reminder)
 	}
 	settled(first, id, heldA)

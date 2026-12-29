@@ -83,6 +83,7 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentCon
       ...(silentContinuation ? { FIXTURE_SILENT_CONTINUATION: '1' } : {}),
       ...(holdSettle ? { FIXTURE_HOLD_SETTLE: '1' } : {}),
       ...(reloadProbe ? { TMPDIR: f.root } : {}),
+      ...(reloadProbe || processes ? { FIXTURE_REAL_PROCESSES: '1' } : {}),
     },
   });
   const closed = new Promise(r => child.on('close', r));
@@ -410,6 +411,61 @@ test('a Taskfleet wait check-in or context-size notice wakes and says the worker
     assert.ok(delivered?.details?.summary?.includes(`returned a Taskfleet ${outcome}`), delivered?.details?.summary);
     assert.ok(delivered?.details?.summary?.endsWith('the worker goes on.'), delivered?.details?.summary);
   }
+});
+
+test('released Taskfleet wait notices remain stderr while the waking wait continues', async t => {
+  const f = await fixture(t);
+  const pi = await launch(t, f, { processes: true });
+  // Unmodified 0.37.0 stdout and stderr. Replay streams separately so the
+  // assertions can observe the notice before the final envelope is available.
+  const capture = resolve(here, '../testdata/taskfleet-0.37.0-run-wait');
+  const envelope = JSON.parse(await readFile(`${capture}.json`, 'utf8'));
+  const ids = envelope.data.runs.map(r => r.run_id);
+  const release = join(f.root, 'finish');
+  const binary = join(f.root, 'taskfleet');
+  await writeFile(binary, `#!/bin/sh\ncat '${capture}.stderr.jsonl' >&2\nfor i in $(seq 1 250); do\n  if [ -e '${release}' ]; then exec cat '${capture}.json'; fi\n  sleep 0.02\ndone\nexit 1\n`, { mode: 0o700 });
+  t.after(() => writeFile(release, '').catch(() => {}));
+  const command = `${binary} run wait ${ids.join(' ')} --any --ignore-context-notices --output json`;
+  f.provider.queue.push({ calls: [{ name: 'process', args: { action: 'start', name: 'fixture-wait', command } }] }, { text: 'Waiting.' });
+  const settled = pi.settledCount();
+  assert.equal((await pi.rpc({ type: 'prompt', message: 'Wait for either fixture worker.' })).success, true);
+  await pi.waitSettled(settled);
+  const inventory = await pi.bridge({ op: 'list' });
+  assert.equal(inventory.ok, true, JSON.stringify(inventory));
+  assert.equal(inventory.data.records.length, 1);
+  const [wait] = inventory.data.records;
+  assert.equal(wait.status, 'running');
+  assert.equal(wait.wakes_agent, true);
+  assert.deepEqual(wait.run_ids, ids);
+  const output = async () => {
+    const reply = await pi.bridge({ op: 'output', id: wait.id, token: `pt_${wait.startTime}`, tail_lines: 200 });
+    assert.equal(reply.ok, true, JSON.stringify(reply));
+    return reply.data.lines;
+  };
+  const linesFor = (lines, stream) => lines.filter(l => l.stream === stream).map(l => l.text).join('\n');
+  let liveLines = await output();
+  for (let i = 0; i < 50 && !linesFor(liveLines, 'stderr'); i++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    liveLines = await output();
+  }
+  const notice = JSON.parse(linesFor(liveLines, 'stderr'));
+  assert.equal(notice.event, 'context-size-notice');
+  assert.equal(linesFor(liveLines, 'stdout'), '');
+  assert.equal(pi.settledCount(), settled + 1);
+  assert.equal(f.provider.requests.length, 2, 'stderr did not wake the agent');
+
+  f.provider.queue.push({ text: 'Noted.' });
+  await writeFile(release, '');
+  await pi.waitSettled(settled + 1);
+  const delivered = branchOf(f, pi.sessionId).findLast(e => e.customType === 'ad-process:notification');
+  assert.equal(delivered?.details?.kind, 'success');
+  assert.equal(f.provider.requests.length, 3, 'one wake at exit');
+  const finalLines = await output();
+  const final = JSON.parse(linesFor(finalLines, 'stdout'));
+  assert.deepEqual(final, envelope);
+  assert.equal(final.data.outcome, 'condition-met');
+  assert.deepEqual(final.data.runs.find(r => r.run_id === notice.run_id).context_size_notices, [notice.context_size_notice]);
+  assert.deepEqual(JSON.parse(linesFor(finalLines, 'stderr')), notice);
 });
 
 test('a chained command containing taskfleet run wait is not a wait notice', async t => {

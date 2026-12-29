@@ -531,7 +531,7 @@ func TestHandoffMovesStoppedWaitWorkers(t *testing.T) {
 			return
 		}
 		_ = json.NewEncoder(conn).Encode(map[string]any{"ok": true, "data": map[string]any{"protocol": 1, "records": []any{map[string]any{
-			"id": "proc_abcd", "name": "wait", "command": "taskfleet run wait " + takeoverWorker, "startTime": 1000, "endTime": 2000, "status": "killed",
+			"id": "proc_abcd", "name": "wait", "command": "taskfleet run wait " + takeoverWorker + " --ignore-context-notices", "startTime": 1000, "endTime": 2000, "status": "killed",
 		}}}})
 	})
 	dest.historyPath = filepath.Join(home, "successor.jsonl")

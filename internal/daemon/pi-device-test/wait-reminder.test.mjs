@@ -19,7 +19,7 @@ test('only own live runs no waking wait covers, and a failed read says nothing',
   assert.deepEqual(all.map(r => r.run_id), [ids.a, ids.b], 'not another conversation\'s, an attention or a settled run');
   const one = await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [`cd /w && taskfleet run wait ${ids.a} --check-in 45m --output json`], read });
   assert.deepEqual(one.map(r => r.run_id), [ids.b], 'the shared wait grammar decides coverage');
-  assert.deepEqual(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [`taskfleet run wait ${ids.a} ${ids.b} --any --output json`], read }), []);
+  assert.deepEqual(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [`taskfleet run wait ${ids.a} ${ids.b} --any --ignore-context-notices --output json`], read }), []);
   assert.equal(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [], read: async () => null }), null);
   assert.deepEqual(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [], read, owners: () => new Map(all.map(r => [r.run_id, 's2'])) }), [], 'runs another conversation took over remind it, not their creator');
   assert.deepEqual(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: ['npm test'], read }), all);
@@ -121,7 +121,7 @@ test('a reminder once per uncovered set, again after a wait for it has returned'
   const first = waitReminder(uncovered, remindedRuns([]));
   assert.equal(first.customType, 'oh-wait-reminder');
   assert.equal(first.display, true);
-  assert.match(first.content, new RegExp(`taskfleet run wait ${ids.a} ${ids.b} --any --output json`));
+  assert.match(first.content, new RegExp(`taskfleet run wait ${ids.a} ${ids.b} --any --ignore-context-notices --output json`));
   assert.match(first.content, /say briefly why/);
   assert.deepEqual(first.details.runs, [ids.a, ids.b]);
 

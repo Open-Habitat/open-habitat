@@ -52,11 +52,12 @@ model fallback, in its brief.
 
 ## Hearing when a run ends
 
-Start `taskfleet run wait <run-id> --output json` with the process tool and
-turn notifications. That wakes you in a new turn, also for runs in other
-repositories. A wait can also end on attention, a timeout or the worker's
-context size, none of which is completion, and a run that is still working
-needs a fresh wait, not polling. A stop of your Pi ends the wait but not the
+To hear when work is ready, start `taskfleet run wait <run-id> --ignore-context-notices --output json`
+with the process tool and turn notifications. The wait still ends on attention
+or timeout; neither is completion. Omit `--ignore-context-notices` if you
+want a wake when a worker's context grows, for example to arrange a handover.
+With the flag, notices go to stderr and the final reply without ending the wait.
+If the wait ends and work continues, start a fresh wait, not a poll. A stop of your Pi ends the wait but not the
 worker: Habitat's message at your next turn names the runs that are still
 working, and they need a fresh wait. A worker can end with status
 `handed-over` when it hands its work to a successor; that is not a failure.
@@ -122,8 +123,8 @@ so another conversation's helpers never collide with yours.
 `resident_name_in_use` means you already have that helper, and a new name
 would make a duplicate. From then on the returned run id names it.
 
-**A round.** Start `taskfleet run wait <run-id> --output json` with the
-process tool and turn notifications and end your turn. The wait settles when
+**A round.** Start the same wait as above with the process tool and turn
+notifications and end your turn. The wait settles when
 a round is reported (`round_reported: true`, its summary in
 `resident.last_round`), but also on attention or a worker's question
 (`asked: true`, answered like any run's); a timeout needs a new wait.

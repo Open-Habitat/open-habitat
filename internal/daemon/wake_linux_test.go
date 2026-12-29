@@ -405,7 +405,7 @@ func TestRestartCutWaitWakesAfterTheRunSettles(t *testing.T) {
 		defer first.mu.Unlock()
 		return first.sessions[id].dead
 	})
-	h.cutProcess(first, id, "taskfleet run wait "+wakeRun+" --any --output json")
+	h.cutProcess(first, id, "taskfleet run wait "+wakeRun+" --any --ignore-context-notices --output json")
 	h.taskfleet(id, map[string]string{wakeRun: "failed", wakeOther: "running"})
 	c, stop := h.daemon()
 	defer stop()

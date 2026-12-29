@@ -94,7 +94,7 @@ func taskfleetWaitOperands(command string) []string {
 	for i := 3; i < len(words); i++ {
 		w := words[i]
 		switch w {
-		case "--all", "--any", "--fail-on-error", "--progress", "--json", "--terminal":
+		case "--all", "--any", "--fail-on-error", "--ignore-context-notices", "--progress", "--json", "--terminal":
 		case "--timeout", "--check-in", "--poll-interval", "--output":
 			i++
 			if i >= len(words) {

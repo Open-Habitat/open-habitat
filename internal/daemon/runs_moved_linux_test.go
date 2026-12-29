@@ -89,7 +89,7 @@ func TestWaitDecisionRequiresRunToHaveLeftOld(t *testing.T) {
 		command string
 		stop    bool
 	}{
-		{"moved run", "taskfleet run wait " + a, true},
+		{"moved run", "taskfleet run wait " + a + " --ignore-context-notices", true},
 		{"mixed moved and kept", "taskfleet run wait " + a + " " + b, false},
 		{"foreign run", "taskfleet run wait " + c, false},
 		{"unowned run", "taskfleet run wait " + u, false},
@@ -306,7 +306,7 @@ func TestTakeoverLeavesMixedWaitAndItStillWakesOld(t *testing.T) {
 	h.converse(c, old, "Alku", activityCommand(1))
 	h.quiescent(c, old)
 	h.setFile("background-for", old)
-	h.setFile("background-wait-command", "taskfleet run wait "+moved+" "+kept+" --output json")
+	h.setFile("background-wait-command", "taskfleet run wait "+moved+" "+kept+" --ignore-context-notices --output json")
 	h.taskfleet(old, map[string]string{moved: "running", kept: "running"})
 	dest := h.create(c)
 	h.converse(c, dest, "Jatka", activityCommand(2))

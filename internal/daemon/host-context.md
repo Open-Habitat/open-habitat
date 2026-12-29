@@ -365,9 +365,10 @@ browser shows them and their output but does not start or merge them, and a
 worker's shell output is read-only there. Habitat adds four things that
 Taskfleet's guide does not know. A worker uses the default model of the
 workspace it works in, not this conversation's. It inherits this
-conversation's trust of project code unless told otherwise. You hear that a
-run ended only through a wait started with the process tool. And a worker's
-question comes to you: Habitat does not show it to the person. Read
+conversation's trust of project code unless told otherwise. To wake when work
+is ready, start `taskfleet run wait <run-id> --ignore-context-notices --output json`
+with the process tool and turn notifications. Omit the flag to wake on size
+notices too. A worker's question comes to you, not the person. Read
 `open-habitat skill print workers` before `taskfleet run create`, and before
 you answer a worker's question or pass it on: a question about a loss is the
 person's, and the worker goes on by its own default if nobody asks for time.
