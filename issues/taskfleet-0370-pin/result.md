@@ -17,7 +17,7 @@ Taskfleet `v0.37.0` is commit `4aa3a66fc3914dbadd88b884dff6a759d618f20e`. Both L
 
 The routine completion wait and the unwaited-run reminder use `--ignore-context-notices`. A size threshold alone does not need a new turn when the agent only wants the result. A conductor who may act on a threshold should omit the flag; neither mode suppresses a worker's question. A wait restarted after Pi stops keeps the same choices available.
 
-Habitat does not decode the Taskfleet wait envelope into its own run state. The process bridge decodes its own typed records and keeps command stdout and stderr as separate text streams; catch-up and ownership read the native `run list`/`run show` records instead. The captured 0.37.0 output combines a JSONL notice on stderr with `context_size_notices` in stdout's final envelope. The pinned Pi device replay keeps the notice visible during the live wait and wakes once at ordinary exit.
+Habitat does not decode the Taskfleet wait envelope into its own run state. The process bridge decodes its own typed records and keeps command stdout and stderr as separate text streams; catch-up and ownership read the native `run list`/`run show` records instead. A released 0.37.0 wait in a disposable home emitted its stderr JSONL notice while it was still running. After the run settled, it exited successfully with the same notice in `context_size_notices` in stdout's single final envelope. The pinned Pi device replay keeps the notice visible during the live wait and wakes once at ordinary exit.
 
 ## Focused checks
 
