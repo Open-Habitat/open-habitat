@@ -21,9 +21,7 @@ export type SideAnswerResult = {
 };
 
 export class SideAnswerFailed extends Error {
-  constructor(
-    readonly reason: "busy" | "unavailable" | "login" | "failed",
-  ) {
+  constructor(readonly reason: "busy" | "unavailable" | "login" | "failed") {
     super(`side answer ${reason}`);
   }
 }
