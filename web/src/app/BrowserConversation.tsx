@@ -2594,6 +2594,7 @@ function BrowserConversationContent({
     [id, store],
   );
   const parkedComposerFocus = useRef<HTMLElement>(null);
+  const parkedComposer = useRef<HTMLButtonElement>(null);
   const returnToMessage = () => {
     if (selectedQuestion)
       updateQuestionPanel((memory) =>
@@ -3702,6 +3703,19 @@ function BrowserConversationContent({
     }),
     [sourcesKey, store],
   );
+  // A restored question can park the conversation field after the initial
+  // focus has landed there. Keep that focus on the way back to the message,
+  // not in the question editor, unless the person already moved elsewhere.
+  useLayoutEffect(() => {
+    if (!writingAnswer) return;
+    const previous = parkedComposerFocus.current;
+    const active = document.activeElement;
+    if (
+      previous?.isConnected &&
+      (active === previous || active === document.body)
+    )
+      parkedComposer.current?.focus({ preventScroll: true });
+  }, [writingAnswer]);
   // Focus the new draft in the same commit that removes the old field.
   // Waiting for a passive effect or frame loses the keys typed straight after
   // + or Alt+N. Existing conversations respect another control's focus.
@@ -3719,6 +3733,11 @@ function BrowserConversationContent({
       (active.tagName === "H1" && !!section.current?.contains(active));
     if (controlled || free || immediate) focusedOnOpen.current = true;
     if (!free && !immediate) return;
+    const parked = parkedComposer.current;
+    if (parked) {
+      parked.focus({ preventScroll: true });
+      return;
+    }
     const field = section.current?.querySelector<HTMLTextAreaElement>(
       ".ah-composer textarea",
     );
@@ -6898,6 +6917,7 @@ function BrowserConversationContent({
                       variant="quiet"
                       size="row"
                       data-testid="open-question-return-to-message"
+                      ref={parkedComposer}
                       onPress={returnToMessage}
                     >
                       <Icon name="message" /> {questionText.writeMessage}

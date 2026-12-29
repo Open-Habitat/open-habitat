@@ -169,11 +169,18 @@ export function SwitcherHost({
     setOpen(false);
     const back = returnTo.current;
     requestAnimationFrame(() => {
-      const field = document.querySelector<HTMLElement>(
-        ".ah-composer textarea:not(:disabled)",
-      );
+      const field =
+        document.querySelector<HTMLElement>(
+          '[data-testid="open-question-return-to-message"]',
+        ) ??
+        document.querySelector<HTMLElement>(
+          ".ah-composer textarea:not(:disabled)",
+        );
       const target =
-        to === "back" && back?.isConnected && back !== document.body
+        to === "back" &&
+        back?.isConnected &&
+        back !== document.body &&
+        !back.closest("[hidden], [inert]")
           ? back
           : field;
       target?.focus({ preventScroll: true });

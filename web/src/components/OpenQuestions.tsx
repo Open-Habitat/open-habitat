@@ -176,15 +176,20 @@ export function OpenQuestionsList({
       !questions.some((current) => current.id === q.id && current.page),
   );
   const selectedQuestion = questions.find((q) => q.id === selected && q.page);
+  // When native history closes the question it can immediately be replaced
+  // by a draft-only page. That replacement does not undo the answer swap.
+  const liveSelected = selectedQuestion?.page?.unavailable
+    ? undefined
+    : selectedQuestion;
   const lastAnswered = useRef<PanelQuestion>(undefined);
   const pendingSelected =
     !!selected &&
-    (selectedQuestion
-      ? selectedQuestion.pendingAnswer !== undefined
+    (liveSelected
+      ? liveSelected.pendingAnswer !== undefined
       : lastAnswered.current?.id === selected);
   useLayoutEffect(() => {
     if (!pendingSelected) lastAnswered.current = undefined;
-    else if (selectedQuestion) lastAnswered.current = selectedQuestion;
+    else if (liveSelected) lastAnswered.current = liveSelected;
   });
   const answerGuard = useRef(0);
   const [startFieldFor, setStartFieldFor] = useState<string>();
@@ -205,8 +210,9 @@ export function OpenQuestionsList({
     return () => window.clearTimeout(timer);
   }, [selected, pendingSelected, select]);
   const question =
-    selectedQuestion ??
+    liveSelected ??
     (pendingSelected ? lastAnswered.current : undefined) ??
+    selectedQuestion ??
     missing.find((q) => q.id === selected);
   useLayoutEffect(() => {
     if (!question && restore.current) {

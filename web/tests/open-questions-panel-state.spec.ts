@@ -218,8 +218,12 @@ for (const viewport of [
     // Return to A: search on desktop, Back on the phone.
     if (!phone) {
       await switchWithSwitcher(page, a);
-      // Returning does not take focus from the message field.
-      await expect(page.getByTestId("message-input")).toBeFocused();
+      // Keep focus on the conversation side. Its writing target is the
+      // resume row while the restored question field is open.
+      await expect(
+        page.getByTestId("open-question-return-to-message"),
+      ).toBeFocused();
+      await expect(page.getByTestId("message-input")).toBeHidden();
     } else {
       await page.goto(conversationPath(workspace, a));
     }

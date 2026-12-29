@@ -574,6 +574,7 @@ test("@question-writing a question-shaped answer can ask without closing the dec
   await own.click();
   const answer = question.getByTestId("open-question-answer-input");
   await answer.fill("What is in the backups?");
+  await expect(question.getByTestId("open-question-send-answer")).toBeEnabled();
   await answer.press("Control+Enter");
   await expect(
     question.getByRole("status").filter({ hasText: "Did you mean" }),

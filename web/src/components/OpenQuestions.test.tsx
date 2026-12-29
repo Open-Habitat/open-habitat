@@ -545,6 +545,57 @@ it("keeps the outgoing answer surface inert until the card settles", () => {
   }
 });
 
+it("finishes the answered page’s settle when native history leaves only the draft", () => {
+  vi.useFakeTimers();
+  try {
+    const select = vi.fn();
+    const page = {
+      draft: "An unsent answer",
+      changeDraft: vi.fn(),
+      send: vi.fn(),
+    };
+    const question: PanelQuestion = {
+      id: "q",
+      source: "agent",
+      text: "Which day?",
+      options: ["Monday"],
+      page,
+    };
+    const draw = (question: PanelQuestion) => (
+      <OpenQuestionsList
+        questions={[question]}
+        selected="q"
+        onSelect={select}
+      />
+    );
+    const view = render(draw(question));
+    view.rerender(draw({ ...question, pendingAnswer: "Monday" }));
+    view.rerender(
+      draw({
+        ...question,
+        options: undefined,
+        page: { ...page, unavailable: true, send: undefined },
+      }),
+    );
+    act(() => {
+      vi.advanceTimersByTime(999);
+    });
+    expect(select).not.toHaveBeenCalled();
+    expect(
+      view.getByTestId("open-question-page").getAttribute("aria-labelledby"),
+    ).toBeTruthy();
+    expect(
+      view.getByTestId("open-question-pending-answer").textContent,
+    ).toContain("Monday");
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(select).toHaveBeenCalledExactlyOnceWith(undefined);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("settles answer swaps immediately under reduced motion", () => {
   const previous = window.matchMedia;
   Object.defineProperty(window, "matchMedia", {
