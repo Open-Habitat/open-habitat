@@ -7,6 +7,7 @@ import { type WorkRow, workAgeText } from "./ServerOwnWork";
 
 export function ServerWorkProcess({
   row,
+  programs,
   live,
   pending,
   spent,
@@ -14,6 +15,7 @@ export function ServerWorkProcess({
   onStop,
 }: {
   row: WorkRow;
+  programs: readonly string[];
   live: boolean;
   pending: boolean;
   spent: boolean;
@@ -38,7 +40,9 @@ export function ServerWorkProcess({
     : spent
       ? p.spent
       : !row.stopTarget
-        ? p.readOnly
+        ? row.href
+          ? p.readOnlyConversation
+          : p.readOnly
         : !live
           ? p.waitForRead
           : pending
@@ -127,8 +131,18 @@ export function ServerWorkProcess({
           data-testid="own-work-stop-question"
         >
           <h3 id={questionId} ref={question} tabIndex={-1}>
-            {p.question(program)}
+            {p.question}
           </h3>
+          <p data-testid="own-work-stop-programs">
+            {p.programs(
+              programs
+                .slice(0, 4)
+                .map((name) =>
+                  name === "unknown" ? txt.programUnknown : name,
+                ),
+              Math.max(0, programs.length - 4),
+            )}
+          </p>
           <p>{p.consequences}</p>
           <div className="srv-detail-actions">
             <ControlButton

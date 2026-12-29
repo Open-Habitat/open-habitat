@@ -5,16 +5,12 @@ import { mutationFetch } from "./mutations";
 import { readJSON } from "./readJSON";
 
 export type ResourceStopResult =
-  | "pending"
-  | "stopped"
-  | "already_ended"
-  | "refused"
-  | "unknown";
+  | { result: "pending" | "stopped" | "already_ended" | "refused" | "unknown" }
+  | { result: "remaining"; programs: string[] };
 
-type Reply = {
+type Reply = ResourceStopResult & {
   schema_version: 1;
   operation_id: string;
-  result: ResourceStopResult;
 };
 
 const valid = new LazyAjv({ strict: false }).compile<Reply>(schema);
@@ -45,7 +41,7 @@ export async function stopAccountResource({
   csrf: string;
   signal: AbortSignal;
   onLogin?: () => void;
-}): Promise<Exclude<ResourceStopResult, "pending">> {
+}): Promise<ResourceStopResult> {
   const operation_id = crypto.randomUUID();
   const read = async (send: boolean) => {
     try {
@@ -85,24 +81,25 @@ export async function stopAccountResource({
         };
       }
       if (response.status !== 200) return { result: "unknown" as const };
-      const data = await readJSON(response, 512);
+      const data = await readJSON(response, 4096);
       if (await valid(data)) {
         const reply = data as Reply;
         if (reply.operation_id === operation_id)
-          return { result: reply.result, known: true };
+          return reply.result === "remaining"
+            ? { result: reply.result, programs: reply.programs, known: true }
+            : { result: reply.result, known: true };
       }
     } catch {
       /* The other side may already have the request. */
     }
     return { result: "unknown" as const };
   };
-  if (signal.aborted) return "unknown";
+  if (signal.aborted) return { result: "unknown" };
   const deadline = performance.now() + 16000;
   let reply = await read(true);
   let unknownReads = 0;
   while (!signal.aborted) {
-    if (reply.result !== "pending" && reply.result !== "unknown")
-      return reply.result;
+    if (reply.result !== "pending" && reply.result !== "unknown") return reply;
     if (reply.closed || performance.now() >= deadline) break;
     await wait(reply.delay ?? 1300, signal);
     if (signal.aborted) break;
@@ -111,5 +108,5 @@ export async function stopAccountResource({
       reply.known && reply.result === "unknown" ? unknownReads + 1 : 0;
     if (unknownReads >= 2) break;
   }
-  return "unknown";
+  return { result: "unknown" };
 }

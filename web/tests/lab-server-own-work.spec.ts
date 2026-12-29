@@ -351,7 +351,7 @@ test("@lab @server-resources own work totals move, new rows keep their first ran
   ).toHaveText("1,0");
   expect(await rowIds(page)).toEqual(firstOrder);
 
-  await page.getByTestId("own-work-search").fill("Työntekijä");
+  await page.getByTestId("own-work-search").fill("Worker");
   expect(await rowIds(page)).toEqual(["own-work-row-4230"]);
 });
 

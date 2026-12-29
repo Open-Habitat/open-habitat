@@ -433,10 +433,10 @@ export function ServerResourcesPageView({
   const navTxt = useText(navigationText);
   const mobileNav = useMobileNavigation();
   const [terminal, setTerminal] = useState(false);
-  const [selected, setSelected] = useState<WorkRow>();
+  const [selected, setSelected] = useState<WorkRow & { programs: string[] }>();
   const [receipt, setReceipt] = useState<{
-    row: WorkRow;
-    result: ResourceStopResult;
+    target: string;
+    outcome: ResourceStopResult;
   }>();
   const activeStop = useRef<AbortController | undefined>(undefined);
   const opener = useRef<HTMLButtonElement | undefined>(undefined);
@@ -450,7 +450,7 @@ export function ServerResourcesPageView({
     }
   }, [selected]);
   const isSpent = (row: WorkRow) =>
-    row.stopTarget != null && receipt?.row.stopTarget === row.stopTarget;
+    row.stopTarget != null && receipt?.target === row.stopTarget;
   const stopSelected = () => {
     const target = selected?.stopTarget;
     if (
@@ -465,15 +465,15 @@ export function ServerResourcesPageView({
       return;
     const abort = new AbortController();
     activeStop.current = abort;
-    setReceipt({ row: selected, result: "pending" });
+    setReceipt({ target, outcome: { result: "pending" } });
     setSelected(undefined);
     void ownWork
       .onStop(target, abort.signal)
-      .catch(() => "unknown" as const)
-      .then((result) => {
+      .catch((): ResourceStopResult => ({ result: "unknown" }))
+      .then((outcome) => {
         if (abort.signal.aborted) return;
         activeStop.current = undefined;
-        setReceipt({ row: selected, result });
+        setReceipt({ target, outcome });
         ownWork.onRetry();
       });
   };
@@ -647,24 +647,20 @@ export function ServerResourcesPageView({
             <div
               className="srv-stop-result"
               data-testid="own-work-stop-result"
-              data-result={receipt.result}
+              data-result={receipt.outcome.result}
               role="status"
             >
-              {process.result[receipt.result](
-                process.identity(
-                  receipt.row.program === "unknown"
-                    ? txt.ownWork.programUnknown
-                    : receipt.row.program,
-                  String(receipt.row.pid),
-                ),
-              )}
+              {receipt.outcome.result === "remaining"
+                ? process.result.remaining(receipt.outcome.programs)
+                : process.result[receipt.outcome.result]}
             </div>
           ) : null}
           {ownWork && selected ? (
             <ServerWorkProcess
               row={selected}
+              programs={selected.programs}
               live={!!ownWork.onStop && ownWork.state.outcome === "ok"}
-              pending={receipt?.result === "pending"}
+              pending={receipt?.outcome.result === "pending"}
               spent={isSpent(selected)}
               onClose={() => setSelected(undefined)}
               onStop={stopSelected}
@@ -688,7 +684,19 @@ export function ServerResourcesPageView({
                   onRetry={ownWork.onRetry}
                   onOpen={(row, button) => {
                     opener.current = button;
-                    setSelected(row);
+                    const programs = [row.program];
+                    if (row.stopTarget) {
+                      for (const group of ownWork.state.data?.groups ?? []) {
+                        for (const member of group.processes) {
+                          if (
+                            member.stop_target === row.stopTarget &&
+                            member.pid !== row.pid
+                          )
+                            programs.push(member.program);
+                        }
+                      }
+                    }
+                    setSelected({ ...row, programs });
                   }}
                 />
               ) : null}

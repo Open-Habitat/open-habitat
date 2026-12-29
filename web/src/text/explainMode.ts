@@ -572,12 +572,12 @@ const fi = {
     },
     J18: {
       name: "Pysäytä…",
-      lead: "Avaa vahvistuksen ja kertoo, mitä voi jäädä kesken.",
+      lead: "Näyttää työn ohjelmat ja kertoo, mitä voi jäädä kesken, ennen kuin vahvistat.",
     },
     J19: {
       name: "Pysäytä",
-      lead: "Pyytää vain tätä prosessia päättymään.",
-      know: "Lapsiprosessit voivat jatkaa. Selitetilassa pyyntöä ei lähetetä.",
+      lead: "Pyytää koko työtä pysähtymään, ei vain avattua ohjelmaa.",
+      know: "Työ voi jäädä kesken. Selitetilassa pyyntöä ei lähetetä.",
     },
     J20: {
       name: "Takaisin töihin",
@@ -592,12 +592,12 @@ const fi = {
       lead: "Avaa keskustelun, johon prosessi kuuluu.",
     },
     J23: {
-      name: "Avaa osatyö",
-      lead: "Näyttää Taskfleetin työn tiedot pysäyttämättä sitä.",
+      name: "Avaa worker",
+      lead: "Avaa workerin oman näkymän pysäyttämättä sitä.",
     },
     J24: {
       name: "Pysäytyksen tulos",
-      lead: "Kertoo, mitä pyynnöstä ja prosessin päättymisestä saatiin selville.",
+      lead: "Kertoo, päättyikö työ ja mitä siitä jäi käyntiin, jos se saatiin selville.",
     },
     J01: {
       name: "Tuotokset",
@@ -4225,12 +4225,12 @@ export const explainModeText = catalog(
       },
       J18: {
         name: "Stop…",
-        lead: "Asks you to confirm and explains what may be left unfinished.",
+        lead: "Shows the job's programs and what could be left unfinished before you confirm.",
       },
       J19: {
         name: "Stop",
-        lead: "Asks this process alone to exit.",
-        know: "Child processes may keep running. Explain mode does not send the request.",
+        lead: "Asks the whole job to stop, not just the program you opened.",
+        know: "Work may be left unfinished. Explain mode does not send the request.",
       },
       J20: {
         name: "Back to work list",
@@ -4246,11 +4246,11 @@ export const explainModeText = catalog(
       },
       J23: {
         name: "Open worker",
-        lead: "Shows the Taskfleet worker without stopping it.",
+        lead: "Opens the worker's own view without stopping it.",
       },
       J24: {
         name: "Stop result",
-        lead: "Shows what is known about the request and whether the process exited.",
+        lead: "Shows whether the job ended and what is still running, if known.",
       },
       J01: {
         name: "Outputs",

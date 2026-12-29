@@ -1,4 +1,4 @@
-import { catalog } from "../i18n";
+import { catalog, formatNumber } from "../i18n";
 
 // The server's state (ADR 0060, slice 1): the Palvelin place, the page's
 // gauges and plain counsel, the advice beside the message field and the
@@ -127,7 +127,7 @@ const fi = {
     sortedDesc: "laskeva",
     conversationUnknown: "Tuntematon keskustelu",
     noConversation: "Ilman keskustelua",
-    worker: "Työntekijä",
+    worker: "Worker",
     otherUse: "Muu käyttö",
     otherUseNote:
       "Muu käyttö sisältää välimuistin, järjestelmän ja muiden työt.",
@@ -153,23 +153,33 @@ const fi = {
       elapsed: (age: string) => `Käynnissä ${age}`,
       stop: "Pysäytä…",
       confirm: "Pysäytä",
-      question: (program: string) => `Pysäytetäänkö ${program}?`,
+      question: "Pysäytetäänkö työ?",
+      programs: (names: readonly string[], more: number) =>
+        more === 1
+          ? `Työhön kuuluu ${names.join(", ")} ja yksi muu.`
+          : more > 1
+            ? `Työhön kuuluu ${names.join(", ")} ja ${formatNumber(more)} muuta.`
+            : `Työn ohjelmat: ${names.join(", ")}.`,
       consequences:
-        "Pyyntö koskee vain tätä prosessia. Työ voi jäädä kesken ja tallentamattomat muutokset kadota. Lapsiprosessit voivat jatkaa.",
+        "Pyyntö koskee koko työtä. Työ voi jäädä kesken ja tallentamattomat muutokset kadota.",
       cancel: "Peruuta",
       readOnly:
-        "Pysäytys on käytettävissä vain keskustelun hallitsemille taustaprosesseille.",
-      spent: "Olet jo pyytänyt pysäyttämään tämän prosessin.",
-      worker: "Tämä työ pysäytetään Taskfleetissä, ei tältä sivulta.",
-      openWorker: "Avaa osatyö",
+        "Pysäytys ei ole mahdollinen, koska työn käynnistäjää ei voida varmistaa.",
+      readOnlyConversation:
+        "Tätä työtä ei voi pysäyttää tästä. Jos agentti tekee sitä osana vuoroaan, käytä keskustelun Pysäytä-painiketta.",
+      spent: "Olet jo pyytänyt pysäyttämään tämän työn.",
+      worker: "Pyydä workerin käynnistänyttä agenttia peruuttamaan se.",
+      openWorker: "Avaa worker",
       waitForRead: "Pysäytä vasta, kun palvelimelta on saatu uusi lukema.",
       waitForStop: "Odota edellisen pysäytyksen tulosta.",
       result: {
-        pending: (name: string) => `${name}: odotetaan pysäytyksen tulosta.`,
-        stopped: (name: string) => `${name} päättyi pysäytyspyynnön jälkeen.`,
-        already_ended: (name: string) => `${name} oli jo päättynyt.`,
-        refused: (name: string) => `${name}: prosessia ei saatu pysäytettyä.`,
-        unknown: (name: string) => `${name}: pysäytyksen tulosta ei tiedetä.`,
+        pending: "Odotetaan, pysähtyykö työ.",
+        stopped: "Työ päättyi pysäytyspyynnön jälkeen.",
+        already_ended: "Työ oli jo päättynyt.",
+        refused: "Työtä ei saatu pysäytettyä.",
+        remaining: (names: readonly string[]) =>
+          `Osa työstä on yhä käynnissä: ${names.join(", ")}.`,
+        unknown: "Työn pysäytyksen tulosta ei tiedetä.",
       },
     },
     btopOpen: "Avaa btop",
@@ -326,24 +336,32 @@ export const serverResourcesText = catalog(fi, {
       elapsed: (age) => `Running for ${age}`,
       stop: "Stop…",
       confirm: "Stop",
-      question: (program) => `Stop ${program}?`,
+      question: "Stop this job?",
+      programs: (names, more) =>
+        more > 0
+          ? `This job includes ${names.join(", ")} and ${formatNumber(more)} more.`
+          : `Programs in this job: ${names.join(", ")}.`,
       consequences:
-        "This asks only this process to stop. Its work may be left unfinished and unsaved changes may be lost. Child processes may keep running.",
+        "This asks the whole job to stop. Work may be left unfinished and unsaved changes may be lost.",
       cancel: "Cancel",
       readOnly:
-        "Only background processes managed by a conversation can be stopped here.",
-      spent: "You have already requested a stop for this process.",
-      worker: "Stop this worker in Taskfleet, not on this page.",
+        "Stop is unavailable because the process that started this job cannot be verified.",
+      readOnlyConversation:
+        "You can't stop this work here. If the agent is doing it during its turn, use Stop in the conversation.",
+      spent: "You have already requested a stop for this job.",
+      worker: "Ask the agent that started this worker to cancel it.",
       openWorker: "Open worker",
       waitForRead:
-        "Wait for a fresh reading from the server before stopping the process.",
+        "Wait for a fresh reading from the server before stopping the job.",
       waitForStop: "Wait for the result of the previous stop request.",
       result: {
-        pending: (name) => `${name}: waiting for the stop result.`,
-        stopped: (name) => `${name} exited after you requested Stop.`,
-        already_ended: (name) => `${name} had already exited.`,
-        refused: (name) => `${name}: the process could not be stopped.`,
-        unknown: (name) => `${name}: the stop result is unknown.`,
+        pending: "Waiting for the job to stop.",
+        stopped: "The job ended after you requested Stop.",
+        already_ended: "The job had already ended.",
+        refused: "The job could not be stopped.",
+        remaining: (names) =>
+          `Part of the job is still running: ${names.join(", ")}.`,
+        unknown: "The job's stop result is unknown.",
       },
     },
     btopOpen: "Open btop",

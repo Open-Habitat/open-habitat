@@ -1,4 +1,4 @@
-import { locale } from "../../../i18n";
+import { formatNumber, locale } from "../../../i18n";
 import { serverResourcesText } from "../../serverResources";
 
 export default locale("zh-TW", serverResourcesText, {
@@ -116,7 +116,7 @@ export default locale("zh-TW", serverResourcesText, {
     sortedDesc: "遞減",
     conversationUnknown: "未知對話",
     noConversation: "沒有對話",
-    worker: "工作程序",
+    worker: "工作代理",
     otherUse: "其他使用",
     otherUseNote: "其他使用包括快取、系統和其他工作。",
     unknown: "未知",
@@ -140,22 +140,29 @@ export default locale("zh-TW", serverResourcesText, {
       elapsed: (age) => `已執行 ${age}`,
       stop: "停止…",
       confirm: "停止",
-      question: (program) => `要停止 ${program} 嗎？`,
+      question: "要停止這項工作嗎？",
+      programs: (names, more) =>
+        more > 0
+          ? `這項工作包含下列程式：${names.join("、")}，另有 ${formatNumber(more)} 個。`
+          : `這項工作的程式：${names.join("、")}。`,
       consequences:
-        "這項要求只針對這個程序。工作可能無法完成，未儲存的變更可能遺失。子程序可能繼續執行。",
+        "這項要求針對整項工作。工作可能無法完成，未儲存的變更可能遺失。",
       cancel: "取消",
-      readOnly: "此頁面只能停止由對話管理的背景程序。",
-      spent: "你已經要求停止這個程序。",
-      worker: "請在 Taskfleet 中停止這項工作。",
-      openWorker: "開啟子工作",
-      waitForRead: "請等伺服器更新數值後再停止程序。",
+      readOnly: "無法確認啟動這項工作的程序，因此無法停止。",
+      readOnlyConversation:
+        "無法在這裡停止這項工作。如果代理正在目前的回合中執行它，請使用對話中的「停止」。",
+      spent: "你已經要求停止這項工作。",
+      worker: "請讓啟動此工作代理的代理取消它。",
+      openWorker: "開啟工作代理",
+      waitForRead: "請等伺服器更新數值後再停止工作。",
       waitForStop: "請等待上一個停止請求的結果。",
       result: {
-        pending: (name) => `${name}：正在等待停止結果。`,
-        stopped: (name) => `${name} 在發出停止請求後已結束。`,
-        already_ended: (name) => `${name} 已經結束。`,
-        refused: (name) => `${name}：無法停止這個程序。`,
-        unknown: (name) => `${name}：無法確定停止結果。`,
+        pending: "正在等待工作停止。",
+        stopped: "工作在發出停止請求後已結束。",
+        already_ended: "工作早已結束。",
+        refused: "無法停止這項工作。",
+        remaining: (names) => `部分程式仍在執行：${names.join("、")}。`,
+        unknown: "無法確定工作是否停止。",
       },
     },
     btopOpen: "開啟 btop",

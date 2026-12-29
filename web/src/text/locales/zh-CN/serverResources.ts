@@ -1,4 +1,4 @@
-import { locale } from "../../../i18n";
+import { formatNumber, locale } from "../../../i18n";
 import { serverResourcesText } from "../../serverResources";
 
 export default locale("zh-CN", serverResourcesText, {
@@ -116,7 +116,7 @@ export default locale("zh-CN", serverResourcesText, {
     sortedDesc: "降序",
     conversationUnknown: "未知对话",
     noConversation: "没有对话",
-    worker: "工作进程",
+    worker: "工作智能体",
     otherUse: "其他占用",
     otherUseNote: "其他占用包括缓存、系统和其他工作。",
     unknown: "未知",
@@ -140,22 +140,29 @@ export default locale("zh-CN", serverResourcesText, {
       elapsed: (age) => `已运行 ${age}`,
       stop: "停止…",
       confirm: "停止",
-      question: (program) => `要停止 ${program} 吗？`,
+      question: "要停止这项任务吗？",
+      programs: (names, more) =>
+        more > 0
+          ? `此任务包含以下程序：${names.join("、")}，另有 ${formatNumber(more)} 个。`
+          : `此任务的程序：${names.join("、")}。`,
       consequences:
-        "此请求只针对这个进程。工作可能无法完成，未保存的更改可能丢失。子进程可能继续运行。",
+        "此请求针对整项任务。任务可能无法完成，未保存的更改可能丢失。",
       cancel: "取消",
-      readOnly: "此页面只能停止由对话管理的后台进程。",
-      spent: "你已经请求停止此进程。",
-      worker: "请在 Taskfleet 中停止此任务。",
-      openWorker: "打开子任务",
-      waitForRead: "请等服务器更新读数后再停止进程。",
+      readOnly: "无法确认启动此任务的进程，因此无法停止。",
+      readOnlyConversation:
+        "无法在这里停止这项任务。如果智能体正在当前轮次中执行它，请使用对话中的「停止」。",
+      spent: "你已经请求停止这项任务。",
+      worker: "请让启动此工作智能体的智能体取消它。",
+      openWorker: "打开工作智能体",
+      waitForRead: "请等服务器更新读数后再停止任务。",
       waitForStop: "请等待上一次停止请求的结果。",
       result: {
-        pending: (name) => `${name}：正在等待停止结果。`,
-        stopped: (name) => `${name} 在发出停止请求后已退出。`,
-        already_ended: (name) => `${name} 已经退出。`,
-        refused: (name) => `${name}：无法停止此进程。`,
-        unknown: (name) => `${name}：无法确定停止结果。`,
+        pending: "正在等待任务停止。",
+        stopped: "任务在发出停止请求后已结束。",
+        already_ended: "任务早已结束。",
+        refused: "无法停止这项任务。",
+        remaining: (names) => `部分程序仍在运行：${names.join("、")}。`,
+        unknown: "无法确定任务是否停止。",
       },
     },
     btopOpen: "打开 btop",

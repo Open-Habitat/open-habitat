@@ -1,4 +1,4 @@
-import { locale } from "../../../i18n";
+import { formatNumber, locale } from "../../../i18n";
 import { serverResourcesText } from "../../serverResources";
 
 export default locale("ja", serverResourcesText, {
@@ -148,23 +148,31 @@ export default locale("ja", serverResourcesText, {
       elapsed: (age) => `実行時間：${age}`,
       stop: "停止…",
       confirm: "停止",
-      question: (program) => `${program}を停止しますか？`,
+      question: "この作業を停止しますか？",
+      programs: (names, more) =>
+        more > 0
+          ? `この作業のプログラム：${names.join("、")}、ほか${formatNumber(more)}件。`
+          : `この作業のプログラム：${names.join("、")}。`,
       consequences:
-        "停止要求はこのプロセスだけに送ります。作業が途中で終わり、保存していない変更が失われることがあります。子プロセスは実行を続ける場合があります。",
+        "作業全体に停止を要求します。作業が途中で終わり、保存していない変更が失われることがあります。",
       cancel: "キャンセル",
-      readOnly:
-        "ここで停止できるのは会話が管理するバックグラウンドプロセスだけです。",
-      spent: "このプロセスの停止はすでに要求済みです。",
-      worker: "この作業はTaskfleetで停止してください。",
-      openWorker: "子タスクを開く",
+      readOnly: "作業を開始したプロセスを確認できないため、停止できません。",
+      readOnlyConversation:
+        "この作業はここでは停止できません。エージェントの応答中の作業なら、会話の「停止」を使ってください。",
+      spent: "この作業の停止はすでに要求済みです。",
+      worker:
+        "ワーカーを開始したエージェントに、キャンセルを依頼してください。",
+      openWorker: "ワーカーを開く",
       waitForRead: "サーバーから新しい計測値が届くまで、停止はできません。",
       waitForStop: "先に送った停止要求の結果をお待ちください。",
       result: {
-        pending: (name) => `${name}：停止要求の結果を待っています。`,
-        stopped: (name) => `${name}は停止要求の後に終了しました。`,
-        already_ended: (name) => `${name}はすでに終了していました。`,
-        refused: (name) => `${name}：プロセスを停止できませんでした。`,
-        unknown: (name) => `${name}：停止要求の結果は不明です。`,
+        pending: "作業が停止するか確認しています。",
+        stopped: "停止要求の後、作業が終了しました。",
+        already_ended: "作業はすでに終了していました。",
+        refused: "作業を停止できませんでした。",
+        remaining: (names) =>
+          `一部のプログラムはまだ実行中です：${names.join("、")}。`,
+        unknown: "作業を停止できたか確認できませんでした。",
       },
     },
     btopOpen: "btopを開く",

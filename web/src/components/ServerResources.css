@@ -129,6 +129,7 @@
   display: contents;
 }
 .srv-stop-result {
+  overflow-wrap: anywhere;
   padding: 10px 12px;
   border: 1px solid var(--ah-line);
   border-radius: 8px;

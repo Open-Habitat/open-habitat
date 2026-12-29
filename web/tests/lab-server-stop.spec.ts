@@ -11,6 +11,10 @@ import { expect, test } from "./lab-host";
 const target = `${"A".repeat(26)}.${"0".repeat(64)}`;
 const replacement = `${"B".repeat(26)}.${"1".repeat(64)}`;
 const capture = process.env.OH_CAPTURE_SERVER_STOP === "1";
+const captureDir = join(
+  homedir(),
+  ".local/state/oh-conductor/proto/server-state-3",
+);
 
 test.use({
   baseURL: labOrigin,
@@ -20,11 +24,12 @@ test.use({
   viewport: { width: 1280, height: 900 },
 });
 
-async function start(page: Page) {
+async function start(page: Page, language: "fi" | "en-US" = "fi") {
   const state = {
-    result: "stopped" as ResourceStopResult,
+    result: "stopped" as ResourceStopResult["result"],
     lost: false,
     removed: false,
+    onlySurvivor: false,
     reused: false,
   };
   const writes: { target: string; operation_id: string }[] = [];
@@ -34,17 +39,38 @@ async function start(page: Page) {
     const response = await route.fetch();
     const body = await response.json();
     for (const group of body.groups) {
-      group.processes = group.processes.filter(
-        (p: { pid: number }) => p.pid !== 3412 || !state.removed,
+      const selected = group.processes.find(
+        (p: { pid: number }) => p.pid === 3412,
       );
-      for (const p of group.processes) {
-        if (p.pid === 3412) {
-          p.stop_target = state.reused ? replacement : target;
-          if (state.reused) {
-            p.program = "tiff-scan";
-            p.age_seconds = 0;
-          }
-        }
+      if (!selected) continue;
+      if (state.removed || state.onlySurvivor) {
+        group.processes = group.processes.filter(
+          (p: { pid: number }) => p.pid !== 3412,
+        );
+        if (state.onlySurvivor)
+          group.processes.push({ ...selected, pid: 3416, program: "gs" });
+        continue;
+      }
+      selected.stop_target = state.reused ? replacement : target;
+      if (state.reused) {
+        selected.program = "tiff-scan";
+        selected.age_seconds = 0;
+      }
+      for (const [index, program] of [
+        "bash",
+        "convert",
+        "identify",
+        "gs",
+      ].entries()) {
+        group.processes.push({
+          ...selected,
+          pid: 3413 + index,
+          program,
+          age_seconds: 30,
+          memory_bytes: 4096,
+          cpu_bp: 0,
+          disk_bytes_per_second: 0,
+        });
       }
     }
     await route.fulfill({ response, json: body });
@@ -66,7 +92,12 @@ async function start(page: Page) {
         reads.push(id);
       }
       return route.fulfill({
-        json: { schema_version: 1, operation_id: id, result: state.result },
+        json: {
+          schema_version: 1,
+          operation_id: id,
+          result: state.result,
+          ...(state.result === "remaining" ? { programs: ["gs"] } : {}),
+        },
       });
     },
   );
@@ -75,8 +106,19 @@ async function start(page: Page) {
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
   ({ csrf } = await (await page.request.get("/auth/session")).json());
+  const headers = {
+    Origin: new URL(page.url()).origin,
+    "X-Agent-Host-CSRF": csrf,
+  };
+  if (language !== "fi") {
+    const locale = await page.request.put("/api/v1/account/preferences", {
+      headers,
+      data: { language },
+    });
+    expect(locale.status(), await locale.text()).toBe(200);
+  }
   const pref = await page.request.put("/api/v1/account/preferences", {
-    headers: { Origin: new URL(page.url()).origin, "X-Agent-Host-CSRF": csrf },
+    headers,
     data: { experimental: { "server-resources": true } },
   });
   expect(pref.status(), await pref.text()).toBe(200);
@@ -116,6 +158,10 @@ test("@lab @server-stop keeps the confirmed instance after reuse and reads back 
   await ask(page);
   const question = page.getByTestId("own-work-stop-question");
   await expect(question).toContainText("tallentamattomat muutokset");
+  await expect(question.getByRole("heading")).toHaveText("Pysäytetäänkö työ?");
+  await expect(question.getByTestId("own-work-stop-programs")).toHaveText(
+    "Työhön kuuluu magick, bash, convert, identify ja yksi muu.",
+  );
   await expect(question.getByRole("heading")).toBeFocused();
   const a11y = await new AxeBuilder({ page })
     .include('[data-testid="own-work-process-detail"]')
@@ -142,13 +188,36 @@ test("@lab @server-stop keeps the confirmed instance after reuse and reads back 
   await expect(row(page, 3412)).toContainText("tiff-scan");
 });
 
-test("@lab @server-stop Taskfleet and unmanaged rows explain why there is no Stop", async ({
+test("@lab @server-stop a member opens the same job and the result names what remains", async ({
+  page,
+}) => {
+  const { state, writes } = await start(page);
+  await open(page, 3414);
+  await ask(page);
+  await expect(page.getByTestId("own-work-stop-programs")).toContainText(
+    "convert, magick",
+  );
+  state.result = "remaining";
+  await press(page);
+  await expect(result(page)).toHaveAttribute("data-result", "remaining");
+  await expect(result(page)).toHaveText("Osa työstä on yhä käynnissä: gs.");
+  expect(writes).toHaveLength(1);
+  expect(writes[0].target).toBe(target);
+  await open(page, 3412);
+  await expect(page.getByTestId("own-work-process-reason")).toContainText(
+    "Olet jo pyytänyt",
+  );
+  await expect(page.getByTestId("own-work-stop")).toHaveCount(0);
+  await expect(row(page, 4120)).toBeAttached();
+});
+
+test("@lab @server-stop workers and unmanaged rows explain why there is no Stop", async ({
   page,
 }) => {
   const { writes } = await start(page);
   await open(page, 4230);
   await expect(page.getByTestId("own-work-process-reason")).toContainText(
-    "Taskfleetissä",
+    "Pyydä workerin käynnistänyttä agenttia peruuttamaan se.",
   );
   await expect(page.getByTestId("own-work-process-worker")).toHaveAttribute(
     "href",
@@ -157,30 +226,57 @@ test("@lab @server-stop Taskfleet and unmanaged rows explain why there is no Sto
   await expect(page.getByTestId("own-work-stop")).toHaveCount(0);
   await page.getByTestId("own-work-process-back").click();
   await open(page, 5310);
-  await expect(page.getByTestId("own-work-process-reason")).toBeVisible();
+  await expect(page.getByTestId("own-work-process-reason")).toHaveText(
+    "Pysäytys ei ole mahdollinen, koska työn käynnistäjää ei voida varmistaa.",
+  );
+  await expect(page.getByTestId("own-work-stop")).toHaveCount(0);
+  await page.getByTestId("own-work-process-back").click();
+  await open(page, 4120);
+  await expect(page.getByTestId("own-work-process-reason")).toContainText(
+    "käytä keskustelun Pysäytä-painiketta",
+  );
   await expect(page.getByTestId("own-work-stop")).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 
-test("@lab @server-stop Explain shows the consequence but does not stop work", async ({
-  page,
-}) => {
-  const { writes } = await start(page);
-  await open(page, 3412);
-  await ask(page);
-  await page.getByTestId("account-menu-trigger").click();
-  await page.getByTestId("menu-explain").click();
-  await expect(page.getByTestId("explain-bar")).toBeVisible();
-  const confirm = page.getByTestId("own-work-stop-confirm");
-  await confirm.hover();
-  await expect(page.getByTestId("explain-card")).toHaveAttribute(
-    "data-card",
-    "J19",
-  );
-  await confirm.click();
-  await expect(page.getByTestId("own-work-stop-question")).toBeVisible();
-  expect(writes).toHaveLength(0);
-});
+for (const width of [1440, 390])
+  for (const language of ["fi", "en-US"] as const)
+    test(`@lab @server-stop-card Explain shows the consequence at ${width} in ${language} without stopping work`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({
+        colorScheme: width === 390 ? "dark" : "light",
+      });
+      const { writes } = await start(page, language);
+      await open(page, 3412);
+      await ask(page);
+      if (width === 390) await page.getByTestId("navigation-open").click();
+      await page.getByTestId("account-menu-trigger").click();
+      await page.getByTestId("menu-explain").click();
+      await expect(page.getByTestId("explain-bar")).toBeVisible();
+      if (width === 390) await page.getByTestId("close-navigation").click();
+      const confirm = page.getByTestId("own-work-stop-confirm");
+      await confirm.hover();
+      const card = page.getByTestId("explain-card");
+      await expect(card).toHaveAttribute("data-card", "J19");
+      await expect(card).toContainText(
+        language === "fi"
+          ? "Pyytää koko työtä pysähtymään"
+          : "Asks the whole job to stop",
+      );
+      if (capture) {
+        await mkdir(captureDir, { recursive: true });
+        await snapshot(
+          page,
+          join(captureDir, `${width}-${language}-explain-stop`),
+          { labOrigin },
+        );
+      }
+      await confirm.click();
+      await expect(page.getByTestId("own-work-stop-question")).toBeVisible();
+      expect(writes).toHaveLength(0);
+    });
 
 for (const outcome of ["already_ended", "refused", "unknown"] as const) {
   test(`@lab @server-stop shows ${outcome} without repeating the write`, async ({
@@ -210,13 +306,11 @@ for (const width of [1280, 390])
       await page.emulateMedia({ colorScheme: theme });
       const { state } = await start(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const out = join(
-        homedir(),
-        ".local/state/oh-conductor/proto/server-state-3",
-      );
-      await mkdir(out, { recursive: true });
+      await mkdir(captureDir, { recursive: true });
       const shot = (at: string) =>
-        snapshot(page, join(out, `${width}-${theme}-${at}`), { labOrigin });
+        snapshot(page, join(captureDir, `${width}-${theme}-${at}`), {
+          labOrigin,
+        });
       await open(page, 3412);
       await shot("opened");
       await ask(page);
@@ -231,17 +325,28 @@ for (const width of [1280, 390])
       await expect(row(page, 3412)).toHaveCount(0);
       await expect(row(page, 4120)).toBeVisible();
       await shot("stopped");
-      for (const outcome of ["already_ended", "refused", "unknown"] as const) {
+      for (const outcome of [
+        "already_ended",
+        "refused",
+        "unknown",
+        "remaining",
+      ] as const) {
         state.removed = false;
         await overview(page);
         await open(page, 3412);
         await ask(page);
         state.result = outcome;
         state.removed = outcome === "already_ended";
+        state.onlySurvivor = outcome === "remaining";
         await press(page);
         await expect(result(page)).toHaveAttribute("data-result", outcome);
+        if (state.onlySurvivor) {
+          await expect(row(page, 3412)).toHaveCount(0);
+          await expect(row(page, 3416)).toContainText("gs");
+        }
         await shot(outcome);
       }
+      state.onlySurvivor = false;
       await overview(page);
       await open(page, 4230);
       await shot("read-only");
