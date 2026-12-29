@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { earlierScheduleMemory, firstScheduleRequestOverflow } from '../schedule-memory-admission.mjs';
+import { earlierScheduleMemory, scheduleRequestFits, terminalScheduleRequestOverflow } from '../schedule-memory-admission.mjs';
 import { measuredScheduleRun } from '../process-extension.mjs';
 
 const admission = (run, attempt = 1) => ({ schema_version: 1, schedule_id: 'sch_0000000000000001', admission_id: `occ-${run}`, run, attempt });
@@ -28,10 +28,20 @@ test('provider input measures loadout and growth, without guessing across a nati
   assert.deepEqual(measuredScheduleRun([branch[0], start, assistant('error', 5, 'error')], start), null);
 });
 
-test('the provider overflow exception is for the first physical request of this attempt only', () => {
-  const a = admission(2), start = user('native-start', a), first = assistant('overflow', 0, 'error');
-  const overflow = m => m === first.message;
-  assert.equal(firstScheduleRequestOverflow([assistant('old', 0, 'error'), start, first], a, overflow), true);
-  assert.equal(firstScheduleRequestOverflow([start, assistant('answer', 80), first], a, overflow), false);
-  assert.equal(firstScheduleRequestOverflow([start, first], admission(2, 2), overflow), false);
+test('classify a terminal overflow only on the matching attempt, before or after a tool call', () => {
+  const a = admission(2), start = user('native-start', a), refused = assistant('overflow', 0, 'error');
+  const overflow = m => m === refused.message;
+  assert.equal(terminalScheduleRequestOverflow([start, refused], a, overflow), true);
+  assert.equal(terminalScheduleRequestOverflow([start, assistant('call', 80, 'toolUse'), refused], a, overflow), true);
+  assert.equal(terminalScheduleRequestOverflow([refused, start], a, overflow), false);
+  assert.equal(terminalScheduleRequestOverflow([start, refused, assistant('answer', 80)], a, overflow), false);
+  assert.equal(terminalScheduleRequestOverflow([start, refused], admission(2, 2), overflow), false);
+});
+
+test('fit includes the actual loadout and complete live result plus headroom', () => {
+  const tokenCount = m => m.tokens;
+  const loadout = { role: 'system', tokens: 2000 }, batch = { role: 'toolResult', tokens: 6999 };
+  assert.equal(scheduleRequestFits([loadout, batch], 10_000, tokenCount), true);
+  assert.equal(scheduleRequestFits([loadout, batch, { role: 'assistant', tokens: 1 }], 10_000, tokenCount), false);
+  assert.equal(scheduleRequestFits([loadout, { ...batch, tokens: 8000 }], 10_000, tokenCount), false);
 });
