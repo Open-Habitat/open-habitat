@@ -50,15 +50,20 @@ describe("waiting messages", () => {
     });
     expect(
       joinedHeldInHistory(waiting, local, [user("old", "first\n\nsecond")]),
-    ).toEqual(new Set());
+    ).toEqual(new Map());
     expect(
       joinedHeldInHistory(waiting, local, [user("new", "first\n\nsecond")]),
-    ).toEqual(new Set([a, b]));
+    ).toEqual(
+      new Map([
+        [a, "new"],
+        [b, "new"],
+      ]),
+    );
     expect(
       joinedHeldInHistory(waiting, local, [
         user("new", "first\n\nsecond\n\nthird"),
       ]),
-    ).toEqual(new Set());
+    ).toEqual(new Map());
   });
 
   it("marks held messages failed after a failed start, but not unposted ones", () => {

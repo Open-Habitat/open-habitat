@@ -162,8 +162,8 @@ export function joinedHeldInHistory(
   waiting: readonly WaitingView[],
   local: readonly LocalHeld[],
   entries: readonly HistoryEntry[],
-): ReadonlySet<string> {
-  const joined = new Set<string>();
+): ReadonlyMap<string, string> {
+  const joined = new Map<string, string>();
   if (waiting.length < 2) return joined;
   const posted = new Map(
     local
@@ -186,7 +186,7 @@ export function joinedHeldInHistory(
       if (native) {
         for (const part of parts)
           if (!part.preexisting?.includes(native.entry_key))
-            joined.add(part.command_id);
+            joined.set(part.command_id, native.entry_key);
       }
     }
   }

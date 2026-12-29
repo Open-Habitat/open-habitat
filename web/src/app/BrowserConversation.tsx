@@ -4657,6 +4657,19 @@ function BrowserConversationContent({
     historyReadable,
   );
   const matchedMessages = new Set(messageAliases.values());
+  const waitingReplaced = (commandId: string) => {
+    if (matchedMessages.has(`held:${commandId}`)) return true;
+    const nativeKey = held.joinedInHistory.get(commandId);
+    const alias =
+      nativeKey === undefined ? undefined : messageAliases.get(nativeKey);
+    // Exact joined text is not enough on its own: a loaded older page can
+    // contain the same words. The native row must already have taken over
+    // the presentation identity of a message in that same group.
+    return (
+      !!alias?.startsWith("held:") &&
+      held.joinedInHistory.get(alias.slice(5)) === nativeKey
+    );
+  };
   // conversation-times: the person's unsaved messages stand under today's
   // separator from the start when the saved history does not end today, so
   // a message does not move down when its saved time arrives. An opening
@@ -6114,11 +6127,7 @@ function BrowserConversationContent({
                                 ]
                               : []),
                           ...held.waiting
-                            .filter(
-                              (w) =>
-                                !matchedMessages.has(`held:${w.command_id}`) &&
-                                !held.joinedInHistory.has(w.command_id),
-                            )
+                            .filter((w) => !waitingReplaced(w.command_id))
                             .map((w) => ({
                               id: `held:${w.command_id}`,
                               kind: "user",
