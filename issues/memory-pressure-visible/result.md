@@ -5,6 +5,162 @@ One `/server` visit, gauges above the process list, no second monitor view.
 See [ADR 0060](../../docs/decisions/adr-0060-server-state.md) (proposed).
 This work changes no running product.
 
+## Server half of slice 5 · implemented
+
+Server half only. The browser half (range and gap detail on `/server`) follows
+later; nothing visible was added to the Server page and `server-history` is
+catalogued `landed: false` (withheld), so this release offers no history
+control. The issue stays as it is.
+
+- **Contract first, in its own commit**:
+  `contracts/v1/server-resources-history.schema.json`, hour and day examples,
+  scenario `CT-063`, closed-shape and negative checks, and both generated
+  clients. The site-rules contract gains `server_history` as a boolean rule
+  (17 rows).
+- **Administrator route** `GET /api/v1/server/resources/history?range=hour|day`
+  is registered in `administratorRoutes` and checks the same boundaries as the
+  other administrator routes: exact TLS host, literal path, one canonical
+  query spelling, GET only (others 405 with `Allow: GET`), no body, transfer
+  encoding or upgrade, healthy administration state, current administrator,
+  site experiment permission for both `server-resources` and `server-history`,
+  and release withholding. Before writing a reply it rechecks the live session,
+  the current administrator role and the feature permission, so revocation or
+  a site mask during a read refuses the reply. All replies are `no-store`;
+  errors use the gateway `safe` envelope; replies are bounded to 2 MiB.
+  Unauthenticated, expired, denied and revoked sessions are 401; a signed-in
+  non-administrator is 403 `admin_required`; withheld or site-masked feature is
+  403 `experiment_disabled`; broker/state failures are 503.
+- **Hour in memory, day in a private file.** The sampler keeps an hour ring of
+  at most 1800 two-second samples (machine readings with their source times)
+  in memory. Completed minutes become rolling day summaries with last/min/max,
+  sample count and last source time for memory available, CPU busy, memory
+  pressure and CPU pressure, plus last memory total and disk capacity and free
+  space summary; at most 1440 minute buckets survive. The day is stored as
+  `server-history.json` beside the gateway session file, mode `0600`, with a
+  strict closed JSON version, validated ranges/order and timestamps, written
+  through a private temp file, `fsync`, atomic rename and directory sync.
+  Nothing but machine figures, timestamps, fixed warning reasons and gap
+  reasons is written or returned; no account, process, conversation or path
+  exists on disk or in the answer.
+- **Gaps and warnings.** Uncovered time is explicit in the reply and never
+  interpolated: `missed` (a skipped/late sample), `stopped` (no sampler or a
+  restart/collection stop) and `clock` (a wall-clock jump; a backward jump
+  discards the repeated interval and marks a clock gap). Buckets are
+  timestamped and say `complete` or `partial` with their observed sample
+  count; missing metric sources are null, never zero. Warning edges carry the
+  state in force at `from` when active, then every change with its `at`,
+  episode `since` and ordered reasons; warnings keep their times across a
+  restart through the day file.
+- **Broken, foreign and unwritable state.** An unreadable, wrong-mode,
+  foreign-owned, oversized or invalid day file is set aside as
+  `server-history.json.rejected`, logged with a fixed reason and never trusted
+  or allowed to stop `NewAuth` or the gateway. If it cannot be renamed aside,
+  writes stay off for that process rather than clobbering it. A failed minute
+  write (for example a full disk) is logged with a fixed reason and retried on
+  the next minute; sampling and replies continue from memory. Old minutes,
+  gaps and warning edges are pruned after 24 hours on load, on a reply and on
+  the minute write, even when collection is disabled.
+- **Unattended collection decision.** The existing site-rules mechanism carries
+  the switch: `server_history`, boolean, **off by default**, declared in
+  `site.json` or set by an administrator on Rules. Unattended sampling runs
+  only when that rule is true **and** the site's `experiments` rule allows
+  both `server-resources` and `server-history` **and** the release is not
+  withheld. It starts at gateway startup or when an administrator turns the
+  rule on, keeps sampling with no browser present (and no permitted caller),
+  and stops on the next tick when disabled or masked. On-demand live sampling
+  still records history when the feature is permitted, so an administrator
+  sees what somebody measured; with the rule off and nobody looking, nothing
+  is sampled. The unattended disk probe uses the new fixed subjectless broker
+  operation `quota_filesystem`, which reuses `internal/storagequota.Capacity`
+  and returns only the home filesystem's capacity and free bytes; the gateway
+  broker never sends or replays a person's subject for it. The production broker
+  path uses this fixed read for the disk probe, falling back only for brokers
+  without it.
+- **Measured cost** (development container, AMD EPYC-Genoa, Go `-race`
+  benchmarks `BenchmarkSRHistoryTick` / `BenchmarkSRHistoryDayWrite`):
+  a sampler tick including history took about `0.141 ms`, `13.7 kB` and 62
+  allocations (`0.141 ms` every 2 s is about 0.007 % of one core); a full
+  day state was about `400 kB`; atomically replacing it once a minute took
+  about `31 ms` under the race detector and writes about `400 kB` per minute,
+  roughly `576 MB` per day at steady state. That write cost is why
+  unattended collection is off by default.
+- **Lab states.** `test/browser-host/server-resources-history.go` wires
+  `AuthOptions.ServerResourcesHistoryFixture` and
+  `/fixture/server-resources-history?state=…` (204, 400 on unknown) with
+  synthetic closed-shape bodies for both ranges: `ordinary_day`,
+  `slowdown_gap` (memory falling from about 12.40 with a `memory_low` warning
+  episode and an 11-minute stopped gap), `nothing_measured` (empty collection
+  on) and `collection_off` (empty, collection off). The fixture broker includes
+  `server_history` in its site-rule snapshot. The route keeps real session,
+  administrator and experiment checks; because `server-history` is withheld
+  until the browser half lands, the fixture is prepared for that half.
+
+### What the browser half can rely on
+
+- `GET /api/v1/server/resources/history?range=hour` and `?range=day` return
+  exactly `contracts/v1/server-resources-history.schema.json`: closed objects,
+  `resolution_seconds` 2 for hour and 60 for day, `from` and `to` exact
+  millisecond UTC, `collection` `on`/`off`. Buckets are ascending, at most
+  1800 hourly samples or 1440 daily minutes, and each daily minute has
+  `complete` (all 30 samples) or `partial` coverage, sample count and
+  nullable per-metric summaries with source `observed_at`; hourly buckets
+  carry nullable live-shaped readings without per-core arrays. Memory `null`
+  and CPU/PSI/disk `null` mean missing, never zero.
+- `gaps` are sorted, non-overlapping intervals inside the window with reason
+  `missed`, `stopped` or `clock`; absent buckets inside the window are covered
+  by a gap (or by a partial minute's stated coverage), and hour/minute drawing
+  must break the line there. An empty `buckets` with empty `gaps` is the
+  nothing-measured state; `collection: "off"` says unattended collection is
+  off now and does not erase recorded history.
+- `warnings` starts with the active state at `from` (its `at` is `from`, its
+  `since` may be earlier), then each transition with `at`, nullable `since`
+  and ordered subset of `memory_low`, `disk_low`, `cpu_wait`. The live route
+  remains the source for the current warning; browser contact gaps stay a
+  separate local track.
+- Only administrators can read it; polls every 2 s are not rate-limited here,
+  and the route never renews an idle session differently from other
+  administrator GETs. The catalog gate `server-history` and the site rule
+  `server_history` must both be turned on (in addition to site experiment
+  permission) for the browser half to expose it; sample at the lab with
+  `ordinary_day`, `slowdown_gap`, `nothing_measured` and `collection_off`.
+
+### Checks run
+
+- `./scripts/test-focused.sh --area contracts` passed (155 schemas, 253
+  fixtures, 59 scenarios).
+- `./scripts/test-focused.sh --area go --go-package ./internal/siterules`,
+  `./internal/provision`, `./internal/host`, `./internal/gateway` (includes the
+  new `TestSRHistory*` tests and race detector) and `./internal/cli` passed;
+  `go test -race ./test/browser-host -run TestServerResourcesHistoryLabStates`
+  passed.
+- `./scripts/test-web-fast.sh` passed (360 files, 3205 tests, biome, tsc, UI
+  reference); focused browser specs `settings-experimental.spec.ts`,
+  `site-rules.spec.ts` and `site-rules-experiments.spec.ts` passed (50/50
+  together, then `settings-experimental.spec.ts` 6/6 after the catalog list
+  update); catalog staleness checks report 0 untranslated and 0 changed for ja,
+  zh-CN and zh-TW.
+- Benchmarks `BenchmarkSRHistoryTick` and `BenchmarkSRHistoryDayWrite` measured
+  the cost above through the focused Go runner with `GOFLAGS` selecting the
+  benchmarks.
+- **Independent review:** one finder (`gpt-6-astra`, call ID
+  `452a4128a9704caaa7c2080229484587`, receipt
+  `2026-12-29-llm-review-server-state-history-server`) reviewed file handling
+  and the administrator check. Four must-fix findings were confirmed locally
+  and fixed with regression tests: (F1) no policy I/O after the final
+  session/administrator recheck; (F2) independent 24-hour retention timer even
+  while collection/reads are stopped and a dirty write retried until it
+  succeeds; (F3) monotonic readings stripped from the history timeline so a
+  backward wall-clock step is detected; (F4) day response capped to 1440
+  combined buckets. Local report: `history/review-server-state-history-server.md`.
+
+### Changelog
+
+Server state experiment (withheld history): added the administrator-only
+machine history contract and server route, an hour in gateway memory, a
+private atomic rolling-day file with explicit gaps, warning times and expiry,
+and the off-by-default `server_history` site rule. The browser history view
+follows later; nothing visible changes until then.
+
 ## Browser half of slice 2 · implemented
 
 Both halves of slice 2 are now on the branch. Nothing from slice 3 (Stop and

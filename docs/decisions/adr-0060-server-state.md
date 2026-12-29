@@ -234,7 +234,9 @@ administrator notice per machine episode, not per poll; private job warnings
 stay private. These are advice, not admission control.
 
 While only live readings are enabled, sample on demand. For unattended
-history require separate operator enablement and site permission. Reuse the
+history require separate operator enablement and site permission: the site
+rule `server_history` (off by default) together with the site's experiment
+permission for Server state and Server history. Reuse the
 broker's capacity probe behind a fixed volume-only read, never a remembered
 user's credentials. Keep one hour of two-second machine samples in RAM.
 For post-restart diagnosis
@@ -244,7 +246,11 @@ and their times. No identities, per-job reasons or process history. Replace
 atomically each minute, reject invalid state, expire after 24 hours, mark
 lost minutes and restart boundaries; never interpolate. Only administrators
 get history. Browser contact gaps are a separate local time series, not proof
-of host failure. Keep the last day of observation intervals in that tab only,
+of host failure. In the development measurement a two-second tick with
+history took about 0.14 ms and 13.7 kB of allocations under the race
+detector; the full day file was about 400 kB and its atomic minute replacement
+took about 31 ms, about 576 MB written per day at steady state. That cost is
+why unattended collection stays off by default. Keep the last day of observation intervals in that tab only,
 scoped to the session; distinguish hidden/suspended time from measured silence.
 
 After 15 seconds without a response in an active tab show last contact time
