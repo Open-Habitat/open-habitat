@@ -348,33 +348,22 @@ func nativeInspection(ctx context.Context, s Site, r *Inspection) {
 	rel, e := loadRelease(s)
 	if e == nil {
 		set("release.manifest", "pass", "authenticated_release")
-		artifacts, _ := rel.Select(s.Profiles)
-		valid := true
-		archiveIDs := []unix.Stat_t{}
-		for _, a := range artifacts {
-			if a.Closure == nil {
-				valid = false
-			}
-			fd, e := openDir(releaseDirectory, 0, false)
-			if e != nil {
-				valid = false
-				break
-			}
-			var st unix.Stat_t
-			e = unix.Fstatat(fd, a.Archive, &st, unix.AT_SYMLINK_NOFOLLOW)
-			unix.Close(fd)
-			archiveIDs = append(archiveIDs, st)
-			if e != nil || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != 0 || st.Mode&0022 != 0 || st.Size != a.Size {
-				valid = false
-			}
-		}
+		problems, archiveIDs := inspectReleaseArchives(rel, s.Profiles, releaseDirectory, 0)
 		ids, _ := json.Marshal(archiveIDs)
 		h := sha256.Sum256(ids)
 		r.Inputs["archive_observation"] = hex.EncodeToString(h[:])
-		if valid && packagesAvailable {
+		if len(problems) != 0 {
+			set("release.runtime", "fail", runtimeArchiveReason(problems))
+			for _, p := range problems {
+				if p.Profile != "" {
+					set("release.profile."+p.Profile, "fail", p.Reason)
+				}
+				r.Warnings = append(r.Warnings, runtimeArchiveWarning(p))
+			}
+		} else if packagesAvailable {
 			set("release.runtime", "pass", "qualified_runtime_available")
 		}
-		if packagesAvailable {
+		if len(problems) == 0 && packagesAvailable {
 			missing, err := rel.unmetUbuntuRequirements(s.Profiles, observedPackages)
 			if err != nil {
 				set("release.runtime", "fail", "ubuntu_requirements_invalid")
@@ -395,6 +384,11 @@ func nativeInspection(ctx context.Context, s Site, r *Inspection) {
 				}
 			}
 		}
+	} else if errors.Is(e, ErrReleaseProfile) {
+		set("release.manifest", "pass", "authenticated_release")
+		set("release.runtime", "fail", "release_profile_unavailable")
+		set("runtime.taskfleet", "unavailable", "release_profile_unavailable")
+		r.Warnings = append(r.Warnings, runtimeArchiveWarning(runtimeArchiveProblem{}))
 	}
 	if e == nil {
 		status, reason := coreAgentToolsObserved(ctx, rel, generationPath(s)+"/payloads/core/")

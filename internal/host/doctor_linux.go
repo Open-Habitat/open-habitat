@@ -140,6 +140,9 @@ func inspectDoctor(ctx context.Context, s Site, path, serving string) DoctorRepo
 	if _, err := provision.InspectSiteRules(); err != nil {
 		r.add(doctorRulesFinding(path, err))
 	}
+	for _, f := range doctorReleaseFindings(s, path) {
+		r.add(f)
+	}
 	if c := ServerBrowserCheck(ctx); c.Status != "pass" {
 		r.add(serverBrowserProblem(c.Reason, "").Finding)
 	} else if c := ServerBrowserPolicyCheck(); c.Status != "pass" {
@@ -247,4 +250,28 @@ func doctorUnitCheck(ctx context.Context, s Site, path string) Finding {
 	return Finding{Outcome: "blocked", Condition: "managed_policy_reload_unknown", Scope: "open-habitat-gateway.service",
 		Effect:        "It is not known whether systemd has read the managed unit; do not rely on a restart.",
 		FixSuggestion: "/usr/bin/systemctl show --property=NeedDaemonReload open-habitat-gateway.service"}
+}
+
+func doctorReleaseFindings(s Site, path string) []Finding {
+	rel, err := loadRelease(s)
+	if err != nil {
+		if errors.Is(err, ErrReleaseProfile) {
+			w := runtimeArchiveWarning(runtimeArchiveProblem{})
+			return []Finding{{Outcome: "blocked", Condition: "release_profile_unavailable", Scope: "runtime release archives",
+				Effect: w.Message, FixSuggestion: w.FixSuggestion, Verification: doctorCommandFor(path)}}
+		}
+		return nil
+	}
+	problems, _ := inspectReleaseArchives(rel, s.Profiles, releaseDirectory, 0)
+	return doctorReleaseArchiveFindings(problems, path)
+}
+
+func doctorReleaseArchiveFindings(problems []runtimeArchiveProblem, path string) []Finding {
+	out := []Finding{}
+	for _, p := range problems {
+		w := runtimeArchiveWarning(p)
+		out = append(out, Finding{Outcome: "blocked", Condition: "release.profile." + p.Profile, Reason: p.Reason,
+			Scope: "runtime release archives", Effect: w.Message, FixSuggestion: w.FixSuggestion, Verification: doctorCommandFor(path)})
+	}
+	return out
 }

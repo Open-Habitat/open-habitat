@@ -214,7 +214,11 @@ func hostMaintenanceMode(args []string, opts options, stdout, stderr io.Writer, 
 	var data any
 	if result != nil {
 		data = result
-		b, _ := json.Marshal(envelope(result))
+		out := envelope(result)
+		if warnings := hostResultWarnings(result); len(warnings) != 0 {
+			out["warnings"] = warnings
+		}
+		b, _ := json.Marshal(out)
 		ce.result = b
 	}
 	if o.stream {

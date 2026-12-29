@@ -57,3 +57,11 @@ func TestGitHubExpiryWarnings(t *testing.T) {
 		t.Fatal(w)
 	}
 }
+func TestInspectGitHubExpiryPreservesOtherWarnings(t *testing.T) {
+	existing := Warning{Code: "release_profile_archive_missing", Message: "synthetic", FixSuggestion: "synthetic"}
+	r := Inspection{Warnings: []Warning{existing}}
+	inspectGitHubExpiry(&r)
+	if len(r.Warnings) == 0 || r.Warnings[0] != existing {
+		t.Fatalf("existing warnings lost: %+v", r.Warnings)
+	}
+}

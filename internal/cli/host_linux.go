@@ -155,11 +155,38 @@ func hostCheckEnvelope(r host.Inspection) map[string]any {
 
 func hostBlocked(code, message string, result any) *cliError {
 	out := envelope(result)
-	if r, ok := result.(host.Inspection); ok {
-		out = hostCheckEnvelope(r)
+	if warnings := hostResultWarnings(result); len(warnings) != 0 {
+		out["warnings"] = warnings
 	}
 	b, _ := json.Marshal(out)
 	return &cliError{code: code, message: message, exit: 1, result: b}
+}
+
+// hostResultWarnings keeps blocked check, plan and apply envelopes shaped like
+// host check's: the operator sees the fix beside the failure in JSON and in
+// human output, whether the warnings came from the inspection or a later step.
+func hostResultWarnings(result any) []host.Warning {
+	switch r := result.(type) {
+	case host.Inspection:
+		return r.Warnings
+	case host.Plan:
+		return r.Warnings
+	case host.ApplyResult:
+		if len(r.Warnings) != 0 {
+			return r.Warnings
+		}
+		return r.Plan.Warnings
+	case *host.Inspection:
+		return r.Warnings
+	case *host.Plan:
+		return r.Warnings
+	case *host.ApplyResult:
+		if len(r.Warnings) != 0 {
+			return r.Warnings
+		}
+		return r.Plan.Warnings
+	}
+	return nil
 }
 func hostError(e error) *cliError {
 	ce := hostErrorBase(e)

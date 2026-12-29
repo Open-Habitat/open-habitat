@@ -248,7 +248,7 @@ func qualifyApply(ctx context.Context, req ApplyRequest, observe func(context.Co
 	if err != nil {
 		return ApplyResult{}, err
 	}
-	r := ApplyResult{DryRun: req.DryRun, Plan: p, Would: p.Actions, Outcome: "planned"}
+	r := ApplyResult{DryRun: req.DryRun, Plan: p, Would: p.Actions, Outcome: "planned", Warnings: append([]Warning{}, p.Warnings...)}
 	if req.ApprovedPlan != "" && req.ApprovedPlan != p.PlanID {
 		return r, ErrStalePlan
 	}

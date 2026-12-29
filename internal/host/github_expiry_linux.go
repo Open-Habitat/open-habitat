@@ -56,5 +56,5 @@ func readGitHubExpiry(path string, owner uint32) (string, error) {
 }
 
 func inspectGitHubExpiry(r *Inspection) {
-	r.Warnings = githubExpiryWarnings(gateway.GitHubExpiryFile, r.gatewayUID)
+	r.Warnings = append(r.Warnings, githubExpiryWarnings(gateway.GitHubExpiryFile, r.gatewayUID)...)
 }
