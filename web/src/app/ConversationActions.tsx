@@ -398,7 +398,7 @@ export function useConversationActions({
           setSendObservation({ text, state: "rejected", command, gone: true });
           setReceipt("");
         } else {
-          setSendObservation({ text, state: "rejected", command });
+          setSendObservation({ text, state: "rejected", command, replyTo });
           setReceipt(messageRefusal(error, "send"));
         }
         void refresh();
@@ -588,7 +588,7 @@ export function useConversationActions({
           setReceipt("");
           void refresh();
         } else {
-          setSendObservation({ text, state: "rejected", command });
+          setSendObservation({ text, state: "rejected", command, replyTo });
           if (alive.current) {
             setReceipt(messageRefusal(error, "queue"));
             void refresh();

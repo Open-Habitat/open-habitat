@@ -308,6 +308,7 @@ export function useSentMessages({
   changeDraft,
   restorationKey,
   daemonHas,
+  alreadyDrafted,
 }: {
   /** The person and conversation; another scope starts empty. */
   scope: string;
@@ -322,6 +323,8 @@ export function useSentMessages({
    * effect must not clear or replace text the person typed meanwhile. */
   draftNow: () => string;
   changeDraft: (value: string) => void;
+  /** Another field kept this exact text while it was on its way. */
+  alreadyDrafted?: (command: string, text: string) => boolean;
 }) {
   const [state, setState] = useState<{
     scope: string;
@@ -451,7 +454,8 @@ export function useSentMessages({
       old.own?.command === command ? { ...old, own: undefined } : old,
     );
     if (sendObservation.gone) return;
-    if (recovery()?.command === command) return;
+    if (recovery()?.command === command || alreadyDrafted?.(command, text))
+      return;
     const field = draftNow();
     if (field.includes(text)) remember({ command });
     else {

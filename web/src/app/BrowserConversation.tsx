@@ -40,7 +40,11 @@ import {
   type ArchiveControlsProps,
   archiveAction,
 } from "../components/ArchiveControls";
-import { attachmentsIn, splitAttachments } from "../components/AttachmentChips";
+import {
+  attachmentsIn,
+  joinAttachments,
+  splitAttachments,
+} from "../components/AttachmentChips";
 import {
   agentPresentation,
   waitSinceCaption,
@@ -296,7 +300,6 @@ import { usePlaceNavigation } from "./placeNavigation";
 import { useBridgeExpected } from "./processWarmup";
 import { loadedPrompts } from "./promptRecall";
 import {
-  answerDraftKey,
   clarificationDraftKey,
   entryKeyOfDraftKey,
   type QuestionPanelMemory,
@@ -1052,6 +1055,20 @@ function BrowserConversationContent({
     () => new Set(daemonKey ? daemonKey.split(" ") : []),
     [daemonKey],
   );
+  const questionPanel = useQuestionPanelMemory(identity, id);
+  const questionPanelMemory = questionPanel.memory;
+  const alreadyDrafted = (command: string, text: string) => {
+    const pending = questionPanelMemory.pending.find(
+      (send) => send.command === command,
+    );
+    return (
+      !!pending &&
+      questionPanelMemory.drafts.some(
+        ([key, draft]) =>
+          key === pending.draftKey && draft.trim() === text.trim(),
+      )
+    );
+  };
   const {
     own: ownMessage,
     onSent,
@@ -1067,6 +1084,7 @@ function BrowserConversationContent({
     draftNow,
     changeDraft,
     restorationKey: id ? `${draftSource.key}:restored-send` : undefined,
+    alreadyDrafted,
   });
   const liveWorking = !!(
     current?.run_active ??
@@ -2460,9 +2478,7 @@ function BrowserConversationContent({
   // the turn the person started.
   const spinoffs = useContext(SpinoffContext);
   const questionsSlot = useQuestionsSlot();
-  const questionDraftScope = `${identity}:${id ?? ""}`;
-  const questionPanel = useQuestionPanelMemory(identity, id);
-  const questionPanelMemory = questionPanel.memory;
+  const questionDraftScope = questionPanel.key;
   const updateQuestionPanel = questionPanel.update;
   const draftsHere = new Map(questionPanelMemory.drafts);
   const draft = (key: string) => draftsHere.get(key) ?? "";
@@ -2577,6 +2593,53 @@ function BrowserConversationContent({
     },
     [id, store],
   );
+  const parkedComposerFocus = useRef<HTMLElement>(null);
+  const returnToMessage = () => {
+    if (selectedQuestion)
+      updateQuestionPanel((memory) =>
+        withField(memory, selectedQuestion, undefined),
+      );
+    questionsSlot?.revealConversation();
+    requestAnimationFrame(() => {
+      const previous = parkedComposerFocus.current;
+      if (previous?.isConnected && !previous.closest("[hidden], [inert]"))
+        previous.focus({ preventScroll: true });
+      else
+        section.current
+          ?.querySelector<HTMLTextAreaElement>('[data-testid="message-input"]')
+          ?.focus({ preventScroll: true });
+    });
+  };
+  const moveQuestionDraft = (key: string) => {
+    if (!draft(key)) return;
+    // The question may disappear during its settle animation. Transfer the
+    // currently owned draft, not the snapshot being drawn for that animation.
+    let moved = false;
+    updateQuestionPanel((memory) => {
+      const value = memory.drafts.find(([draftKey]) => draftKey === key)?.[1];
+      if (!value) return memory;
+      const own = splitAttachments(value);
+      const message = splitAttachments(draftNow());
+      const attachments = new Map(
+        [...message.attachments, ...own.attachments].map((item) => [
+          item.url,
+          item,
+        ]),
+      );
+      changeDraft(
+        joinAttachments(
+          [message.text, own.text].filter((text) => text.trim()).join("\n\n"),
+          [...attachments.values()],
+        ),
+      );
+      moved = true;
+      return withClearedDraft(memory, key);
+    });
+    if (moved) {
+      selectQuestion(undefined);
+      returnToMessage();
+    }
+  };
   const panelQuestions: PanelQuestion[] = [];
   const liveQuestion =
     !statusStale && !connectionQuiet ? current?.pending_question : undefined;
@@ -2618,11 +2681,13 @@ function BrowserConversationContent({
       });
     };
     const pendingClarify = questionPanelMemory.pending.find(
-      (send) => send.kind === "clarify" && send.draftKey === draftKey,
+      (send) => send.kind === "clarify" && send.entryKey === q.entry_key,
     );
     const askObserved = !!(
       pendingClarify &&
-      pendingClarify.text === draft(draftKey).trim() &&
+      pendingClarify.text === draft(pendingClarify.draftKey).trim() &&
+      questionPanelMemory.fields[questionId] ===
+        (pendingClarify.draftKey === draftKey ? "ask" : "answer") &&
       openQuestions.some(
         (question) =>
           question.entry_key === q.entry_key &&
@@ -2631,10 +2696,7 @@ function BrowserConversationContent({
           ),
       )
     );
-    const storedField = questionPanelMemory.fields[questionId];
-    const field =
-      storedField ??
-      (draft(draftKey) ? "ask" : draft(q.entry_key) ? "answer" : undefined);
+    const field = questionPanelMemory.fields[questionId];
     const canRespond = !!(
       id &&
       csrf &&
@@ -2673,6 +2735,21 @@ function BrowserConversationContent({
               ready: q.ready,
               offline,
               draft: draft(q.entry_key),
+              sendNotice:
+                sendObservation?.replyTo?.entry_key === q.entry_key &&
+                (sendObservation.state === "rejected" ||
+                  sendObservation.state === "uncertain") &&
+                [draft(q.entry_key).trim(), draft(draftKey).trim()].includes(
+                  sendObservation.text.trim(),
+                )
+                  ? receipt
+                  : undefined,
+              moveDraft: (kind) =>
+                moveQuestionDraft(kind === "answer" ? q.entry_key : draftKey),
+              ownAnswerPending: questionPanelMemory.pending.some(
+                (send) =>
+                  send.entryKey === q.entry_key && send.kind === "answer",
+              ),
               changeDraft: (text) => changeDraft(q.entry_key, text),
               thread: q.thread,
               withdrawn: q.withdrawn,
@@ -2683,26 +2760,28 @@ function BrowserConversationContent({
               changeAskDraft: controlled
                 ? (text) => changeDraft(draftKey, text)
                 : undefined,
-              ask: canRespond
-                ? (text) => {
-                    const command = crypto.randomUUID();
-                    updateQuestionPanel((memory) =>
-                      withPending(memory, {
-                        command,
-                        entryKey: q.entry_key,
-                        draftKey,
+              ask:
+                canRespond && !pendingClarify
+                  ? (text, origin) => {
+                      const command = crypto.randomUUID();
+                      updateQuestionPanel((memory) =>
+                        withPending(memory, {
+                          command,
+                          entryKey: q.entry_key,
+                          draftKey:
+                            origin === "answer" ? q.entry_key : draftKey,
+                          text,
+                          kind: "clarify",
+                        }),
+                      );
+                      tell(
                         text,
-                        kind: "clarify",
-                      }),
-                    );
-                    tell(
-                      text,
-                      { entry_key: q.entry_key, clarify: true },
-                      command,
-                      "follow_up",
-                    );
-                  }
-                : undefined,
+                        { entry_key: q.entry_key, clarify: true },
+                        command,
+                        "follow_up",
+                      );
+                    }
+                  : undefined,
               offers:
                 id &&
                 q.offers?.map((offer) => (
@@ -2714,18 +2793,24 @@ function BrowserConversationContent({
                   />
                 )),
               send: canRespond
-                ? (answer) => {
+                ? (answer, origin) => {
                     const command = crypto.randomUUID();
-                    updateQuestionPanel((memory) =>
-                      withPending(memory, {
-                        command,
-                        entryKey: q.entry_key,
-                        draftKey: q.entry_key,
-                        text: answer.trim(),
-                        kind: "answer",
-                      }),
+                    if (origin === "own")
+                      updateQuestionPanel((memory) =>
+                        withPending(memory, {
+                          command,
+                          entryKey: q.entry_key,
+                          draftKey: q.entry_key,
+                          text: answer.trim(),
+                          kind: "answer",
+                        }),
+                      );
+                    tell(
+                      answer,
+                      { entry_key: q.entry_key },
+                      command,
+                      origin === "own" ? "follow_up" : undefined,
                     );
-                    tell(answer, { entry_key: q.entry_key }, command);
                   }
                 : undefined,
               field,
@@ -2817,6 +2902,10 @@ function BrowserConversationContent({
         source: "agent",
         page: {
           unavailable: true,
+          moveDraft: (kind) =>
+            moveQuestionDraft(
+              kind === "answer" ? entryKey : clarificationDraftKey(entryKey),
+            ),
           draft: draft(entryKey),
           askDraft: draft(clarificationDraftKey(entryKey)),
           changeDraft: () => {},
@@ -2825,13 +2914,29 @@ function BrowserConversationContent({
     }
   }
   const displayedQuestions = [...panelQuestions, ...missingQuestions];
-  const selectedWithdrawn =
-    panelQuestions.find((q) => q.id === selectedQuestion)?.page?.withdrawn !==
-    undefined;
+  const selectedPanelQuestion = panelQuestions.find(
+    (q) => q.id === selectedQuestion,
+  );
+  const selectedPage = selectedPanelQuestion?.page;
+  const selectedWithdrawn = selectedPage?.withdrawn !== undefined;
+  const writingAnswer = !!(
+    questionsSlot?.active &&
+    selectedPage?.field &&
+    !selectedPage.withdrawn &&
+    !selectedPage.readOnly &&
+    selectedPanelQuestion?.pendingAnswer === undefined
+  );
   const keepQuestionsOpen =
     selectedWithdrawn ||
     [...draftsHere].some(
-      ([key, text]) => !!text.trim() && !localAnswers.has(key),
+      ([key, text]) =>
+        !!text.trim() &&
+        !questionPanelMemory.pending.some(
+          (send) =>
+            send.kind === "answer" &&
+            send.draftKey === key &&
+            localAnswers.has(key),
+        ),
     );
   const openPanelQuestions = panelQuestions.filter(
     (q) => !q.page?.withdrawn && q.pendingAnswer === undefined,
@@ -2914,7 +3019,9 @@ function BrowserConversationContent({
           if (draftOf(memory, pending.draftKey).trim() === pending.text) {
             apply(withClearedDraft(memory, pending.draftKey));
             const questionId = `agent:${pending.entryKey}`;
-            if (memory.fields[questionId] === "ask")
+            const field =
+              pending.draftKey === pending.entryKey ? "answer" : "ask";
+            if (memory.fields[questionId] === field)
               apply(withField(memory, questionId, undefined));
           }
           apply(withoutPending(memory, pending.command));
@@ -2933,17 +3040,19 @@ function BrowserConversationContent({
       const heldByHost =
         question?.pending_answer !== undefined &&
         question.pending_answer.trim() === pending.text;
-      if (
-        observation?.state === "accepted" ||
-        heldByHost ||
-        (question?.withdrawn !== undefined && !!observation)
-      ) {
-        apply(withClearedDraft(memory, pending.draftKey));
+      if (observation?.state === "accepted" || heldByHost) {
+        if (draftOf(memory, pending.draftKey).trim() === pending.text)
+          apply(withClearedDraft(memory, pending.draftKey));
+        apply(withoutPending(memory, pending.command));
+        continue;
+      }
+      if (question?.withdrawn) {
         apply(withoutPending(memory, pending.command));
         continue;
       }
       if (!question && questionsSettled && !observation) {
-        apply(withClearedDraft(memory, pending.draftKey));
+        if (draftOf(memory, pending.draftKey).trim() === pending.text)
+          apply(withClearedDraft(memory, pending.draftKey));
         apply(withoutPending(memory, pending.command));
       }
     }
@@ -2955,14 +3064,6 @@ function BrowserConversationContent({
     questionsSettled,
     updateQuestionPanel,
   ]);
-  useEffect(() => {
-    const reply = sendObservation?.replyTo;
-    if (sendObservation?.state !== "accepted" || !reply || reply.clarify)
-      return;
-    updateQuestionPanel((memory) =>
-      withClearedDraft(memory, answerDraftKey(reply.entry_key)),
-    );
-  }, [sendObservation, updateQuestionPanel]);
   const answeredPending = panelQuestions.some(
     (q) => q.pendingAnswer !== undefined && q.page && !q.page.withdrawn,
   );
@@ -2977,14 +3078,18 @@ function BrowserConversationContent({
     if (!id || !closeQuestions) return;
     // The last card is seen answered before the panel leaves. A refusal,
     // a new question, or leaving this panel cancels that pending close.
-    const wait = answeredPending ? questionMotionMs() : 0;
+    const wait = selectedQuestion
+      ? 1000
+      : answeredPending
+        ? questionMotionMs()
+        : 0;
     if (wait === 0) {
       closeQuestions();
       return;
     }
     const timer = setTimeout(closeQuestions, wait);
     return () => clearTimeout(timer);
-  }, [id, closeQuestions, answeredPending]);
+  }, [id, closeQuestions, answeredPending, selectedQuestion]);
   const questionsNotice = questionsSlot && (
     <OpenQuestionsNotice
       questions={panelQuestions}
@@ -6635,11 +6740,21 @@ function BrowserConversationContent({
                     under way carries on once it is answered. */}
                 <div
                   className="ah-composer-hold"
-                  hidden={view === "opened" && !!permission.open}
+                  hidden={
+                    view === "opened" && (!!permission.open || writingAnswer)
+                  }
+                  onFocusCapture={(event) => {
+                    if (
+                      event.target instanceof HTMLTextAreaElement &&
+                      event.target.dataset.testid === "message-input"
+                    )
+                      parkedComposerFocus.current = event.target;
+                  }}
                 >
                   <DraftComposer
                     readPrompt={loadedPrompts(entries)}
                     {...composer}
+                    parked={writingAnswer}
                     attachmentGuide={attachmentGuide.guide}
                     attachmentGuideEnabled={!!showId}
                     attachmentGuideHidden={!!permission.open}
@@ -6765,7 +6880,9 @@ function BrowserConversationContent({
                               reserve={waitingWindow.reserved}
                             />
                           ) : null}
-                          {permission.open ? null : questionsNotice}
+                          {permission.open || writingAnswer
+                            ? null
+                            : questionsNotice}
                           {permission.open ? null : sideBefore}
                         </>
                       ) : (
@@ -6774,6 +6891,19 @@ function BrowserConversationContent({
                     }
                   />
                 </div>
+                {writingAnswer && !permission.open && (
+                  <div className="ah-question-parked">
+                    {questionsNotice}
+                    <ControlButton
+                      variant="quiet"
+                      size="row"
+                      data-testid="open-question-return-to-message"
+                      onPress={returnToMessage}
+                    >
+                      <Icon name="message" /> {questionText.writeMessage}
+                    </ControlButton>
+                  </div>
+                )}
               </>
             ) : null}
           </div>
@@ -6785,6 +6915,14 @@ function BrowserConversationContent({
                   questions={displayedQuestions}
                   selected={selectedQuestion}
                   onSelect={selectQuestion}
+                  writing={{
+                    csrf:
+                      controlled && !offline && !permission.open
+                        ? csrf
+                        : undefined,
+                    speech,
+                    sources: !offline ? composerSources : undefined,
+                  }}
                   hasDraftFor={(pageId) => {
                     const entryKey = pageId.slice("agent:".length);
                     return !!(

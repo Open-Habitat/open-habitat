@@ -724,7 +724,11 @@ export const parts: Record<CardId, Part> = {
   },
   V01: { kind: "input", sel: '[data-testid="message-input"]' },
   V02: { kind: "once", sel: '[data-testid="attach-file"]' },
-  V03: { kind: "list", sel: '[data-testid="command-palette"]', key: "/" },
+  V03: {
+    kind: "list",
+    sel: '[data-testid="command-palette"]:not([data-skill-mentions])',
+    key: "/",
+  },
   V04: { kind: "list", sel: '[data-testid="file-picker"]', key: "@" },
   V05: { kind: "once", sel: '[data-testid="dictation-mic"]', key: "Ctrl+§" },
   V06: { kind: "once", sel: '[data-testid="send"]', key: "Enter" },
@@ -1016,7 +1020,19 @@ export const parts: Record<CardId, Part> = {
   P33: { kind: "nav", sel: '[data-testid="open-question-ask"]', opens: true },
   P34: {
     kind: "once",
-    sel: '[data-testid="open-question-send-clarification"], [data-testid="open-question-clarification-input"]',
+    sel: '[data-testid="open-question-send-clarification"], [data-testid="open-question-clarification-input"], [data-testid="open-question-ask-instead"]',
+  },
+  P35: {
+    kind: "list",
+    sel: '[data-testid="command-palette"][data-skill-mentions]',
+    key: "/",
+  },
+  P36: { kind: "once", sel: '[data-testid="open-question-move-draft"]' },
+  P37: { kind: "nav", sel: '[data-testid="open-question-return-to-message"]' },
+  P38: {
+    kind: "nav",
+    sel: '[data-testid="open-question-thread"] summary',
+    opens: true,
   },
   R01: {
     kind: "panel",
@@ -1522,6 +1538,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "P27",
   "P29",
   "P34",
+  "P36",
   "TP02",
   "TP03",
   "TP04",

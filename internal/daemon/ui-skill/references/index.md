@@ -61,7 +61,6 @@ A label alone does not establish that a control is available to this person.
 - [components/NewShellPlaces.tsx](components--NewShellPlaces.tsx.md)
 - [components/NumberStepper.tsx](components--NumberStepper.tsx.md)
 - [components/OfferPanel.tsx](components--OfferPanel.tsx.md)
-- [components/OpenQuestions.tsx](components--OpenQuestions.tsx.md)
 - [components/OrdinaryExplanations.tsx](components--OrdinaryExplanations.tsx.md)
 - [components/Primitives.tsx](components--Primitives.tsx.md)
 - [components/QuestionEditor.tsx](components--QuestionEditor.tsx.md)

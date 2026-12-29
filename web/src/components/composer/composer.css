@@ -279,6 +279,24 @@
   color: var(--ah-disabled-fg);
   cursor: default;
 }
+.ah-crow .ah-crow-send[data-named] {
+  width: auto;
+  min-width: 0;
+  padding-inline: 10px;
+  border-radius: var(--ah-r-md);
+  font-size: var(--ah-size-meta);
+}
+.ah-crow .ah-crow-send[data-named="quiet"] {
+  border: 1px solid var(--ah-control-line);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+}
+.ah-crow .ah-crow-send[data-named="quiet"]:hover:not([aria-disabled="true"]) {
+  background: var(--ah-surface-hover);
+}
+.ah-crow .ah-crow-send[data-named="quiet"][aria-disabled="true"] {
+  color: var(--ah-disabled-fg);
+}
 .ah-crow .ah-crow-stop {
   background: var(--ah-ink);
   color: var(--ah-bg);

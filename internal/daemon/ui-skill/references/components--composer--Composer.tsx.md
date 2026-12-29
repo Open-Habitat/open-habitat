@@ -45,6 +45,7 @@ import {
   splitAttachments,
 } from "../AttachmentChips";
 import { controlClassName } from "../ControlElements";
+import { useExplainState } from "../explainModeState";
 import { Icon } from "../Icon";
 import { TooltipButton } from "../QuickTooltip";
 import { InlineNotice } from "../Status";
@@ -161,6 +162,8 @@ export type ComposerSources = {
    * with the folders above it. */
   tree?: (folder: string | null, signal: AbortSignal) => Promise<FileTree>;
   browserActions?: BrowserAction[];
+  /** Offer skills as plain text at the caret, never runnable commands. */
+  skillMentions?: { label: string; heading: string };
   /** For the list titles, e.g. the workspace's name. */
   workspaceName: string;
 };
@@ -431,10 +434,12 @@ function commandGroups(
           }),
         ),
     });
-  const label = runsAtStart ? t.agentAtStart : t.agentMention;
+  const label =
+    sources?.skillMentions?.heading ??
+    (runsAtStart ? t.agentAtStart : t.agentMention);
   if (!state.list) {
     groups.push({
-      label: t.agent,
+      label: sources?.skillMentions?.heading ?? t.agent,
       choices: [
         state.state === "failed"
           ? {
@@ -457,6 +462,7 @@ function commandGroups(
     .filter(
       (c) =>
         !c.terminal_only &&
+        (!sources?.skillMentions || c.source === "skill") &&
         !(
           runsAtStart && sources?.browserActions?.some((a) => a.name === c.name)
         ),
@@ -589,6 +595,10 @@ export function Composer({
   onDictating,
   waiting,
   field: purpose,
+  enterMakesLine = false,
+  namedSend,
+  onCloseField,
+  parked = false,
 }: {
   value: string;
   readPrompt?: ReadPrompt;
@@ -673,11 +683,30 @@ export function Composer({
    * name and hook, so the page's message field stays the only one: focus
    * returning to the work must not land in it. */
   field?: { label: string; testId: string };
+  /** Leave Enter to the editor; Ctrl/⌘+Enter sends. */
+  enterMakesLine?: boolean;
+  /** A writing field whose destination is clearer in words than an arrow. */
+  namedSend?: {
+    label: string;
+    testId: string;
+    quiet?: boolean;
+    validate?: (text: string) => string | undefined;
+    alternate?: {
+      label: string;
+      testId: string;
+      accept: (text: string) => void;
+      disabled?: boolean;
+    };
+  };
+  onCloseField?: () => void;
+  /** Keep the draft and uploads mounted while another field has the keys. */
+  parked?: boolean;
   /** The field's message waits to go by itself, and what the person reads
    * about it under the field (an AI sign-in to renew). */
   waiting?: string;
 }) {
   const t = useText(composerText);
+  const { on: explaining } = useExplainState();
   const ft = useText(fieldListText);
   const guideText = useText(agentShowText);
   const MODE = t.modes;
@@ -1024,7 +1053,7 @@ export function Composer({
     };
     const drop = (event: DragEvent) => {
       if (!event.dataTransfer?.files.length) return;
-      if (box.current?.closest("[hidden]")) return;
+      if (box.current?.closest("[hidden], [inert]")) return;
       event.preventDefault();
       void addFiles(
         Array.from(event.dataTransfer.files),
@@ -1089,7 +1118,8 @@ export function Composer({
 
   const groups = useMemo<ChoiceGroup[]>(() => {
     if (!open || sideOnly) return [];
-    const runsAtStart = open.place !== "caret" || open.atStart;
+    const runsAtStart =
+      !sources?.skillMentions && (open.place !== "caret" || open.atStart);
     if (kindOf(open) === "cmd")
       return commandGroups(
         t,
@@ -1163,8 +1193,10 @@ export function Composer({
     box,
   );
   const dictating = dictation.active;
-  const dictatingNow = useRef(dictating);
-  dictatingNow.current = dictating;
+  const endDictation = dictation.stop;
+  useEffect(() => {
+    if (parked && dictating) void endDictation();
+  }, [parked, dictating, endDictation]);
   // Focus once the field shows again with the text in it. A frame scheduled
   // from the end could run before that render on a busy machine, find the
   // field still hidden and leave the focus nowhere.
@@ -1174,8 +1206,9 @@ export function Composer({
     const el = field.current;
     if (caret === null || dictating || !el) return;
     dictatedCaret.current = null;
-    el.focus({ preventScroll: true });
     el.setSelectionRange(caret, caret);
+    if (el.closest("[hidden], [inert]")) return;
+    el.focus({ preventScroll: true });
     // Restoring the selection alone does not undo the textarea's scroll to
     // its old end on focus. Reveal the insertion, not the untouched suffix.
     const c = caretTop(el, caret);
@@ -1219,7 +1252,10 @@ export function Composer({
   const sendReady = shellOn
     ? !runBlocked
     : (!!(dictating ? dictatedText : shownDraft).trim() || !!localFile) &&
-      !sendBlocked;
+      !sendBlocked &&
+      !namedSend?.validate?.(
+        dictating ? joinAttachments(dictatedText, attachments) : shownDraft,
+      );
 
   // ---- inserting text ----
   const replaceRange = useCallback(
@@ -1316,10 +1352,13 @@ export function Composer({
         first.run("");
         return;
       }
-      if (o.place === "caret" && o.atStart)
-        return replaceRange(o.start, o.end, `/${first.name} `);
-      if (o.place === "caret")
-        return replaceRange(o.start, o.end, `/${first.name} `);
+      if (o.place === "caret" || sources?.skillMentions) {
+        const pad =
+          o.place !== "caret" && o.start > 0 && !/\s/.test(value[o.start - 1])
+            ? " "
+            : "";
+        return replaceRange(o.start, o.end, `${pad}/${first.name} `);
+      }
       const lead = withLeadingCommand(value, first.name);
       return replaceRange(lead.start, lead.end, lead.insert);
     }
@@ -1397,7 +1436,12 @@ export function Composer({
           ? open.folding
           : unfolded,
       marks: same ? open.marks : [],
-      sel: t.kind === "cmd" && !t.atStart ? (same ? open.sel : -1) : AUTO,
+      sel:
+        t.kind === "cmd" && (!t.atStart || sources.skillMentions)
+          ? same
+            ? open.sel
+            : -1
+          : AUTO,
     });
   };
   const fieldCaret = (): [number, number] => {
@@ -1479,7 +1523,11 @@ export function Composer({
                 onStopWaiting ?? (!recheckingStop ? onStopPending : undefined),
             }
           : null;
-  const send = async (otherWay = false, focusEditor?: () => void) => {
+  const send = async (
+    otherWay = false,
+    focusEditor?: () => void,
+    alternate?: (text: string) => void,
+  ) => {
     if (dictating) {
       // Send during a dictation ends it first and sends what was said;
       // a second press while it ends sends nothing more.
@@ -1493,19 +1541,37 @@ export function Composer({
         });
         // The ended dictation has already put its text in the draft, beside
         // the goal and the attachments.
-        return await sendDraft(otherWay, draft.current.value);
+        return await sendDraft(
+          otherWay,
+          draft.current.value,
+          undefined,
+          undefined,
+          alternate,
+        );
       } finally {
         setSendingDictation(false);
       }
     }
-    return sendDraft(otherWay, shownDraft, recalled?.text, focusEditor);
+    return sendDraft(
+      otherWay,
+      shownDraft,
+      recalled?.text,
+      focusEditor,
+      alternate,
+    );
   };
   const sendDraft = async (
     otherWay: boolean,
     content: string,
     recalledText?: string,
     focusEditor?: () => void,
+    alternate?: (text: string) => void,
   ) => {
+    const invalid = namedSend?.validate?.(content);
+    if (invalid) {
+      setNotice(invalid);
+      return;
+    }
     if (shellOn) {
       if (running) return;
       if (!runBlocked && shell) {
@@ -1538,9 +1604,10 @@ export function Composer({
     }
     const parts = split(content);
     const selected = sideOnly ? undefined : splitGoal(parts.text, goals).goal;
-    const command = sideOnly
-      ? null
-      : /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(parts.text.trim());
+    const command =
+      sideOnly || sources?.skillMentions
+        ? null
+        : /^\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(parts.text.trim());
     const action =
       !sideOnly && !selected && command
         ? sources?.browserActions?.find(
@@ -1575,6 +1642,7 @@ export function Composer({
     if (
       !sideOnly &&
       sources &&
+      !sources.skillMentions &&
       /^\/[A-Za-z0-9][A-Za-z0-9._-]*(?=\s|$)/.test(content)
     ) {
       const controller = new AbortController();
@@ -1598,27 +1666,27 @@ export function Composer({
       const mode = otherWay ? other(selectedWorkingMode) : selectedWorkingMode;
       if (mode === "steer") onSteer(text);
       else onFollowUp(text);
-    } else onSendNow(text);
+    } else (alternate ?? onSendNow)(text);
   };
-  const sendLabel = shellOn
-    ? t.run
-    : canQueue
-      ? MODE[selectedWorkingMode].label
-      : t.send;
-  const sendTip = shellOn
-    ? running
-      ? t.stillRunning
-      : t.runIn(shell?.workspaceLabel ?? "")
-    : canQueue
-      ? t.workingTip(
-          MODE[selectedWorkingMode].label,
-          MODE[selectedWorkingMode].long,
-          ALT,
-          MODE[other(selectedWorkingMode)].shortcutLabel,
-        )
-      : dictating
-        ? t.dictateAndSend
-        : t.sendTip;
+  const sendLabel =
+    namedSend?.label ??
+    (shellOn ? t.run : canQueue ? MODE[selectedWorkingMode].label : t.send);
+  const sendTip =
+    namedSend?.label ??
+    (shellOn
+      ? running
+        ? t.stillRunning
+        : t.runIn(shell?.workspaceLabel ?? "")
+      : canQueue
+        ? t.workingTip(
+            MODE[selectedWorkingMode].label,
+            MODE[selectedWorkingMode].long,
+            ALT,
+            MODE[other(selectedWorkingMode)].shortcutLabel,
+          )
+        : dictating
+          ? t.dictateAndSend
+          : t.sendTip);
 
   // ---- keys ----
   const onFieldKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1670,6 +1738,8 @@ export function Composer({
         (e.key === "Enter" &&
           !e.shiftKey &&
           !e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
           pickable(flat[sel])) ||
         (e.key === "Tab" && !e.shiftKey && flat.some(pickable))
       ) {
@@ -1712,8 +1782,14 @@ export function Composer({
       if (stopping !== "pending" && stopping !== "uncertain") stopTarget.run();
       return;
     }
-    if (e.key !== "Enter" || e.shiftKey) return;
+    if (
+      e.key !== "Enter" ||
+      e.shiftKey ||
+      (enterMakesLine && !(e.ctrlKey || e.metaKey))
+    )
+      return;
     e.preventDefault();
+    if (namedSend && explaining) return;
     // As in Pi's TUI: Enter sends the chosen way, Alt+Enter once the other way.
     send(e.altKey && canQueue && !shellOn);
   };
@@ -1807,8 +1883,7 @@ export function Composer({
     const onKey = (e: KeyboardEvent) => {
       if (!shortcutMatches.current(e) || e.defaultPrevented) return;
       const run = dictationKey.current;
-      // Held hidden, the shortcut only ends a dictation already under way.
-      if (box.current?.closest("[hidden]") && !dictatingNow.current) return;
+      if (box.current?.closest("[hidden], [inert]")) return;
       const target = e.target as HTMLElement | null;
       // A dialog or list over the conversation keeps its own keys.
       const over = target?.closest?.('dialog, [role="dialog"], .ah-choice-in');
@@ -1842,7 +1917,7 @@ export function Composer({
     ? ""
     : kindOf(open) === "cmd"
       ? open.place !== "caret" || open.atStart
-        ? t.commandsAndSkills
+        ? (sources?.skillMentions?.heading ?? t.commandsAndSkills)
         : t.mentionCommand
       : shellOn
         ? t.filesToCommand
@@ -2041,12 +2116,17 @@ export function Composer({
   const listButton = (kind: "cmd" | "file") => (
     <button
       data-testid={kind === "cmd" ? "command-palette" : "file-picker"}
+      data-skill-mentions={
+        (kind === "cmd" && !!sources?.skillMentions) || undefined
+      }
       type="button"
       className="ah-crow-btn"
       data-composer-list={kind}
       aria-haspopup="listbox"
       aria-expanded={open?.place === "button" && open.kind === kind}
-      aria-label={kind === "cmd" ? t.commands : t.file}
+      aria-label={
+        kind === "cmd" ? (sources?.skillMentions?.label ?? t.commands) : t.file
+      }
       disabled={fieldDisabled || dictating || sideOnly}
       onMouseDown={(e) => {
         lastCaret.current = fieldCaret();
@@ -2056,7 +2136,9 @@ export function Composer({
     >
       <Icon name={kind === "cmd" ? "slash" : "at"} />
       <span className="ah-crow-lbl">
-        {kind === "cmd" ? t.commands : t.file}
+        {kind === "cmd"
+          ? (sources?.skillMentions?.label ?? t.commands)
+          : t.file}
       </span>
     </button>
   );
@@ -2178,40 +2260,67 @@ export function Composer({
       )}
     </TooltipButton>
   ) : null;
+  const alternative = namedSend?.alternate;
   const rowSend = (
-    <TooltipButton
-      data-mode={shellOn ? "shell" : working ? selectedWorkingMode : "send"}
-      data-testid="send"
-      type="button"
-      className="ah-crow-send"
-      aria-label={sendLabel}
-      title={sendTip}
-      aria-disabled={!sendReady || undefined}
-      aria-busy={resolving || sendState === "pending" || undefined}
-      onClick={(event) => {
-        const button = event.currentTarget;
-        const pointer = event.nativeEvent as PointerEvent;
-        const focusEditor =
-          event.detail > 0 && pointer.pointerType !== "touch" && !touchScreen()
-            ? () => {
-                const input = field.current;
-                const active = document.activeElement;
-                if (
-                  input &&
-                  !input.disabled &&
-                  !input.readOnly &&
-                  (active === button || active === document.body)
-                )
-                  input.focus({ preventScroll: true });
-              }
-            : undefined;
-        // A press on a blocked send hears why (sendDraft).
-        if (sendReady || (shellOn && running) || (!shellOn && value.trim()))
-          void send(false, focusEditor);
-      }}
-    >
-      <Icon name={shellOn ? "run" : "up"} />
-    </TooltipButton>
+    <>
+      {alternative && (
+        <TooltipButton
+          data-testid={alternative.testId}
+          type="button"
+          className="ah-crow-send"
+          data-named="quiet"
+          title={alternative.label}
+          aria-disabled={!sendReady || alternative.disabled || undefined}
+          onClick={() => {
+            if (sendReady && !alternative.disabled)
+              void send(false, undefined, alternative.accept);
+          }}
+        >
+          {alternative.label}
+        </TooltipButton>
+      )}
+      <TooltipButton
+        data-mode={shellOn ? "shell" : working ? selectedWorkingMode : "send"}
+        data-testid={namedSend?.testId ?? "send"}
+        data-named={
+          namedSend ? (namedSend.quiet ? "quiet" : "primary") : undefined
+        }
+        type="button"
+        className="ah-crow-send"
+        aria-label={sendLabel}
+        title={sendTip}
+        aria-disabled={!sendReady || undefined}
+        aria-busy={resolving || sendState === "pending" || undefined}
+        onClick={(event) => {
+          const button = event.currentTarget;
+          const pointer = event.nativeEvent as PointerEvent;
+          const focusEditor =
+            event.detail > 0 &&
+            pointer.pointerType !== "touch" &&
+            !touchScreen()
+              ? () => {
+                  const input = field.current;
+                  const active = document.activeElement;
+                  if (
+                    input &&
+                    !input.disabled &&
+                    !input.readOnly &&
+                    (active === button || active === document.body)
+                  )
+                    input.focus({ preventScroll: true });
+                }
+              : undefined;
+          // A press on a blocked send hears why (sendDraft).
+          if (
+            sendReady ||
+            (!namedSend && ((shellOn && running) || (!shellOn && value.trim())))
+          )
+            void send(false, focusEditor);
+        }}
+      >
+        {namedSend?.label ?? <Icon name={shellOn ? "run" : "up"} />}
+      </TooltipButton>
+    </>
   );
   const mic = !!speech && !!csrf && !shellOn;
   const editField = (input: HTMLTextAreaElement) => {
@@ -2222,10 +2331,26 @@ export function Composer({
   };
 
   return (
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape from any control inside an auxiliary field closes that field.
     <section
       className={`ah-composer${!shownDraft.trim() && availability.state === "enabled" ? " ah-composer-empty" : ""}${suppressAvailabilityReason ? " ah-composer-notice-explains-block" : ""}${sideAsking ? " ah-composer-side-asking" : ""}`}
-      aria-label={t.writeMessage}
+      aria-label={purpose?.label ?? t.writeMessage}
       ref={guideRoot}
+      onKeyDown={
+        onCloseField
+          ? (event) => {
+              if (
+                event.key !== "Escape" ||
+                event.defaultPrevented ||
+                isImeKey(event)
+              )
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              onCloseField();
+            }
+          : undefined
+      }
     >
       {attachmentGuideEnabled && (
         <AttachmentGuidePin

@@ -2490,7 +2490,7 @@ const fi = {
     P29: {
       name: "Lähetä vastaus",
       lead: "Lähettää kirjoittamasi vastauksen. Kysymys sulkeutuu, kun agentti saa vastauksen.",
-      know: "Enter tekee uuden rivin eikä lähetä vastausta.",
+      know: "Enter vaihtaa riviä. Ctrl/⌘+Enter lähettää. Esc sulkee kentän pysäyttämättä agenttia.",
     },
     P30: {
       name: "Valmis vastaus",
@@ -2513,6 +2513,25 @@ const fi = {
       lead: "Lähettää selvennyspyynnön keskusteluun. Avoin kysymys jää auki.",
       know: "Jos agentti tekee muuta, pyyntö odottaa vuoroaan. Lähetettyä pyyntöä ei voi ottaa takaisin.",
       try: "Lähetä selvennyspyyntö",
+    },
+    P35: {
+      name: "Taidot",
+      lead: "Lisää valitsemasi taidon nimen vastaukseen kursorin kohdalle.",
+      know: "Valinta ei aja komentoa. Agentti näkee maininnan, kun lähetät vastauksen.",
+    },
+    P36: {
+      name: "Siirrä viestikenttään",
+      lead: "Siirtää lähettämättä jääneen tekstin ja liitteet viestiluonnokseen lähettämättä niitä.",
+      try: "Siirrä viestikenttään",
+    },
+    P37: {
+      name: "Kirjoita viesti",
+      lead: "Palaa keskustelun viestikenttään. Kysymyksen luonnos jää talteen.",
+      try: "Palaa viestikenttään",
+    },
+    P38: {
+      name: "Selvennys",
+      lead: "Avaa tai sulje agentin vastaus tähän selvennyspyyntöön.",
     },
     R01: {
       name: "Pääte",
@@ -6176,7 +6195,7 @@ export const explainModeText = catalog(
       P29: {
         name: "Send answer",
         lead: "Sends your written answer. The question closes when the agent gets it.",
-        know: "Enter starts a new line. It does not send an answer.",
+        know: "Enter starts a new line. Ctrl/⌘+Enter sends. Esc closes the field without stopping the agent.",
       },
       P30: {
         name: "Prepared answer",
@@ -6199,6 +6218,25 @@ export const explainModeText = catalog(
         lead: "Sends your clarification request to the conversation. The question stays open.",
         know: "If the agent is busy, the request waits. You can’t take back a sent request.",
         try: "Send clarification request",
+      },
+      P35: {
+        name: "Skills",
+        lead: "Inserts the skill’s name at the cursor in your answer.",
+        know: "Choosing a skill doesn’t run a command. The agent sees the mention when you send the answer.",
+      },
+      P36: {
+        name: "Move to message field",
+        lead: "Moves your unsent text and attachments into the message draft without sending them.",
+        try: "Move to message field",
+      },
+      P37: {
+        name: "Write a message",
+        lead: "Returns to the conversation’s message field and keeps your question draft.",
+        try: "Return to message field",
+      },
+      P38: {
+        name: "Clarification",
+        lead: "Opens or closes the agent’s reply to this clarification request.",
       },
       R01: {
         name: "Terminal",
