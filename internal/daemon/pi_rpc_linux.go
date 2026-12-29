@@ -112,6 +112,8 @@ type piRPC struct {
 	done                                         chan struct{}        // reader done, NOT process exit proof
 	exited                                       chan struct{}        // direct child reaped independently of pipe EOF
 	closing                                      atomic.Bool
+	closeMu                                      sync.Mutex // archive/stop/restart join one native termination
+	closeErr                                     error
 	stoppingOutput                               chan struct{} // drain without publishing while Pi settles writes
 	// The person asked for this stop; the companion records it in the
 	// native branch so no later wake overrules it (wake_linux.go).
@@ -1104,7 +1106,17 @@ func (p *piRPC) close() error { return p.closeMode(false) }
 // instances and needs Pi reaped only after its manager confirms them ended.
 func (p *piRPC) closeForArchive() error { return p.closeMode(true) }
 
-func (p *piRPC) closeMode(requireProcessesStopped bool) error {
+func (p *piRPC) closeMode(requireProcessesStopped bool) (result error) {
+	p.closeMu.Lock()
+	defer p.closeMu.Unlock()
+	if p.closing.Load() {
+		return p.closeErr // a repeated SIGTERM forces pinned Pi to exit immediately
+	}
+	defer func() {
+		if p.closing.Load() {
+			p.closeErr = result
+		}
+	}()
 	processesStopped := true
 	// Stop detached groups through their native owner before closing RPC.
 	if !p.closing.Load() && p.processSocket != "" {
@@ -1127,7 +1139,8 @@ func (p *piRPC) closeMode(requireProcessesStopped bool) error {
 			}
 		}
 	}
-	if p.closing.CompareAndSwap(false, true) && p.stoppingOutput != nil {
+	p.closing.Store(true)
+	if p.stoppingOutput != nil {
 		close(p.stoppingOutput)
 	}
 	defer os.RemoveAll(p.processDir)
