@@ -371,6 +371,9 @@ for (const width of [1440, 390]) {
     const second = "Can we move them to cold storage?";
     // No action or auto-send when disconnected; an existing page remains readable.
     await page.context().setOffline(true);
+    await expect(
+      questionPage.getByTestId("open-question-choice").first(),
+    ).toBeDisabled({ timeout: 15000 });
     const ask = questionPage.getByTestId("open-question-ask");
     if (await ask.isVisible()) await ask.click();
     await input.fill(second);
@@ -478,9 +481,15 @@ for (const width of [1440, 390]) {
     await expect(pending(page)).toContainText(
       width === 390 ? "Jos muutat mielesi" : "If you change your mind",
     );
+    const answeredCard = panel(page)
+      .locator(".ah-question-item")
+      .filter({ hasText: "May I delete the old backups?" });
+    await expect(answeredCard.getByTestId("open-question-choice")).toHaveCount(
+      0,
+    );
     await expect(
-      panel(page).getByTestId("open-question-choice").first(),
-    ).toBeDisabled();
+      answeredCard.getByTestId("open-question-pending-answer"),
+    ).toBeVisible();
     await expect(panel(page).getByTestId("open-question-own")).toHaveCount(0);
     await expect(
       panel(page).getByTestId("open-question-answer-input"),
@@ -1183,9 +1192,12 @@ for (const mode of ["idle", "working"] as const) {
       await expect(notice(page)).toHaveCount(0);
     } else {
       await expect(pending.first()).toBeVisible();
+      const answeredCard = panel(page)
+        .locator(".ah-question-item")
+        .filter({ hasText: "May I delete the old backups?" });
       await expect(
-        panel(page).getByTestId("open-question-choice").first(),
-      ).toBeDisabled();
+        answeredCard.getByTestId("open-question-choice"),
+      ).toHaveCount(0);
       await expect(notice(page)).toContainText(/1 (avoin|open)/);
     }
     release();
@@ -1197,9 +1209,12 @@ for (const mode of ["idle", "working"] as const) {
       await expect(notice(page)).toHaveCount(0);
     } else {
       await expect(pending.first()).toBeVisible();
+      const answeredCard = panel(page)
+        .locator(".ah-question-item")
+        .filter({ hasText: "May I delete the old backups?" });
       await expect(
-        panel(page).getByTestId("open-question-choice").first(),
-      ).toBeDisabled();
+        answeredCard.getByTestId("open-question-choice"),
+      ).toHaveCount(0);
       await expect(notice(page)).toContainText(/1 (avoin|open)/);
     }
     await page.unroute(`**/api/v1/agents/pi:${id}/history*`);
@@ -1542,4 +1557,591 @@ test("@question-panel-close a refused answer brings the question back above the 
   await expect(
     panel(page).getByTestId("open-question-answer-input"),
   ).toHaveValue("Keep both archives for now.");
+});
+
+for (const width of [1440, 390]) {
+  test(`@open-question-look links precede the answer rows in the keyboard order (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const conversation = () =>
+      new URL(page.url()).searchParams.get("conversation") ?? "";
+    const offerFile = async () => {
+      const answer = await page.request.get(
+        `/fixture/files?target=${encodeURIComponent(conversation())}&set=single`,
+      );
+      expect(answer.ok()).toBe(true);
+      return (await answer.json()).offer_ids[0];
+    };
+    const other = await offerFile();
+    await page.goto(new URL(page.url()).pathname);
+    await startEmptyConversation(page);
+    const file = await offerFile();
+    const viewResponse = await page.request.get(
+      `/fixture/view?target=${encodeURIComponent(conversation())}`,
+    );
+    expect(viewResponse.ok()).toBe(true);
+    const view = (await viewResponse.json()).view_id;
+    await send(page, `Fixture: ask about backups ${view} ${file} ${other}`);
+    await notice(page).click();
+    const card = panel(page).locator(".ah-question-item").first();
+    const read = card.locator(".ah-question-read");
+    const choices = card.locator(".ah-question-choices");
+    await expect(read.getByTestId("open-question-details")).toBeVisible();
+    expect(
+      await read.evaluate(
+        (node, choices) =>
+          !!(
+            node.compareDocumentPosition(choices as Node) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+        await choices.elementHandle(),
+      ),
+    ).toBe(true);
+    await expect(read.getByTestId("open-question-details")).toHaveClass(
+      /ah-question-link/,
+    );
+    for (const offer of await read.getByTestId("open-question-offer").all())
+      await expect(offer).toHaveClass(/ah-question-link/);
+    for (const tab of await read.getByTestId("open-question-offer-tab").all()) {
+      await expect(tab).toHaveClass(/ah-question-link/);
+      await expect(tab.locator("svg")).toHaveAttribute("aria-hidden", "true");
+    }
+
+    await expect(
+      card.getByTestId("open-question-choice").first(),
+    ).toBeEnabled();
+    const cardWidth = await card.evaluate((el) => el.clientWidth);
+    for (const choice of await card.getByTestId("open-question-choice").all()) {
+      const box = await choice.boundingBox();
+      expect(box).not.toBeNull();
+      expect(Math.abs((box?.width ?? 0) - cardWidth)).toBeLessThanOrEqual(1);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(width === 390 ? 44 : 32);
+      await expect(choice.locator("svg")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+    }
+    for (const link of await read.locator(".ah-question-link").all()) {
+      const box = await link.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(width === 390 ? 44 : 28);
+    }
+
+    await panel(page).locator("header button").last().focus();
+    const order: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const current = await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active) return { id: "", ring: false };
+        const style = getComputedStyle(active);
+        return {
+          id: active.getAttribute("data-testid") ?? active.className,
+          ring:
+            style.outlineStyle !== "none" &&
+            parseFloat(style.outlineWidth) >= 2,
+        };
+      });
+      order.push(current.id);
+      if (current.id.startsWith("open-question-")) {
+        expect(current.ring, current.id).toBe(true);
+      }
+      if (order.filter((id) => id === "open-question-choice").length === 2)
+        break;
+    }
+    const firstChoice = order.indexOf("open-question-choice");
+    expect(firstChoice).toBeGreaterThan(0);
+    expect(order.slice(0, firstChoice)).toEqual(
+      expect.arrayContaining([
+        "open-question-offer",
+        "open-question-offer-tab",
+        "open-question-details",
+      ]),
+    );
+    for (const id of [
+      "open-question-offer",
+      "open-question-offer-tab",
+      "open-question-details",
+    ]) {
+      expect(order.indexOf(id)).toBeLessThan(firstChoice);
+    }
+    expect(
+      order.slice(firstChoice).filter((id) => id === "open-question-choice"),
+    ).toHaveLength(2);
+
+    await panel(page).getByTestId("open-question-details").click();
+    const questionPage = panel(page).getByTestId("open-question-page");
+    const pageRead = questionPage.locator(".ah-question-read");
+    const pageChoices = questionPage.locator(".ah-question-answer-box");
+    await expect(
+      pageRead.getByTestId("open-question-offer").first(),
+    ).toBeVisible();
+    expect(
+      await pageRead.evaluate(
+        (node, choices) =>
+          !!(
+            node.compareDocumentPosition(choices as Node) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+        await pageChoices.elementHandle(),
+      ),
+    ).toBe(true);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`@open-question-look long German, Chinese and Japanese answers fit the card (${width}px)`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    await openQuestionsAndSettle(page, "Fixture: open long questions");
+    await notice(page).click();
+    const items = panel(page).locator(".ah-question-item");
+    await expect(items).toHaveCount(4);
+    const overflow = await panel(page)
+      .locator(".ah-question-panel-body")
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    for (const item of await items.all()) {
+      const bad = await item.evaluate((el) => {
+        const card = el.getBoundingClientRect();
+        const out: string[] = [];
+        if (el.scrollWidth > el.clientWidth + 1)
+          out.push(`card wide ${el.scrollWidth}`);
+        for (const node of el.querySelectorAll(
+          ".ah-question-choice, .ah-question-own, .ah-question-link",
+        )) {
+          const box = node.getBoundingClientRect();
+          if (box.left < card.left - 1 || box.right > card.right + 1)
+            out.push(`out ${node.className}`);
+        }
+        return out;
+      });
+      expect(bad).toEqual([]);
+    }
+    const german = items.nth(0);
+    const chinese = items.nth(1);
+    const japanese = items.nth(2);
+    const own = items.nth(3);
+    await expect(german.locator(".ah-question-choices")).toHaveAttribute(
+      "data-stacked",
+    );
+    await expect(chinese.locator(".ah-question-choices")).not.toHaveAttribute(
+      "data-stacked",
+    );
+    await expect(japanese.locator(".ah-question-choices")).not.toHaveAttribute(
+      "data-stacked",
+    );
+    for (const item of [chinese, japanese]) {
+      const first = item.getByTestId("open-question-choice").first();
+      const positions = await first.evaluate((el) => {
+        const label = el.querySelector("strong")?.getBoundingClientRect();
+        const effect = el
+          .querySelector(".ah-question-effect")
+          ?.getBoundingClientRect();
+        return {
+          label: label && { top: label.top, bottom: label.bottom },
+          effect: effect && { top: effect.top, bottom: effect.bottom },
+        };
+      });
+      expect(positions.label).toBeTruthy();
+      expect(positions.effect).toBeTruthy();
+      if (!positions.label || !positions.effect)
+        throw new Error("the answer row has no label or effect");
+      expect(
+        Math.abs(
+          (positions.label.top + positions.label.bottom) / 2 -
+            (positions.effect.top + positions.effect.bottom) / 2,
+        ),
+      ).toBeLessThan(12);
+    }
+    const germanFirst = german.getByTestId("open-question-choice").first();
+    const stacked = await germanFirst.evaluate((el) => {
+      const label = el.querySelector("strong")?.getBoundingClientRect();
+      const effect = el
+        .querySelector(".ah-question-effect")
+        ?.getBoundingClientRect();
+      return !label || !effect ? true : effect.top >= label.bottom - 2;
+    });
+    expect(stacked).toBe(true);
+
+    await expect(own.getByTestId("open-question-choice")).toHaveCount(0);
+    const ownButton = own.getByTestId("open-question-own");
+    await expect(ownButton).toBeVisible();
+    await ownButton.click();
+    const field = panel(page).getByTestId("open-question-answer-input");
+    await expect(field).toBeVisible();
+    await expect(field).toBeFocused();
+  });
+}
+
+test("@open-question-look the answer row and the card settle to the chosen answer and the cards below follow", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/conversations/*/send", async (route) => {
+    await gate;
+    await route.fulfill({
+      status: 409,
+      json: { error: { code: "reply_target_gone" } },
+    });
+  });
+  await notice(page).click();
+  const item = panel(page).locator(".ah-question-item").first();
+  const choice = item.getByTestId("open-question-choice").first();
+  await expect(choice).toBeEnabled();
+  const outside = () =>
+    page.evaluate(() => {
+      const stream = document
+        .querySelector(".ah-conversation-stream")
+        ?.getBoundingClientRect();
+      const composer = document
+        .querySelector(".ah-composer")
+        ?.getBoundingClientRect();
+      return {
+        stream: stream && {
+          top: stream.top,
+          left: stream.left,
+          width: stream.width,
+          height: stream.height,
+        },
+        composer: composer && {
+          top: composer.top,
+          left: composer.left,
+          width: composer.width,
+          height: composer.height,
+        },
+      };
+    });
+  const beforeOutside = await outside();
+  const base = await choice.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  await choice.hover();
+  const hover = await choice.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  expect(hover).not.toBe(base);
+  const box = await choice.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(
+    (box?.x ?? 0) + (box?.width ?? 0) / 2,
+    (box?.y ?? 0) + (box?.height ?? 0) / 2,
+  );
+  await page.mouse.down();
+  const pressed = await choice.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  expect(pressed).not.toBe(hover);
+  await page.evaluate(() => {
+    const frames: { t: number; h: number; next: number | null }[] = [];
+    const started = performance.now();
+    const tick = () => {
+      const items = [...document.querySelectorAll(".ah-question-item")];
+      const first = items[0];
+      const next = items[1];
+      if (!first) return;
+      frames.push({
+        t: performance.now() - started,
+        h: first.getBoundingClientRect().height,
+        next: next ? next.getBoundingClientRect().top : null,
+      });
+      if (performance.now() - started < 800) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    (
+      window as unknown as { __cardMotion: { frames: typeof frames } }
+    ).__cardMotion = { frames };
+  });
+  await page.mouse.up();
+  const done = item.getByTestId("open-question-pending-answer");
+  await expect(done).toBeVisible();
+  await expect(done).toBeFocused();
+  await expect(done.locator("svg")).toBeVisible();
+  await page.waitForTimeout(500);
+  const frames = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __cardMotion: {
+            frames: { t: number; h: number; next: number | null }[];
+          };
+        }
+      ).__cardMotion.frames,
+  );
+  expect(frames.length).toBeGreaterThan(2);
+  const oldHeight = frames[0].h;
+  const newHeight = frames.at(-1)?.h ?? oldHeight;
+  expect(newHeight).toBeLessThan(oldHeight - 20);
+  expect(
+    frames.filter((f) => f.h < oldHeight - 0.5 && f.h > newHeight + 0.5),
+  ).not.toHaveLength(0);
+  const oldNext = frames[0].next ?? 0;
+  const newNext = frames.at(-1)?.next ?? oldNext;
+  expect(newNext).toBeLessThan(oldNext - 20);
+  expect(
+    frames.filter(
+      (f) => (f.next ?? 0) < oldNext - 0.5 && (f.next ?? 0) > newNext + 0.5,
+    ),
+  ).not.toHaveLength(0);
+  for (let i = 1; i < frames.length; i++) {
+    expect(frames[i].h).toBeLessThanOrEqual(frames[i - 1].h + 0.75);
+    expect(frames[i].next ?? 0).toBeLessThanOrEqual(
+      (frames[i - 1].next ?? 0) + 0.75,
+    );
+  }
+  expect(await outside()).toEqual(beforeOutside);
+  release();
+  await page.unroute("**/api/v1/conversations/*/send");
+});
+
+test("@open-question-look the last card is seen answered before the panel closes", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  await notice(page).click();
+  await panel(page).getByTestId("open-question-details").click();
+  const choice = panel(page).getByTestId("open-question-choice").first();
+  await expect(choice).toBeEnabled();
+  await page.evaluate(() => {
+    const times = { done: 0, gone: 0 };
+    const started = performance.now();
+    const panelNode = document.querySelector(
+      '[data-testid="open-questions-panel"]',
+    );
+    const observer = new MutationObserver(() => {
+      if (
+        !times.done &&
+        document.querySelector('[data-testid="open-question-pending-answer"]')
+      )
+        times.done = performance.now() - started;
+      if (!panelNode?.isConnected && !times.gone)
+        times.gone = performance.now() - started;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    (window as unknown as { __closeTimes: typeof times }).__closeTimes = times;
+  });
+  const started = Date.now();
+  await choice.click();
+  await expect(panel(page)).toHaveCount(0);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                __closeTimes: { done: number; gone: number };
+              }
+            ).__closeTimes.gone,
+        ),
+      { timeout: 1000 },
+    )
+    .toBeGreaterThan(0);
+  const times = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __closeTimes: { done: number; gone: number };
+        }
+      ).__closeTimes,
+  );
+  expect(times.done).toBeGreaterThan(0);
+  expect(times.gone).toBeGreaterThan(times.done + 80);
+  expect(times.gone - times.done).toBeLessThan(1000);
+  expect(Date.now() - started).toBeLessThan(5000);
+  await expect(page.getByTestId("message-input")).toBeFocused();
+});
+
+test("@open-question-look a refused answer opens the list again with the same settle", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let entered!: () => void;
+  const hit = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  await page.route("**/api/v1/conversations/*/send", async (route) => {
+    entered();
+    await gate;
+    await route.fulfill({
+      status: 409,
+      json: { error: { code: "reply_target_gone" } },
+    });
+  });
+  await notice(page).click();
+  const item = panel(page).locator(".ah-question-item").first();
+  const choice = item.getByTestId("open-question-choice").first();
+  await expect(choice).toBeEnabled();
+  await choice.click();
+  await hit;
+  await expect(item.getByTestId("open-question-pending-answer")).toBeVisible();
+  await page.waitForTimeout(250);
+  const answeredHeight = await item.evaluate(
+    (el) => el.getBoundingClientRect().height,
+  );
+  await page.evaluate(() => {
+    const frames: { t: number; h: number; next: number | null }[] = [];
+    const started = performance.now();
+    const tick = () => {
+      const items = [...document.querySelectorAll(".ah-question-item")];
+      const first = items[0];
+      const next = items[1];
+      if (!first) return;
+      frames.push({
+        t: performance.now() - started,
+        h: first.getBoundingClientRect().height,
+        next: next ? next.getBoundingClientRect().top : null,
+      });
+      if (performance.now() - started < 900) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    (
+      window as unknown as {
+        __refusalMotion: {
+          frames: { t: number; h: number; next: number | null }[];
+        };
+      }
+    ).__refusalMotion = { frames };
+  });
+  release();
+  await expect(item.getByTestId("open-question-choice")).toHaveCount(2);
+  await expect(item.getByTestId("open-question-pending-answer")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  const frames = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __refusalMotion: {
+            frames: { t: number; h: number; next: number | null }[];
+          };
+        }
+      ).__refusalMotion.frames,
+  );
+  expect(frames.length).toBeGreaterThan(2);
+  const openedHeight = frames.at(-1)?.h ?? answeredHeight;
+  expect(openedHeight).toBeGreaterThan(answeredHeight + 20);
+  expect(
+    frames.filter(
+      (f) => f.h > answeredHeight + 0.5 && f.h < openedHeight - 0.5,
+    ),
+  ).not.toHaveLength(0);
+  for (let i = 1; i < frames.length; i++)
+    expect(frames[i].h).toBeGreaterThanOrEqual(frames[i - 1].h - 0.75);
+});
+
+test("@open-question-look forced colours keep the answer focus and chosen answer visible", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await page.getByTestId("message-input").fill("Hold before answering");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await notice(page).click();
+  expect(
+    await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+  ).toBe(true);
+  await expect(
+    panel(page).getByTestId("open-question-choice").first(),
+  ).toBeEnabled();
+  await panel(page).getByTestId("open-question-details").first().focus();
+  await page.keyboard.press("Tab");
+  const focused = await page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    return active?.getAttribute("data-testid") ?? "";
+  });
+  expect(focused).toBe("open-question-choice");
+  const ring = await page.evaluate(() => {
+    const active = document.activeElement as HTMLElement;
+    const style = getComputedStyle(active);
+    return {
+      style: style.outlineStyle,
+      width: parseFloat(style.outlineWidth),
+      color: style.outlineColor,
+      row: active.getBoundingClientRect().height,
+    };
+  });
+  expect(ring.style).not.toBe("none");
+  expect(ring.width).toBeGreaterThanOrEqual(2);
+  expect(ring.color).not.toBe("rgba(0, 0, 0, 0)");
+  expect(ring.row).toBeGreaterThanOrEqual(32);
+  const first = panel(page).locator(".ah-question-item").first();
+  await first.getByTestId("open-question-choice").first().click();
+  const done = first.getByTestId("open-question-pending-answer");
+  await expect(done).toBeVisible();
+  await expect(done.locator("svg")).toBeVisible();
+});
+
+test("@open-question-look a real double press answers only the first question", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open guard questions");
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await page.getByTestId("message-input").fill("Hold before answering");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await notice(page).click();
+  const first = panel(page).locator(".ah-question-item").first();
+  const second = panel(page).locator(".ah-question-item").nth(1);
+  const choice = first.getByTestId("open-question-choice").last();
+  await expect(choice).toBeEnabled();
+  const box = await choice.boundingBox();
+  expect(box).not.toBeNull();
+  const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+  const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  await page.mouse.click(x, y, { clickCount: 2, delay: 150 });
+  await expect(first.getByTestId("open-question-pending-answer")).toBeVisible();
+  await page.waitForTimeout(400);
+  const over = await page.evaluate(
+    ({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      const under = el?.closest('[data-testid="open-question-choice"]');
+      const item = under?.closest(".ah-question-item");
+      return {
+        tag: el?.tagName ?? "",
+        choiceInSecond:
+          !!under && item === document.querySelectorAll(".ah-question-item")[1],
+        itemText: item?.querySelector("p")?.textContent ?? "",
+      };
+    },
+    { x, y },
+  );
+  expect(over.choiceInSecond, JSON.stringify(over)).toBe(true);
+  await expect(second.getByTestId("open-question-pending-answer")).toHaveCount(
+    0,
+  );
+  await expect(second.getByTestId("open-question-choice")).toHaveCount(2);
 });

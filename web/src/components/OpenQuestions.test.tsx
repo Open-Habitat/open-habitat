@@ -270,3 +270,299 @@ it("restores a controlled question page without stealing focus and keeps its ope
   fireEvent.click(view.getByTestId("open-question-ask"));
   expect(changeField).toHaveBeenCalledExactlyOnceWith("ask");
 });
+
+it("offers one's own answer on the card when no answers are ready or a draft waits", () => {
+  const ownOnly: PanelQuestion = {
+    id: "own",
+    source: "agent",
+    text: "How many guests?",
+    options: [],
+    page: { draft: "", changeDraft: vi.fn(), details: "We can decide later." },
+  };
+  const draft: PanelQuestion = {
+    id: "draft",
+    source: "agent",
+    text: "Which invitation?",
+    options: ["Portrait", "Landscape"],
+    page: {
+      draft: "Landscape, but only 80 copies",
+      changeDraft: vi.fn(),
+      details: "Both use the same text.",
+      send: vi.fn(),
+    },
+  };
+  const settled: PanelQuestion = {
+    id: "settled",
+    source: "agent",
+    text: "Which envelope?",
+    options: ["Small", "Large"],
+    page: {
+      draft: "",
+      changeDraft: vi.fn(),
+      details: "Both fit.",
+      send: vi.fn(),
+    },
+  };
+  const view = render(
+    <OpenQuestionsList questions={[ownOnly, draft, settled]} />,
+  );
+  expect(view.getAllByTestId("open-question-own")).toHaveLength(2);
+  expect(view.container.textContent).toContain("Landscape, but only 80 copies");
+  fireEvent.click(view.getAllByTestId("open-question-own")[1]);
+  expect(view.getByTestId("open-question-page")).toBeTruthy();
+  expect(
+    (view.getByTestId("open-question-answer-input") as HTMLTextAreaElement)
+      .value,
+  ).toBe("Landscape, but only 80 copies");
+});
+
+it("draws read-only answers as rows without a press or arrow", () => {
+  const question: PanelQuestion = {
+    id: "shared",
+    source: "agent",
+    text: "Which day?",
+    options: ["Monday", "Tuesday"],
+    page: {
+      draft: "",
+      changeDraft: vi.fn(),
+      effects: ["First day", "Second day"],
+      recommended: 1,
+      readOnly: true,
+    },
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  const rows = view.getAllByTestId("open-question-read-choice");
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    expect(row.tagName).toBe("DIV");
+    expect(row.querySelector("svg")).toBeNull();
+    expect(row.querySelector("button")).toBeNull();
+  }
+  expect(view.queryAllByTestId("open-question-choice")).toHaveLength(0);
+  fireEvent.click(view.getByTestId("open-question-details"));
+  expect(view.getAllByTestId("open-question-read-choice")).toHaveLength(2);
+});
+
+it("disables answer rows when the connection is lost", () => {
+  const question: PanelQuestion = {
+    id: "offline",
+    source: "agent",
+    text: "Which day?",
+    options: ["Monday", "Tuesday"],
+    page: {
+      draft: "",
+      changeDraft: vi.fn(),
+      offline: true,
+      effects: ["First day", "Second day"],
+      recommended: 0,
+    },
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  const choices = view.getAllByTestId(
+    "open-question-choice",
+  ) as HTMLButtonElement[];
+  expect(choices).toHaveLength(2);
+  expect(choices.every((choice) => choice.disabled)).toBe(true);
+});
+
+it("shrinks an answered question to the chosen answer with its check mark", () => {
+  const question: PanelQuestion = {
+    id: "answered",
+    source: "agent",
+    text: "Which day?",
+    options: ["Monday", "Tuesday"],
+    pendingAnswer: "Tuesday",
+    page: {
+      draft: "",
+      changeDraft: vi.fn(),
+      effects: ["First day", "Second day"],
+      recommended: 1,
+    },
+  };
+  const view = render(<OpenQuestionsList questions={[question]} />);
+  const done = view.getByTestId("open-question-pending-answer");
+  expect(done.textContent).toContain("Tuesday");
+  expect(done.querySelector("svg")).toBeTruthy();
+  expect(view.queryAllByTestId("open-question-choice")).toHaveLength(0);
+});
+
+it("keeps short rows side by side and stacks long labels, long effects or missing effects", () => {
+  const make = (
+    id: string,
+    options: string[],
+    effects?: string[],
+  ): PanelQuestion => ({
+    id,
+    source: "agent",
+    text: `Question ${id}`,
+    options,
+    page: {
+      draft: "",
+      changeDraft: vi.fn(),
+      effects,
+      recommended: 0,
+      send: vi.fn(),
+    },
+  });
+  const view = render(
+    <OpenQuestionsList
+      questions={[
+        make("short", ["Kyllä", "Ei vielä"], ["Lyhyt seuraus", ""]),
+        make(
+          "german",
+          ["Im Ausstellungsordner neben den anderen Bildern", "In der Cloud"],
+          ["Kurz", ""],
+        ),
+        make("effect", ["A", "B"], ["x".repeat(45), ""]),
+        make("noeffects", ["A", "B"]),
+        make(
+          "chinese",
+          ["芬蘭語", "瑞典語"],
+          ["只有芬蘭語來賓能直接閱讀。", ""],
+        ),
+        make(
+          "japanese",
+          ["招待状に人数を書く", "返信を待ってから決める"],
+          ["来場者全員が人数を把握できます。", ""],
+        ),
+      ]}
+    />,
+  );
+  const stacked = [
+    ...view.container.querySelectorAll(".ah-question-choices"),
+  ].map((choices) => choices.hasAttribute("data-stacked"));
+  expect(stacked).toEqual([false, true, true, false, false, false]);
+});
+
+it("guards the next question from a double press after answering one", () => {
+  let now = 1000;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    const first = vi.fn();
+    const second = vi.fn();
+    const question = (
+      id: string,
+      options: string[],
+      send: () => void,
+    ): PanelQuestion => ({
+      id,
+      source: "agent",
+      text: `Question ${id}`,
+      options,
+      page: { draft: "", changeDraft: vi.fn(), send },
+    });
+    const view = render(
+      <OpenQuestionsList
+        questions={[
+          question("one", ["A1", "A2"], first),
+          question("two", ["B1", "B2"], second),
+        ]}
+      />,
+    );
+    const choices = view.getAllByTestId("open-question-choice");
+    fireEvent.click(choices[0]);
+    expect(first).toHaveBeenCalledOnce();
+    fireEvent.click(choices[2]);
+    expect(second).not.toHaveBeenCalled();
+    now += 501;
+    fireEvent.click(choices[2]);
+    expect(second).toHaveBeenCalledOnce();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("settles answer swaps at their final state when a press or key interrupts them", () => {
+  const previous = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+  try {
+    const page = {
+      draft: "",
+      changeDraft: vi.fn(),
+      effects: ["First day", "Second day"],
+      recommended: 0,
+      send: vi.fn(),
+    };
+    const question: PanelQuestion = {
+      id: "settle",
+      source: "agent",
+      text: "Which day?",
+      options: ["Monday", "Tuesday"],
+      page,
+    };
+    const view = render(<OpenQuestionsList questions={[question]} />);
+    view.rerender(
+      <OpenQuestionsList
+        questions={[{ ...question, pendingAnswer: "Monday" }]}
+      />,
+    );
+    expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
+    expect(view.getAllByTestId("open-question-choice")).toHaveLength(2);
+    fireEvent.keyDown(view.getByTestId("open-question-pending-answer"), {
+      key: "Tab",
+    });
+    expect(view.queryAllByTestId("open-question-choice")).toHaveLength(0);
+    expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
+
+    view.rerender(<OpenQuestionsList questions={[question]} />);
+    expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
+    expect(view.getAllByTestId("open-question-choice")).toHaveLength(2);
+    fireEvent.pointerDown(view.getAllByTestId("open-question-choice")[0]);
+    expect(view.queryByTestId("open-question-pending-answer")).toBeNull();
+    expect(view.getAllByTestId("open-question-choice")).toHaveLength(2);
+  } finally {
+    if (previous) window.matchMedia = previous;
+    else delete (window as { matchMedia?: unknown }).matchMedia;
+  }
+});
+
+it("settles answer swaps immediately under reduced motion", () => {
+  const previous = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+  try {
+    const question: PanelQuestion = {
+      id: "reduced",
+      source: "agent",
+      text: "Which day?",
+      options: ["Monday", "Tuesday"],
+      page: { draft: "", changeDraft: vi.fn(), send: vi.fn() },
+    };
+    const view = render(<OpenQuestionsList questions={[question]} />);
+    view.rerender(
+      <OpenQuestionsList
+        questions={[{ ...question, pendingAnswer: "Monday" }]}
+      />,
+    );
+    expect(view.queryAllByTestId("open-question-choice")).toHaveLength(0);
+    expect(view.getByTestId("open-question-pending-answer")).toBeTruthy();
+  } finally {
+    if (previous) window.matchMedia = previous;
+    else delete (window as { matchMedia?: unknown }).matchMedia;
+  }
+});

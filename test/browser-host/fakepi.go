@@ -991,6 +991,52 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
 		}
 	}
+	if prompt == "Fixture: open guard questions" {
+		for _, data := range []map[string]any{
+			{"schema_version": 1, "action": "open", "text": "Which sample invitation goes to print first?", "details": "Five drafts wait beside the press.", "options": []string{"Draft A", "Draft B", "Draft C", "Draft D", "Draft E"}, "recommended": 0},
+			{"schema_version": 1, "action": "open", "text": "Which sample envelope fits the invitation?", "details": "Two envelopes fit the sample paper.", "options": []string{"Envelope A", "Envelope B"}, "recommended": 1},
+		} {
+			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
+		}
+	}
+	if prompt == "Fixture: open long questions" {
+		for _, data := range []map[string]any{
+			{
+				"schema_version": 1, "action": "open",
+				"text":    "Wohin speichern wir die druckfähigen Fassungen der Einladung?",
+				"details": "Die Einladung wartet auf deine Entscheidung.",
+				"options": []string{
+					"Im Ausstellungsordner neben den anderen Bildern",
+					"In der Cloud, damit die Druckerei sie über den Link abruft",
+					"Auf dem Stick, den du selbst zur Druckerei bringst",
+				},
+				"effects":     []string{"Die Druckerei sieht die Dateien erst nach dem Freigeben.", "Der Link lässt sich nach dem Druck wieder entfernen.", "Die Dateien fehlen, wenn der Stick verloren geht."},
+				"recommended": 0,
+			},
+			{
+				"schema_version": 1, "action": "open",
+				"text":    "請選擇邀請函的語言",
+				"details": "這份邀請函會寄給所有來賓。",
+				"options": []string{"芬蘭語", "瑞典語", "雙語"},
+				"effects": []string{"只有芬蘭語來賓能直接閱讀。", "瑞典語來賓能直接閱讀。", "兩種語言的來賓都能閱讀。"}, "recommended": 2,
+			},
+			{
+				"schema_version": 1, "action": "open",
+				"text":    "招待の人数をどう伝えますか？",
+				"details": "昨年の来場者数をもとに伝えます。",
+				"options": []string{"招待状に人数を書く", "返信を待ってから決める"},
+				"effects": []string{"来場者全員が人数を把握できます。", "返信の期限まで人数は決まりません。"}, "recommended": 1,
+			},
+			{
+				"schema_version": 1, "action": "open",
+				"text":    "Kuinka monelle vieraalle tilaan tarjoilun?",
+				"details": "Kutsu lähtee 86 vieraalle.",
+				"options": []string{},
+			},
+		} {
+			s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": data})
+		}
+	}
 	if refs, ok := strings.CutPrefix(prompt, "Fixture: ask about backups "); ok {
 		s.append(map[string]any{"type": "custom", "customType": "oh-open-question", "data": map[string]any{
 			"schema_version": 1, "action": "open", "text": "May I delete the old backups from example.com/backups?\n\n- `weekly-a`\n- `weekly-b`",

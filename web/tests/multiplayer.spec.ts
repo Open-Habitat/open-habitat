@@ -220,6 +220,11 @@ test("@ketju shared question threads show delivered exchanges without answer con
     "open-question-send-clarification",
   ])
     await expect(page.getByTestId(control)).toHaveCount(0);
+  await expect(page.getByTestId("open-question-read-choice")).toHaveCount(2);
+  for (const row of await page.getByTestId("open-question-read-choice").all()) {
+    await expect(row).not.toHaveRole("button");
+    await expect(row.locator("svg")).toHaveCount(0);
+  }
   await alice.getByTestId("open-question-choice").first().click();
   await expect(bob.getByTestId("shared-feed")).toBeVisible({ timeout: 20000 });
   await expect(bob.getByTestId("open-questions-notice")).toHaveCount(0);
