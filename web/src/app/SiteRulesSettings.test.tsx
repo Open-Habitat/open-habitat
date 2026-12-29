@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import { landedExperimentalFeatures } from "./accountPreferences";
 import { SiteRulesSettings } from "./SiteRulesSettings";
 
 afterEach(() => vi.restoreAllMocks());
@@ -132,6 +133,9 @@ it.each([
 });
 
 it("hides withheld experiments from the rule's choices", async () => {
+  vi.spyOn(landedExperimentalFeatures, "has").mockImplementation(
+    (id) => id === "microsoft-folder-pin",
+  );
   const rules = allRules(rule).map((entry) =>
     (entry as { id?: string }).id === "experiments"
       ? {

@@ -67,6 +67,18 @@ async function send(page: Page, text: string) {
 
 const answerText = "Sivuvastaus: 58 vastaajaa 412:sta.";
 
+async function whileOriginalHeld(page: Page, exercise: () => Promise<void>) {
+  const scenario = "/fixture/scenario?value=";
+  expect((await page.request.get(`${scenario}pi-visual-hold`)).status()).toBe(
+    204,
+  );
+  try {
+    await exercise();
+  } finally {
+    expect((await page.request.get(`${scenario}ready`)).status()).toBe(204);
+  }
+}
+
 test("side answer is off by default and leaves the field unchanged", async ({
   page,
 }) => {
@@ -250,11 +262,7 @@ for (const width of [1440, 390]) {
     await enableSideAnswer(page, true);
     await page.reload();
     await openConversation(page);
-    const scenario = "/fixture/scenario?value=";
-    expect((await page.request.get(`${scenario}pi-visual-hold`)).status()).toBe(
-      204,
-    );
-    try {
+    await whileOriginalHeld(page, async () => {
       await send(page, "synthetic permission later");
       const field = page.getByTestId("message-input");
       await expect(page.getByTestId("side-ask")).toBeVisible({
@@ -266,9 +274,7 @@ for (const width of [1440, 390]) {
       await expect(page.getByTestId("side-card")).toContainText(answerText, {
         timeout: 20000,
       });
-    } finally {
-      expect((await page.request.get(`${scenario}ready`)).status()).toBe(204);
-    }
+    });
     await expect(page.getByTestId("permission-question")).toBeVisible({
       timeout: 20000,
     });
@@ -287,14 +293,18 @@ for (const width of [1440, 390]) {
     await enableSideAnswer(page, true);
     await page.reload();
     await openConversation(page);
-    await send(page, "hidas original finishes");
-    const field = page.getByTestId("message-input");
-    await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
-    await page.getByTestId("side-ask").click();
-    await field.fill("synthetic side fast question");
-    await field.press("Enter");
-    await expect(page.getByTestId("side-card")).toContainText(answerText, {
-      timeout: 20000,
+    await whileOriginalHeld(page, async () => {
+      await send(page, "hidas original finishes");
+      const field = page.getByTestId("message-input");
+      await expect(page.getByTestId("side-ask")).toBeVisible({
+        timeout: 20000,
+      });
+      await page.getByTestId("side-ask").click();
+      await field.fill("synthetic side fast question");
+      await field.press("Enter");
+      await expect(page.getByTestId("side-card")).toContainText(answerText, {
+        timeout: 20000,
+      });
     });
     const finished = page.getByText('Kysyit: "hidas original finishes"').last();
     await expect(finished).toBeVisible({ timeout: 20000 });
