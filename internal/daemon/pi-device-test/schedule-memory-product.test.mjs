@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { SessionManager, estimateTokens } from '@earendil-works/pi-coding-agent';
 import { guardSessionWrites } from '../process-extension.mjs';
-import { managedScheduleAutoCompactionEnabled, prepareScheduleMemory, reviseScheduleMemory } from '../schedule-memory.mjs';
+import { managedScheduleAutoCompactionEnabled, prepareScheduleMemory, preserveScheduleMemoryOnCompaction, reviseScheduleMemory } from '../schedule-memory.mjs';
 
 const now = Date.UTC(2026, 2, 30, 10); // Helsinki: three completed days straddle the DST change.
 const day = d => `2026-03-${d}T09:00:00Z`;
@@ -224,7 +224,7 @@ test('provider failure keeps the checkpoint and passes only private fallback evi
   assert.equal(lastCheckpoint(f.open()).id, prior);
 });
 
-test('owner correction and removal survive same-cut revision, reopen, and later condensation', async t => {
+test('owner correction and removal survive same-cut revision, reopen, ordinary Pi compaction and later condensation', async t => {
   const f = await history(t, [
     ['old', day(25), user('Key is in blue drawer.'.repeat(520))], ['reply', day(25), says('Spare lamp is broken.')],
     ['keep', day(29), user('Check the bronze valve.')], ['keep-reply', day(29), says('The valve is open.'.repeat(100))],
@@ -244,18 +244,39 @@ test('owner correction and removal survive same-cut revision, reopen, and later 
   assert.deepEqual(reopened.buildSessionProjection().messages.slice(1), originalTail);
   assert.doesNotMatch(current.summary, /broken lamp|blue drawer/i);
   assert.equal(current.usage, undefined, 'a correction is not a second paid call');
+  const { sessionManager: sm } = first;
+  assert.equal(preserveScheduleMemoryOnCompaction(sm), true);
+  assert.equal(preserveScheduleMemoryOnCompaction(sm), true);
+  const ordinarySummary = 'The owner installed a new pump label.';
+  const ordinary = sm.appendCompaction(ordinarySummary, 'keep', 3000, { readFiles: ['pump.txt'] }, false, usage);
+  const ordinaryCut = lastCheckpoint(f.open());
+  assert.equal(ordinaryCut.id, ordinary);
+  assert.equal(ordinaryCut.fromHook, false);
+  assert.deepEqual(ordinaryCut.details.readFiles, ['pump.txt']);
+  assert.deepEqual(ordinaryCut.details.rows, current.details.rows);
+  assert.deepEqual(ordinaryCut.details.removed, [dropped.id]);
+  assert.equal(ordinaryCut.summary.slice(0, ordinarySummary.length), ordinarySummary);
+  assert.equal(ordinaryCut.summary.match(/green cabinet/g).length, 1);
+  const updated = reviseScheduleMemory(first, ordinary, [{ id: corrected.id, text: 'Key is now on the high shelf.' }]);
+  assert.equal(updated.state, 'revised');
+  const saved = lastCheckpoint(f.open());
+  assert.equal(saved.fromHook, false);
+  assert.equal(saved.usage, undefined);
+  assert.ok(saved.summary.startsWith(ordinarySummary));
+  assert.doesNotMatch(saved.summary, /green cabinet/);
   const next = f.ctx(async (_model, request) => {
     const raw = JSON.stringify(request);
-    assert.match(raw, /green cabinet/);
+    assert.match(raw, /high shelf/);
+    assert.match(raw, /new pump label/);
     assert.doesNotMatch(raw, /broken lamp|blue drawer/i);
     return rowsAnswer([{ text: 'Valve is open.', refs: ['keep-reply'] }]);
   });
   const outcome = await prepareScheduleMemory(next, { ...input, occurrence: 'occ-5', system: 's'.repeat(24_000), now: Date.UTC(2026, 3, 5) }, options);
   assert.equal(outcome.state, 'condensed');
   const newer = lastCheckpoint(f.open());
-  assert.deepEqual(newer.details.rows.find(r => r.origin === 'owner'), { ...corrected, origin: 'owner', text: 'Key is in the green cabinet.' });
+  assert.deepEqual(newer.details.rows.find(r => r.origin === 'owner'), { ...corrected, origin: 'owner', text: 'Key is now on the high shelf.' });
   assert.deepEqual(newer.details.removed, [dropped.id]);
-  assert.match(newer.summary, /green cabinet/);
+  assert.match(newer.summary, /high shelf/);
   assert.doesNotMatch(newer.summary, /broken lamp|blue drawer/i);
 });
 

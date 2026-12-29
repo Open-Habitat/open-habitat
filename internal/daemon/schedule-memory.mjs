@@ -136,8 +136,9 @@ function sourceMaterial(covered, prior) {
   }
   for (const { sourceEntry: e, messages } of covered) {
     for (const m of messages) {
-      if (e.type === 'compaction' && !prior && m.role === 'compactionSummary') {
-        evidence.set(e.id, { text: m.summary, sources: [e.id], role: 'old summary' });
+      if (e.type === 'compaction' && m.role === 'compactionSummary') {
+        const summary = prior ? nativeSummary(e) : m.summary;
+        if (summary) evidence.set(e.id, { text: summary, sources: [e.id], role: 'old summary' });
       } else if (['user', 'assistant'].includes(m.role) || isInput(e) && m.role === 'custom') {
         const words = text(m.content);
         if (words && sourceID.test(e.id)) evidence.set(e.id, { text: words, sources: [e.id], role: m.role });
@@ -176,9 +177,35 @@ function renderNote(note) {
   return summary;
 }
 
-function appendCheckpoint(sm, cut, before, details, usage) {
-  const summary = renderNote(details);
-  const id = sm.appendCompaction(summary, cut, before, details, true, usage);
+// An ordinary Pi cut can coexist with a managed note. Keep the two kinds of
+// text separate in the same native summary, so an owner edit replaces just
+// the note, and the next managed condensation can read the ordinary summary.
+const nativeSummary = entry => Number.isSafeInteger(entry?.details?.nativeSummaryLength)
+  ? entry.summary.slice(0, entry.details.nativeSummaryLength) : '';
+const checkpointSummary = (note, native) => native ? `${native}\n\n${renderNote(note)}` : renderNote(note);
+const carriesMemory = Symbol.for('open-habitat:compaction-carries-schedule-memory');
+
+export function preserveScheduleMemoryOnCompaction(sm) {
+  if (!hasGuardedSessionWriter(sm) || memory(lastCheckpoint(sm.getBranch()))?.schema_version !== 1) return false;
+  if (sm[carriesMemory]) return true;
+  const append = sm.appendCompaction;
+  sm.appendCompaction = function(summary, cut, before, details, fromHook, usage) {
+    const note = memory(lastCheckpoint(this.getBranch()));
+    if (!note || details?.kind === KIND) return append.call(this, summary, cut, before, details, fromHook, usage);
+    if (note.schema_version !== 1) throw Error('unsupported_memory_version');
+    // Leave the native cut, usage and ordinary file-operation metadata to
+    // Pi. The guarded write publishes both texts or neither of them.
+    const { writer: _originalWriter, readFiles: _oldRead, modifiedFiles: _oldModified, ...kept } = note;
+    return append.call(this, checkpointSummary(kept, summary), cut, before,
+      { ...details, ...kept, nativeSummaryLength: summary.length }, fromHook, usage);
+  };
+  sm[carriesMemory] = true;
+  return true;
+}
+
+function appendCheckpoint(sm, cut, before, details, usage, native = '', fromHook = true) {
+  const summary = checkpointSummary(details, native);
+  const id = sm.appendCompaction(summary, cut, before, details, fromHook, usage);
   const saved = lastCheckpoint(sm.getBranch());
   if (saved?.id !== id || saved.firstKeptEntryId !== (cut ?? id) || saved.summary !== summary ||
       sm.buildSessionProjection().entries[0]?.sourceEntry.id !== id) throw Error('uncertain_checkpoint');
@@ -297,6 +324,6 @@ export function reviseScheduleMemory(ctx, base, changes) {
     rows: prior.rows.filter(r => !(edits.has(r.id) && edits.get(r.id) === null)).map(r => edits.has(r.id)
       ? { ...r, origin: 'owner', text: edits.get(r.id) } : r) };
   try { renderNote(details); } catch { return { state: 'note_too_large' }; }
-  const checkpoint = appendCheckpoint(sm, entry.firstKeptEntryId, entry.tokensBefore, details);
+  const checkpoint = appendCheckpoint(sm, entry.firstKeptEntryId, entry.tokensBefore, details, undefined, nativeSummary(entry), entry.fromHook);
   return { state: 'revised', checkpoint };
 }

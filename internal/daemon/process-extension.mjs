@@ -2951,11 +2951,17 @@ export default function (pi) {
     attempt.wrote = true;
     return { message: { ...event.message, oh_schedule_admission: attempt.key } };
   });
-  pi.on('session_before_compact', () => {
+  pi.on('session_before_compact', async (event, ctx) => {
     const attempt = scheduleInput.getStore();
-    // Only the idle writer may replace a managed note. Never fall through
-    // to Pi's own summary or compact-and-retry this occurrence.
+    // Never substitute Pi's own summary or compact-and-retry a continued
+    // occurrence. An ordinary turn can compact, but cannot replace the note.
     if (attempt?.fit && attempt === scheduledAttempt) return { cancel: true };
+    if (event.branchEntries.findLast(e => e.type === 'compaction')?.details?.kind !== 'oh-schedule-memory') return;
+    try {
+      const { preserveScheduleMemoryOnCompaction } = await import('./schedule-memory.mjs');
+      if (preserveScheduleMemoryOnCompaction(ctx.sessionManager)) return;
+    } catch { /* Leave the prior checkpoint in charge if carrying it failed. */ }
+    return { cancel: true };
   });
   pi.on('context_with_system', ({ messages }, ctx) => {
     const attempt = scheduleInput.getStore();

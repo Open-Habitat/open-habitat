@@ -260,6 +260,8 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 			settings := `{"defaultProvider":"openai","defaultModel":"owner","defaultThinkingLevel":"low","retry":{"enabled":false}}`
 			if liveBatch {
 				settings = strings.TrimSuffix(settings, "}") + `,"compaction":{"reserveTokens":22000,"keepRecentTokens":1000}}`
+			} else if mode == "memory" {
+				settings = strings.TrimSuffix(settings, "}") + `,"compaction":{"keepRecentTokens":200}}`
 			}
 			h.setFile(".pi/agent/settings.json", settings)
 			const ownerCatalog = `{"id":"owner","name":"Owner","reasoning":true},`
@@ -453,6 +455,38 @@ export default pi => pi.on('session_start', (_event, ctx) => {
 						}
 						if w := h.post(revise, string(body)); w.Code != 409 || !strings.Contains(w.Body.String(), "stale_checkpoint") {
 							t.Fatalf("another tab overwrote the new note: %d %s", w.Code, w.Body)
+						}
+						if w := h.send(c, id, strings.Repeat("The owner took a workshop inventory. ", 100), heldB); w.Code != 200 {
+							t.Fatal(w.Body.String())
+						}
+						readProvider("owner")
+						h.eventually("owner ready to compact", func() bool {
+							c.mu.Lock()
+							defer c.mu.Unlock()
+							return c.continuedIdleLocked(c.sessions[id])
+						})
+						w = h.post(func(w http.ResponseWriter, r *http.Request) { c.compact(w, r, id) }, `{}`)
+						if w.Code != 200 {
+							t.Fatalf("the owner could not compact normally: %d %s", w.Code, w.Body)
+						}
+						readProvider("owner")
+						source, err := c.noticeSource(id)
+						if err != nil || source == nil {
+							t.Fatalf("cannot read ordinary cut from history: %v", err)
+						}
+						latest := readNativeWindowSettled(source.path, h.cfg.UID, "", 1, "").lastCompaction
+						if retained := c.scheduleNoteAt(id, latest); latest == saved.Checkpoint || retained == nil || retained.Rows[0].Text != "The owner corrected the record." || retained.Rows[0].Origin != "owner" {
+							t.Fatalf("ordinary compaction displaced the authoritative correction: %s %+v", latest, retained)
+						}
+						if w := h.send(c, id, "What changed in the workshop?", heldC); w.Code != 200 {
+							t.Fatal(w.Body.String())
+						}
+						afterCut := readProvider("owner")
+						if !slices.ContainsFunc(afterCut.Messages, func(m message) bool {
+							text := string(m.Content)
+							return strings.Contains(text, "fixture answer from owner") && strings.Contains(text, "The owner corrected the record.")
+						}) {
+							t.Fatal("the next request lost either the ordinary summary or the exact correction")
 						}
 					}
 				}
