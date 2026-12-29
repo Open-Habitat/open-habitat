@@ -15,6 +15,40 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Upgrade from 0.4.0
+
+- Deliver the release for your server and update `site.release` with the new version and the approved manifest digest. Taskfleet moves from 0.36.0 to 0.37.0. A worker that is running during the upgrade finishes normally.
+- Administrators now see the server's memory, processor and disk use on the *Server* page, and the readings of the last day are kept on the server. The history can be turned off in the site rules.
+- To let administrators see which programs run in every account, set `server_census: true` in `site.json` and apply it. It is off unless you turn it on. When it is on, everyone is told at sign-in and in Settings › Account what administrators can see.
+
+### Added
+
+- **Server page for administrators.** It shows memory, processor and disk use, a warning when one of them is running short, and the last hour and day. Below are your own conversations, workers and programs with what they use, and you can stop your own work there.
+- Administrators can see the programs of every account when the operator has turned that on: account and program names, memory, processor and disk use, and the number of pieces of work. They never see titles, commands, files or messages, and cannot stop other people's work.
+- **A question's own page has room for reading and writing.** In a wide panel the explanation is on the left and the answers stay in sight on the right; on a phone the answers come after the text. Your own answer can be dictated, take files and pictures, and name a file or a skill. Enter makes a new line, and Esc closes the field without stopping the agent.
+- **The agent can show you where something is,** without a switch. A frame closes around the control, and the agent can guide you step by step through sending a file or sharing an output.
+- The PDF preview can search the document and go to a page by its number, also in long documents.
+- Experiment, off by default: *Side answer*. Ask one question beside a working agent. The work goes on, and the question does not become part of the conversation. With a Claude subscription the answer uses the recent conversation and does not read files.
+- Experiment, off by default: *Continuing schedules*. A schedule can go on in the same conversation. When it grows long, older parts become a note you can read and correct.
+
+### Changed
+
+- Open questions show their answers as rows of one list. After you answer, only the chosen answer is left.
+- Settings › Experimental features lists only what you can turn on, each with an example of what it adds.
+- Continuing in a new conversation no longer asks before it stops an agent's plain waits for its workers. When real work would stop, the dialog names it and says what is lost.
+- Agents can wait for a worker without being woken when its context grows. The conversation stays under *Running* while the agent waits.
+
+### Fixed
+
+- The open questions panel remembers the question, the place and your unsent texts for each conversation, also after a reload.
+- A sign-in to a model provider is saved whole even if Habitat or the server stops in the middle, and an ending conversation has time to finish it.
+- On a computer the message field keeps the focus when you press Send or an empty place in the conversation, and gets it back after the last open question is answered.
+- The conversation's header no longer flashes another status when you send a message.
+- The notice of a lost connection stays fully visible in narrower windows.
+- The newest browser card keeps its button for opening the browser after the visit has ended.
+- Archiving a conversation and deleting a workspace no longer fail because an unrelated program happens to be closing.
+- `host check`, `host plan`, `host apply` and `doctor --host` name a missing runtime archive, what needs it and how to get it.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.4.0] - 2026-12-28
