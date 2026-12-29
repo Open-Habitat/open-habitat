@@ -367,10 +367,11 @@
   button.ah-question-choice:is(:focus-visible, [data-focus-visible]) {
   outline-offset: var(--ah-focus-inset);
 }
-.ah-question-swap-inner
+.ah-question-page
+  .ah-question-swap-inner
   > .ah-question-choices:first-child
   > .ah-question-choice:first-child,
-.ah-question-swap-inner > .ah-question-own:first-child {
+.ah-question-page .ah-question-swap-inner > .ah-question-own:first-child {
   border-top: 0;
 }
 .ah-question-item

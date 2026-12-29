@@ -16,8 +16,6 @@ preparation: ready
 
 ## Description
 
-## Description
-
 An open question's card is a column of boxes that look nearly the same: a boxed link to a view with a second loose arrow beside it, every answer as a full-width box with a grey line of effect, the recommended one with a green edge and a green word, and a boxed *More information* button. What opens something, what answers for good and what only tells more look alike, and an answer is as wide as the column however short it is. The maintainer asked on 29.12.2026 whether this is the best the card can be and wanted its look prototyped.
 
 The design built in `open-question-page-and-thread` stays: the question's own page and thread, one press answers, the effect line, the recommendation, the order and place of the answers, and answering in one's own words. Only the look and shape are open.
@@ -31,10 +29,10 @@ The design built in `open-question-page-and-thread` stays: the question's own pa
 
 ## Decisions
 
-### 2026-12-29 · @jari
+### Yksi lista · 2026-12-29 · @jari
 
 Direction 1, *Yksi lista*: answers are rows of one card surface, separated by a thin line, with the reply arrow at the end of the row. The views' links and *Lisätietoa* may be light links under the question before the answers.
 
-### 2026-12-29 · @jari
+### Answer motion · 2026-12-29 · @jari
 
 In direction 1, keep the transition animations: the pointer row and pressed row are marked as in the round's video, the chosen answer takes its place with its check mark while the card settles to its smaller height and the cards below follow, and a refused answer opens the list again in the same way.
