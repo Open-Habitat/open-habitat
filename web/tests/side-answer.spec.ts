@@ -250,15 +250,25 @@ for (const width of [1440, 390]) {
     await enableSideAnswer(page, true);
     await page.reload();
     await openConversation(page);
-    await send(page, "synthetic permission later");
-    const field = page.getByTestId("message-input");
-    await expect(page.getByTestId("side-ask")).toBeVisible({ timeout: 20000 });
-    await page.getByTestId("side-ask").click();
-    await field.fill("synthetic side fast question");
-    await field.press("Enter");
-    await expect(page.getByTestId("side-card")).toContainText(answerText, {
-      timeout: 20000,
-    });
+    const scenario = "/fixture/scenario?value=";
+    expect((await page.request.get(`${scenario}pi-visual-hold`)).status()).toBe(
+      204,
+    );
+    try {
+      await send(page, "synthetic permission later");
+      const field = page.getByTestId("message-input");
+      await expect(page.getByTestId("side-ask")).toBeVisible({
+        timeout: 20000,
+      });
+      await page.getByTestId("side-ask").click();
+      await field.fill("synthetic side fast question");
+      await field.press("Enter");
+      await expect(page.getByTestId("side-card")).toContainText(answerText, {
+        timeout: 20000,
+      });
+    } finally {
+      expect((await page.request.get(`${scenario}ready`)).status()).toBe(204);
+    }
     await expect(page.getByTestId("permission-question")).toBeVisible({
       timeout: 20000,
     });

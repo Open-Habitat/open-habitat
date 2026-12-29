@@ -717,7 +717,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "message_start", "message": map[string]any{"role": "user", "content": []map[string]any{{"type": "text", "text": prompt}}}})
 		s.append(message("user", []map[string]any{{"type": "text", "text": prompt}}, nil))
 		emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "user"}})
-		if s.pause(run, 1500*time.Millisecond) {
+		if s.holdVisual(run, true, "") {
 			emit(map[string]any{"type": "agent_end"})
 			return
 		}
