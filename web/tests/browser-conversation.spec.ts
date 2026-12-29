@@ -3258,9 +3258,8 @@ test("@composer-focus pointer Send and the bare transcript keep the desktop edit
   await expect(editor).toHaveValue("first second third");
 
   const scroll = () => stream.evaluate((el) => el.scrollTop);
-  await stream.evaluate((el) => {
-    el.scrollTop = 500;
-  });
+  await page.mouse.move(margin.x, margin.y);
+  await page.mouse.wheel(0, -600);
   const jump = page.getByTestId("jump-latest");
   await jump.focus();
   await page.keyboard.press("Enter");

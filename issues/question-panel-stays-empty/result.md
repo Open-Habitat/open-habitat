@@ -61,3 +61,11 @@ focused catalog checks passed 272 tests.
 - The question panel keeps unsent text from other pages when the last open
   question is answered. Drafts for questions no longer open can be copied,
   but not sent.
+
+## Desktop focus follow-up
+
+`@composer-loses-focus-to-transcript` supersedes the earlier choice to focus
+the transcript when the last answer closes the panel. On desktop, if focus
+still belonged to the panel, it goes to the message field. The phone keeps
+its previous return target so closing the panel does not open its keyboard.
+Explicitly closing the panel still returns to its opener.
