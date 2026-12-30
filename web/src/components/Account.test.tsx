@@ -126,14 +126,20 @@ describe("account presentation", () => {
         screen.getAllByRole("menuitem").map((item) => item.dataset.testid),
       ).toEqual([
         "menu-settings",
+        "menu-usage",
         "menu-explain",
         "menu-feedback",
         "menu-logout",
       ]);
+      expect(
+        screen
+          .getByTestId("menu-usage")
+          .querySelector(".usage-menu-placeholder"),
+      ).toBeTruthy();
       const groups = screen
         .getAllByRole("menu")[0]
         .querySelectorAll('[role="group"]');
-      expect(groups).toHaveLength(2);
+      expect(groups).toHaveLength(3);
       for (const group of groups)
         expect(group.getAttribute("aria-label")).toBeTruthy();
       expect(
@@ -158,8 +164,6 @@ describe("account presentation", () => {
     const trigger = screen.getByTestId("account-menu-trigger");
     fireEvent.click(trigger);
     expect(screen.queryByTestId("menu-administration")).toBeNull();
-    fireEvent.keyDown(screen.getAllByRole("menu")[0], { key: "Escape" });
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
     rerender(
       <AccountShelf
         name="Alice Example"
@@ -168,6 +172,9 @@ describe("account presentation", () => {
         onLogout={() => {}}
       />,
     );
+    expect(screen.queryByTestId("menu-administration")).toBeNull();
+    fireEvent.keyDown(screen.getAllByRole("menu")[0], { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
     fireEvent.click(trigger);
     const admin = await screen.findByTestId("menu-administration");
     fireEvent.click(admin);
