@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import type { HistoryPage } from "../src/app/history";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
@@ -68,6 +69,11 @@ test("@ai-sign-in an expired Claude sign-in is repaired in the window and the wa
   const other = await newConversation(page);
   await page.getByTestId("message-input").fill("Korjaa kesäajan testit.");
   await send(page);
+  // Wait for the saved refusal, not just the early live refusal. The edit
+  // below replaces the returned draft after the native turn is known.
+  await expect(
+    page.getByTestId("agent-turn").last().getByTestId("turn-short"),
+  ).toHaveText("Claude-kirjautuminen on vanhentunut. Viestiäsi ei käsitelty.");
   await expect(page.getByTestId("ai-sign-in-warning")).toHaveAttribute(
     "data-state",
     "claude-bridge",
@@ -168,13 +174,30 @@ test("@ai-sign-in an expired Claude sign-in is repaired in the window and the wa
   );
   expect(page.url()).toBe(here);
 
-  // And the other conversation's, although it was not open.
+  // The other conversation's edited message reaches native history before
+  // we revisit it. The original words appear only in the initial attempt.
+  const otherId = new URL(other).searchParams.get("conversation");
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        `/api/v1/agents/${otherId}/history`,
+      );
+      expect(response.ok()).toBe(true);
+      const history: HistoryPage = await response.json();
+      return history.entries
+        .filter((entry) => entry.kind === "user")
+        .map((entry) => entry.content.text);
+    })
+    .toEqual(["Korjaa kesäajan testit.", "Aja myös kaikki testit."]);
   await page.goto(other);
   await expect(page.locator("main")).toContainText(
     'Kysyit: "Aja myös kaikki testit."',
   );
   await expect(page.getByTestId("message-input")).toHaveValue("");
   await expect(page.getByTestId("ai-sign-in-warning")).toHaveCount(0);
+  await expect(
+    page.getByTestId("ai-sign-in-ok").filter({ hasText: "ChatGPT-tilaus" }),
+  ).toHaveCount(0);
 });
 
 test("@ai-sign-in Settings does not call a refused Claude sign-in signed in", async ({

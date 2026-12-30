@@ -6,6 +6,7 @@ import {
   failuresSeen,
   providerOfModel,
   readWaiting,
+  recordRefusalRestoration,
   refusedTurn,
   resendCommand,
   sendCommand,
@@ -54,6 +55,27 @@ it("finds the conversation's own refused reply and the message it failed", () =>
     ]),
   ).toBe(undefined);
 });
+
+it.each(["live", "history"] as const)(
+  "does not restore the same refusal again on reopening when %s arrived first",
+  (first) => {
+    const record = (key: string, command = "cmd:c1") =>
+      recordRefusalRestoration("wid_example", "pi:example", key, command);
+    if (first === "live") {
+      expect(record("cmd:c1")).toBe("restore");
+      expect(record("a1")).toBe("native-confirmed");
+    } else {
+      expect(record("a1")).toBe("restore");
+    }
+    expect(record("cmd:c1")).toBe("seen");
+    expect(record("a1")).toBe("seen");
+    // The following live refusal is new, but the history can still show the
+    // earlier refusal before the new reply has been read.
+    expect(record("cmd:c2", "cmd:c2")).toBe("restore");
+    expect(record("a1", "cmd:c2")).toBe("seen");
+    expect(record("a2", "cmd:c2")).toBe("native-confirmed");
+  },
+);
 
 it("tells the conversation's provider from its newest choice", () => {
   expect(providerOfModel("claude-bridge/claude-sonnet-5")).toBe(

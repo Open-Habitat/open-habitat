@@ -130,13 +130,31 @@ export function waitingFor(identity: string, provider: AIProvider) {
 /** Waiting markers change: the window's list reads them again. */
 export const changes = new EventTarget();
 
-// A restored message is restored once per failed reply, in this tab.
-const restoredKey = (identity: string, id: string) =>
-  `nah:${identity}:waiting-from:${id}`;
-export const restoredFrom = (identity: string, id: string) =>
-  sessionStorage.getItem(restoredKey(identity, id));
-export const markRestored = (identity: string, id: string, key: string) =>
-  sessionStorage.setItem(restoredKey(identity, id), key);
+/** The same refusal can appear as a live command or a saved reply, in
+ * either order again on reload. Keep both identities so it is restored
+ * only once; a later sighting must not put back words the person removed. */
+export function recordRefusalRestoration(
+  identity: string,
+  id: string,
+  key: string,
+  commandKey?: string,
+): "restore" | "seen" | "native-confirmed" {
+  const replySlot = `nah:${identity}:waiting-from:${id}`;
+  const commandSlot = `nah:${identity}:waiting-command-from:${id}`;
+  const reply = sessionStorage.getItem(replySlot);
+  if (reply === key) return "seen";
+  const command = sessionStorage.getItem(commandSlot);
+  const seenCommand =
+    !!commandKey && (command === commandKey || reply === commandKey);
+  if (key === commandKey) {
+    if (seenCommand) return "seen";
+    sessionStorage.setItem(commandSlot, key);
+    return "restore";
+  }
+  sessionStorage.setItem(replySlot, key);
+  if (commandKey) sessionStorage.setItem(commandSlot, commandKey);
+  return seenCommand ? "native-confirmed" : "restore";
+}
 
 /** The send ID of a failed reply's message going again, from the text that
  * goes: the same in every tab that sends the same text, so two tabs

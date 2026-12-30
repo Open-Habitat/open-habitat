@@ -145,9 +145,9 @@ import {
   clearWaiting,
   conversationProvider,
   failuresSeen,
-  markRestored,
+  readWaiting,
+  recordRefusalRestoration,
   refusedTurn,
-  restoredFrom,
   sendCommand,
   signedInFor,
   signIns,
@@ -332,7 +332,11 @@ import {
   useJumpToHit,
   useSearchJump,
 } from "./searchJump";
-import { useSentMessages, shownQueue as withSentQueue } from "./sentMessages";
+import {
+  lostSendArrived,
+  useSentMessages,
+  shownQueue as withSentQueue,
+} from "./sentMessages";
 import { latestSettings } from "./sessionSettings";
 import { settingsHref } from "./settingsRoute";
 import { useShareGuide } from "./shareGuide";
@@ -2151,12 +2155,33 @@ function BrowserConversationContent({
   useEffect(() => {
     if (!id || !ownRefused || !ownFailure?.text) return;
     const { key, text, provider } = ownFailure;
-    const restored = restoredFrom(identity, id);
-    if (restored === key) return;
-    markRestored(identity, id, key);
-    // The failed native reply can arrive after the live command refusal.
-    // It is the same message, not a reason to undo an edit or a clear.
-    if (refusedCommand && restored === refusedCommand) return;
+    const command = sessionStorage.getItem(sendKey);
+    // Native history can be read before the status names the refused
+    // command. Link its reply to this tab's send only if the failed text
+    // follows the native entry that was last when the send began.
+    const arrived =
+      !key.startsWith("cmd:") &&
+      command &&
+      sessionStorage.getItem(submittedKey)?.trim() === text &&
+      lostSendArrived(entries, text, sessionStorage.getItem(sentAfterKey));
+    const restored = recordRefusalRestoration(
+      identity,
+      id,
+      key,
+      arrived ? `cmd:${command}` : refusedCommand,
+    );
+    // Pi took the old send and refused its sign-in. Its waiting draft, not
+    // a pending send record, now owns recovery even in a closed view.
+    if (arrived) endUnknown(command);
+    if (restored === "seen") return;
+    if (restored === "native-confirmed") {
+      // The saved failure can identify the provider more precisely than the
+      // live status. Update an existing wait, never an edited or cleared field.
+      const existing = readWaiting(identity, id);
+      if (existing && !existing.from)
+        writeWaiting(identity, id, { ...existing, provider, from: key });
+      return;
+    }
     const field = draftNow();
     const next = field.includes(text) ? field : restoreToDraft([text], field);
     if (next !== field) changeDraft(next);
