@@ -201,7 +201,10 @@ describe("queued messages", () => {
     preexisting: [],
     ...extra,
   });
-  const empty = { steering: [], follow_up: [] };
+  const empty: { steering: string[]; follow_up: string[] } = {
+    steering: [],
+    follow_up: [],
+  };
 
   it("draws a message before Pi's queue shows it, and an equal one twice", () => {
     const local = [message("c1", "sama"), message("c2", "sama")];
