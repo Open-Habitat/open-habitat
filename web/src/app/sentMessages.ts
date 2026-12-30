@@ -214,8 +214,8 @@ export type QueuedSend = {
   replyTo?: ReplyTo;
   /** The question projection this queued send started after. */
   questionSnapshot?: string;
-  /** Native user entries that already contained this text when it was sent;
-   * they cannot show that this message arrived. */
+  /** Native user entries that cannot show this send arrived: already there
+   * when it was sent, or already matched to another queued send. */
   preexisting: string[];
   /** Pi acknowledged it. */
   accepted?: boolean;
@@ -290,7 +290,7 @@ export function reconcileQueued(
   const queued = inQueue(local, queue);
   const users = entries.filter((e) => e.kind === "user");
   const used = new Set<string>();
-  return local.flatMap((m, i) => {
+  const remaining = local.flatMap((m, i) => {
     if (!m.accepted) return [m];
     if (queued[i])
       return m.left === undefined ? [m] : [{ ...m, left: undefined }];
@@ -307,6 +307,14 @@ export function reconcileQueued(
     if (m.left === undefined) return [{ ...m, left: now }];
     return now - m.left >= DELIVERY_GRACE_MS ? [] : [m];
   });
+  // An entry that settled one send cannot settle another on the next
+  // observation, even if its acknowledgement had not arrived yet.
+  return used.size
+    ? remaining.map((m) => ({
+        ...m,
+        preexisting: [...new Set([...m.preexisting, ...used])],
+      }))
+    : remaining;
 }
 
 /** This tab's messages on their way in one conversation, and the field's
@@ -374,14 +382,28 @@ export function useSentMessages({
     [scope],
   );
   const [tick, setTick] = useState(0);
+  const acceptedCommand =
+    sendObservation?.state === "accepted" ? sendObservation.command : undefined;
   useEffect(() => {
     void tick; // a delivery grace ended
-    update((old) =>
-      old.length
-        ? reconcileQueued(old, queue, entries, Date.now(), daemonHas)
-        : old,
-    );
-  }, [queue, entries, tick, update, daemonHas]);
+    update((old) => {
+      if (!old.length) return old;
+      const acknowledged = acceptedCommand
+        ? old.map((m) =>
+            m.command === acceptedCommand && !m.accepted
+              ? { ...m, accepted: true }
+              : m,
+          )
+        : old;
+      return reconcileQueued(
+        acknowledged,
+        queue,
+        entries,
+        Date.now(),
+        daemonHas,
+      );
+    });
+  }, [queue, entries, tick, update, daemonHas, acceptedCommand]);
   // The grace ends at an absolute deadline: re-renders do not extend it.
   useEffect(() => {
     const due = Math.min(
@@ -449,11 +471,6 @@ export function useSentMessages({
     if (!sendObservation || !command) return;
     const { state, text } = sendObservation;
     if (state === "accepted") {
-      update((old) =>
-        old.map((m) =>
-          m.command === command && !m.accepted ? { ...m, accepted: true } : m,
-        ),
-      );
       retractRestored(command, text);
       return;
     }

@@ -254,6 +254,65 @@ describe("queued messages", () => {
     ).toEqual(["c2", "c3"]);
   });
 
+  it.each(["history", "acknowledgment"] as const)(
+    "reconciles immediately with %s first, without counting one delivery twice",
+    (first) => {
+      const before: HistoryEntry[] = [];
+      const native = [entry("u1", "user", "Please continue")];
+      const accepted = (command: string): SendObservationValue => ({
+        command,
+        state: "accepted",
+        text: "Please continue",
+      });
+      const props = {
+        scope: "person:pi:1",
+        entries: before,
+        queue: empty,
+        sendObservation: undefined as SendObservationValue | undefined,
+      };
+      const { result, rerender } = renderHook(
+        (view: typeof props) =>
+          useSentMessages({
+            ...view,
+            draftNow: () => "",
+            changeDraft: () => {},
+          }),
+        { initialProps: props },
+      );
+      act(() => {
+        result.current.onQueued(message("c1", "Please continue"));
+        result.current.onQueued(message("c2", "Please continue"));
+      });
+      rerender(
+        first === "history"
+          ? { ...props, entries: native }
+          : { ...props, sendObservation: accepted("c1") },
+      );
+      expect(result.current.queued.map((m) => m.command)).toEqual(["c1", "c2"]);
+
+      const arrived = {
+        ...props,
+        entries: native,
+        sendObservation: accepted("c1"),
+      };
+      rerender(arrived);
+      expect(result.current.queued.map((m) => m.command)).toEqual(["c2"]);
+      rerender({ ...arrived, sendObservation: accepted("c2") });
+      expect(result.current.queued.map((m) => m.command)).toEqual(["c2"]);
+
+      const waiting = { steering: ["Please continue"], follow_up: [] };
+      rerender({ ...arrived, queue: waiting, sendObservation: accepted("c2") });
+      expect(result.current.queued[0]?.left).toBeUndefined();
+      expect(shownQueue(waiting, result.current.queued)).toEqual(waiting);
+      rerender({
+        ...arrived,
+        entries: [...native, entry("u2", "user", "Please continue")],
+        sendObservation: accepted("c2"),
+      });
+      expect(result.current.queued).toEqual([]);
+    },
+  );
+
   it("leaves a message to the daemon that holds or shows it after a restart", () => {
     const local: QueuedSend[] = [
       { command: "c1", kind: "steer", text: "a", preexisting: [] },
