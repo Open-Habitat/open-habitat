@@ -245,6 +245,26 @@ for (const viewport of [
       const history = await page.context().newPage();
       await history.goto(page.url());
       await assertSettledGaps(history);
+
+      // Force one more saved work-row resize without touching the feed.
+      // Natural resize timing varies; this shrink must never leave a gap.
+      await afterWork(history).evaluate(async (reply) => {
+        const row = reply
+          .closest(".ah-agent-turn")
+          ?.querySelector<HTMLElement>('[data-testid="turn-stage"]');
+        if (!row) throw new Error("Expected the saved work row");
+        const painted = () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          );
+        const original = row.style.paddingBlockEnd;
+        row.style.paddingBlockEnd = "32px";
+        await painted();
+        row.style.paddingBlockEnd = original;
+        await painted();
+      });
+      const worked = await replyGaps(card(afterWork(history)));
+      expect(worked.withinTurn).toBeCloseTo(worked.turnGap, 1);
     });
   });
 }
