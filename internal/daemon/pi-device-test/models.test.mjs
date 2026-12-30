@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtemp, mkdir, writeFile, readFile, rm, symlink, chmod} from 'node:fs/promises';
+import {mkdtemp, mkdir, writeFile, readFile, lstat, rm, symlink, chmod} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -103,8 +103,8 @@ test('declared bridge loads with pinned Pi 1.3 and writes a provider-qualified n
       {env:{HOME:home,PATH:process.env.PATH,PI_OFFLINE:'1'},encoding:'utf8',timeout:12000});
     assert.equal(cli.status,0,cli.stderr);
     assert.match(cli.stdout,/claude-fable-5-1/);
-    assert.deepEqual(JSON.parse(await readFile(join(home,'.pi/agent/auth.json'),'utf8')), {});
-    await assert.rejects(readFile(join(home,'.claude/.credentials.json')), {code:'ENOENT'});
+    await assert.rejects(lstat(join(home,'.pi/agent/auth.json')), {code:'ENOENT'});
+    await assert.rejects(lstat(join(home,'.claude/.credentials.json')), {code:'ENOENT'});
   } finally { await rm(home,{recursive:true,force:true}); }
 });
 
