@@ -100,7 +100,7 @@ syncBuiltinESMExports();
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = p.close() })
-		if ok, err := p.request("get_state", "", 15*time.Second); err != nil || !ok {
+		if ok, err := p.request("get_state", "", piReadyTimeout); err != nil || !ok {
 			t.Fatalf("ordinary launch failed: %v %v", ok, err)
 		}
 		return p
