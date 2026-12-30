@@ -37,6 +37,9 @@ test("@lab a queued answer lowers the question row until the answer is withdrawn
   // to the steering queue and stays there because the turn is held.
   const panel = page.getByTestId("open-questions-panel");
   const queue = page.getByTestId("composer-queue").getByRole("listitem");
+  const steer = page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="steer"]'));
   await notice.click();
   await expect(panel).toBeVisible();
   await panel.getByTestId("open-question-reply").first().click();
@@ -44,6 +47,7 @@ test("@lab a queued answer lowers the question row until the answer is withdrawn
     "Which day should we meet?",
   );
   await field.fill("Tiistai sopii.");
+  await expect(steer).toBeEnabled();
   await field.press("Enter");
   await expect(queue).toHaveCount(1);
   const conversation = id.startsWith("pi:") ? id.slice(3) : id;
@@ -65,6 +69,7 @@ test("@lab a queued answer lowers the question row until the answer is withdrawn
     "What budget should we use?",
   );
   await field.fill("Pieni budjetti.");
+  await expect(steer).toBeEnabled();
   await field.press("Enter");
   await expect(queue).toHaveCount(2);
   await expect.poll(queued).toBe(2);
