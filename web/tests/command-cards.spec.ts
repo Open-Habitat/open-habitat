@@ -45,7 +45,7 @@ test("@command-cards: !make serve runs through Pi, shows its run chip, and Esc s
   await expect(page.getByTestId("command-context")).toBeVisible();
   await expect(
     page.getByTestId("send").and(page.locator('[data-mode="shell"]')),
-  ).toBeVisible();
+  ).toBeEnabled();
   await field.press("Enter");
   // The field clears, as in Pi's TUI; the command's block streams its output.
   await expect(field).toHaveValue("");

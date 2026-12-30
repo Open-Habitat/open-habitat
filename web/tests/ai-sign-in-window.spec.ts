@@ -133,7 +133,23 @@ test("@ai-sign-in an expired Claude sign-in is repaired in the window and the wa
     const body = await response.text().catch(() => "");
     if (body.includes('"Kirjaa tunnit. Kiitos!"')) historyShowsResend();
   });
+  let resentStatusPath: string | undefined;
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      request.method() === "POST" &&
+      /^\/api\/v1\/conversations\/[^/]+\/send$/.test(path) &&
+      request.postDataJSON()?.message === "Kirjaa tunnit. Kiitos!"
+    )
+      resentStatusPath = path.replace(/\/send$/, "/status");
+  });
   await page.route("**/api/v1/conversations/*/status*", async (route) => {
+    // Let reads that enable the resend through, and don't hold the other
+    // conversation's status. Classify the read before awaiting its response.
+    if (new URL(route.request().url()).pathname !== resentStatusPath) {
+      await route.continue();
+      return;
+    }
     const response = await route.fetch();
     await resendInHistory;
     await route.fulfill({ response });

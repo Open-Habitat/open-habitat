@@ -1,8 +1,8 @@
 ---
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 type: bug
-status: untriaged
+status: in-progress
 priority: normal
 provenance: other
 provenance_detail: Synthetic browser traces from pre-release verification
