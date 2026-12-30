@@ -54,7 +54,7 @@ import { factSeparator } from "../i18n/facts";
 import { guideText } from "../text/guide";
 import { openQuestionsText } from "../text/openQuestions";
 import { viewPanelText } from "../text/viewPanel";
-import { readCommands, type StartGoal } from "./composerReads";
+import { readStartPage, type StartGoal } from "./composerReads";
 import {
   type FileOfferSummary,
   fetchOffer,
@@ -305,6 +305,7 @@ export function ViewHost({
   identity,
   csrf,
   scope,
+  guideWorkspaceId,
   contextPage,
   preserveForward = false,
   questionsAllowed = true,
@@ -312,6 +313,8 @@ export function ViewHost({
 }: {
   /** The conversation or workspace surface behind the right-hand slot. */
   scope?: string;
+  /** Workspace that supplies the conversation's authored start page. */
+  guideWorkspaceId?: string;
   /** Location key of an explicitly addressed context page. */
   contextPage?: string;
   /** The current route was reached by browser history, not a new navigation. */
@@ -668,6 +671,7 @@ export function ViewHost({
       restoringBrowser.current = true;
       return;
     }
+    if (item.kind === "guide") return;
     const abort = new AbortController();
     restoreAbort.current = abort;
     const missing = () => {
@@ -675,30 +679,7 @@ export function ViewHost({
       patchPanel(key, { selection: undefined, concealed: false });
       setConcealed(false);
     };
-    if (item.kind === "guide") {
-      if (!identity || !scope?.startsWith("pi:")) return;
-      const owner = guideKey(identity, scope);
-      if (readGuide(owner)) return;
-      // Only a reference survives reload. The start page is still the source
-      // of the goal's instructions, and we never replay its action or draft.
-      void readCommands({ agentId: scope }, abort.signal).then(
-        ({ start_page: page }) => {
-          if (abort.signal.aborted || readGuide(owner)) return;
-          const goals =
-            page && "goals" in page
-              ? page.goals.filter(
-                  (goal) => goal.title === item.title && goal.guide !== "none",
-                )
-              : [];
-          if (page && "title" in page && goals.length === 1)
-            setGuide(owner, { goal: goals[0], page: page.title, open: true });
-          else missing();
-        },
-        () => {
-          // If the start page cannot be read, keep the reference for later.
-        },
-      );
-    } else if (item.kind === "view") {
+    if (item.kind === "view") {
       void findView(item.id, abort.signal, item.conversation).then(
         (view) => {
           if (abort.signal.aborted) return;
@@ -722,7 +703,41 @@ export function ViewHost({
         else if (offer.state === "removed") missing();
       });
     }
-  }, [identity, csrf, key, scope, openView, setState, updateResident]);
+  }, [identity, csrf, key, openView, setState, updateResident]);
+
+  useLayoutEffect(() => {
+    if (!csrf || !identity || !scope?.startsWith("pi:") || !guideWorkspaceId)
+      return;
+    const item = readPanel(key).selection;
+    if (item?.kind !== "guide") return;
+    const owner = guideKey(identity, scope);
+    if (readGuide(owner)) return;
+    const abort = new AbortController();
+    restoreAbort.current = abort;
+    // Resolve only the saved reference. Restoring a panel must not replay
+    // the goal's action or depend on Pi being ready to discover commands.
+    void readStartPage(guideWorkspaceId, abort.signal).then(
+      (page) => {
+        if (abort.signal.aborted || readGuide(owner)) return;
+        const goals =
+          page && "goals" in page
+            ? page.goals.filter(
+                (goal) => goal.title === item.title && goal.guide !== "none",
+              )
+            : [];
+        if (page && "title" in page && goals.length === 1)
+          setGuide(owner, { goal: goals[0], page: page.title, open: true });
+        else {
+          patchPanel(key, { selection: undefined, concealed: false });
+          setConcealed(false);
+        }
+      },
+      () => {
+        // If the start page cannot be read, keep the reference for later.
+      },
+    );
+    return () => abort.abort();
+  }, [identity, csrf, key, scope, guideWorkspaceId]);
 
   const close = useCallback(() => {
     const before = residentRef.current;

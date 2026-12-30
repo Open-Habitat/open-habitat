@@ -5681,6 +5681,7 @@ export function App() {
                               <ViewHost
                                 identity={identity}
                                 scope={panelScope}
+                                guideWorkspaceId={editorWorkspaceId}
                                 contextPage={contextPage}
                                 preserveForward={traversingHistory}
                                 questionsAllowed={
