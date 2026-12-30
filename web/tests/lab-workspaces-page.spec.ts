@@ -283,7 +283,9 @@ test.describe("@new-shell", () => {
             rows.map((row) => row.getAttribute("data-testid")),
           ),
         )
-        .toEqual(archiveIds.slice(0, count).map((id) => `workspace-archive-${id}`));
+        .toEqual(
+          archiveIds.slice(0, count).map((id) => `workspace-archive-${id}`),
+        );
       const unseen = new Set(archiveIds.slice(count));
       expect(recapRequests.filter((id) => unseen.has(id))).toEqual([]);
     };
