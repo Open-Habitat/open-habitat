@@ -1173,6 +1173,14 @@ test("@browser-conversation uncertain send survives reload without duplicate", a
   await readyConversation(page);
   await page.getByTestId("message-input").fill("Älä lähetä toistamiseen");
   let attempts = 0;
+  // The host cannot prove the first send didn't arrive. A confirmed missing
+  // native history would correctly return it for an explicit retry instead.
+  await page.route("**/api/v1/conversations/*/status", async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    if (attempts) status.native_history = "unavailable";
+    await route.fulfill({ response, json: status });
+  });
   await page.route("**/api/v1/conversations/*/send", async (route) => {
     attempts++;
     await route.fulfill({
@@ -4051,6 +4059,8 @@ test("@browser-conversation a receipt lost on daemon restart remains unknown", a
     body.command_id = "";
     body.ack = "";
     body.send_receipt = "";
+    // Losing the receipt does not prove that native history is missing.
+    if (commands.size) body.native_history = "unavailable";
     await route.fulfill({ response, json: body });
   });
   let lookups = 0;
