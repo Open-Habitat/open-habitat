@@ -78,7 +78,8 @@ test('companion uses native authority, fences reused IDs and bounds logs', async
     assert.equal((await stat(path)).mode & 0o777, 0o600);
     const list = await request(path, { op: 'list' });
     assert.equal(list.data.records[0].wakes_agent, true);
-    assert.deepEqual(list.data.records[0].run_ids, ['01m531x6y92ggdqcmb1exzmn10']);
+    assert.deepEqual(list.data.records[0].run_ids, []);
+    assert.equal(list.data.records[0].run_ids_known, false, 'command text alone is not live wait evidence');
     const hints = [];
     let ready, outputReady;
     const watching = new Promise(resolve => { ready = resolve; });
@@ -163,8 +164,10 @@ test('resource identities carry only launch identities for live managed groups',
     emit(k, q) { if (k === 'processes:request:list') q.reply(records); },
   } });
   const now = Date.now();
+  // The native manager supplies this key only while its launch binding is available.
+  const stopKey = '12345678-1234-4234-8234-123456789abc';
   let records = [
-    { id: 'proc_abcd', name: 'private-name', pid: 1234, command: 'TOKEN=secret run', cwd: '/private/path', startTime: now, startTicks: 987654, status: 'running' },
+    { id: 'proc_abcd', name: 'private-name', pid: 1234, command: 'TOKEN=secret run', cwd: '/private/path', startTime: now, startTicks: 987654, status: 'running', resourceStopKey: stopKey },
     { id: 'proc_bcde', name: 'ended', pid: 1235, command: 'sleep 1', cwd: '/private', startTime: now, startTicks: 222, status: 'exited' },
     { id: 'proc_cdef', name: 'no-ticks', pid: 1236, command: 'sleep 2', cwd: '/private', startTime: now, status: 'running' },
   ];
@@ -174,8 +177,8 @@ test('resource identities carry only launch identities for live managed groups',
     assert.equal(reply.ok, true);
     assert.equal(reply.data.protocol, 1);
     assert.deepEqual(reply.data.processes, [
-      { id: 'proc_abcd', pid: 1234, pgid: 1234, start_time: now, start_ticks: 987654, status: 'running' },
-      { id: 'proc_cdef', pid: 1236, pgid: 1236, start_time: now, start_ticks: null, status: 'running' },
+      { id: 'proc_abcd', pid: 1234, pgid: 1234, start_time: now, start_ticks: 987654, status: 'running', stop_key: stopKey },
+      { id: 'proc_cdef', pid: 1236, pgid: 1236, start_time: now, start_ticks: null, status: 'running', stop_key: null },
     ]);
     const wire = JSON.stringify(reply);
     for (const privateValue of ['private-name', 'secret', '/private', 'cmd', 'cwd']) {
@@ -189,10 +192,10 @@ test('resource identities carry only launch identities for live managed groups',
 });
 
 // A Pi stopped for idleness and started again reads the same branch: the
-// earlier Pi's start results, including a wait the stop cut off under the same
-// process id, sit before the new Pi's. A wait the new Pi starts, with the flags
-// an agent adds, is the agent waiting on its run.
-test('a wait started after a Pi restart wakes the agent and names its run', async () => {
+// earlier Pi's start results sit before the new Pi's, and process IDs can be
+// reused. Only matching start metadata decides wake policy; neither branch
+// history nor the current command text proves a live wait.
+test('a wait started after a Pi restart keeps its wake policy without guessing its run', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'oh-restart-wait-'));
   const path = join(directory, 'p.sock');
   const previous = process.env.OH_PROCESS_SOCKET;
@@ -220,7 +223,8 @@ test('a wait started after a Pi restart wakes the agent and names its run', asyn
     await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => branch } });
     const list = await request(path, { op: 'list' });
     assert.equal(list.data.records[0].wakes_agent, true);
-    assert.deepEqual(list.data.records[0].run_ids, [run]);
+    assert.deepEqual(list.data.records[0].run_ids, []);
+    assert.equal(list.data.records[0].run_ids_known, false, 'neither start result proves a live run');
   } finally {
     hooks.get('session_shutdown')();
     if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
