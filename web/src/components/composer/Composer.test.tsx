@@ -1379,6 +1379,76 @@ describe("composer speech input", () => {
     }
   });
 
+  it("finishes from a stale button but leaves other focused controls their Enter", async () => {
+    const { deps, sockets } = fakeSpeech();
+    const sent = vi.fn();
+    const otherClick = vi.fn();
+    const view = render(
+      <>
+        <button type="button" onClick={otherClick}>
+          Earlier action
+        </button>
+        <button type="button">Another action</button>
+        <a href="#example">Example</a>
+        <span role="menuitem" tabIndex={0}>
+          Choice
+        </span>
+        <textarea aria-label="Other draft" />
+        <dialog open>
+          <div data-testid="dialog-scroll" tabIndex={-1} />
+        </dialog>
+        <Stateful deps={deps} onSendNow={sent} />
+      </>,
+    );
+    const stale = view.getByRole("button", { name: "Earlier action" });
+    stale.focus();
+    await dictate(view, sockets);
+    expect(document.activeElement).toBe(stale);
+
+    for (const ownEnter of [
+      view.getByRole("button", { name: "Another action" }),
+      view.getByRole("link", { name: "Example" }),
+      view.getByRole("menuitem", { name: "Choice" }),
+      view.getByRole("textbox", { name: "Other draft" }),
+      view.getByTestId("dialog-scroll"),
+    ]) {
+      // A focused control takes Enter, even after focus returns to the
+      // button that happened to be focused when this dictation began.
+      ownEnter.focus();
+      expect(fireEvent.keyDown(ownEnter, { key: "Enter" })).toBe(true);
+    }
+    stale.focus();
+    expect(fireEvent.keyDown(stale, { key: "Enter" })).toBe(true);
+    expect(sockets[0]?.sent).not.toContain("");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    await waitFor(() => expect(view.queryByTestId("dictation-bar")).toBeNull());
+    const message = view.getByTestId("message-input") as HTMLTextAreaElement;
+    message.setSelectionRange(message.value.length, message.value.length);
+    stale.focus();
+    fireEvent.click(view.getByTestId("dictation-mic"));
+    await waitFor(() => expect(sockets).toHaveLength(2));
+    await act(async () => sockets[1]?.onopen?.());
+    expect(fireEvent.keyDown(stale, { key: "Enter" })).toBe(false);
+    await waitFor(() => expect(sockets[1]?.sent.at(-1)).toBe(""));
+    await act(async () =>
+      sockets[1]?.onmessage?.({
+        data: JSON.stringify({
+          tokens: [{ text: " sanelu", is_final: true }],
+          finished: true,
+        }),
+      }),
+    );
+    expect(message.value).toBe("Alku sanelu");
+    expect(document.activeElement).toBe(message);
+    expect(fireEvent.keyDown(message, { key: "Enter", repeat: true })).toBe(
+      false,
+    );
+    fireEvent.keyUp(message, { key: "Enter" });
+    expect(otherClick).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
+  });
+
   it("an exhausted Soniox balance says so and links the Soniox console", async () => {
     const { deps, sockets } = fakeSpeech();
     const view = render(<Stateful deps={deps} onSendNow={noop} />);

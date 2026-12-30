@@ -146,6 +146,59 @@ async function work(page: Page) {
   await expect(stop(page)).toBeVisible();
 }
 
+for (const where of [
+  "microphone",
+  "transcript",
+  "live text",
+  "bar",
+  "keyboard",
+] as const) {
+  test(`@dictation-enter desktop Enter finishes from the ${where} without sending`, async ({
+    page,
+  }) => {
+    await setUp(page);
+    const stream = page.getByTestId("conversation-stream");
+    await field(page).fill("Alku loppu");
+    await field(page).evaluate((el: HTMLTextAreaElement) =>
+      el.setSelectionRange(4, 4),
+    );
+    if (where === "keyboard") await mic(page).press("Enter");
+    else await mic(page).click();
+    await expect(done(page)).toBeFocused();
+    if (where === "transcript") {
+      await stream.click();
+      await expect(stream).toBeFocused();
+    } else if (where === "live text") {
+      await page.getByTestId("dictation-live").click();
+    } else if (where === "bar") {
+      await bar(page).locator(".ah-dictation-wave").click();
+    }
+    await say(page, "sanelu");
+    await expect(page.getByTestId("dictation-final")).toHaveText("sanelu");
+    await page.keyboard.press("Enter");
+    await expect(field(page)).toHaveValue("Alku sanelu loppu");
+    await expect(field(page)).toBeFocused();
+    await expect(field(page)).toHaveJSProperty("selectionStart", 11);
+    await expect(field(page)).toHaveJSProperty("selectionEnd", 11);
+    await expect(page.locator("main")).not.toContainText("Kysyit:");
+  });
+}
+
+test("@dictation-enter holding the microphone still finishes on release", async ({
+  page,
+}) => {
+  await setUp(page);
+  await mic(page).hover();
+  await page.mouse.down();
+  await say(page, "Hold to talk.");
+  await expect(page.getByTestId("dictation-final")).toHaveText("Hold to talk.");
+  await expect(bar(page)).toContainText("päästä irti");
+  await page.mouse.up();
+  await expect(field(page)).toHaveValue("Hold to talk.");
+  await expect(field(page)).toBeFocused();
+  await expect(page.locator("main")).not.toContainText("Kysyit:");
+});
+
 test("@question-writing dictation shortcut and send belong to the open answer", async ({
   page,
 }) => {

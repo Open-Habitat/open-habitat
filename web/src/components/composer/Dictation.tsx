@@ -276,6 +276,41 @@ function noticeFor(view: DictationView): DictationNotice | null {
   }
 }
 
+type MousePress = "down" | "released" | null;
+
+function keepsEnter(
+  target: Element,
+  box: HTMLElement,
+  focusAtStart: Element | null,
+) {
+  const own = box.contains(target);
+  if (own && target.closest(".ah-dictation-finish")) return false;
+  if (
+    target.closest(
+      'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .ah-terminal-surface, .sb-viewer',
+    )
+  )
+    return true;
+  // The live text and the textarea hidden behind it belong to this dictation.
+  if (
+    own &&
+    (target.closest(".ah-dictation-live") || target.matches("textarea[hidden]"))
+  )
+    return false;
+  if (
+    (target instanceof HTMLElement && target.isContentEditable) ||
+    target.closest(`a[href], input, textarea, select, summary,
+      [role="link"], [role="textbox"], [role="searchbox"], [role="combobox"],
+      [role="listbox"], [role="option"], [role="menuitem"],
+      [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"],
+      [role="checkbox"], [role="radio"], [role="switch"], [role="slider"], [role="spinbutton"]`)
+  )
+    return true;
+  // A button where focus happened to rest before the dictation isn't a
+  // choice to activate it. Once focus moves, even back, it owns Enter again.
+  return target !== focusAtStart && !!target.closest('button, [role="button"]');
+}
+
 /** One dictation for the composer: the engine, the text around the caret it
  * started from, and the press that may be a hold. onEnd receives the
  * field's new text and the caret after the dictated words once a dictation
@@ -284,13 +319,14 @@ export function useDictation(
   speech: ComposerSpeech | undefined,
   csrf: string | undefined,
   onEnd: (text: string, caret: number) => void,
-  /** The field's box: Enter there, or on nothing in particular, ends the
-   * dictation as Valmis does. */
+  /** The field's box, which holds this dictation's controls. */
   scope: RefObject<HTMLElement | null>,
 ) {
   const [view, setView] = useState<DictationView | null>(null);
   const [notice, setNotice] = useState<DictationNotice | null>(null);
   const [holding, setHolding] = useState(false);
+  const [mousePress, setMousePress] = useState<MousePress>(null);
+  const focusAtStart = useRef<Element | null>(null);
   const engine = useRef<Dictation | null>(null);
   const audio = useRef<AudioInput | null>(null);
   const around = useRef({ before: "", after: "" });
@@ -298,6 +334,7 @@ export function useDictation(
   ending.current = onEnd;
   const hold = useRef<{ at: number; timer: number } | null>(null);
   const deps = speech?.deps;
+  const enabled = !!speech && !!csrf;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new session or microphone makes a new engine.
   useEffect(() => {
     if (!speech || !csrf) return;
@@ -340,7 +377,7 @@ export function useDictation(
     };
   }, [csrf, deps, !!speech]);
   const active = !!view && view.phase !== "idle";
-  const start = useCallback((text: string, caret?: Caret) => {
+  const start = useCallback((text: string, caret?: Caret, mouse = false) => {
     const d = engine.current;
     if (!d || d.active) return;
     // The engine asks for the microphone before anything else the press
@@ -353,6 +390,8 @@ export function useDictation(
     audio.current?.ready();
     // Dictation writes at the caret, or in place of the selection.
     around.current = aroundCaret(text, caret);
+    focusAtStart.current = document.activeElement;
+    setMousePress(mouse ? "down" : null);
     setNotice(null);
   }, []);
   /** Ends the dictation and resolves with the field's whole text. */
@@ -376,68 +415,71 @@ export function useDictation(
   useLayoutEffect(() => {
     if (active || !refocus.current) return;
     refocus.current = false;
-    (
-      scope.current?.querySelector("textarea") ??
-      scope.current?.querySelector("input")
-    )?.focus();
+    const box = scope.current;
+    if (!box || box.closest("[hidden], [inert]")) return;
+    (box.querySelector("textarea") ?? box.querySelector("input"))?.focus({
+      preventScroll: true,
+    });
   }, [active, scope]);
-  const cancelling = useRef(cancel);
-  cancelling.current = cancel;
   useEffect(() => {
-    if (!active) return;
-    // Esc is ✕: Enter is done, Esc discards the dictation.
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || isImeKey(event) || event.defaultPrevented)
-        return;
-      event.preventDefault();
-      if (engine.current?.view.phase === "finishing") return;
-      cancelling.current();
+    if (!enabled) return;
+    let finishingWithEnter = false;
+    const releaseEnter = (event: KeyboardEvent) => {
+      if (event.key === "Enter") finishingWithEnter = false;
     };
-    // Enter is Valmis: the text stays in the field and nothing is sent. It
-    // is taken before the field's own keys, which would send, even from the
-    // field the dictation hides, which Safari can leave focused.
-    const onEnter = (event: KeyboardEvent) => {
+    const focusMoved = () => {
+      focusAtStart.current = null;
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (isImeKey(event) || event.defaultPrevented) return;
+      const d = engine.current;
+      const box = scope.current;
+      if (!box || box.closest("[hidden], [inert]")) return;
+      if (event.key === "Escape" && d?.active) {
+        event.preventDefault();
+        if (d.view.phase !== "finishing") cancel();
+        return;
+      }
+      if (event.key !== "Enter") return;
+      // The field may already be back when the held key repeats. Only a
+      // fresh Enter may reach its send handler.
+      if (finishingWithEnter && event.repeat) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      finishingWithEnter = false;
+      if (!d?.active || event.altKey || event.ctrlKey || event.metaKey) return;
       if (
-        event.key !== "Enter" ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        isImeKey(event) ||
-        event.defaultPrevented
+        event.target instanceof Element &&
+        keepsEnter(event.target, box, focusAtStart.current)
       )
         return;
-      // On another of the row's buttons, such as Send, Enter is that
-      // button's own.
-      const target = event.target as Element | null;
-      const control = target?.closest?.(
-        'button, a[href], input, select, [role="button"], [role="menuitem"]',
-      );
-      if (
-        target !== document.body &&
-        (!scope.current?.contains(target) || control)
-      )
-        return;
+      // Take Enter before the field can send or a stale button can click.
       event.preventDefault();
       event.stopPropagation();
-      void engine.current?.stop();
+      finishingWithEnter = true;
+      refocus.current = true;
+      void d.stop();
     };
-    // Cancelling dictation takes priority over dismissing a focused tooltip.
+    document.addEventListener("focusin", focusMoved, true);
     document.addEventListener("keydown", onKey, true);
-    document.addEventListener("keydown", onEnter, true);
+    document.addEventListener("keyup", releaseEnter, true);
     return () => {
+      document.removeEventListener("focusin", focusMoved, true);
       document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("keydown", onEnter, true);
+      document.removeEventListener("keyup", releaseEnter, true);
     };
-  }, [active, scope]);
+  }, [cancel, enabled, scope]);
   /** The mic's press: a tap starts, a hold of over half a second ends the
    * dictation when it is let go. */
   const press = useCallback(
-    (text: string, caret?: Caret) => {
-      start(text, caret);
+    (text: string, caret: Caret, mouse: boolean) => {
+      start(text, caret, mouse);
       const at = Date.now();
       const timer = window.setTimeout(() => setHolding(true), holdMs);
       hold.current = { at, timer };
-      const release = () => {
+      const release = (event: PointerEvent) => {
         window.removeEventListener("pointerup", release);
         window.removeEventListener("pointercancel", release);
         const h = hold.current;
@@ -445,7 +487,12 @@ export function useDictation(
         if (!h) return;
         window.clearTimeout(h.timer);
         setHolding(false);
-        if (Date.now() - h.at > holdMs) void engine.current?.stop();
+        const held = Date.now() - h.at > holdMs;
+        if (mouse)
+          setMousePress(
+            !held && event.type === "pointerup" ? "released" : null,
+          );
+        if (held) void engine.current?.stop();
       };
       window.addEventListener("pointerup", release);
       window.addEventListener("pointercancel", release);
@@ -456,6 +503,7 @@ export function useDictation(
     view,
     active,
     holding,
+    mousePress,
     before: around.current.before,
     after: around.current.after,
     notice,
@@ -498,7 +546,7 @@ function MicButton({
       onPointerDown={(event) => {
         if (event.button !== 0 || disabled) return;
         pressed.current = true;
-        dictation.press(text, caret());
+        dictation.press(text, caret(), event.pointerType === "mouse");
       }}
       onClick={() => {
         // A pointer press already started it; Enter and Space arrive here.
@@ -516,23 +564,26 @@ function MicButton({
 }
 
 /** The control that replaces the mic is a new element in its place, so the
- * click that ends a tap on the mic never lands on it; a keyboard start moves
- * focus to it, also from the field the dictation hides. */
+ * click that ends a tap on the mic never lands on it. Wait out that press
+ * before focusing: its default focus can land on the transcript instead. */
 function useFocusOnStart(
   active: boolean,
   target: RefObject<HTMLButtonElement | null>,
+  mousePress: MousePress = null,
 ) {
   useEffect(() => {
+    if (!active || mousePress === "down") return;
     const at = document.activeElement;
-    if (
-      active &&
-      (at === document.body ||
-        (at instanceof HTMLElement &&
-          at.hidden &&
-          !!target.current?.closest(".ah-cbox")?.contains(at)))
+    if (mousePress === "released") {
+      target.current?.focus({ preventScroll: true });
+    } else if (
+      at === document.body ||
+      (at instanceof HTMLElement &&
+        at.hidden &&
+        !!target.current?.closest(".ah-cbox")?.contains(at))
     )
       target.current?.focus();
-  }, [active, target]);
+  }, [active, mousePress, target]);
 }
 
 /** What the dictation is doing, in the words of its pill or bar. */
@@ -722,7 +773,7 @@ export function DictationSlotControl({
   const shortcut = useDictationShortcut();
   const done = useRef<HTMLButtonElement>(null);
   const { view, active } = dictation;
-  useFocusOnStart(active, done);
+  useFocusOnStart(active, done, dictation.mousePress);
   if (!active || !view)
     return (
       <MicButton
