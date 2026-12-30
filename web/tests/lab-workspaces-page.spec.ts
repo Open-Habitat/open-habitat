@@ -207,7 +207,9 @@ test.describe("@new-shell", () => {
     test.setTimeout(120000);
     await openNewShell(page);
     const recapRequests: string[] = [];
-    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/snapshot", (route) =>
+      rewrite(route, { withFixtureArchive: false }),
+    );
     await page.route("**/api/v1/agents/*/recap", async (route) => {
       const url = new URL(route.request().url());
       const id = decodeURIComponent(url.pathname.split("/").at(-2) ?? "");
@@ -272,23 +274,46 @@ test.describe("@new-shell", () => {
     ).toBeEnabled();
     await fullHidden(page);
 
-    // 400 archived rows: only 60 are drawn, and no recap is read per archived
-    // conversation out of sight.
-    await expect(page.getByTestId("workspaces-archive-jump")).toBeVisible();
-    const drawnAll = page.locator('[data-testid^="workspace-archive-pi:"]');
-    await expect(drawnAll).toHaveCount(60);
+    const archiveIds = Array.from({ length: 400 }, (_, i) => uuid(1000 + i));
+    const drawn = page.locator('[data-testid^="workspace-archive-pi:"]');
+    const expectArchivePage = async (count: number) => {
+      await expect
+        .poll(() =>
+          drawn.evaluateAll((rows) =>
+            rows.map((row) => row.getAttribute("data-testid")),
+          ),
+        )
+        .toEqual(archiveIds.slice(0, count).map((id) => `workspace-archive-${id}`));
+      const unseen = new Set(archiveIds.slice(count));
+      expect(recapRequests.filter((id) => unseen.has(id))).toEqual([]);
+    };
+    const archiveIdSet = new Set(archiveIds);
     const archivedRecaps = () =>
-      recapRequests.filter((id) => id.includes("1000"));
+      recapRequests.filter((id) => archiveIdSet.has(id));
+
+    const jump = page.getByTestId("workspaces-archive-jump");
+    await expect(jump).toBeVisible();
+    await expectArchivePage(60);
     expect(archivedRecaps().length).toBeLessThan(40);
-    await page.getByTestId("workspaces-archive-jump").click();
+    await jump.click();
     await expect(page.getByTestId("workspaces-search")).toBeInViewport();
+    await expectArchivePage(60);
     expect(archivedRecaps().length).toBeLessThan(40);
-    expect(recapRequests).not.toContain(uuid(1399));
-    await page.getByTestId("workspaces-show-older").click();
-    await expect(
-      page.locator('[data-testid^="workspace-archive-pi:"]'),
-    ).toHaveCount(120);
-    expect(recapRequests).not.toContain(uuid(1399));
+
+    // Scroll once to trigger the observer, without activating its button.
+    const older = page.getByTestId("workspaces-show-older");
+    await older.evaluate((button) =>
+      button.scrollIntoView({ block: "center" }),
+    );
+    await expectArchivePage(120);
+
+    // The same button has moved below the new rows. Activate it without
+    // Playwright scrolling it back into the observer's range.
+    await expect(older).not.toBeInViewport();
+    await older.evaluate((button) => button.focus({ preventScroll: true }));
+    await expect(older).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectArchivePage(180);
 
     // The archive filter narrows to one workspace.
     const select = page.getByTestId("workspaces-archive-workspace");
