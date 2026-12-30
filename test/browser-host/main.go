@@ -724,9 +724,6 @@ esac
 		newConversations := func() (http.Handler, context.CancelFunc) {
 			ctx, cancel := context.WithCancel(context.Background())
 			c := daemon.ConversationHandlerWithFixtureRuntime(ctx, cfg, trusted, status, home, conversationRuntime)
-			if testSubscriptions {
-				c.FixtureEnableWorkspaceSubscriptions()
-			}
 			c.FixtureSetCatalogModel(func(provider, id, thinking string) (string, bool, error) {
 				if provider == "openai-codex" && id == handoffFixtureModel {
 					return "GPT-6 Astra", scenario.Load() != "handoff-model-removed", nil
@@ -770,7 +767,9 @@ esac
 		fixtureWorkspaceCfg.Home = home // All workspace writes in the browser host stay in its disposable home.
 		mux.Handle(daemon.WorkspaceGitPath, daemon.WorkspaceGitHandler(fixtureWorkspaceCfg, trusted))
 		mux.Handle(daemon.WorkspaceGitFetchPath, daemon.WorkspaceGitFetchHandler(fixtureWorkspaceCfg, trusted, forges))
-		mux.Handle(daemon.AccountPreferencesPath, daemon.AccountPreferencesHandler(fixtureWorkspaceCfg, trusted))
+		mux.HandleFunc(daemon.AccountPreferencesPath, func(w http.ResponseWriter, r *http.Request) {
+			current.Load().(*daemon.ConversationController).AccountPreferences(fixtureWorkspaceCfg, trusted).ServeHTTP(w, r)
+		})
 		if m.Username == "alice" {
 			var err error
 			agentRoutes := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

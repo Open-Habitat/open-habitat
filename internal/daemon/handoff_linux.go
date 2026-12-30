@@ -150,7 +150,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(WorkspaceGitFetchPath, WorkspaceGitFetchHandler(cfg, server.TrustedPeer, forges))
 	mux.Handle(EditorFilesPrefix, controller.EditorFiles())
 	mux.Handle(FileViewPrefix, FileViewHandler(cfg, server.TrustedPeer))
-	mux.Handle(AccountPreferencesPath, accountPreferencesHandler(cfg, server.TrustedPeer, controller.experimentsChanged))
+	mux.Handle(AccountPreferencesPath, controller.AccountPreferences(cfg, server.TrustedPeer))
 	quickChoices := newWorkspaceQuickChoicesHandler(ctx, cfg, server.TrustedPeer, controller)
 	mux.Handle(WorkspaceQuickChoicesPath, quickChoices)
 	defer quickChoices.close()

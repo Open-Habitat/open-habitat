@@ -2020,6 +2020,7 @@ function BrowserConversationContent({
   // The person's last command was answered and its outcome is on its way.
   const awaitingOutcome = sendObservation?.state === "pending";
   const sendRefused =
+    !!subscriptionRefusal ||
     heldSendBlocked ||
     !!sendUncertain ||
     archive?.archive === "archived" ||
@@ -2361,7 +2362,11 @@ function BrowserConversationContent({
     subscriptionLabel,
   ]);
   const aiNotice =
-    !statusStale && subscriptionLabel && ownRefused ? (
+    conversationSignIn?.reason === "subscription_experiment_off" ? (
+      <WarningBanner subject="workspace-subscription" tone="warning">
+        {subscriptionRefusal}
+      </WarningBanner>
+    ) : !statusStale && subscriptionLabel && ownRefused ? (
       <WarningBanner subject="workspace-subscription" tone="warning">
         {assignedFailure === "subscription_quota_exhausted" ||
         assignedFailure === "subscription_request_failed" ||

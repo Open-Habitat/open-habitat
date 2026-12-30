@@ -33,7 +33,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
     },
     {
       "id": "workspace-subscriptions",
-      "landed": false
+      "landed": true
     }
   ],
   "fi": {
@@ -91,7 +91,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "desc": "Valitse, millä ChatGPT-tilauksella työtilan keskustelut käydään.",
         "where": "Asetukset › Tekoäly › Tilaukset.",
         "shows": "Tilausten työtilat rinnakkain ja valittu tilaus viestikentän vieressä.",
-        "needs": "Toinen ChatGPT-kirjautuminen. Omien työtilojesi työt jatkuvat ennallaan.",
+        "needs": "Toinen ChatGPT-kirjautuminen. Jos kytket kokeilun pois, erillistä kirjautumista käyttävien työtilojen valinta säilyy, mutta niissä ei voi lähettää uusia viestejä. Jos haluat jatkaa omalla kirjautumisellasi, siirrä työtila takaisin ennen kuin kytket kokeilun pois.",
         "caption": "Työtilojen tilaukset"
       }
     },
@@ -101,7 +101,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
       "trialMessage": "Laske pussien siemenet.",
       "trialAction": "Lue siemenet.csv",
       "sideQuestion": "Mihin raportti tallennettiin?",
-      "sideReply": "Docs-kansioon."
+      "sideReply": "Docs-kansioon.",
+      "subscriptionName": "Kuupuutarhan tilaus",
+      "personalWorkspace": "Oma muistikirja",
+      "assignedWorkspace": "Kuupuutarha"
     },
     "reload": "Lue tallennettu valinta",
     "intro": "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Ne voivat vielä muuttua tai poistua. Valinnat tallentuvat tilillesi ja koskevat kaikkia laitteitasi.",
@@ -170,7 +173,7 @@ Entries with `landed: false` are not available in this release and cannot be tur
         "desc": "Choose which ChatGPT subscription a workspace's conversations use.",
         "where": "Settings › AI › Subscriptions.",
         "shows": "Workspace lists side by side and the selected subscription beside the message field.",
-        "needs": "A second ChatGPT sign-in. Work in your personal workspaces continues as before.",
+        "needs": "A second ChatGPT sign-in. Turning the experiment off keeps each workspace’s sign-in, but workspaces on a separate sign-in cannot send new messages. To continue on your personal sign-in, move the workspace back before turning the experiment off.",
         "caption": "Workspace subscriptions"
       }
     },
@@ -180,7 +183,10 @@ Entries with `landed: false` are not available in this release and cannot be tur
       "trialMessage": "Count the seeds in each packet.",
       "trialAction": "Read seeds.csv",
       "sideQuestion": "Where was the report saved?",
-      "sideReply": "In the docs folder."
+      "sideReply": "In the docs folder.",
+      "subscriptionName": "Moon Garden plan",
+      "personalWorkspace": "Personal notebook",
+      "assignedWorkspace": "Moon Garden"
     },
     "reload": "Read the saved choice",
     "intro": "Unfinished features you can already try. They may still change or go away. The choices are saved to your account and apply to all your devices.",

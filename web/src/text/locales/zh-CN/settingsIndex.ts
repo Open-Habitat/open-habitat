@@ -362,6 +362,10 @@ export default settingsIndexLocale("zh-CN", {
         label: "旁路回答",
         desc: "在工作进行时从旁边问一个问题；回答显示在消息输入框上方。",
       },
+      "workspace-subscriptions": {
+        label: "工作区订阅",
+        desc: "选择工作区对话使用的 ChatGPT 订阅。",
+      },
     },
   },
   palvelin: {

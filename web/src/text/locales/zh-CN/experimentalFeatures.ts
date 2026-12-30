@@ -8,7 +8,8 @@ export default locale("zh-CN", experimentalFeaturesText, {
       desc: "选择工作区对话使用的 ChatGPT 订阅。",
       where: "设置 › AI › 订阅。",
       shows: "并排显示工作区列表，消息输入框旁显示当前订阅。",
-      needs: "需要登录另一个 ChatGPT 账号。个人工作区照常使用。",
+      needs:
+        "需要登录另一个 ChatGPT 账号。关闭试用后，工作区的账号分配会保留，但使用单独账号的工作区不能发送新消息。如需用个人账号继续，请先将工作区移回个人账号，再关闭试用。",
       caption: "工作区订阅",
     },
     "taskfleet-owner-pi": {
@@ -69,6 +70,9 @@ export default locale("zh-CN", experimentalFeaturesText, {
     },
   },
   picture: {
+    subscriptionName: "月亮花园订阅",
+    personalWorkspace: "个人笔记本",
+    assignedWorkspace: "月亮花园",
     folder: "月球花园草图",
     scheduleConversation: "温室每周巡查",
     trialMessage: "数一下每袋有多少粒种子。",

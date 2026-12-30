@@ -16,10 +16,14 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
+	if experimental.Withheld(workspaceSubscriptionsExperiment) {
+		t.Skip("this release withholds workspace subscriptions")
+	}
 	device, home := piFixture(t)
 	t.Setenv("MOCK_ACCOUNT", "personal-asteroid")
 	if _, err := device.run(context.Background(), "login", func(PiDeviceEvent) {}); err != nil {
@@ -36,7 +40,13 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	cfg := transport.Config{Home: home, UID: os.Geteuid(), Username: "fixture", Provider: "local", Subject: "fixture-subject"}
 	c := ConversationHandlerWithFixtureRuntime(context.Background(), cfg, func(*http.Request) bool { return true }, nil, home, &core.PiRuntimeConfig{Node: device.Node, Entry: device.Entry, Manifest: device.Manifest})
 	t.Cleanup(c.FixtureShutdown)
-	c.fixtureWorkspaceSubscriptions = true
+	switchExperiment := func(on bool) {
+		t.Helper()
+		if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{workspaceSubscriptionsExperiment: on}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	switchExperiment(true)
 	h := c.WorkspaceSubscriptions()
 	call := func(method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -120,6 +130,15 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	if dir == "" || problem != "" {
 		t.Fatalf("assigned login not selected: %s", problem)
 	}
+	switchExperiment(false)
+	paused, problem := c.subscriptionRouteForWorkspace(workspace)
+	if problem != "" || paused != assigned {
+		t.Fatalf("turning the experiment off did not preserve the route: %s", problem)
+	}
+	if dir, problem := c.subscriptionAgent(context.Background(), paused); dir != "" || problem != subscriptionExperimentOff {
+		t.Fatalf("paused route was not refused: %q", problem)
+	}
+	switchExperiment(true)
 	initGit := exec.Command("git", "init", "-q")
 	initGit.Dir = filepath.Join(home, "src", "asteroid")
 	initGit.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "GIT_CONFIG_NOSYSTEM=1"}

@@ -60,7 +60,7 @@
         "label": { "$ref": "#/$defs/label" },
         "assignment_revision": { "$ref": "#/$defs/assignmentRevision" },
         "send_state": { "enum": ["ready", "read_only", "blocked"] },
-        "reason": { "enum": ["subscription_history_read_only", "subscription_reconnect_required", "subscription_quota_exhausted", "subscription_enforcement_unavailable"] }
+        "reason": { "enum": ["subscription_history_read_only", "subscription_reconnect_required", "subscription_quota_exhausted", "subscription_experiment_off", "subscription_enforcement_unavailable"] }
       },
       "if": { "properties": { "send_state": { "const": "ready" } } },
       "then": { "required": ["label", "assignment_revision"], "not": { "required": ["reason"] } },

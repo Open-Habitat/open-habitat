@@ -23,6 +23,7 @@ func subscriptionProblem(w http.ResponseWriter, code string) {
 func subscriptionProblemMessage(code string) string {
 	return map[string]string{
 		subscriptionUnsupported:                "This action is not available in a workspace with a separate sign-in.",
+		subscriptionExperimentOff:              "This workspace still uses a separate sign-in. Turn on Workspace subscriptions under Experimental features to send messages.",
 		"subscription_checkout_changed":        "The workspace sign-in or checkout changed. Reload before sending.",
 		"subscription_choice_required":         "Choose a sign-in for this workspace before starting AI work.",
 		"subscription_history_read_only":       "This conversation belongs to a previous sign-in. Start a new conversation.",
@@ -179,7 +180,10 @@ func (c *ConversationController) subscriptionAgent(ctx context.Context, route wo
 	if !route.assigned() {
 		return "", ""
 	}
-	if !c.subscriptionEnrolment() || c.siteRules.limits().Off("openai-codex", true) != "" {
+	if problem := c.subscriptionPause(); problem != "" {
+		return "", problem
+	}
+	if c.siteRules.limits().Off("openai-codex", true) != "" {
 		return "", "subscription_enforcement_unavailable"
 	}
 	dir, err := subscriptionAgentDir(c.home, route.signIn.Store, false)

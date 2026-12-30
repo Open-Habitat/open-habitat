@@ -806,6 +806,12 @@ export const settingsSections = [
         kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],
         desc: "Kysy yksi kysymys sivussa kesken työn; vastaus tulee viestikentän ylle.",
       },
+      {
+        id: "workspace-subscriptions",
+        label: "Työtilojen tilaukset",
+        kw: ["ChatGPT", "tilaus", "kirjautuminen", "subscription", "sign-in"],
+        desc: "Valitse, millä ChatGPT-tilauksella työtilan keskustelut käydään.",
+      },
     ],
   },
   {

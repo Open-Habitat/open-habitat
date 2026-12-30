@@ -82,21 +82,20 @@ type ConversationController struct {
 	facts *snapshotFacts
 	// home is the native root; discover resolves workspaces beneath it.
 	// Only the synthetic browser host sets them apart from cfg.Home.
-	home                          string
-	discover                      func(transport.Config) Discovery
-	writerProc                    string // unit fixture only; empty scans the real /proc
-	fixture                       bool   // untrusted synthetic runtime: never set in production
-	fixtureMultiplayer            func(string) (string, string)
-	fixtureWorkspaceSubscriptions bool                                    // explicitly enabled only in synthetic hosts
-	subscriptionAttempt           *workspaceSubscriptionAttempt           // protected by mu
-	subscriptionTerminals         *terminalHost                           // set when wiring the person's managed terminal
-	subscriptionHelperWork        map[string]int                          // personal workspace helpers in progress, under mu
-	iconSuggester                 iconSuggester                           // unit fixture only
-	site                          func() (siteFacts, error)               // fixtures only; nil reads the installed site's facts
-	guestParked                   map[string][]guestHeld                  // participants' messages a site rule holds back; under mu
-	siteRules                     siteRulesReader                         // fixture only; nil reads the installed rules
-	fileOfferQuota                func() (storagequota.Quota, error)      // unit fixture only
-	fileOfferCapacity             func() (storagequota.Filesystem, error) // unit fixture only
+	home                   string
+	discover               func(transport.Config) Discovery
+	writerProc             string // unit fixture only; empty scans the real /proc
+	fixture                bool   // untrusted synthetic runtime: never set in production
+	fixtureMultiplayer     func(string) (string, string)
+	subscriptionAttempt    *workspaceSubscriptionAttempt           // protected by mu
+	subscriptionTerminals  *terminalHost                           // set when wiring the person's managed terminal
+	subscriptionHelperWork map[string]int                          // personal workspace helpers in progress, under mu
+	iconSuggester          iconSuggester                           // unit fixture only
+	site                   func() (siteFacts, error)               // fixtures only; nil reads the installed site's facts
+	guestParked            map[string][]guestHeld                  // participants' messages a site rule holds back; under mu
+	siteRules              siteRulesReader                         // fixture only; nil reads the installed rules
+	fileOfferQuota         func() (storagequota.Quota, error)      // unit fixture only
+	fileOfferCapacity      func() (storagequota.Filesystem, error) // unit fixture only
 	// The caller's own resource sweep (account_resources_linux.go): seams
 	// for tests, one shared sweep and its short numeric baselines only.
 	resourcesNow       func() time.Time
@@ -989,11 +988,14 @@ func (c *ConversationController) createInput(w http.ResponseWriter, ctx context.
 		return
 	}
 	route, problem := c.subscriptionRouteForWorkspace(body.WorkspaceID)
+	if problem == "" && route.assigned() {
+		problem = c.subscriptionPause()
+		if problem == "" && ((scheduled != nil && handoffID == "") || multiplayer || goalModel != "" || body.Provider != "openai-codex") {
+			problem = subscriptionUnsupported
+		}
+	}
 	if problem == "" {
 		problem = route.revisionProblem(body.ExpectedAssignmentRevision)
-	}
-	if route.assigned() && ((scheduled != nil && handoffID == "") || multiplayer || goalModel != "" || body.Provider != "openai-codex") {
-		problem = subscriptionUnsupported
 	}
 	if problem != "" {
 		subscriptionProblem(w, problem)

@@ -28,6 +28,8 @@ export default locale("zh-TW", workspaceSubscriptionsText, {
   quota: "此登入已達用量上限。草稿已保留。",
   requestFailed: "使用此登入的要求失敗。請在重新傳送前檢查草稿。",
   readOnly: "此對話屬於先前的登入。你可以閱讀它，也可以開始新對話。",
+  experimentOff:
+    "此工作區仍使用獨立的帳號。若要傳送訊息，請在「設定 › 實驗性功能」中開啟「工作區訂閱」。",
   unavailable: "無法確認工作區的登入。未傳送任何內容。",
   restricted: "使用個別登入時無法執行此操作。",
   transfer: "這兩個對話使用不同的登入。文字未轉移。",

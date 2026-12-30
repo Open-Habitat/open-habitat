@@ -8,7 +8,8 @@ export default locale("zh-TW", experimentalFeaturesText, {
       desc: "選擇工作區對話所使用的 ChatGPT 訂閱。",
       where: "設定 › AI › 訂閱。",
       shows: "並排顯示工作區清單，訊息輸入欄旁會顯示目前的訂閱。",
-      needs: "需要登入另一個 ChatGPT 帳號。個人工作區可照常使用。",
+      needs:
+        "需要登入另一個 ChatGPT 帳號。關閉試用後，工作區的帳號分配仍會保留，但使用獨立帳號的工作區無法傳送新訊息。若要用個人帳號繼續，請先將工作區移回個人帳號，再關閉試用。",
       caption: "工作區訂閱",
     },
     "taskfleet-owner-pi": {
@@ -69,6 +70,9 @@ export default locale("zh-TW", experimentalFeaturesText, {
     },
   },
   picture: {
+    subscriptionName: "月亮花園方案",
+    personalWorkspace: "個人筆記本",
+    assignedWorkspace: "月亮花園",
     folder: "月球花園草圖",
     scheduleConversation: "溫室每週巡查",
     trialMessage: "數一下每包有多少顆種子。",

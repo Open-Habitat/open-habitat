@@ -35,6 +35,8 @@ export function workspaceSubscriptionReason(code: string | undefined) {
       return t.requestFailed;
     case "subscription_history_read_only":
       return t.readOnly;
+    case "subscription_experiment_off":
+      return t.experimentOff;
     case "subscription_feature_unavailable":
       return t.restricted;
     case "subscription_transfer_unavailable":

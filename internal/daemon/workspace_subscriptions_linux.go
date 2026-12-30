@@ -16,13 +16,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"golang.org/x/sys/unix"
 )
 
 const WorkspaceSubscriptionsPath = "/api/v1/account/workspace-subscriptions"
 const workspaceSubscriptionsLogin = WorkspaceSubscriptionsPath + "/login"
-const workspaceSubscriptionsExperiment = "workspace-subscriptions"
+const workspaceSubscriptionsExperiment = experimental.WorkspaceSubscriptionsID
+const subscriptionExperimentOff = "subscription_experiment_off"
 
 var subscriptionAttemptID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
@@ -36,16 +38,18 @@ type workspaceSubscriptionAttempt struct {
 	cancel          context.CancelFunc
 }
 
-// FixtureEnableWorkspaceSubscriptions enables the otherwise withheld feature
-// in a disposable browser host, using its pinned synthetic native runtime.
-func (c *ConversationController) FixtureEnableWorkspaceSubscriptions() {
-	if c.fixture {
-		c.fixtureWorkspaceSubscriptions = true
-	}
+func (c *ConversationController) subscriptionEnrolment() bool {
+	return c.runtime != nil && experimentOn(c.home, workspaceSubscriptionsExperiment)
 }
 
-func (c *ConversationController) subscriptionEnrolment() bool {
-	return c.runtime != nil && (experimentOn(c.home, workspaceSubscriptionsExperiment) || c.fixture && c.fixtureWorkspaceSubscriptions)
+func (c *ConversationController) subscriptionPause() string {
+	if c.subscriptionEnrolment() {
+		return ""
+	}
+	if c.runtime != nil && !experimental.Withheld(workspaceSubscriptionsExperiment) && experimentAllowed(c.home, workspaceSubscriptionsExperiment) {
+		return subscriptionExperimentOff
+	}
+	return "subscription_enforcement_unavailable"
 }
 
 // WorkspaceSubscriptions accepts only the owner's daemon relay. Operational
@@ -133,8 +137,8 @@ func (c *ConversationController) projectSubscription(records workspaceSubscripti
 	if choice.SubscriptionID != "" {
 		signIn := records.SignIns[choice.SubscriptionID]
 		view := map[string]any{"label": signIn.Label, "assignment_revision": choice.Revision, "send_state": "ready"}
-		if !c.subscriptionEnrolment() {
-			view["send_state"], view["reason"] = "blocked", "subscription_enforcement_unavailable"
+		if problem := c.subscriptionPause(); problem != "" {
+			view["send_state"], view["reason"] = "blocked", problem
 		} else if _, err := subscriptionAgentDir(c.home, signIn.Store, false); err != nil {
 			view["send_state"], view["reason"] = "blocked", "subscription_reconnect_required"
 		}

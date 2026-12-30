@@ -17,6 +17,7 @@ const featured = [
   "taskfleet-owner-pi",
   "side-answer",
   "schedule-continuation",
+  "workspace-subscriptions",
 ];
 const features = featured.filter(experimentLanded);
 const withheld = featured.filter((id) => !experimentLanded(id));

@@ -19,6 +19,7 @@ import { permissionQuestionText } from "../text/permissionQuestion";
 import { schedulesText } from "../text/schedules";
 import { sideAnswerText } from "../text/sideAnswer";
 import { taskfleetOwnerTrialText } from "../text/taskfleetOwnerTrial";
+import { workspaceSubscriptionsText } from "../text/workspaceSubscriptions";
 import "./Integrations.css";
 import "./MicrosoftPin.css";
 import "./MicrosoftProtected.css";
@@ -63,6 +64,7 @@ const permission = liveText(permissionQuestionText);
 const schedules = liveText(schedulesText);
 const side = liveText(sideAnswerText);
 const trial = liveText(taskfleetOwnerTrialText);
+const subscriptions = liveText(workspaceSubscriptionsText);
 
 function FolderPicture() {
   const copied = 18;
@@ -223,20 +225,43 @@ function SideAnswerPicture() {
   );
 }
 
-const examples: Partial<Record<ExperimentalFeatureId, ComponentType>> = {
+function WorkspaceSubscriptionsPicture() {
+  return (
+    <div className="ex-mini">
+      <strong>{subscriptions.title}</strong>
+      <ul className="ex-mini-list">
+        <li>
+          <span>{subscriptions.personal}</span>
+          <span>{txt.picture.personalWorkspace}</span>
+        </li>
+        <li>
+          <strong>{txt.picture.subscriptionName}</strong>
+          <span>{txt.picture.assignedWorkspace}</span>
+        </li>
+      </ul>
+      <div className="ex-mini-line ex-agent-select">
+        <Icon name="message" />
+        <strong>{txt.picture.subscriptionName}</strong>
+        <Icon name="down" />
+      </div>
+    </div>
+  );
+}
+
+const examples: Record<ExperimentalFeatureId, ComponentType> = {
   "microsoft-folder-pin": FolderPicture,
   "microsoft-protected": MicrosoftPermissionsPicture,
   "antigravity-conversations": AntigravityPicture,
   "schedule-continuation": ContinuingSchedulePicture,
   "side-answer": SideAnswerPicture,
   "taskfleet-owner-pi": PrivatePiPicture,
+  "workspace-subscriptions": WorkspaceSubscriptionsPicture,
 };
 
 // Draw the offered experience even when off. These miniatures must never act
 // like the live controls they depict; the facts alongside them explain them.
 function Picture({ id, on }: { id: ExperimentalFeatureId; on: boolean }) {
   const Example = examples[id];
-  if (!Example) return null;
   return (
     <div
       className="ex-pic"

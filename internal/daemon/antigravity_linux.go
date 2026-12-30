@@ -32,8 +32,12 @@ func (c *ConversationController) acpEnabled() bool {
 }
 
 // experimentsChanged applies what the person's experiment switches decide
-// outside the browser, after any write of their preferences.
+// outside the browser, after a switch or a site rule changes.
 func (c *ConversationController) experimentsChanged() {
+	// The snapshot carries workspace sign-ins and whether their chats can send.
+	if c.journal != nil {
+		c.journal.appendInvalidation("")
+	}
 	c.stopACPIfDisabled()
 	if c.syncTools != nil {
 		c.syncTools()

@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { labOrigin } from "../test-ports.mjs";
+import { experimentLanded } from "./experiment-catalog";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { startEmptyConversation, workspaceId } from "./workspaces";
 
@@ -12,6 +13,12 @@ test.use({
   viewport: { width: 1280, height: 900 },
   reducedMotion: "reduce",
 });
+
+const experiment = "workspace-subscriptions";
+test.skip(
+  !experimentLanded(experiment),
+  "workspace subscriptions are withheld",
+);
 
 const path = "/api/v1/account/workspace-subscriptions";
 const label = "Nebula Atelier";
@@ -30,6 +37,38 @@ async function signIn(page: Page) {
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+}
+
+async function openNavigation(page: Page) {
+  const button = page.getByTestId("navigation-open").filter({ visible: true });
+  if (
+    (await button.isVisible()) &&
+    (await button.getAttribute("aria-expanded")) === "false"
+  )
+    await button.click();
+}
+
+async function openSettings(page: Page, section: string) {
+  await openNavigation(page);
+  await page.getByTestId("account-menu-trigger").click();
+  await page.getByTestId("menu-settings").click();
+  await page.getByTestId(`settings-${section}`).click();
+}
+
+const switchSegment = (page: Page, on: boolean) =>
+  page
+    .getByTestId(`experimental-${experiment}-choice`)
+    .getByTestId(on ? "segment-on" : "segment-off");
+
+async function toggle(page: Page, on: boolean) {
+  const segment = switchSegment(page, on);
+  await segment.click();
+  await expect(segment).toHaveAttribute("aria-pressed", "true");
+}
+
+async function enableForRoutingFixture(page: Page) {
+  await page.goto("/settings/experimental");
+  await toggle(page, true);
 }
 
 async function screen(page: Page, view: string) {
@@ -82,11 +121,157 @@ async function send(page: Page, words: string) {
   await page.getByTestId("send").click();
 }
 
+for (const width of [1280, 390]) {
+  test(`@lab @subscription-trial walks the subscription switch and both routes at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const capture = async (
+      step: string,
+      target?: ReturnType<Page["getByTestId"]>,
+    ) => {
+      const dir = process.env.OH_SUBSCRIPTION_TRIAL_SCREENSHOTS;
+      if (!dir) return;
+      mkdirSync(dir, { recursive: true });
+      await target?.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: join(dir, `${width}-${step}.png`),
+        scale: "css",
+      });
+    };
+    await signIn(page);
+    await page.request.get("/fixture/taskfleet?status=empty");
+    const settings = page.getByTestId("workspace-subscriptions");
+    const card = page.getByTestId(`experimental-${experiment}`);
+    const closeSettings = () => page.getByTestId("settings-close").click();
+    const openWorkspace = async () => {
+      const workspaces = page.getByRole("region", { name: "Kaikki työtilat" });
+      if (new URL(page.url()).pathname !== "/workspaces") {
+        await openNavigation(page);
+        await page
+          .getByTestId("place-spaces")
+          .filter({ visible: true })
+          .click();
+      }
+      await workspaces.getByRole("link", { name: /^aurinkokello\b/ }).click();
+    };
+    const newConversation = () =>
+      page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+    const add = settings.getByRole("button", {
+      name: "Lisää ChatGPT-kirjautuminen",
+    });
+    const chip = page.getByTestId("workspace-subscription-chip");
+    const assigned = settings.getByTestId("workspace-subscription-added");
+
+    await openSettings(page, "kokeelliset");
+    await expect(switchSegment(page, false)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(card).toContainText("niissä ei voi lähettää uusia viestejä");
+    await capture("01-switch-off", card);
+    await toggle(page, true);
+    await capture("02-switch-on", card);
+    await closeSettings();
+    await openSettings(page, "tekoaly");
+    await settings.getByRole("textbox", { name: "Tilauksen nimi" }).fill(label);
+    await capture("03-add-sign-in", add);
+    await add.click();
+    await expect(assigned.getByRole("heading", { name: label })).toBeVisible();
+    await settings.getByRole("button", { name: "Siirrä työtila…" }).click();
+    await settings.getByTestId("workspace-subscription-move-workspace").click();
+    await page
+      .getByRole("menuitemradio", { name: "aurinkokello", exact: true })
+      .click();
+    await settings.getByTestId("workspace-subscription-move-sign-in").click();
+    await page.getByRole("menuitemradio", { name: label, exact: true }).click();
+    await expect(
+      assigned.getByText("aurinkokello", { exact: true }),
+    ).toBeVisible();
+    await capture("04-assigned", assigned);
+
+    await closeSettings();
+    await openWorkspace();
+    await newConversation();
+    await expect(chip).toHaveText(label);
+    await send(page, "Check the sundial alignment");
+    await expect(
+      page.getByText("Reply from fixture-atelier", { exact: true }),
+    ).toBeVisible();
+    await capture("05-assigned-conversation", chip);
+    const oldConversation = page.url();
+
+    // Turning it off while a workspace is still assigned is not a move.
+    await openSettings(page, "kokeelliset");
+    await toggle(page, false);
+    await closeSettings();
+    await expect(page).toHaveURL(oldConversation);
+    await expect(
+      page.getByText("Reply from fixture-atelier", { exact: true }),
+    ).toBeVisible();
+    const paused = page.getByText(
+      /Työtila käyttää yhä erillistä kirjautumista/,
+    );
+    await expect(paused).toBeVisible();
+    const draft = page.getByTestId("message-input");
+    await draft.fill("Keep this draft on the atelier sign-in");
+    await expect(page.getByTestId("send")).toBeDisabled();
+    await capture("06-assigned-paused", paused);
+    expect(await trace(page)).toEqual([
+      { event: "turn", account: "fixture-atelier" },
+    ]);
+
+    await openSettings(page, "kokeelliset");
+    await toggle(page, true);
+    await closeSettings();
+    await expect(paused).toHaveCount(0);
+    await expect(draft).toHaveValue("Keep this draft on the atelier sign-in");
+    await draft.fill("");
+    const conversationMenu = page.getByTestId("conversation-menu");
+    if (await conversationMenu.isVisible()) {
+      await conversationMenu.click();
+      await page.getByRole("menuitem", { name: "Arkistoi" }).click();
+    } else await page.getByTestId("header-archive").click();
+    await expect(page.getByTestId("archive-notice")).toContainText(
+      "Arkistoitu",
+    );
+    await openSettings(page, "tekoaly");
+    await assigned
+      .getByRole("button", { name: "Valitse kirjautuminen: aurinkokello" })
+      .click();
+    await page
+      .getByRole("menuitemradio", { name: "Oma kirjautuminen", exact: true })
+      .click();
+    await expect(assigned.getByText("Ei työtiloja")).toBeVisible();
+    await capture("07-moved-back", assigned);
+    await closeSettings();
+    await openSettings(page, "kokeelliset");
+    await toggle(page, false);
+    await capture("08-off-again", card);
+    await closeSettings();
+    await openWorkspace();
+    await newConversation();
+    await send(page, "Check the personal notebook");
+    await expect
+      .poll(() => trace(page))
+      .toEqual([
+        { event: "turn", account: "fixture-atelier" },
+        { event: "turn", account: "fixture-personal" },
+      ]);
+    await expect(
+      page.getByText("Reply from fixture-personal", { exact: true }),
+    ).toBeVisible();
+    await expect(chip).toHaveCount(0);
+    await capture("09-personal-conversation");
+  });
+}
+
 test("@lab routes three browser turns to personal, assigned, personal", async ({
   page,
 }) => {
   test.setTimeout(60_000);
   await signIn(page);
+  await enableForRoutingFixture(page);
   expect((await page.request.get("/fixture/worktrees?beside=1")).status()).toBe(
     204,
   );
@@ -239,6 +424,7 @@ test("@lab another workspace sign-in does not replace the saved one or add usage
 }) => {
   test.setTimeout(60_000);
   await signIn(page);
+  await enableForRoutingFixture(page);
   const now = Date.now();
   await page.route("/api/v1/account/subscription-usage", (route) =>
     route.fulfill({

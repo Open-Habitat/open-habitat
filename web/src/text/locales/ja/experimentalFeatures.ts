@@ -10,7 +10,7 @@ export default locale("ja", experimentalFeaturesText, {
       shows:
         "ワークスペースの一覧を並べて表示します。選んだサブスクリプションはメッセージ欄の横に表示します。",
       needs:
-        "別のChatGPTアカウントへのサインインが必要です。個人用ワークスペースはこれまでどおり使えます。",
+        "別のChatGPTアカウントへのサインインが必要です。試用をオフにしても割り当ては残りますが、別のアカウントを割り当てたワークスペースでは新しいメッセージを送信できません。自分のアカウントで続けるには、オフにする前にワークスペースを戻してください。",
       caption: "ワークスペースのサブスクリプション",
     },
     "taskfleet-owner-pi": {
@@ -74,6 +74,9 @@ export default locale("ja", experimentalFeaturesText, {
     },
   },
   picture: {
+    subscriptionName: "月の庭プラン",
+    personalWorkspace: "自分のノート",
+    assignedWorkspace: "月の庭",
     folder: "月の庭のスケッチ",
     scheduleConversation: "温室の週次点検",
     trialMessage: "袋ごとに種の数を数えて。",

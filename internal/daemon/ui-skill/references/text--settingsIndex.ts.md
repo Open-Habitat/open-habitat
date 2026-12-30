@@ -390,6 +390,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Side answer",
         desc: "Ask one question beside running work; the answer appears above the message field.",
       },
+      "workspace-subscriptions": {
+        label: "Workspace subscriptions",
+        desc: "Choose which ChatGPT subscription a workspace's conversations use.",
+      },
     },
   },
   palvelin: {

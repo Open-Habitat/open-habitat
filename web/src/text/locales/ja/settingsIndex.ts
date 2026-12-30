@@ -377,6 +377,10 @@ export default settingsIndexLocale("ja", {
         label: "補足回答",
         desc: "作業の途中で横から1つ質問します。回答はメッセージ欄の上に表示されます。",
       },
+      "workspace-subscriptions": {
+        label: "ワークスペースのサブスクリプション",
+        desc: "ワークスペースの会話で使うChatGPTのサブスクリプションを選びます。",
+      },
     },
   },
   palvelin: {

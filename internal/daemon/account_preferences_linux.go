@@ -806,7 +806,13 @@ func AccountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 	return accountPreferencesHandler(cfg, trusted, nil)
 }
 
-func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request) bool, onWrite func()) http.Handler {
+// AccountPreferences serves preferences with the live controller's experiment
+// effects, including the snapshot invalidation a changed switch may require.
+func (c *ConversationController) AccountPreferences(cfg transport.Config, trusted func(*http.Request) bool) http.Handler {
+	return accountPreferencesHandler(cfg, trusted, c.experimentsChanged)
+}
+
+func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request) bool, onExperimentWrite func()) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !historyAuthorized(cfg, trusted, r) {
 			snapshotError(w, 403, "cross_user_denied")
@@ -819,6 +825,7 @@ func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 		}
 		var value accountPreferences
 		var err error
+		experimentWrite := false
 		if put {
 			if r.ContentLength < 2 || r.ContentLength > maxPreferencesWrite || r.Header.Get("Content-Type") != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
 				snapshotError(w, 400, "invalid_request")
@@ -832,6 +839,7 @@ func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 			if refuseExperiment(w, cfg.Home, change.Experimental) {
 				return
 			}
+			experimentWrite = len(change.Experimental) != 0
 			value, err = applyPreferences(cfg.Home, change)
 		} else {
 			value, err = readPreferences(cfg.Home)
@@ -840,8 +848,8 @@ func accountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 			snapshotError(w, 503, "preferences_unavailable")
 			return
 		}
-		if put && onWrite != nil {
-			onWrite()
+		if experimentWrite && onExperimentWrite != nil {
+			onExperimentWrite()
 		}
 		language := value.Language
 		if language == "" {
