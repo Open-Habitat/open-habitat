@@ -40,6 +40,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- The account menu stays still after it opens. The *Usage* row is in its place from the start, and only its rings appear when the figures arrive. A limit about to run out is marked on its ring.
 - On a computer, Enter finishes a dictation also when the focus has moved out of the message field, for example after you press the microphone or the conversation. The focus returns to the field after the dictated text.
 - A conversation no longer refuses to send after a message or an answer could not be delivered for a longer time. The text returns to its field and can be sent again without reaching the agent twice. An unsent answer to a question that has closed meanwhile stays within reach.
 - The first message of an empty conversation is no longer stuck when the server never received it. It returns to its field with its attachments and model.
