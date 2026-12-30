@@ -234,10 +234,48 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
   expect(a).not.toBe(b);
 });
 
-test("@lab a different account cannot replace a saved workspace sign-in", async ({
+test("@lab another workspace sign-in does not replace the saved one or add usage rings", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await signIn(page);
+  const now = Date.now();
+  await page.route("/api/v1/account/subscription-usage", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        subscriptions: [
+          {
+            provider: "codex",
+            state: "fresh",
+            measured_at: new Date(now).toISOString(),
+            meters: [
+              {
+                kind: "session",
+                percent: 18,
+                starts_at: new Date(now - 3_600_000).toISOString(),
+                resets_at: new Date(now + 3_600_000).toISOString(),
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const usageRow = async () => {
+    await page.goto("/workspaces");
+    await page.getByTestId("account-menu-trigger").click();
+    const usage = page.getByTestId("menu-usage");
+    await expect(usage.locator(".usage-ring")).toHaveCount(1);
+    await expect(usage.locator(".usage-ring")).toHaveAttribute(
+      "data-provider",
+      "codex",
+    );
+    const box = await usage.boundingBox();
+    await page.keyboard.press("Escape");
+    return box;
+  };
+  const personalUsage = await usageRow();
   await page.goto("/settings/ai");
   const settings = page.getByTestId("workspace-subscriptions");
   await settings.getByRole("textbox", { name: "Tilauksen nimi" }).fill(label);
@@ -253,4 +291,5 @@ test("@lab a different account cannot replace a saved workspace sign-in", async 
   const after = await (await page.request.get(path)).json();
   expect(after).toEqual(before);
   expect((await trace(page)) ?? []).toHaveLength(0);
+  expect(await usageRow()).toEqual(personalUsage);
 });

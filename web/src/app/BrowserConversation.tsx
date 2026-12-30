@@ -1246,6 +1246,8 @@ function BrowserConversationContent({
   const sideAbort = useRef<AbortController | undefined>(undefined);
   const sideModeAvailable =
     sideAnswerOn &&
+    !subscriptionLabel &&
+    !subscriptionRefusal &&
     opened &&
     controlled &&
     !!id &&
@@ -1254,13 +1256,15 @@ function BrowserConversationContent({
     !serverUnavailable;
   const sideDraftBlocked = sideModeAvailable
     ? undefined
-    : serverUnavailable
-      ? txt.serverLost
-      : statusStale
-        ? txt.statusStale
-        : !controlled
-          ? txt.waitIdleUncertain
-          : sideTxt.unavailable;
+    : subscriptionLabel || subscriptionRefusal
+      ? workspaceSubscriptionReason("subscription_feature_unavailable")
+      : serverUnavailable
+        ? txt.serverLost
+        : statusStale
+          ? txt.statusStale
+          : !controlled
+            ? txt.waitIdleUncertain
+            : sideTxt.unavailable;
   const sideTurnRunning =
     turnUnderway(current?.state, current?.run_active) ||
     !!current?.pending_question;
@@ -2166,12 +2170,12 @@ function BrowserConversationContent({
     assignedFailure,
   ]);
   useEffect(() => {
-    if (id && ownFailure)
+    if (id && ownFailure && !subscriptionLabel && !subscriptionRefusal)
       failuresSeen.set(id, {
         provider: ownFailure.provider,
         key: ownFailure.key,
       });
-  }, [id, ownFailure]);
+  }, [id, ownFailure, subscriptionLabel, subscriptionRefusal]);
   useEffect(() => {
     const heard = () => signedInTick((n) => n + 1);
     signIns.addEventListener("signed-in", heard);
@@ -2180,7 +2184,7 @@ function BrowserConversationContent({
   const capturedAt = recoverySnapshot?.captured_at;
   const ownRefused =
     ownFailure &&
-    !signedInFor.has(`${id}:${ownFailure.key}`) &&
+    (subscriptionLabel || !signedInFor.has(`${id}:${ownFailure.key}`)) &&
     // A snapshot taken after the refusal that no longer names the provider:
     // signed in elsewhere, or answered since.
     !(
