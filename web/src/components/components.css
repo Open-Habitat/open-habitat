@@ -2020,7 +2020,13 @@ details[open] > summary:not([class])::before {
   margin: var(--ah-s1) 0;
 }
 .ah-account-menu [data-menu-item="home"] > small {
-  overflow-wrap: anywhere;
+  /* This name may arrive after opening. It fits on the existing line. */
+  flex: 1 1 0;
+  inline-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .ah-account-quick {
   border-top: 1px solid var(--ah-line-soft);

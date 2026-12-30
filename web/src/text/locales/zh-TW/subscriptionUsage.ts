@@ -8,6 +8,7 @@ export default locale("zh-TW", subscriptionUsageText, {
   refresh: "重新整理",
   loading: "正在讀取用量…",
   unknown: "無法取得用量資料。",
+  noSubscriptions: "尚未連結任何訂閱。",
   empty: "這項訂閱沒有回報任何上限。",
   refused: "服務不接受你的登入資訊或金鑰。請重新連接。",
   unreadable: "無法在伺服器上讀取登入資訊或金鑰。",

@@ -228,7 +228,7 @@ test("@side-answer-withheld Settings shows no switch and the gateway does not of
   }
 });
 
-test("@settings-experimental a direct Usage link stays open without an empty place or an error", async ({
+test("@settings-experimental a direct Usage link explains an empty or failed reading", async ({
   page,
 }) => {
   await signIn(page);
@@ -238,16 +238,15 @@ test("@settings-experimental a direct Usage link stays open without an empty pla
   );
   await page.goto("/settings/usage");
   await expect(page).toHaveURL(/\/settings\/usage$/);
-  await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
-  await expect(page.getByTestId("usage-none")).toHaveCount(0);
+  await expect(page.getByTestId("usage-none")).toBeVisible();
   await expect(page.getByTestId("usage-failed")).toHaveCount(0);
 
   await page.unroute(usage);
   await page.route(usage, (route) => route.fulfill({ status: 503, body: "" }));
   await page.reload();
   await expect(page).toHaveURL(/\/settings\/usage$/);
-  await expect(page.getByTestId("subscription-usage")).toHaveCount(0);
-  await expect(page.getByTestId("usage-failed")).toHaveCount(0);
+  await expect(page.getByTestId("usage-failed")).toBeVisible();
+  await expect(page.getByTestId("usage-refresh")).toBeEnabled();
 });
 
 test("@settings-experimental follows an own-user agent change without focus or reload", async ({

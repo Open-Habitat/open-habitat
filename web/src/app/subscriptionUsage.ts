@@ -28,6 +28,28 @@ const validate = new LazyAjv({
 const path = "/api/v1/account/subscription-usage";
 export const subscriptionLimitsLearned = new EventTarget();
 
+// A layout hint, not a usage observation. Zero means a successful empty read;
+// a missing or invalid hint must not hide the row on its first opening.
+const ringCountKey = (identity: string) => `nah:usage-ring-count:${identity}`;
+
+export function lastUsageRingCount(identity?: string) {
+  if (!identity) return undefined;
+  try {
+    const stored = localStorage.getItem(ringCountKey(identity));
+    const count = Number(stored);
+    if (
+      stored === String(count) &&
+      Number.isInteger(count) &&
+      count >= 0 &&
+      count <= schema.properties.subscriptions.maxItems
+    )
+      return count;
+  } catch {
+    // Storage can be disabled. The menu can still reserve its default slot.
+  }
+  return undefined;
+}
+
 // The daemon, not the browser, decides whether an old observation is still
 // tied to the same Claude credentials. Never carry data across sessions or
 // reuse an earlier browser observation when a fresh request fails.
@@ -41,19 +63,10 @@ export function useSubscriptionUsage(active: boolean) {
     value?: Subscription[];
     revision: number;
   }>();
-  // Whether this session has seen connected subscriptions. A failed refresh
-  // keeps that knowledge so the person can see the failure and retry, while
-  // someone who never had any subscriptions sees no usage place at all.
-  const [known, setKnown] = useState<{
-    identity: string;
-    csrf: string;
-    value: boolean;
-  }>();
   const refresh = () => setRevision((n) => n + 1);
   useEffect(() => {
     if (!active || !identity || !csrf) {
       setRead(undefined);
-      setKnown(undefined);
       return;
     }
     let controller: AbortController | undefined;
@@ -84,8 +97,16 @@ export function useSubscriptionUsage(active: boolean) {
           controller = undefined;
           if (!task.signal.aborted) {
             setRead({ identity, csrf, value, revision });
-            if (value !== undefined)
-              setKnown({ identity, csrf, value: value.length > 0 });
+            if (value !== undefined) {
+              try {
+                localStorage.setItem(
+                  ringCountKey(identity),
+                  String(value.length),
+                );
+              } catch {
+                // The reading still works without browser storage.
+              }
+            }
           }
           if (pending) fetchUsage();
         }
@@ -120,10 +141,6 @@ export function useSubscriptionUsage(active: boolean) {
   return {
     subscriptions: current?.value,
     failed: !!current && !current.value,
-    known:
-      known && known.identity === identity && known.csrf === csrf
-        ? known.value
-        : false,
     refresh,
   };
 }

@@ -8,6 +8,7 @@ export default locale("ja", subscriptionUsageText, {
   refresh: "更新",
   loading: "使用状況を読み込んでいます…",
   unknown: "使用状況のデータを取得できません。",
+  noSubscriptions: "連携済みのサブスクリプションはありません。",
   empty: "このサブスクリプションの上限は報告されていません。",
   refused:
     "サービスがサインインまたはキーを受け付けませんでした。もう一度接続してください。",

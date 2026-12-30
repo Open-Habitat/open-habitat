@@ -200,6 +200,7 @@ export function AccountShelf({
   const sheet = useAccountSheet(phone);
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const usageMenu = useUsageMenu(phone ? sheet.menuOpen : desktopMenuOpen);
+  const [showAdministration, setShowAdministration] = useState(false);
   const [feedbackDraft, setFeedbackDraft] = useState("");
   const accountButton = useRef<HTMLButtonElement>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -252,14 +253,16 @@ export function AccountShelf({
       <Menu
         sheet={phone}
         isOpen={phone ? sheet.menuOpen : undefined}
-        onOpenChange={
-          phone
-            ? (open) => {
-                if (open) sheet.open();
-                else sheet.back();
-              }
-            : setDesktopMenuOpen
-        }
+        onOpenChange={(open) => {
+          if (open) {
+            usageMenu.onOpen();
+            // The first server reply must not insert a row under the pointer.
+            setShowAdministration(!!onAdministration);
+          }
+          if (!phone) setDesktopMenuOpen(open);
+          else if (open) sheet.open();
+          else sheet.back();
+        }}
         label={t.accountMenu}
         buttonRef={accountButton}
         triggerLabel={
@@ -343,7 +346,7 @@ export function AccountShelf({
             icon: <Icon name="gear" />,
             section: t.groupPages,
           },
-          ...(onAdministration
+          ...(showAdministration
             ? [
                 {
                   id: "administration",
@@ -364,13 +367,13 @@ export function AccountShelf({
                 },
               ]
             : []),
-          ...(usageMenu.available
+          ...(usageMenu.item
             ? [
                 {
                   id: "usage",
-                  ...usageMenu,
+                  ...usageMenu.item,
                   icon: <Icon name="gauge" />,
-                  section: usageMenu.displayLabel,
+                  section: usageMenu.item.displayLabel,
                 },
               ]
             : []),
@@ -467,7 +470,12 @@ function SoundMenuRow({
   closeOnSettings: boolean;
 }) {
   const t = useText(attentionSoundText);
-  const preferences = useSessionPreferences();
+  const latest = useSessionPreferences();
+  const [atOpen] = useState(latest);
+  // An unconfirmed preference read must not insert the details line beneath
+  // the quick controls. Device mute stays live when pressed in this menu.
+  const preferences =
+    atOpen.loaded && atOpen.error !== "read" ? latest : atOpen;
   const { sound } = preferences;
   const deviceSound = useDeviceSound();
   const night = useDeviceNight(sound);

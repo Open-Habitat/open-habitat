@@ -66,35 +66,31 @@
   inline-size: 12px;
   block-size: 12px;
 }
-.ah-account-menu [data-menu-item="usage"]:has(.usage-menu-rings) {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 2px;
-}
-.ah-account-menu [data-menu-item="usage"] > small:has(.usage-menu-rings) {
-  display: contents;
+:where(.ah-account-menu) [data-menu-item="usage"] > small {
+  /* The report can have a different count from the placeholder. Neither can
+     contribute to the menu's intrinsic width. */
+  flex: 1 1 0;
+  inline-size: 0;
+  min-inline-size: 0;
 }
 .usage-menu-rings {
-  grid-column: 3;
-  grid-row: 1;
-  display: inline-flex;
+  display: flex;
+  justify-content: safe flex-end;
+  align-items: center;
+  min-block-size: 24px;
   gap: 5px;
+  overflow: clip;
+  overflow-clip-margin: 4px;
 }
-.usage-menu-note {
-  grid-column: 2 / -1;
-  grid-row: 2;
-  color: var(--ah-ink-2);
-  font-size: var(--ah-size-meta);
+.usage-menu-ring {
+  display: flex;
+  flex: none;
 }
-.usage-menu-note[data-tone="warning"] {
-  color: var(--ah-ink);
-  font-weight: 600;
-}
-.usage-menu-note[data-tone="full"] {
-  color: var(--ah-err);
-  font-weight: 600;
+.usage-menu-placeholder {
+  flex: 0 0 24px;
+  block-size: 24px;
+  border: 2px solid var(--ah-line);
+  border-radius: 50%;
 }
 .usage-hover-card {
   position: fixed;

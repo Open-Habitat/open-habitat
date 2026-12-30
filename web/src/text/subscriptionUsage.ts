@@ -8,6 +8,7 @@ export const subscriptionUsageText = catalog(
     refresh: "Päivitä",
     loading: "Haetaan käyttöä…",
     unknown: "Käyttötietoa ei saatu.",
+    noSubscriptions: "Yhdistettyjä tilauksia ei ole.",
     empty: "Tilaukselle ei ilmoitettu käyttörajoja.",
     refused:
       "Palvelu ei hyväksynyt kirjautumistasi tai avaintasi. Yhdistä se uudelleen.",
@@ -51,6 +52,7 @@ export const subscriptionUsageText = catalog(
     refresh: "Refresh",
     loading: "Reading usage…",
     unknown: "Usage data is unavailable.",
+    noSubscriptions: "No subscriptions are connected.",
     empty: "No limits were reported for this subscription.",
     refused: "The service didn’t accept your sign-in or key. Connect it again.",
     unreadable: "The sign-in or key couldn’t be read on the server.",

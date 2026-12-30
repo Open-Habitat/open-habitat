@@ -8,6 +8,7 @@ export default locale("zh-CN", subscriptionUsageText, {
   refresh: "刷新",
   loading: "正在读取用量…",
   unknown: "无法获取用量数据。",
+  noSubscriptions: "尚未连接任何订阅。",
   empty: "没有收到此订阅的限额信息。",
   refused: "服务未接受你的登录信息或密钥。请重新连接。",
   unreadable: "无法在服务器上读取登录信息或密钥。",

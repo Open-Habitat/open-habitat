@@ -1,8 +1,10 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSession } from "../app/accountPreferences";
 import { settingsHref } from "../app/settingsRoute";
 import {
   followedMeter,
+  lastUsageRingCount,
   meterPace,
   type Subscription,
   type UsageMeter,
@@ -10,7 +12,7 @@ import {
   useSubscriptionUsage,
 } from "../app/subscriptionUsage";
 import { useLanguage, useText } from "../i18n";
-import { clauseComma } from "../i18n/facts";
+import { clauseComma, factSeparator, fullStop, sentences } from "../i18n/facts";
 import { claudeSignInText } from "../text/claudeSignIn";
 import { subscriptionUsageText } from "../text/subscriptionUsage";
 import { ControlButton, LinkRow } from "./ControlElements";
@@ -108,6 +110,8 @@ function UsageRing({ sub, size }: { sub: Subscription; size: 24 | 36 }) {
   const [x1, y1] = pt(c - 3.25);
   const [x2, y2] = pt(c + 1.75);
   const old = isOld(sub);
+  const menuWarning =
+    size === 24 && pace?.tone !== undefined && pace.tone !== "calm";
   const brand =
     sub.provider === "claude"
       ? "anthropic"
@@ -162,7 +166,10 @@ function UsageRing({ sub, size }: { sub: Subscription; size: 24 | 36 }) {
           <span className="usage-letter">Go</span>
         ) : null}
       </span>
-      {(old || sub.state === "unknown" || sub.state === "signed_out") && (
+      {(old ||
+        menuWarning ||
+        sub.state === "unknown" ||
+        sub.state === "signed_out") && (
         <span className="usage-badge">
           {old ? <Icon name="clock" /> : sub.state === "unknown" ? "?" : "!"}
         </span>
@@ -195,6 +202,7 @@ function MenuUsageRing({
   }, [anchor]);
   return (
     <span
+      className="usage-menu-ring"
       onPointerEnter={(event) => {
         if (event.pointerType !== "mouse") return;
         const ring = event.currentTarget.getBoundingClientRect();
@@ -223,7 +231,17 @@ function MenuUsageRing({
 }
 
 export function useUsageMenu(active: boolean) {
-  const { subscriptions, failed, known } = useSubscriptionUsage(active);
+  const { identity } = useSession();
+  const [opening, setOpening] = useState<{
+    identity?: string;
+    count: number;
+  }>();
+  const { subscriptions, failed } = useSubscriptionUsage(active);
+  // Only the next opening uses the learned shape. This one must not change
+  // the target under the pointer, even if the answer is empty.
+  const count = opening?.identity === identity ? (opening?.count ?? 1) : 1;
+  const onOpen = () =>
+    setOpening({ identity, count: lastUsageRingCount(identity) ?? 1 });
   const words = useUsageWords();
   const { t, claude, label, at, pct } = words;
   const rows = subscriptions?.toSorted(usageAttentionOrder).map((sub) => {
@@ -264,31 +282,43 @@ export function useUsageMenu(active: boolean) {
     ]
       .filter(Boolean)
       .join(" · ");
-    return { sub, note, summary, tone: old ? "old" : pace?.tone };
+    return { sub, summary };
   });
-  const attention = rows?.find((x) => x.note);
   return {
-    available: !!rows?.length || known,
-    displayLabel: t.usage,
-    label: [
-      t.usage,
-      ...(failed ? [t.unknown] : []),
-      ...(rows?.map((x) => x.summary) ?? []),
-    ].join(". "),
-    description: rows?.length ? (
-      <>
-        <span className="usage-menu-rings">
-          {rows.map(({ sub, summary }) => (
-            <MenuUsageRing key={sub.provider} sub={sub} summary={summary} />
-          ))}
-        </span>
-        {attention?.note && (
-          <span className="usage-menu-note" data-tone={attention.tone}>
-            {attention.note}
-          </span>
-        )}
-      </>
-    ) : undefined,
+    onOpen,
+    item:
+      count > 0
+        ? {
+            displayLabel: t.usage,
+            label: rows?.length
+              ? [t.usage, ...rows.map((x) => x.summary)].join(factSeparator())
+              : sentences(
+                  t.usage + fullStop(),
+                  failed ? t.unknown : rows ? t.noSubscriptions : t.loading,
+                ),
+            description: (
+              <span className="usage-menu-rings">
+                {rows?.length
+                  ? rows.map(({ sub, summary }) => (
+                      <MenuUsageRing
+                        key={sub.provider}
+                        sub={sub}
+                        summary={summary}
+                      />
+                    ))
+                  : Array.from({ length: count }, (_, i) => `slot-${i}`).map(
+                      (slot) => (
+                        <span
+                          key={slot}
+                          className="usage-menu-placeholder"
+                          aria-hidden="true"
+                        />
+                      ),
+                    )}
+              </span>
+            ),
+          }
+        : undefined,
   };
 }
 
@@ -411,9 +441,8 @@ function SubscriptionCard({ sub }: { sub: Subscription }) {
 }
 
 export function SubscriptionUsage() {
-  const { subscriptions, failed, known, refresh } = useSubscriptionUsage(true);
+  const { subscriptions, failed, refresh } = useSubscriptionUsage(true);
   const { t } = useUsageWords();
-  if (!subscriptions?.length && !known) return null;
   return (
     <div className="s-stack" data-testid="subscription-usage">
       <SectionLead>{t.lead}</SectionLead>
@@ -435,6 +464,10 @@ export function SubscriptionUsage() {
         </p>
       ) : !subscriptions ? (
         <p role="status">{t.loading}</p>
+      ) : subscriptions.length === 0 ? (
+        <p role="status" data-testid="usage-none">
+          {t.noSubscriptions}
+        </p>
       ) : (
         subscriptions
           .toSorted(usageAttentionOrder)
