@@ -41,6 +41,10 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - A conversation no longer refuses to send after a message or an answer could not be delivered for a longer time. The text returns to its field and can be sent again without reaching the agent twice. An unsent answer to a question that has closed meanwhile stays within reach.
+- The first message of an empty conversation is no longer stuck when the server never received it. It returns to its field with its attachments and model.
+- Messages the agent receives together no longer show twice for a moment.
+- *Not now* on a new reply is no longer undone by the previous message's late confirmation.
+- An answer from a tab left open on the old conversation reaches a question that moved to the new one.
 - The open questions panel remembers the question, the place and your unsent texts for each conversation, also after a reload.
 - A sign-in to a model provider is saved whole even if Habitat or the server stops in the middle, and an ending conversation has time to finish it.
 - On a computer the message field keeps the focus when you press Send or an empty place in the conversation, and gets it back after the last open question is answered.
