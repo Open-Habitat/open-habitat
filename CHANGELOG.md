@@ -44,6 +44,9 @@ it carries. To upgrade, deliver the successor release and change only
 - A conversation no longer refuses to send after a message or an answer could not be delivered for a longer time. The text returns to its field and can be sent again without reaching the agent twice. An unsent answer to a question that has closed meanwhile stays within reach.
 - The first message of an empty conversation is no longer stuck when the server never received it. It returns to its field with its attachments and model.
 - Messages the agent receives together no longer show twice for a moment.
+- When a Claude sign-in has expired and you edit the message that did not go, only the edited text is sent after you sign in again.
+- A message sent just as the agent finishes no longer stays shown as waiting after the agent has received it.
+- An open guide of the start page stays open when you reload the page on a computer.
 - *Not now* on a new reply is no longer undone by the previous message's late confirmation.
 - An answer from a tab left open on the old conversation reaches a question that moved to the new one.
 - The open questions panel remembers the question, the place and your unsent texts for each conversation, also after a reload.
