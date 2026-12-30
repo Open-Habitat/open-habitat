@@ -516,6 +516,23 @@ test("@lab unsupported-model action remains usable when a native recap arrives",
       .and(page.locator('a[href*="code=42"]'))
       .click();
     await openWorkspacePage(page, "aurinkokello");
+    const { csrf } = await (await page.request.get("/auth/session")).json();
+    const headers = {
+      "X-Agent-Host-CSRF": csrf,
+      Origin: new URL(page.url()).origin,
+    };
+    // Deliver the recap after the picker is open. An automatic recap on the
+    // fixture's short idle timer can otherwise race the one requested below.
+    const settingsPath = "/api/v1/pi/recap-settings";
+    const { settings } = await (await page.request.get(settingsPath)).json();
+    expect(
+      (
+        await page.request.put(settingsPath, {
+          headers,
+          data: { ...settings, level: "off" },
+        })
+      ).ok(),
+    ).toBe(true);
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     await page.getByTestId("message-input").fill("kokeilu");
     await page
@@ -531,15 +548,21 @@ test("@lab unsupported-model action remains usable when a native recap arrives",
     await expect(selector).toBeVisible();
     const id = new URL(page.url()).searchParams.get("conversation")?.slice(3);
     expect(id).toBeTruthy();
-    const { csrf } = await (await page.request.get("/auth/session")).json();
+    await expect
+      .poll(async () => {
+        const status = await page.request.get(
+          `/api/v1/conversations/${id}/status`,
+        );
+        const body = await status.json();
+        return (
+          (body.state === "rejected" || body.state === "idle") &&
+          !!body.turn_settled
+        );
+      })
+      .toBe(true);
     const response = await page.request.post(
       `/api/v1/conversations/${id}/recap`,
-      {
-        headers: {
-          "X-Agent-Host-CSRF": csrf,
-          Origin: new URL(page.url()).origin,
-        },
-      },
+      { headers },
     );
     expect(response.status()).toBe(200);
     await expect(page.getByTestId("recap-card")).toBeVisible();
