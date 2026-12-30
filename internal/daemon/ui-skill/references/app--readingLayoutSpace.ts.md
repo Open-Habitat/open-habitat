@@ -47,6 +47,7 @@ type Layout = {
   content: number;
   maxScroll: number;
   topAligned: boolean;
+  reading: boolean;
   contentKey?: string;
   reply?: { node: HTMLElement; text: string; offset: number };
   replyText?: string;
@@ -60,6 +61,7 @@ export function useReadingLayoutSpace({
   scope,
   following,
   opening,
+  live,
   contentKey,
   readingAnchor,
 }: {
@@ -67,20 +69,22 @@ export function useReadingLayoutSpace({
   scope: string;
   following: RefObject<boolean>;
   opening?: RefObject<boolean>;
+  live?: boolean;
   contentKey?: string;
   readingAnchor?: RefObject<{ scrollTop?: number } | undefined>;
 }) {
   const state = useRef<{
     viewport?: HTMLElement;
     layout?: Layout;
+    reading?: boolean;
     held: number;
     inline: number;
     reply?: HTMLElement;
     input?: "action" | "draft";
     frame?: number;
   }>({ held: 0, inline: 0 });
-  const latest = useRef({ contentKey });
-  latest.current = { contentKey };
+  const latest = useRef({ contentKey, live });
+  latest.current = { contentKey, live };
   const setSpace = useCallback(
     (held: number, inline = 0, reply?: HTMLElement) => {
       const s = state.current;
@@ -147,6 +151,7 @@ export function useReadingLayoutSpace({
       }
     }
     const previous = s.layout;
+    s.reading ||= !opening || !!latest.current.live || !!readingAnchor?.current;
     const next = {
       width,
       height,
@@ -158,6 +163,7 @@ export function useReadingLayoutSpace({
       windowHeight: window.innerHeight,
       maxScroll: viewport.scrollHeight - viewport.clientHeight,
       topAligned: !!viewport.closest("[data-grow-down]"),
+      reading: s.reading,
       contentKey: latest.current.contentKey,
     };
     s.layout = next;
@@ -203,20 +209,27 @@ export function useReadingLayoutSpace({
         setSpace(0);
       }
     } else {
-      const sameReply = reply && previous.reply?.text === reply.text;
+      // A saved work row can still change shape after opening at latest.
+      // Its initial height is not a reading place. Preserve geometry inside
+      // the transcript only from a layout the reader was already using;
+      // a closing footer outside it can still move a settled transcript.
+      const readingReply =
+        previous.reading && previous.reply?.text === reply?.text
+          ? previous.reply
+          : undefined;
       const beforeReply =
-        sameReply && reply ? (previous.reply?.offset ?? 0) - reply.offset : 0;
+        readingReply && reply ? readingReply.offset - reply.offset : 0;
       // A replacement with different text is content, not a closed row. The
       // regular stream-rebuild guard handles missing intermediate content.
       const retained = next.replyText === previous.replyText ? s.held : 0;
       const available = s.input === "draft" && growth > 0 ? 0 : growth;
       const held = Math.max(
         0,
-        retained + available + (sameReply ? lost : Math.min(lost, 0)),
+        retained + available + (readingReply ? lost : Math.min(lost, 0)),
       );
       const local = Math.min(
         held,
-        sameReply ? Math.max(0, s.inline + beforeReply) : 0,
+        readingReply ? Math.max(0, s.inline + beforeReply) : 0,
       );
       const clampedAtEnd =
         held > s.held &&
@@ -288,6 +301,19 @@ export function useReadingLayoutSpace({
           if (!children.has(child)) observer.observe(child);
         children = next;
       };
+      const input = new AbortController();
+      const noteReading = () => {
+        if (s.reading) return;
+        s.reading = true;
+        measure();
+      };
+      if (opening)
+        for (const event of ["pointerdown", "wheel", "touchmove", "keydown"])
+          viewport.addEventListener(event, noteReading, {
+            capture: true,
+            passive: true,
+            signal: input.signal,
+          });
       const frame = viewport.parentElement;
       const userAction = (event: Event) => {
         if (
@@ -332,7 +358,9 @@ export function useReadingLayoutSpace({
           frame?.removeEventListener("keydown", userAction, true);
           cancelAnimationFrame(s.frame ?? 0);
           s.input = undefined;
+          input.abort();
           observer.disconnect();
+          s.reading = false;
           clear();
           s.viewport = undefined;
         },

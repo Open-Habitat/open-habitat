@@ -5,7 +5,7 @@ import { tailReadingSpace, useReadingLayoutSpace } from "./readingLayoutSpace";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function layout() {
+function layout(initialLive = true) {
   let resize = () => {};
   vi.stubGlobal(
     "ResizeObserver",
@@ -19,6 +19,7 @@ function layout() {
     },
   );
   const following = { current: true };
+  const opening = { current: false };
   const readingAnchor: { current: { scrollTop: number } | undefined } = {
     current: undefined,
   };
@@ -26,16 +27,22 @@ function layout() {
   function Reader({
     first,
     contentKey,
+    live = initialLive,
+    scope = "test",
   }: {
     first?: boolean;
     contentKey: string;
+    live?: boolean;
+    scope?: string;
   }) {
     const feed = useRef<HTMLDivElement>(null);
     const { acknowledgeLayoutAction } = useReadingLayoutSpace({
       feed,
-      scope: "test",
+      scope,
       contentKey,
+      live,
       following,
+      opening,
       readingAnchor,
     });
     acknowledgeAction = acknowledgeLayoutAction;
@@ -121,6 +128,36 @@ function layout() {
   };
 }
 
+it("does not hold changes in saved history before the reader takes a place", () => {
+  const { reader, visualChange, space, Reader, view } = layout(false);
+  visualChange(0, 18);
+  expect(space()).toEqual([0, 0]);
+  fireEvent.pointerDown(reader);
+  visualChange(0, 10);
+  expect(space()).toEqual([0, 10]);
+  visualChange(0, -10);
+  expect(space()).toEqual([0, 0]);
+  view.rerender(<Reader contentKey="one" scope="another" />);
+  visualChange(0, 18);
+  expect(space()).toEqual([0, 0]);
+});
+
+it("holds only the lost footer when saved work changes at the same time", () => {
+  const { visualChange, space } = layout(false);
+  visualChange(42, 18);
+  expect(space()).toEqual([42, 0]);
+});
+
+it("uses a live layout for the reader, even when the next frame is settled", () => {
+  const { visualChange, space, Reader, view } = layout(false);
+  visualChange(0, 18);
+  view.rerender(<Reader contentKey="one" live />);
+  expect(space()).toEqual([0, 0]);
+  view.rerender(<Reader contentKey="one" />);
+  visualChange(42, 18);
+  expect(space()).toEqual([42, 18]);
+});
+
 it("retains only the space that vanished, in the place it was lost", () => {
   const { visualChange, space } = layout();
   visualChange(42, 18);
@@ -133,8 +170,8 @@ it("retains only the space that vanished, in the place it was lost", () => {
   expect(space()).toEqual([0, 0]);
 });
 
-it("keeps only enough space to prevent the browser from clamping a scrolled-up reader", () => {
-  const { clampWhileReading, reader, space } = layout();
+it("keeps only enough space to prevent the browser from clamping a restored reading place", () => {
+  const { clampWhileReading, reader, space } = layout(false);
   clampWhileReading();
   expect(reader.scrollTop).toBe(55);
   expect(space()).toEqual([20, 0]);
