@@ -2,12 +2,14 @@
 created: 2026-12-31
 updated: 2026-12-31
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: browser-test
 source_ref: taskfleet:01mb54ndymf6kp8ra63gwyjx92/browser-finding:opened-empty-first-send-layout-shift
 originating_run: 01mb54ndymf6kp8ra63gwyjx92
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # First send in an already opened empty conversation can shift the layout
