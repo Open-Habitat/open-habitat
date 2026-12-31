@@ -25,6 +25,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- In Explain mode, pressing outside a feedback note you’ve started shows the reminder and keeps the focus in your note.
 - A busy processor no longer tells you to wait beside the message field or puts a dot on *Server*. The page still shows processor use. Low memory and disk space warn as before.
 - A message sent right after opening a new conversation or leaving the AI settings no longer sometimes waits 30 seconds for the agent.
 - A message moving into a working agent’s queue no longer leaves an extra gap above the message field.
