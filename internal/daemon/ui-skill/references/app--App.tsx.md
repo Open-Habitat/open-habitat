@@ -225,6 +225,7 @@ import {
   LoadReadError,
   observeLoadRead,
 } from "./loadDiagnostic";
+import { useLocalGitHubObservation } from "./localGitHubObservation";
 import { ModelListSaveBanner } from "./ModelListSaveBanner";
 import {
   MutationLayer,
@@ -1994,6 +1995,21 @@ export function App() {
   // repair, which returns to this same page.
   const nativeGitHub = snapshot?.auth?.native_github;
   const githubWarning = githubFault(nativeGitHub?.state, nativeGitHub?.retry);
+  const localGitHub = !syntheticDemo && snapshot?.auth?.provider === "local";
+  const localGitHubAccount = useLocalGitHubObservation(
+    localGitHub &&
+      identity &&
+      csrf &&
+      activeId.current &&
+      selected?.git_summary?.github_repo &&
+      !isSettingsRoute(route.pathname) &&
+      (phase === "authenticated" || phase === "stale")
+      ? `${identity}:${csrf}:${route.key}`
+      : undefined,
+  );
+  const conversationGitHubWarning = localGitHub
+    ? githubFault(localGitHubAccount?.state)
+    : githubWarning;
   const githubAttempt = githubProgress(
     nativeGitHub?.state,
     nativeGitHub?.retry,
@@ -5081,13 +5097,13 @@ export function App() {
                       <>
                         <GitHubConnectionNotice
                           warning={
-                            concerns(githubWarning, {
+                            concerns(conversationGitHubWarning, {
                               provider: snapshot?.auth?.provider,
                               // A worktree's place has the workspace's origin.
                               githubWorkspace:
                                 !!selected.git_summary?.github_repo,
                             })
-                              ? githubWarning
+                              ? conversationGitHubWarning
                               : // An organisation's restriction only where its
                                 // repository is worked on: others still work.
                                 githubOrgFault(
@@ -5098,7 +5114,14 @@ export function App() {
                           progress={githubAttempt}
                           recovery={githubRecovery}
                           onReconnect={
-                            syntheticDemo ? undefined : reconnectGitHub
+                            syntheticDemo
+                              ? undefined
+                              : localGitHub
+                                ? () =>
+                                    openSettings(
+                                      settingsHref("koodipalvelut", "github"),
+                                    )
+                                : reconnectGitHub
                           }
                         />
                         <SiteAPICapNotice />
