@@ -3,6 +3,7 @@ import {
   terminalCopyKey,
   terminalPasteKey,
 } from "../../../components/terminalKeyboard";
+import { terminalShortcutHint } from "../../../components/terminalShortcut";
 import { locale } from "../../../i18n";
 import { explainModeText } from "../../explainMode";
 
@@ -2445,7 +2446,7 @@ export default locale("zh-TW", explainModeText, {
     R01: {
       name: "終端機",
       lead: "在工作區資料夾中的一般命令列，以你自己的使用者身分執行。",
-      know: "Tab和Esc由終端機使用；按Ctrl+Alt+T可將焦點移到分頁，再按一次即可返回。",
+      know: `Tab和Esc由終端機使用；按${terminalShortcutHint}可將焦點移到分頁，再按一次即可返回。`,
     },
     R02: {
       name: "終端機分頁",

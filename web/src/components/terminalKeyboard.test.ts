@@ -61,18 +61,26 @@ it("does not treat Meta+C as copy on other platforms", () => {
   expect(result.write).not.toHaveBeenCalled();
 });
 
+it("Ctrl+C interrupts on Mac even with an xterm selection", () => {
+  const result = press(true, { ctrlKey: true }, "canvas", "tmux");
+  expect(result.handled).toBe(true);
+  expect(result.event.defaultPrevented).toBe(false);
+  expect(result.write).not.toHaveBeenCalled();
+});
+
+it("Ctrl+C copies an xterm selection on other platforms", () => {
+  const result = press(false, { ctrlKey: true }, "canvas", "tmux");
+  expect(result.handled).toBe(false);
+  expect(result.write).toHaveBeenCalledWith("canvas");
+  expect(result.clear).toHaveBeenCalledOnce();
+});
+
 describe.each([true, false])("platform mac=%s", (mac) => {
   it("Ctrl+C interrupts without an xterm selection, even with reported text", () => {
     const result = press(mac, { ctrlKey: true }, undefined, "tmux");
     expect(result.handled).toBe(true);
     expect(result.event.defaultPrevented).toBe(false);
     expect(result.write).not.toHaveBeenCalled();
-  });
-  it("Ctrl+C copies an xterm selection", () => {
-    const result = press(mac, { ctrlKey: true }, "canvas", "tmux");
-    expect(result.handled).toBe(false);
-    expect(result.write).toHaveBeenCalledWith("canvas");
-    expect(result.clear).toHaveBeenCalledOnce();
   });
   it.each([undefined, "tmux"])(
     "Ctrl+Shift+C never interrupts (%s)",

@@ -1,10 +1,15 @@
+import {
+  terminalCopyKey,
+  terminalPasteKey,
+} from "../../../components/terminalKeyboard";
+import { terminalShortcutHint } from "../../../components/terminalShortcut";
 import { locale } from "../../../i18n";
 import { terminalPanelText } from "../../terminalPanel";
 
 export default locale("zh-CN", terminalPanelText, {
   keys: { left: "左", up: "上", down: "下", right: "右" },
   toggle: (n) => (n ? `终端（${n}）` : "终端"),
-  toggleTitle: "终端（Ctrl+Alt+T / ⌃⌥T）",
+  toggleTitle: `终端（${terminalShortcutHint}）`,
   running: (command) => `正在运行：${command ?? "某个程序"}`,
   taskfleetTip: (session) => `Taskfleet ${session} · 只读`,
   atPrompt: "等待输入命令",
@@ -49,10 +54,10 @@ export default locale("zh-CN", terminalPanelText, {
   pasteClipboard: "从剪贴板粘贴",
   hint: (volatile) => (
     <>
-      <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
+      <kbd>{terminalShortcutHint}</kbd>
       将焦点移到标签页，再按一次返回 · <kbd>Tab</kbd>和<kbd>Esc</kbd>
-      由终端处理 · 按住<kbd>Shift</kbd>并拖动可选择文本 · <kbd>Ctrl</kbd>+
-      <kbd>C</kbd>复制，<kbd>Ctrl</kbd>+<kbd>V</kbd>粘贴
+      由终端处理 · 按住<kbd>Shift</kbd>并拖动可选择文本 ·{" "}
+      <kbd>{terminalCopyKey}</kbd>复制，<kbd>{terminalPasteKey}</kbd>粘贴
       {volatile ? " · 服务器重启时，终端会结束" : ""}
     </>
   ),

@@ -4,6 +4,7 @@ Generated from web/src/components/explainParts.ts; do not edit.
 
 ```tsx
 import type { explainModeText } from "../text/explainMode";
+import { terminalShortcutHint } from "./terminalShortcut";
 
 /** What each part the explain mode explains is, keyed by its card id in
  * text/explainMode.ts: the production element (its own test id or class,
@@ -327,7 +328,7 @@ export const parts: Record<CardId, Part> = {
   Y08: {
     kind: "panel",
     sel: '[data-testid="toggle-terminal"], [data-testid="menu-toggle-terminal"]',
-    key: "Ctrl+Alt+T",
+    key: terminalShortcutHint,
   },
   Y11: {
     kind: "once",

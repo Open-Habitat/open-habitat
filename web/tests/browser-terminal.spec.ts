@@ -81,16 +81,16 @@ function watchRedraws(page: Page) {
   return seen;
 }
 
-async function shiftSelect(page: Page, text: RegExp) {
+async function shiftSelect(page: Page, text: RegExp, modifier = "Shift") {
   const row = rows(page).filter({ hasText: text }).first();
   const box = await row.boundingBox();
   if (!box) throw new Error("no output row");
-  await page.keyboard.down("Shift");
+  await page.keyboard.down(modifier);
   await page.mouse.move(box.x + 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 5 });
   await page.mouse.up();
-  await page.keyboard.up("Shift");
+  await page.keyboard.up(modifier);
 }
 
 const highlight = (page: Page) =>
@@ -403,30 +403,55 @@ test.describe("Mac clipboard shortcuts", () => {
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
   });
 
-  test("@browser-shell Cmd+C copies canvas and tmux selections without interrupting", async ({
+  test("@browser-shell @mac-terminal Cmd+C copies canvas and tmux selections without interrupting", async ({
     page,
+    browserName,
   }) => {
-    // Chromium's UA override does not change navigator.platform on Linux.
-    await page.addInitScript(() =>
-      Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }),
-    );
-    await page
-      .context()
-      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    // WebKit can deny clipboard reads without a platform paste gesture.
+    // Observe successful native writes there without changing permissions.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "platform", { get: () => "MacIntel" });
+      const clipboard = navigator.clipboard;
+      if (!clipboard) return;
+      const write = clipboard.writeText.bind(clipboard);
+      clipboard.writeText = async (text) => {
+        await write(text);
+        document.documentElement.dataset.lastClipboardWrite = text;
+      };
+    });
+    if (browserName === "chromium") {
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+    }
     await signIn(page, {});
     await openShell(page);
-    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
-    await page.keyboard.type("echo copy-$((6*7)); echo tmux-$((7*8))\n");
+    const clipboard = () =>
+      page.evaluate(() => document.documentElement.dataset.lastClipboardWrite);
+    await page.keyboard.type(
+      "echo copy-$((6*7)); echo opt-$((6*8)); echo tmux-$((7*8))\n",
+    );
     await expect(screen(page)).toContainText("tmux-56");
-    await page.evaluate(() => navigator.clipboard.writeText("unchanged"));
+    for (const [modifier, text] of [
+      ["Shift", "copy-42"],
+      ["Alt", "opt-48"],
+    ]) {
+      await shiftSelect(page, new RegExp(`^${text}\\s*$`), modifier);
+      await expect(highlight(page)).toBeVisible();
+      await page.keyboard.press("Meta+c");
+      await expect(highlight(page)).toBeHidden();
+      await expect.poll(clipboard).toBe(text);
+      if (browserName === "chromium") {
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+          text,
+        );
+      }
+    }
     await page.keyboard.type("echo intact");
     await page.keyboard.press("Meta+c");
     await page.keyboard.press("Enter");
     await expect(rows(page).filter({ hasText: /^intact\s*$/ })).toHaveCount(1);
-    expect(await clipboard()).toBe("unchanged");
-    await shiftSelect(page, /^copy-42\s*$/);
-    await page.keyboard.press("Meta+c");
-    await expect.poll(clipboard).toBe("copy-42");
+    expect(await clipboard()).toBe("opt-48");
 
     const row = rows(page)
       .filter({ hasText: /^tmux-56\s*$/ })
@@ -438,9 +463,21 @@ test.describe("Mac clipboard shortcuts", () => {
     await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 6 });
     await page.mouse.up();
     await expect(page.getByTestId("copy-selection")).toBeVisible();
-    expect(await clipboard()).toBe("copy-42");
+    expect(await clipboard()).toBe("opt-48");
     await page.keyboard.press("Meta+c");
     await expect.poll(clipboard).toMatch(/^tmux-5/);
+
+    await page.keyboard.type("echo waiting-$((1+1)); sleep 60\n");
+    await expect(rows(page).filter({ hasText: /^waiting-2\s*$/ })).toHaveCount(
+      1,
+    );
+    await shiftSelect(page, /^waiting-2\s*$/);
+    await expect(highlight(page)).toBeVisible();
+    await page.keyboard.press("Control+c");
+    await page.keyboard.type("echo interrupt-$?\n");
+    await expect(
+      rows(page).filter({ hasText: /^interrupt-130\s*$/ }),
+    ).toHaveCount(1);
   });
 });
 

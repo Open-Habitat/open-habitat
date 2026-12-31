@@ -3,6 +3,7 @@ import {
   terminalCopyKey,
   terminalPasteKey,
 } from "../../../components/terminalKeyboard";
+import { terminalShortcutHint } from "../../../components/terminalShortcut";
 import { locale } from "../../../i18n";
 import { explainModeText } from "../../explainMode";
 
@@ -2469,7 +2470,7 @@ export default locale("ja", explainModeText, {
     R01: {
       name: "ターミナル",
       lead: "ワークスペースのフォルダで、自分のユーザーとして使う通常のコマンドラインです。",
-      know: "TabとEscはターミナルに送られます。Ctrl+Alt+Tで、フォーカスをタブに移したり戻したりできます。",
+      know: `TabとEscはターミナルに送られます。${terminalShortcutHint}で、フォーカスをタブに移したり戻したりできます。`,
     },
     R02: {
       name: "ターミナルのタブ",

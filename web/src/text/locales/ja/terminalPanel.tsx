@@ -1,10 +1,15 @@
+import {
+  terminalCopyKey,
+  terminalPasteKey,
+} from "../../../components/terminalKeyboard";
+import { terminalShortcutHint } from "../../../components/terminalShortcut";
 import { locale } from "../../../i18n";
 import { terminalPanelText } from "../../terminalPanel";
 
 export default locale("ja", terminalPanelText, {
   keys: { left: "左", up: "上", down: "下", right: "右" },
   toggle: (n) => (n ? `ターミナル（${n}）` : "ターミナル"),
-  toggleTitle: "ターミナル（Ctrl+Alt+T / ⌃⌥T）",
+  toggleTitle: `ターミナル（${terminalShortcutHint}）`,
   running: (command) => `実行中：${command ?? "プログラム"}`,
   taskfleetTip: (session) => `Taskfleet ${session} · 読み取り専用`,
   atPrompt: "コマンドの入力待ち",
@@ -53,10 +58,10 @@ export default locale("ja", terminalPanelText, {
   pasteClipboard: "クリップボードから貼り付け",
   hint: (volatile) => (
     <>
-      <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>でタブとの間を移動 ·{" "}
-      <kbd>Tab</kbd>と<kbd>Esc</kbd>はターミナルに入力 · <kbd>Shift</kbd>
-      +ドラッグで選択 · <kbd>Ctrl</kbd>+<kbd>C</kbd>でコピー、<kbd>Ctrl</kbd>+
-      <kbd>V</kbd>で貼り付け
+      <kbd>{terminalShortcutHint}</kbd>でタブとの間を移動 · <kbd>Tab</kbd>と
+      <kbd>Esc</kbd>はターミナルに入力 · <kbd>Shift</kbd>
+      +ドラッグで選択 · <kbd>{terminalCopyKey}</kbd>でコピー、
+      <kbd>{terminalPasteKey}</kbd>で貼り付け
       {volatile ? " · サーバーを再起動するとターミナルは終了" : ""}
     </>
   ),

@@ -31,10 +31,11 @@ export function terminalKeyHandler(
     !event.altKey &&
     event.code === "KeyC";
   if (event.metaKey && !commandCopy) return false;
+  // On Mac, Ctrl+C is the shell's interrupt even with a selection.
   const controlCopy =
     event.ctrlKey &&
     event.code === "KeyC" &&
-    (event.shiftKey || selection.hasSelection());
+    (event.shiftKey || (!mac && selection.hasSelection()));
   if (commandCopy || controlCopy) {
     event.preventDefault();
     const text = selection.text();

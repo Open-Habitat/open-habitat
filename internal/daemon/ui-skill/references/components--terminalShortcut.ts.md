@@ -3,8 +3,13 @@
 Generated from web/src/components/terminalShortcut.ts; do not edit.
 
 ```tsx
-/** A non-printing key shared by Nordic and US keyboards, including macOS.
- * Match the physical key, never a layout's printable/dead-key character. */
+import { isMac } from "./altKey";
+
+// Ctrl+Option+T is also a VoiceOver command. Advertise the existing
+// Ctrl+Shift+Enter binding on Mac instead of depending on key delivery.
+export const terminalShortcutHint = isMac ? "⌃⇧Return" : "Ctrl+Alt+T";
+
+/** Match the physical key, never a layout's printable/dead-key character. */
 export function isTerminalShortcut(event: {
   code: string;
   ctrlKey: boolean;

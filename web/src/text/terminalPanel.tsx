@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import {
+  terminalCopyKey,
+  terminalPasteKey,
+} from "../components/terminalKeyboard";
+import { terminalShortcutHint } from "../components/terminalShortcut";
 import { catalog, plural } from "../i18n";
 
 // The workspace's terminal dock (components/TerminalPanel.tsx). Shell names,
@@ -6,7 +11,7 @@ import { catalog, plural } from "../i18n";
 const fi = {
   keys: { left: "Vasen", up: "Ylös", down: "Alas", right: "Oikea" },
   toggle: (n: number) => (n ? `Pääte (${n})` : "Pääte"),
-  toggleTitle: "Pääte (Ctrl+Alt+T / ⌃⌥T)",
+  toggleTitle: `Pääte (${terminalShortcutHint})`,
   running: (command?: string) => `Ajossa: ${command ?? "ohjelma"}`,
   taskfleetTip: (session: string) => `Taskfleet ${session} · vain luku`,
   atPrompt: "Kehotteessa",
@@ -52,10 +57,10 @@ const fi = {
   pasteClipboard: "Liitä leikepöydältä",
   hint: (volatile: boolean) => (
     <>
-      <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> vie fokuksen välilehtiin ja
-      takaisin · <kbd>Tab</kbd> ja <kbd>Esc</kbd> kuuluvat päätteelle · valitse{" "}
-      <kbd>Shift</kbd>+vetämällä · <kbd>Ctrl</kbd>+<kbd>C</kbd> kopioi,{" "}
-      <kbd>Ctrl</kbd>+<kbd>V</kbd> liittää
+      <kbd>{terminalShortcutHint}</kbd> vie fokuksen välilehtiin ja takaisin ·{" "}
+      <kbd>Tab</kbd> ja <kbd>Esc</kbd> kuuluvat päätteelle · valitse{" "}
+      <kbd>Shift</kbd>+vetämällä · <kbd>{terminalCopyKey}</kbd> kopioi,{" "}
+      <kbd>{terminalPasteKey}</kbd> liittää
       {volatile
         ? " · päätteet päättyvät, jos palvelin käynnistetään uudelleen"
         : ""}
@@ -66,7 +71,7 @@ const fi = {
 export const terminalPanelText = catalog(fi, {
   keys: { left: "Left", up: "Up", down: "Down", right: "Right" },
   toggle: (n) => (n ? `Terminal (${n})` : "Terminal"),
-  toggleTitle: "Terminal (Ctrl+Alt+T / ⌃⌥T)",
+  toggleTitle: `Terminal (${terminalShortcutHint})`,
   running: (command) => `Running: ${command ?? "a program"}`,
   taskfleetTip: (session) => `Taskfleet ${session} · read only`,
   atPrompt: "At the prompt",
@@ -114,10 +119,10 @@ export const terminalPanelText = catalog(fi, {
   pasteClipboard: "Paste from the clipboard",
   hint: (volatile) => (
     <>
-      <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> moves focus to the tabs and
-      back · <kbd>Tab</kbd> and <kbd>Esc</kbd> go to the terminal · select with{" "}
-      <kbd>Shift</kbd>+drag · <kbd>Ctrl</kbd>+<kbd>C</kbd> copies,{" "}
-      <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes
+      <kbd>{terminalShortcutHint}</kbd> moves focus to the tabs and back ·{" "}
+      <kbd>Tab</kbd> and <kbd>Esc</kbd> go to the terminal · select with{" "}
+      <kbd>Shift</kbd>+drag · <kbd>{terminalCopyKey}</kbd> copies,{" "}
+      <kbd>{terminalPasteKey}</kbd> pastes
       {volatile ? " · terminals end if the server is restarted" : ""}
     </>
   ),

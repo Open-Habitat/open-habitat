@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 import { startEmptyConversation } from "./workspaces";
 
@@ -54,7 +55,7 @@ async function shells(page: Page, id: string) {
   return list.shells as { shell: string; busy: boolean; command?: string }[];
 }
 
-test("@browser-shell Nordic macOS shortcut opens directly and does not submit the composer", async ({
+test("@browser-shell @mac-terminal Nordic macOS shortcut opens directly and does not submit the composer", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -78,14 +79,28 @@ test("@browser-shell Nordic macOS shortcut opens directly and does not submit th
       shiftKey: true,
     });
   await expect(panel).toBeHidden();
-  // Ctrl+Alt+T also works on Nordic macOS without a dead-key character.
-  await page.keyboard.press("Control+Alt+KeyT");
+  await pressHeaderRow(page, "explain");
+  await page.getByTestId("toggle-terminal").hover();
+  await expect(page.getByTestId("explain-card").locator("kbd")).toHaveText(
+    "⌃⇧Return",
+  );
+  await page.getByTestId("explain-stop").click();
+  await composer.focus();
+  await page.keyboard.press("Control+Shift+Enter");
   await expect(screen(page)).toContainText("alice@open-habitat-lab:");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(composer).toHaveValue("Do not send this draft");
   await expect(page.locator(".ah-terminal-surface textarea")).toBeFocused();
-  // Actual browser key events must work from inside xterm as well.
-  await page.keyboard.press("Control+Alt+KeyT");
+  await expect(panel.locator(".ah-terminal-hint")).toContainText(
+    "⌃⇧Return vie fokuksen välilehtiin ja takaisin · Tab ja Esc kuuluvat päätteelle · valitse Shift+vetämällä · ⌘C kopioi, ⌘V liittää",
+  );
+  // If Ctrl+Option+T reaches the page, Option's character must not matter.
+  await page.locator(".ah-terminal-surface textarea").dispatchEvent("keydown", {
+    key: "†",
+    code: "KeyT",
+    ctrlKey: true,
+    altKey: true,
+  });
   await expect(panel.getByRole("tab")).toBeFocused();
   await page.keyboard.press("Control+Shift+Enter");
   await expect(page.locator(".ah-terminal-surface textarea")).toBeFocused();

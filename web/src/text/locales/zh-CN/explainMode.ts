@@ -3,6 +3,7 @@ import {
   terminalCopyKey,
   terminalPasteKey,
 } from "../../../components/terminalKeyboard";
+import { terminalShortcutHint } from "../../../components/terminalShortcut";
 import { locale } from "../../../i18n";
 import { explainModeText } from "../../explainMode";
 
@@ -2445,7 +2446,7 @@ export default locale("zh-CN", explainModeText, {
     R01: {
       name: "终端",
       lead: "工作区文件夹中的普通命令行，以你自己的用户身份运行。",
-      know: "Tab和Esc由终端使用；Ctrl+Alt+T可将焦点移到标签页，再按一次返回。",
+      know: `Tab和Esc由终端使用；${terminalShortcutHint}可将焦点移到标签页，再按一次返回。`,
     },
     R02: {
       name: "终端标签页",

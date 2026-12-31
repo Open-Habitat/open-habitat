@@ -3,6 +3,7 @@ import {
   terminalCopyKey,
   terminalPasteKey,
 } from "../components/terminalKeyboard";
+import { terminalShortcutHint } from "../components/terminalShortcut";
 import { catalog } from "../i18n";
 
 // The explain mode (components/ExplainMode.tsx): the bar, the
@@ -2551,7 +2552,7 @@ const fi = {
     R01: {
       name: "Pääte",
       lead: "Tavallinen komentorivi työtilan kansiossa omana käyttäjänäsi.",
-      know: "Tab ja Esc kuuluvat päätteelle; Ctrl+Alt+T vie fokuksen välilehtiin ja takaisin.",
+      know: `Tab ja Esc kuuluvat päätteelle; ${terminalShortcutHint} vie fokuksen välilehtiin ja takaisin.`,
     },
     R02: {
       name: "Päätteen välilehti",
@@ -6276,7 +6277,7 @@ export const explainModeText = catalog(
       R01: {
         name: "Terminal",
         lead: "An ordinary command line in the workspace's folder, as your own user.",
-        know: "Tab and Esc belong to the terminal; Ctrl+Alt+T moves focus to the tabs and back.",
+        know: `Tab and Esc belong to the terminal; ${terminalShortcutHint} moves focus to the tabs and back.`,
       },
       R02: {
         name: "Terminal tab",

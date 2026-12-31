@@ -1,10 +1,15 @@
+import {
+  terminalCopyKey,
+  terminalPasteKey,
+} from "../../../components/terminalKeyboard";
+import { terminalShortcutHint } from "../../../components/terminalShortcut";
 import { locale } from "../../../i18n";
 import { terminalPanelText } from "../../terminalPanel";
 
 export default locale("zh-TW", terminalPanelText, {
   keys: { left: "左", up: "上", down: "下", right: "右" },
   toggle: (n) => (n ? `終端機（${n}）` : "終端機"),
-  toggleTitle: "終端機（Ctrl+Alt+T / ⌃⌥T）",
+  toggleTitle: `終端機（${terminalShortcutHint}）`,
   running: (command) => `執行中：${command ?? "某個程式"}`,
   taskfleetTip: (session) => `Taskfleet ${session} · 唯讀`,
   atPrompt: "等待輸入指令",
@@ -49,10 +54,10 @@ export default locale("zh-TW", terminalPanelText, {
   pasteClipboard: "從剪貼簿貼上",
   hint: (volatile) => (
     <>
-      <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
+      <kbd>{terminalShortcutHint}</kbd>
       可在分頁和終端機之間切換焦點 · <kbd>Tab</kbd>和<kbd>Esc</kbd>
-      會傳到終端機 · 按住<kbd>Shift</kbd>並拖曳可選取文字 · <kbd>Ctrl</kbd>+
-      <kbd>C</kbd>複製，<kbd>Ctrl</kbd>+<kbd>V</kbd>貼上
+      會傳到終端機 · 按住<kbd>Shift</kbd>並拖曳可選取文字 ·{" "}
+      <kbd>{terminalCopyKey}</kbd>複製，<kbd>{terminalPasteKey}</kbd>貼上
       {volatile ? " · 伺服器重新啟動時，終端機會結束" : ""}
     </>
   ),

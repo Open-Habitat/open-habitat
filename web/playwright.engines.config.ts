@@ -1,9 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 import base from "./playwright.config";
 
-// The specs whose evidence depends on how each browser engine enforces a
-// security header, run in Firefox and WebKit as well. The ordinary suite
-// stays Chromium-only. WebKit needs its system libraries (`npx playwright
+// Cross-engine checks for security headers, plus WebKit clipboard and
+// keyboard coverage. The ordinary suite stays Chromium-only.
+// WebKit needs its system libraries (`npx playwright
 // install-deps webkit`); without them its project fails to launch. A host
 // without them can run the Firefox and WebKit projects against a Playwright
 // server of the pinned version that has them, for example in the matching
@@ -22,5 +22,11 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"], ...remote } },
     { name: "webkit", use: { ...devices["Desktop Safari"], ...remote } },
+    {
+      name: "webkit-mac-terminal",
+      use: { ...devices["Desktop Safari"], ...remote },
+      testMatch: ["browser-shell.spec.ts", "browser-terminal.spec.ts"],
+      grep: /@mac-terminal/,
+    },
   ],
 });
