@@ -6,6 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@handoff-asks-about-own-waits']
+preparation: ready
 ---
 
 # A handoff still asks before stopping a plain wait on another run
