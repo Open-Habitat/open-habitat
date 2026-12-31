@@ -393,15 +393,26 @@ test("@lab routes three browser turns to personal, assigned, personal", async ({
     204,
   );
   await page.reload();
+  // Wait for the reopened conversation, not just its initial editable shell.
+  await expect(
+    page.getByText("Reply from fixture-atelier", { exact: true }),
+  ).toBeVisible();
+  const input = page.getByTestId("message-input");
+  await expect(input).toHaveValue("");
   const draft = "Keep this atelier draft after expiry";
-  await send(page, draft);
-  await expect(page.getByTestId("message-input")).toHaveValue(draft);
-  const calls = await trace(page);
-  expect(calls.at(-1)).toEqual({
-    event: "refresh-refused",
-    account: "fixture-atelier",
-  });
-  expect(calls.filter((call) => call.event === "turn")).toHaveLength(3);
+  await input.fill(draft);
+  await expect(input).toHaveValue(draft);
+  await page.getByTestId("send").click();
+  await expect
+    .poll(async () => (await trace(page)).at(-1))
+    .toEqual({
+      event: "refresh-refused",
+      account: "fixture-atelier",
+    });
+  await expect(input).toHaveValue(draft);
+  expect(
+    (await trace(page)).filter((call) => call.event === "turn"),
+  ).toHaveLength(3);
   expect(a).not.toBe(b);
 });
 
