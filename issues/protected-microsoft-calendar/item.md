@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 preparation: ready
 lane: unlaned
@@ -21,10 +21,12 @@ The protected connection signs in through the browser with an authorization code
 
 ## Acceptance Criteria
 
-- [ ] An agent can list the person's events for a period, with recurring ones expanded and times in the person's zone, read one event, and see when they are free
+- [x] An agent can list the person's events for a period, with recurring ones expanded and times in the person's zone, read one event, and see when they are free
 - [ ] Creating, changing and deleting a private appointment without attendees is a separate switch, off by default; an event that has or may notify attendees is refused with a reason until the approval route exists
-- [ ] Calendar reading is off after an upgrade until the person turns it on; the switch says plainly what it shows, private events included
-- [ ] An organisation that has not consented to the calendar keeps files and mail working, and the person and the administrator see what is missing and where to consent
-- [ ] Denied and malformed requests make no call to Microsoft; a second Unix user never reaches the connection
-- [ ] The setup guide names the new permission and the renewed consent
-- [ ] A trial in a real organisation with security defaults on is written down, and marked as not done until it is
+- [x] Calendar reading is off after an upgrade until the person turns it on; the switch says plainly what it shows, private events included
+- [x] An organisation that has not consented to the calendar keeps files and mail working, and the person and the administrator see what is missing and where to consent
+- [x] Denied and malformed requests make no call to Microsoft; a second Unix user never reaches the connection
+- [x] The setup guide names the new permission and the renewed consent
+- [x] A trial in a real organisation with security defaults on is written down, and marked as not done until it is
+
+[Result and real-tenant trial steps](result.md). Private appointment changes are deferred; this result is for the read slice.
