@@ -170,7 +170,17 @@ export type OpenQuestionFact = {
 export type TurnMark =
   | { state: "raised"; at: string }
   | { state: "not_now"; at: string; reply_id?: string };
+export type WorkerAttention = {
+  key: string;
+  title: string;
+  kind: "question" | "finished" | "stopped";
+  others: number;
+  expires_at?: string;
+  handoff_id?: string;
+};
+
 export interface Agent {
+  worker_attention?: WorkerAttention;
   subscription?: ConversationSubscription;
   agent_id: string;
   workspace_id: string;

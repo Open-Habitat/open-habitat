@@ -19,6 +19,8 @@ import {
   refusalReason,
 } from "./mutations";
 import { readJSON } from "./readJSON";
+import type { WorkerAttention } from "./snapshot";
+import { workerReason } from "./workerAttention";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isConversation = (v: unknown): v is string =>
@@ -300,6 +302,7 @@ export function HandoffCard({
   id,
   csrf,
   offer,
+  workerAttention,
   recheck,
   onStarted,
   disabled,
@@ -307,6 +310,7 @@ export function HandoffCard({
   id: string;
   csrf: string;
   offer?: Offer;
+  workerAttention?: WorkerAttention;
   recheck: () => void;
   onStarted: (id: string) => void;
   disabled?: boolean;
@@ -507,6 +511,17 @@ export function HandoffCard({
             <p>{offer.preview}</p>
             {offer.modelName ? <p>{t.continuesOn(offer.modelName)}</p> : null}
           </div>
+          {workerAttention?.handoff_id === offer.idempotency_key ? (
+            <div
+              className="ah-handoff-worker"
+              data-testid="handoff-worker-attention"
+            >
+              <p>
+                <strong>{workerReason(workerAttention)}</strong>
+              </p>
+              <p>{t.workerContinue}</p>
+            </div>
+          ) : null}
           <details key={offer.idempotency_key}>
             <summary data-testid="handoff-inspect">{t.inspect}</summary>
             <p className="ah-handoff-prompt">{offer.prompt}</p>

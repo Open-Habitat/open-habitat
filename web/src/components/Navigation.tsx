@@ -15,6 +15,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
+import type { WorkerAttention } from "../app/snapshot";
 import { textNow, useText } from "../i18n";
 import { factSeparator, listComma } from "../i18n/facts";
 import { explainModeText } from "../text/explainMode";
@@ -610,6 +611,9 @@ export interface AgentNavModel {
    * each open question: a new part sounds once and retaining the row keeps
    * every part already seen. Overrides readyKey for the attention sound. */
   readyKeys?: readonly string[];
+  workerAttention?: WorkerAttention;
+  /** Reason-first visible copy, so a long worker title clips last. */
+  workerReason?: string;
   operationLabel?: string;
   historyLabel?: string;
   /** When the conversation last changed (the host's changed_at), Unix ms. */
@@ -866,6 +870,7 @@ export function AgentNavItem({
   waitTarget,
   askKind,
   pendingLabel,
+  workerReason,
   worktree,
   question = false,
   turnMark,
@@ -960,6 +965,14 @@ export function AgentNavItem({
             .join(factSeparator()),
         }
       : undefined;
+  // Let the reason keep its space; workspace and age remain in the row's
+  // accessible description and tooltip, even in a narrow rail.
+  const tag =
+    !workerReason &&
+    (workspaceTag === "always" || (workspaceTag && !workspaceIcon))
+      ? workspaceName
+      : undefined;
+  const showAge = !workerReason && age !== undefined && ageAt !== undefined;
   const said = [
     pendingLabel,
     browser ? browserRowSaid(textNow(serverBrowserText), browser) : null,
@@ -1170,7 +1183,9 @@ export function AgentNavItem({
             detail={said}
             oneLine
             line={
-              worktree?.work && !worktree.merged ? (
+              workerReason ? (
+                <span data-testid="rail-worker-attention">{workerReason}</span>
+              ) : worktree?.work && !worktree.merged ? (
                 <span
                   className="ah-nav-work"
                   data-testid="worktree-work"
@@ -1190,23 +1205,15 @@ export function AgentNavItem({
               ) : undefined
             }
             end={
-              ((workspaceTag === "always" ||
-                (workspaceTag && !workspaceIcon)) &&
-                workspaceName) ||
-              people ||
-              wake ||
-              browser ||
-              (age !== undefined && ageAt !== undefined) ? (
+              tag || people || wake || browser || showAge ? (
                 <>
-                  {(workspaceTag === "always" ||
-                    (workspaceTag && !workspaceIcon)) &&
-                  workspaceName ? (
+                  {tag ? (
                     <span
                       className="ah-nav-workspace"
                       data-testid="rail-row-workspace"
                       aria-hidden="true"
                     >
-                      {workspaceName}
+                      {tag}
                     </span>
                   ) : null}
                   {people ? <RowFaces people={people} /> : null}
@@ -1226,7 +1233,7 @@ export function AgentNavItem({
                       />
                       {wake.short}
                     </time>
-                  ) : age !== undefined && ageAt !== undefined ? (
+                  ) : showAge ? (
                     <time
                       className="ah-nav-time"
                       dateTime={new Date(ageAt).toISOString()}

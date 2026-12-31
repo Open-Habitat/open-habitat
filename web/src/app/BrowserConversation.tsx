@@ -7077,6 +7077,13 @@ function BrowserConversationContent({
                               id={id}
                               csrf={csrf}
                               offer={handoff.offer}
+                              workerAttention={
+                                !busy && !statusStale && !serverUnavailable
+                                  ? recoverySnapshot?.agents.find(
+                                      (agent) => agent.agent_id === id,
+                                    )?.worker_attention
+                                  : undefined
+                              }
                               recheck={handoff.recheck}
                               disabled={
                                 !!busy || statusStale || serverUnavailable

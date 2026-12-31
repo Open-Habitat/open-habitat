@@ -1,8 +1,21 @@
-import { catalog } from "../i18n";
+import { catalog, formatNumber, plural } from "../i18n";
 
 export const conversationHandoffText = catalog(
   {
     label: "Ehdotus seuraavaksi",
+    worker: "Työntekijä",
+    workerQuestion: (worker: string) => `${worker} tarvitsee vastauksen`,
+    workerQuestions: (worker: string, others: number) =>
+      `${worker} ja ${plural("fi", others, { one: "yksi muu", other: `${formatNumber(others)} muuta` })} tarvitsevat vastauksen`,
+    workerFinished: (worker: string) => `${worker} valmistui`,
+    workerStopped: (worker: string) => `${worker} pysähtyi`,
+    questionShort: (worker: string) => `Tarvitsee vastauksen: ${worker}`,
+    questionsShort: (worker: string, total: string) =>
+      `${total} tarvitsee vastauksen: ${worker}`,
+    finishedShort: (worker: string) => `Valmistui: ${worker}`,
+    stoppedShort: (worker: string) => `Pysähtyi: ${worker}`,
+    workerContinue: "Aloita seuraava keskustelu, jotta työ voi jatkua.",
+    workerDeadline: (time: string) => `Vastausaikaa jäljellä ${time}`,
     continuesOn: (name: string) => `Jatkuu mallilla ${name}`,
     inspect: "Näytä aloitusviesti",
     start: "Jatka uudessa keskustelussa",
@@ -49,6 +62,19 @@ export const conversationHandoffText = catalog(
   },
   {
     label: "Suggested next step",
+    worker: "Worker",
+    workerQuestion: (worker: string) => `${worker} needs an answer`,
+    workerQuestions: (worker: string, others: number) =>
+      `${worker} and ${plural("en", others, { one: "one other", other: `${formatNumber(others)} others` })} need an answer`,
+    workerFinished: (worker: string) => `${worker} finished`,
+    workerStopped: (worker: string) => `${worker} stopped`,
+    questionShort: (worker: string) => `Needs an answer: ${worker}`,
+    questionsShort: (worker: string, total: string) =>
+      `${total} need an answer: ${worker}`,
+    finishedShort: (worker: string) => `Finished: ${worker}`,
+    stoppedShort: (worker: string) => `Stopped: ${worker}`,
+    workerContinue: "Start the next conversation to continue the work.",
+    workerDeadline: (time: string) => `${time} left to answer`,
     continuesOn: (name: string) => `Continues on ${name}`,
     inspect: "Show opening prompt",
     start: "Continue in a new conversation",

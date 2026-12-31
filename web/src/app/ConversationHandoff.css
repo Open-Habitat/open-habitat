@@ -29,6 +29,13 @@
   font-size: var(--ah-size-body);
   font-weight: 650;
 }
+.ah-handoff-worker {
+  display: grid;
+  gap: 2px;
+  border-inline-start: 2px solid var(--ah-ink-2);
+  padding-inline-start: var(--ah-s2, 8px);
+  font-size: var(--ah-size-ui);
+}
 .ah-handoff-card summary {
   cursor: pointer;
 }

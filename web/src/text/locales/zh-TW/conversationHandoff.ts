@@ -1,8 +1,21 @@
-import { locale } from "../../../i18n";
+import { formatNumber, locale } from "../../../i18n";
 import { conversationHandoffText } from "../../conversationHandoff";
 
 export default locale("zh-TW", conversationHandoffText, {
   label: "建議的下一步",
+  worker: "子代理",
+  workerQuestion: (worker: string) => `${worker}正在等候回覆`,
+  workerQuestions: (worker: string, others: number) =>
+    `${worker}和另外${formatNumber(others)}個子代理正在等候回覆`,
+  workerFinished: (worker: string) => `${worker}已完成工作`,
+  workerStopped: (worker: string) => `${worker}已停止工作`,
+  questionShort: (worker: string) => `等候回覆：${worker}`,
+  questionsShort: (worker: string, total: string) =>
+    `${total}個等候回覆：${worker}`,
+  finishedShort: (worker: string) => `已完成：${worker}`,
+  stoppedShort: (worker: string) => `已停止：${worker}`,
+  workerContinue: "開始新的對話就能繼續工作。",
+  workerDeadline: (time: string) => `還有${time}可以回覆`,
   continuesOn: (name) => `使用${name}繼續`,
   inspect: "顯示開場訊息",
   start: "在新對話中繼續",

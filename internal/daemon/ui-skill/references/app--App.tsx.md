@@ -323,6 +323,7 @@ import { useRailNow, useServer, WorkspaceRailView } from "./WorkspaceRailView";
 import { WorkspaceArchiveLink, WorkspacesPage } from "./WorkspacesPage";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { markArrivalOpen } from "./windowUse";
+import { WorkerAttentionNotice } from "./workerAttention";
 import { workspaceIcons } from "./workspaceIcons";
 import {
   allPlaceWorkspaces,
@@ -1619,6 +1620,7 @@ export function App() {
                   "X-Open-Habitat-Reply-Line": "1",
                   "X-Open-Habitat-Question-Before-Turn": "1",
                   "X-Open-Habitat-Question-Answer-Pending": "1",
+                  "X-Open-Habitat-Worker-Attention": "1",
                   "X-Open-Habitat-Wire-Additions": "1",
                 },
               },
@@ -5327,6 +5329,11 @@ export function App() {
                           message={textNow(heldMessagesText).stopLeft}
                         />
                       ) : null}
+                      <WorkerAttentionNotice
+                        identity={identity}
+                        rows={now.yours}
+                        connected={phase === "authenticated"}
+                      />
                       <ServerBrowserKeeper identity={identity} csrf={csrf} />
                       <SwitcherHost
                         snapshot={snapshot}

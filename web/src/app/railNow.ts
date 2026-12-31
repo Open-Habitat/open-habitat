@@ -28,6 +28,7 @@ import {
   worktreeMerged,
 } from "./snapshot";
 import type { RootState } from "./store";
+import { workerReason } from "./workerAttention";
 import { placeWorkClause } from "./workSentence";
 
 /** The kind of a pending question, as far as the snapshot says. */
@@ -314,7 +315,11 @@ export function railNow({
       !a.rest.awake &&
       (a.rest.cause === "crash" ||
         (a.rest.cause !== "person" && !!a.interrupted_turn));
+    const workerAttention = replyCanClaimTurn
+      ? (current ?? a).worker_attention
+      : undefined;
     const turn =
+      !!workerAttention ||
       (attention && !dismissed) ||
       read ||
       raised ||
@@ -374,7 +379,7 @@ export function railNow({
             wakeAt: Number.isFinite(wakeAt) ? wakeAt : undefined,
             now: nowMs,
           });
-    const state =
+    const ordinaryState =
       failure === "undelivered"
         ? txt.rail.undelivered
         : failure === "turn_error"
@@ -406,6 +411,9 @@ export function railNow({
                                   : wakeWaiting
                                     ? txt.rail.waitingWake
                                     : observed.activityLabel;
+    const state = workerAttention
+      ? workerReason(workerAttention)
+      : ordinaryState;
     const workersClause =
       waitTarget === "worker" &&
       workerBusy &&
@@ -483,8 +491,12 @@ export function railNow({
             };
           })()
         : undefined,
-      question: !attention && (facts.pendingQuestion || openQuestion),
-      activity: presentation.activity,
+      question:
+        workerAttention?.kind === "question" ||
+        (!attention && (facts.pendingQuestion || openQuestion)),
+      activity: workerAttention ? "waiting" : presentation.activity,
+      workerAttention,
+      workerReason: workerAttention && workerReason(workerAttention, true),
       activityLabel: state,
       activityShortLabel: presentation.activityShortLabel,
       controlLabel: presentation.controlLabel,
@@ -496,31 +508,35 @@ export function railNow({
             status?.native_history === "unavailable"
           ? txt.rail.historyUnknown
           : undefined,
-      readyKey:
-        attention && !dismissed && turn
+      readyKey: workerAttention
+        ? `worker-attention:${workerAttention.key}`
+        : attention && !dismissed && turn
           ? `reply:${reply?.id ?? ""}`
           : facts.pendingQuestion && observed.running && turn
             ? "question"
             : openQuestionReady
               ? "open-question"
               : undefined,
-      readyKeys: openQuestionReady
-        ? questions.map((q) => `open-question:${q.entry_key}`)
-        : undefined,
+      readyKeys:
+        !workerAttention && openQuestionReady
+          ? questions.map((q) => `open-question:${q.entry_key}`)
+          : undefined,
       // Ei nyt said on another device answers a reply this one has not shown.
       attentionLabel:
         attention && !dismissed ? presentation.attentionLabel : undefined,
       turnMark: raised ? "raised" : read ? "read" : undefined,
-      turnAction: raised
-        ? "lower"
-        : isQuiet ||
-            ((defaultHeld || runningHeld || questionSetAside) &&
-              !turn &&
-              !checkingWaits)
-          ? "raise"
-          : turn && !facts.pendingQuestion
-            ? "not_now"
-            : undefined,
+      turnAction: workerAttention
+        ? undefined
+        : raised
+          ? "lower"
+          : isQuiet ||
+              ((defaultHeld || runningHeld || questionSetAside) &&
+                !turn &&
+                !checkingWaits)
+            ? "raise"
+            : turn && !facts.pendingQuestion
+              ? "not_now"
+              : undefined,
       // A sub-agent at work, whether or not the parent still waits for it:
       // a daemon restart ends the wait, not the run.
       spinoffWorking: phase !== "stale" && (a.spinoffs_working ?? 0) > 0,
@@ -534,7 +550,8 @@ export function railNow({
           : undefined,
       processCount: processCount || undefined,
       askKind: markAsk(
-        !attention && (facts.pendingQuestion || openQuestion),
+        workerAttention?.kind === "question" ||
+          (!attention && (facts.pendingQuestion || openQuestion)),
         facts.pendingQuestion
           ? questionKind(a.pending_question ?? turnStatus?.pending_question)
           : "question",

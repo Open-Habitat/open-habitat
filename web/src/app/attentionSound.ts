@@ -341,6 +341,9 @@ export function useAttentionSound({
   currentSound: () => Promise<SoundPreferences>;
 }) {
   const seen = useRef<Set<string>>(new Set());
+  // The daemon must re-observe worker attention after a restart. Its old
+  // episode can be absent from the reconnect baseline, then reappear.
+  const workerEpisodes = useRef<Set<string>>(new Set());
   const settleUntil = useRef(0);
   const owner = useRef<string | undefined>(undefined);
   // The page was loading, signed out or disconnected at the last
@@ -361,6 +364,7 @@ export function useAttentionSound({
     const at = Date.now();
     if (owner.current !== identity) {
       owner.current = identity;
+      workerEpisodes.current.clear();
       blocked.current = true;
     }
     if (!loaded || stale) {
@@ -368,13 +372,23 @@ export function useAttentionSound({
       blocked.current = true;
       return;
     }
+    const fresh = newlyReady(seen.current, now).filter((row) => {
+      if (!row.workerAttention) return true;
+      const key = `${row.agentId}:${row.workerAttention.key}`;
+      if (workerEpisodes.current.has(key)) return false;
+      workerEpisodes.current.add(key);
+      if (workerEpisodes.current.size > 128) {
+        const oldest = workerEpisodes.current.values().next().value;
+        if (oldest) workerEpisodes.current.delete(oldest);
+      }
+      return true;
+    });
     if (blocked.current) {
       blocked.current = false;
       seen.current = new Set(now.keys());
       settleUntil.current = at + settleMs;
       return;
     }
-    const fresh = newlyReady(seen.current, now);
     seen.current = new Set(now.keys());
     if (!fresh.length || at < settleUntil.current) return;
     const viewing =

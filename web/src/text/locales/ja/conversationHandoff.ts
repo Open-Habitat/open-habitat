@@ -1,8 +1,21 @@
-import { locale } from "../../../i18n";
+import { formatNumber, locale } from "../../../i18n";
 import { conversationHandoffText } from "../../conversationHandoff";
 
 export default locale("ja", conversationHandoffText, {
   label: "次のステップの提案",
+  worker: "ワーカー",
+  workerQuestion: (worker: string) => `${worker}が回答を待っています`,
+  workerQuestions: (worker: string, others: number) =>
+    `${worker}を含む${formatNumber(others + 1)}件が回答を待っています`,
+  workerFinished: (worker: string) => `${worker}が作業を完了しました`,
+  workerStopped: (worker: string) => `${worker}が停止しました`,
+  questionShort: (worker: string) => `回答待ち：${worker}`,
+  questionsShort: (worker: string, total: string) =>
+    `回答待ち${total}件：${worker}`,
+  finishedShort: (worker: string) => `完了：${worker}`,
+  stoppedShort: (worker: string) => `停止：${worker}`,
+  workerContinue: "新しい会話を始めると、作業を続けられます。",
+  workerDeadline: (time: string) => `回答期限まであと${time}`,
   continuesOn: (name: string) => `${name}で続行`,
   inspect: "最初のメッセージを表示",
   start: "新しい会話で続ける",
