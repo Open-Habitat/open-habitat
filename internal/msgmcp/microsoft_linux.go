@@ -58,7 +58,7 @@ type microsoftTool struct {
 }
 
 var microsoftTools = []microsoftTool{
-	{name: "list_connections", description: "List the person's protected Microsoft connections and what the person lets agents do with each: files_read (find sites, list names), files_content (search in files and open them), mail_read, mail_drafts, calendar_read. Start here: the other tools take a connection id from this list."},
+	{name: "list_connections", description: "List the person's protected Microsoft connections and what the person lets agents do with each: files_read (find sites, list names), files_content (search in files and open them), mail_read, mail_drafts, calendar_read. `granted` lists Microsoft permissions available under the site's limit; `allowed` is the person's choice under that limit. Start here: other tools take a connection id from this list."},
 	{name: "find_sites", search: true, description: "Find SharePoint sites by name. Returns site references for list_libraries."},
 	{name: "list_libraries", reference: "site", description: "List the document libraries of a site from find_sites. Returns library references for list_library."},
 	{name: "list_library", reference: "library", description: "List the files and folders at the top of a library from list_libraries. A file's reference is for fetch_file. `more` or `omitted` means the list is not complete."},

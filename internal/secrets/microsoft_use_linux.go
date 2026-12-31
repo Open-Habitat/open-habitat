@@ -325,8 +325,10 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 		out := []MicrosoftUseConnection{}
 		for _, c := range h.views() {
 			if c.Tenant != "" {
-				allowed := slices.DeleteFunc(slices.Clone(c.Allowed), func(need string) bool { return !microsoftSwitchAllowed(limit, need) })
-				out = append(out, MicrosoftUseConnection{ID: c.ID, Address: c.Address, Tenant: c.Tenant, State: c.State, Allowed: allowed, Granted: c.Granted})
+				outsideCeiling := func(need string) bool { return !microsoftSwitchAllowed(limit, need) }
+				allowed := slices.DeleteFunc(slices.Clone(c.Allowed), outsideCeiling)
+				granted := slices.DeleteFunc(slices.Clone(c.Granted), outsideCeiling)
+				out = append(out, MicrosoftUseConnection{ID: c.ID, Address: c.Address, Tenant: c.Tenant, State: c.State, Allowed: allowed, Granted: granted})
 			}
 		}
 		if err := h.ruleFor(""); err != nil {
