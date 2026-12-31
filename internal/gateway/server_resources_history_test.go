@@ -668,6 +668,27 @@ func TestSRHistoryImportsLegacyFile(t *testing.T) {
 	}
 }
 
+func TestSRHistoryReadsV050ProcessorWait(t *testing.T) {
+	path := filepath.Join(t.TempDir(), serverHistoryStoreName)
+	base := time.UnixMilli(1767261600000).UTC()
+	// A v0.5.0 checkpoint with a complete CPU minute and a CPU-only edge.
+	const old = `{"version":1,"minutes":[{"s":1767261600000,"n":30,"c":[8500,8500,8500,1767261658000,30],"cp":[2800,2800,2800,1767261658000,30]}],"warnings":[{"a":1767261600000,"s":1767261600000,"r":["cpu_wait"]}]}` + "\n"
+	if err := os.WriteFile(path, []byte(old), 0600); err != nil {
+		t.Fatal(err)
+	}
+	now := base.Add(2 * time.Minute)
+	h := &serverResourcesHistory{path: path, log: slog.New(slog.DiscardHandler)}
+	h.load(now)
+	h.record(srHistoryTick(now, 7<<30, 8500, serverResourcesWarning{}), false)
+	reply := h.dayReply(now, true)
+	if len(reply.Warnings) != 2 || len(reply.Warnings[0].Reasons) != 1 || reply.Warnings[0].Reasons[0] != "cpu_wait" || len(reply.Warnings[1].Reasons) != 0 {
+		t.Fatalf("old processor wait and its clear edge = %+v", reply.Warnings)
+	}
+	if len(reply.Buckets) == 0 || reply.Buckets[0].CPUPressure == nil || reply.Buckets[0].CPUPressure.Last != 2800 {
+		t.Fatalf("old processor wait reading was lost: %+v", reply.Buckets)
+	}
+}
+
 func TestSRHistoryAppendTornWriteAndRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), serverHistoryStoreName)
 	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)

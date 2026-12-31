@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -421,7 +422,6 @@ func srMem(total, available uint64) *serverMemoryReading {
 func srDisk(capacity, free uint64) *serverDiskReading {
 	return &serverDiskReading{capacity: capacity, free: free}
 }
-func srPSI(bp int) *serverPSIReading { return &serverPSIReading{avg10BP: bp} }
 
 func TestServerResourcesParsersAndLimits(t *testing.T) {
 	for _, tc := range []struct {
@@ -649,119 +649,129 @@ func TestServerResourcesWarningThresholds(t *testing.T) {
 	var w serverWarningEngine
 	// Memory: below 15% twice sets; above 20% for 60 s clears; exactly the
 	// boundaries do not qualify.
-	warn := w.update(base, false, srMem(1000, 149), nil, nil)
+	warn := w.update(base, false, srMem(1000, 149), nil)
 	if len(warn.reasons) != 0 {
 		t.Fatalf("memory set on first below: %+v", warn)
 	}
-	warn = w.update(base.Add(2*time.Second), false, srMem(1000, 150), nil, nil)
+	warn = w.update(base.Add(2*time.Second), false, srMem(1000, 150), nil)
 	if len(warn.reasons) != 0 {
 		t.Fatalf("exact 15%% set memory: %+v", warn)
 	}
-	warn = w.update(base.Add(4*time.Second), false, srMem(1000, 149), nil, nil)
+	warn = w.update(base.Add(4*time.Second), false, srMem(1000, 149), nil)
 	if len(warn.reasons) != 0 {
 		t.Fatalf("non-consecutive below set memory: %+v", warn)
 	}
-	warn = w.update(base.Add(6*time.Second), false, srMem(1000, 100), nil, nil)
+	warn = w.update(base.Add(6*time.Second), false, srMem(1000, 100), nil)
 	if len(warn.reasons) != 1 || warn.reasons[0] != "memory_low" || !warn.since.Equal(base.Add(6*time.Second)) {
 		t.Fatalf("memory did not latch: %+v", warn)
 	}
 	since := warn.since
 	// Exactly 20% is not above 20; a missing reading does not clear.
-	warn = w.update(base.Add(8*time.Second), false, srMem(1000, 200), nil, nil)
+	warn = w.update(base.Add(8*time.Second), false, srMem(1000, 200), nil)
 	if len(warn.reasons) != 1 {
 		t.Fatalf("exact 20%% cleared memory: %+v", warn)
 	}
-	warn = w.update(base.Add(10*time.Second), false, nil, nil, nil)
+	warn = w.update(base.Add(10*time.Second), false, nil, nil)
 	if len(warn.reasons) != 1 || !warn.since.Equal(since) {
 		t.Fatalf("missing cleared latch: %+v", warn)
 	}
 	start := base.Add(12 * time.Second)
-	w.update(start, false, srMem(1000, 201), nil, nil)
-	w.update(start.Add(58*time.Second), false, srMem(1000, 201), nil, nil)
-	warn = w.update(start.Add(60*time.Second), false, srMem(1000, 201), nil, nil)
+	w.update(start, false, srMem(1000, 201), nil)
+	w.update(start.Add(58*time.Second), false, srMem(1000, 201), nil)
+	warn = w.update(start.Add(60*time.Second), false, srMem(1000, 201), nil)
 	if len(warn.reasons) != 0 || !warn.since.IsZero() {
 		t.Fatalf("memory did not clear at 60s: %+v", warn)
 	}
 	// Disk: one below 5% sets, two consecutive above 8% clear; a missing
 	// reading between them resets the clear count.
-	warn = w.update(base, false, nil, srDisk(1000, 49), nil)
+	warn = w.update(base, false, nil, srDisk(1000, 49))
 	if len(warn.reasons) != 1 || warn.reasons[0] != "disk_low" {
 		t.Fatalf("disk did not set: %+v", warn)
 	}
-	warn = w.update(base.Add(2*time.Second), false, nil, srDisk(1000, 80), nil)
+	warn = w.update(base.Add(2*time.Second), false, nil, srDisk(1000, 80))
 	if len(warn.reasons) != 1 {
 		t.Fatalf("disk cleared on one above 8%%: %+v", warn)
 	}
-	w.update(base.Add(4*time.Second), false, nil, nil, nil)
-	warn = w.update(base.Add(6*time.Second), false, nil, srDisk(1000, 81), nil)
+	w.update(base.Add(4*time.Second), false, nil, nil)
+	warn = w.update(base.Add(6*time.Second), false, nil, srDisk(1000, 81))
 	if len(warn.reasons) != 1 {
 		t.Fatalf("non-consecutive disk clear: %+v", warn)
 	}
-	warn = w.update(base.Add(8*time.Second), false, nil, srDisk(1000, 81), nil)
+	warn = w.update(base.Add(8*time.Second), false, nil, srDisk(1000, 81))
 	if len(warn.reasons) != 0 {
 		t.Fatalf("disk did not clear twice: %+v", warn)
-	}
-	// CPU wait: strictly above 20% for 5 min sets, below 10% for 60 s clears.
-	start = base
-	for _, bp := range []int{2000, 2001, 2001} {
-		warn = w.update(start, false, nil, nil, srPSI(bp))
-		if len(warn.reasons) != 0 {
-			t.Fatalf("CPU set too early at %v bp=%d", start.Sub(base), bp)
-		}
-		start = start.Add(2 * time.Second)
-	}
-	// Restart the qualifying run from a first >20 sample.
-	start = base.Add(100 * time.Second)
-	w.update(start, false, nil, nil, srPSI(2001))
-	w.update(start.Add(298*time.Second), false, nil, nil, srPSI(2001))
-	warn = w.update(start.Add(300*time.Second), false, nil, nil, srPSI(2001))
-	if len(warn.reasons) != 1 || warn.reasons[0] != "cpu_wait" {
-		t.Fatalf("CPU wait did not set at 5min: %+v", warn)
-	}
-	// 10% exactly is not below 10%, and a gap resets the clear timer.
-	clearStart := start.Add(400 * time.Second)
-	w.update(clearStart, false, nil, nil, srPSI(999))
-	w.update(clearStart.Add(58*time.Second), false, nil, nil, srPSI(999))
-	warn = w.update(clearStart.Add(60*time.Second), false, nil, nil, srPSI(999))
-	if len(warn.reasons) != 0 {
-		t.Fatalf("CPU wait did not clear at 60s: %+v", warn)
-	}
-	// A gap resets a qualifying set run but not an active warning.
-	w.update(base, false, nil, nil, srPSI(2001))
-	w.update(base.Add(298*time.Second), true, nil, nil, srPSI(2001))
-	warn = w.update(base.Add(300*time.Second), false, nil, nil, srPSI(2001))
-	if len(warn.reasons) != 0 {
-		t.Fatalf("gap did not reset CPU set run: %+v", warn)
 	}
 	// Multiple reasons keep order and the episode start until all clear.
 	w = serverWarningEngine{}
 	t0 := base.Add(1000 * time.Second)
-	warn = w.update(t0, false, srMem(1000, 100), srDisk(1000, 100), nil)
-	warn = w.update(t0.Add(2*time.Second), false, srMem(1000, 100), srDisk(1000, 40), nil)
+	warn = w.update(t0, false, srMem(1000, 100), srDisk(1000, 100))
+	warn = w.update(t0.Add(2*time.Second), false, srMem(1000, 100), srDisk(1000, 40))
 	if len(warn.reasons) != 2 || warn.reasons[0] != "memory_low" || warn.reasons[1] != "disk_low" || !warn.since.Equal(t0.Add(2*time.Second)) {
 		t.Fatalf("ordered reasons = %+v", warn)
 	}
 	episode := warn.since
-	warn = w.update(t0.Add(4*time.Second), false, nil, srDisk(1000, 40), nil)
+	warn = w.update(t0.Add(4*time.Second), false, nil, srDisk(1000, 40))
 	if len(warn.reasons) != 2 || !warn.since.Equal(episode) {
 		t.Fatalf("missing memory cleared latch: %+v", warn)
 	}
 	// A valid tick with every source missing keeps latches and remains a tick.
-	warn = w.update(t0.Add(6*time.Second), false, nil, nil, nil)
+	warn = w.update(t0.Add(6*time.Second), false, nil, nil)
 	if len(warn.reasons) != 2 || !warn.since.Equal(episode) {
 		t.Fatalf("all-missing tick cleared latch: %+v", warn)
 	}
 	// Clear memory while disk remains: order changes, episode start does not.
 	clearMem := t0.Add(10 * time.Second)
-	w.update(clearMem, false, srMem(1000, 201), srDisk(1000, 40), nil)
-	warn = w.update(clearMem.Add(60*time.Second), false, srMem(1000, 201), srDisk(1000, 40), nil)
+	w.update(clearMem, false, srMem(1000, 201), srDisk(1000, 40))
+	warn = w.update(clearMem.Add(60*time.Second), false, srMem(1000, 201), srDisk(1000, 40))
 	if len(warn.reasons) != 1 || warn.reasons[0] != "disk_low" || !warn.since.Equal(episode) {
 		t.Fatalf("episode changed while one reason remained: %+v", warn)
 	}
-	warn = w.update(clearMem.Add(62*time.Second), false, nil, srDisk(1000, 40), nil)
+	warn = w.update(clearMem.Add(62*time.Second), false, nil, srDisk(1000, 40))
 	if len(warn.reasons) != 1 || !warn.since.Equal(episode) {
 		t.Fatalf("remaining missing reason did not keep episode: %+v", warn)
 	}
+}
+
+func TestServerResourcesProcessorWaitIsOnlyAReading(t *testing.T) {
+	h := newSRHarness(t)
+	h.healthyProc()
+	// Almost no free pages, but plenty of available RAM after reclaim.
+	h.writeProc("meminfo", "MemTotal: 1000 kB\nMemFree: 1 kB\nMemAvailable: 500 kB\n")
+	h.writeProc("pressure/cpu", "some avg10=100.00 avg60=100.00 avg300=100.00 total=1\n")
+	s := h.auth.serverResources()
+	start := h.clock.Now()
+	check := func(since time.Time, reasons ...string) {
+		t.Helper()
+		s.tick(false)
+		got := h.latest()
+		if got.cpuPSI == nil || got.cpuPSI.avg10BP != 10000 {
+			t.Fatalf("processor wait reading = %+v", got.cpuPSI)
+		}
+		if !slices.Equal(got.warning.reasons, reasons) || !got.warning.since.Equal(since) {
+			t.Fatalf("at %v warning = %+v, want %v since %v", h.clock.Now().Sub(start), got.warning, reasons, since)
+		}
+	}
+	// Sustain maximum processor wait beyond the former five-minute threshold.
+	for range 151 {
+		check(time.Time{})
+		h.clock.Advance(2 * time.Second)
+	}
+	h.writeProc("meminfo", "MemTotal: 1000 kB\nMemAvailable: 100 kB\n")
+	check(time.Time{})
+	h.clock.Advance(2 * time.Second)
+	since := h.clock.Now()
+	check(since, "memory_low")
+	h.clock.Advance(2 * time.Second)
+	s.disk.valid = true
+	s.disk.reading = serverDiskReading{observed: h.clock.Now(), capacity: 1000, free: 40}
+	check(since, "memory_low", "disk_low")
+	h.writeProc("meminfo", "MemTotal: 1000 kB\nMemFree: 1 kB\nMemAvailable: 500 kB\n")
+	for range 30 {
+		h.clock.Advance(2 * time.Second)
+		check(since, "memory_low", "disk_low")
+	}
+	h.clock.Advance(2 * time.Second)
+	check(since, "disk_low")
 }
 
 func srWait(t *testing.T, what string, cond func() bool) {

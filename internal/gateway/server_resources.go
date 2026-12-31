@@ -34,11 +34,7 @@ const (
 	serverResourcesMemoryClearHighPct = 20
 	serverResourcesDiskSetLowPct      = 5
 	serverResourcesDiskClearHighPct   = 8
-	serverResourcesCPUWaitSetBP       = 2000 // above 20%
-	serverResourcesCPUWaitClearBP     = 1000 // below 10%
 	serverResourcesMemoryClearAfter   = 60 * time.Second
-	serverResourcesCPUWaitSetAfter    = 5 * time.Minute
-	serverResourcesCPUWaitClearAfter  = 60 * time.Second
 
 	serverResourcesRateBurst  = 12.0
 	serverResourcesRateRefill = 6.0
@@ -563,22 +559,18 @@ func (s *serverResourcesSampler) readCPU(gap bool, now func() time.Time) *server
 // serverWarningEngine keeps active reasons and their episode start apart from
 // qualification streaks, which a gap resets.
 type serverWarningEngine struct {
-	active [3]bool
+	active [2]bool
 	since  time.Time
 
 	memLowCount   int
 	memClearStart time.Time
 	diskClear     int
-	cpuSetStart   time.Time
-	cpuClearStart time.Time
 }
 
 func (w *serverWarningEngine) resetStreaks() {
 	w.memLowCount = 0
 	w.memClearStart = time.Time{}
 	w.diskClear = 0
-	w.cpuSetStart = time.Time{}
-	w.cpuClearStart = time.Time{}
 }
 
 func belowPercent(value, total uint64, pct uint64) bool {
@@ -588,11 +580,11 @@ func abovePercent(value, total uint64, pct uint64) bool {
 	return value*100 > total*pct
 }
 
-func (w *serverWarningEngine) update(tick time.Time, gap bool, mem *serverMemoryReading, disk *serverDiskReading, cpuPSI *serverPSIReading) serverResourcesWarning {
-	return w.updateWithDiskFresh(tick, gap, mem, disk, true, cpuPSI)
+func (w *serverWarningEngine) update(tick time.Time, gap bool, mem *serverMemoryReading, disk *serverDiskReading) serverResourcesWarning {
+	return w.updateWithDiskFresh(tick, gap, mem, disk, true)
 }
 
-func (w *serverWarningEngine) updateWithDiskFresh(tick time.Time, gap bool, mem *serverMemoryReading, disk *serverDiskReading, diskFresh bool, cpuPSI *serverPSIReading) serverResourcesWarning {
+func (w *serverWarningEngine) updateWithDiskFresh(tick time.Time, gap bool, mem *serverMemoryReading, disk *serverDiskReading, diskFresh bool) serverResourcesWarning {
 	if gap {
 		w.resetStreaks()
 	}
@@ -646,43 +638,12 @@ func (w *serverWarningEngine) updateWithDiskFresh(tick time.Time, gap bool, mem 
 	} else {
 		w.diskClear = 0
 	}
-	// CPU PSI some avg10: above 20% for 5 min, below 10% for 60 s.
-	if cpuPSI == nil {
-		w.cpuSetStart, w.cpuClearStart = time.Time{}, time.Time{}
-	} else if !w.active[2] {
-		w.cpuClearStart = time.Time{}
-		if cpuPSI.avg10BP > serverResourcesCPUWaitSetBP {
-			if w.cpuSetStart.IsZero() {
-				w.cpuSetStart = tick
-			} else if tick.Sub(w.cpuSetStart) >= serverResourcesCPUWaitSetAfter {
-				w.active[2] = true
-				w.cpuSetStart = time.Time{}
-			}
-		} else {
-			w.cpuSetStart = time.Time{}
-		}
-	} else {
-		w.cpuSetStart = time.Time{}
-		if cpuPSI.avg10BP < serverResourcesCPUWaitClearBP {
-			if w.cpuClearStart.IsZero() {
-				w.cpuClearStart = tick
-			} else if tick.Sub(w.cpuClearStart) >= serverResourcesCPUWaitClearAfter {
-				w.active[2] = false
-				w.cpuClearStart = time.Time{}
-			}
-		} else {
-			w.cpuClearStart = time.Time{}
-		}
-	}
 	reasons := []string{}
 	if w.active[0] {
 		reasons = append(reasons, "memory_low")
 	}
 	if w.active[1] {
 		reasons = append(reasons, "disk_low")
-	}
-	if w.active[2] {
-		reasons = append(reasons, "cpu_wait")
 	}
 	if len(reasons) == 0 {
 		w.since = time.Time{}
@@ -839,7 +800,7 @@ func (s *serverResourcesSampler) tick(gap bool) {
 			}
 		}
 	}
-	warn := s.warning.updateWithDiskFresh(tickTime, gap, memory, disk, diskFresh, cpuPSI)
+	warn := s.warning.updateWithDiskFresh(tickTime, gap, memory, disk, diskFresh)
 	t := &serverResourcesTick{sampledAt: tickTime, memory: memory, cpu: cpu, memPSI: memPSI, cpuPSI: cpuPSI, disk: disk, warning: warn}
 	s.latest = t
 	s.ticks++

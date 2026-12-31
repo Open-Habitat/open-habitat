@@ -1100,6 +1100,8 @@ func decodeHistoryDisk(data []byte) ([]serverHistoryMinute, []serverHistoryGap, 
 		ordered := true
 		lastRank := -1
 		for _, r := range w.Reasons {
+			// CPU wait is no longer a warning, but v0.5.0 recorded it. Keep
+			// those edges so that the rest of the day stays readable too.
 			if seen[r] || (r != "memory_low" && r != "disk_low" && r != "cpu_wait") {
 				return nil, nil, nil, nil, false
 			}
