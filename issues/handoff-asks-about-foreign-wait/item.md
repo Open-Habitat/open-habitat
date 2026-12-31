@@ -7,6 +7,7 @@ status: open
 priority: normal
 related: ['@handoff-asks-about-own-waits']
 preparation: ready
+lane: unlaned
 ---
 
 # A handoff still asks before stopping a plain wait on another run

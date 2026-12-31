@@ -6,6 +6,7 @@ reporter: jari
 status: open
 priority: high
 related: ['@sharepoint-write-refused']
+lane: unlaned
 ---
 
 # SharePoint refuses upload sessions, so agents cannot save new files
