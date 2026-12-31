@@ -690,6 +690,15 @@ func (h *MicrosoftHost) give(a microsoftAdmission, target microsoftTarget) strin
 	now := time.Now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if target.kind == microsoftEvent {
+		// Agents often look at overlapping windows. Reuse an unexpired
+		// event reference without extending its lifetime or evicting others.
+		for id, old := range h.handles {
+			if old.target == target && old.connection == a.c.id && old.generation == a.generation && old.expires.After(now) {
+				return id
+			}
+		}
+	}
 	if len(h.handles) >= maxMicrosoftHandles {
 		for id, old := range h.handles {
 			if !old.expires.After(now) {

@@ -5,7 +5,6 @@ package secrets
 import (
 	"context"
 	"encoding/json"
-	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -19,17 +18,17 @@ const (
 	microsoftCalendarPageSize  = 25
 	microsoftCalendarMaxPages  = 3
 	microsoftCalendarMaxPeriod = 31 * 24 * time.Hour
-	microsoftCalendarTiming    = "start,end,isAllDay,isCancelled,showAs,originalStartTimeZone,originalEndTimeZone"
-	microsoftCalendarRow       = "id,subject,sensitivity,type," + microsoftCalendarTiming
+	microsoftCalendarTiming    = "id,start,end,isAllDay,isCancelled,showAs,originalStartTimeZone,originalEndTimeZone"
+	microsoftCalendarRow       = "subject,sensitivity,type," + microsoftCalendarTiming
 	microsoftEventTextLimit    = 64 << 10
 )
 
 var (
 	microsoftCalendarScopes = [][]string{{"User.Read", "Calendars.Read"}, {"User.Read", "Calendars.ReadWrite"}}
-	microsoftListEvents     = &microsoftOperation{need: MicrosoftCalendarRead, scopes: microsoftCalendarScopes, path: "/v1.0/me/calendarView",
-		query: url.Values{"$select": {microsoftCalendarRow}, "$top": {strconv.Itoa(microsoftCalendarPageSize)}}}
-	microsoftCalendarAvailability = &microsoftOperation{need: MicrosoftCalendarRead, scopes: microsoftCalendarScopes, path: "/v1.0/me/calendarView",
-		query: url.Values{"$select": {microsoftCalendarTiming}, "$top": {strconv.Itoa(microsoftCalendarPageSize)}}}
+	microsoftListEvents     = &microsoftOperation{need: MicrosoftCalendarRead, scopes: microsoftCalendarScopes, path: "/v1.0/me/calendarView", calendarPeriod: true,
+		query: url.Values{"$select": {microsoftCalendarRow}, "$top": {strconv.Itoa(microsoftCalendarPageSize)}, "$orderby": {"start/dateTime"}}}
+	microsoftCalendarAvailability = &microsoftOperation{need: MicrosoftCalendarRead, scopes: microsoftCalendarScopes, path: "/v1.0/me/calendarView", calendarPeriod: true,
+		query: url.Values{"$select": {microsoftCalendarTiming}, "$top": {strconv.Itoa(microsoftCalendarPageSize)}, "$orderby": {"start/dateTime"}}}
 	microsoftReadEvent = &microsoftOperation{need: MicrosoftCalendarRead, scopes: microsoftCalendarScopes, target: microsoftEvent, path: "/v1.0/me/calendar/events/{id}",
 		query: url.Values{"$select": {microsoftCalendarRow + ",body,location"}}, prefer: `outlook.body-content-type="text"`}
 	microsoftCalendarZone    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$`)
@@ -64,7 +63,7 @@ func parseMicrosoftCalendarWindow(zone, start, end string, period bool) (microso
 }
 
 func loadMicrosoftCalendarZone(zone string) *time.Location {
-	if len(zone) > 80 || zone == "Local" || !microsoftCalendarZone.MatchString(zone) {
+	if len(zone) > 80 || zone != "UTC" && !strings.Contains(zone, "/") || strings.HasPrefix(zone, "posix/") || strings.HasPrefix(zone, "right/") || !microsoftCalendarZone.MatchString(zone) {
 		return nil
 	}
 	location, _ := time.LoadLocation(zone)
@@ -78,6 +77,7 @@ type microsoftCalendarTime struct {
 	EndDate          string `json:"end_date_exclusive,omitempty"`
 	Status           string `json:"status"`
 	startUTC, endUTC time.Time
+	zoned            bool // an all-day row has verified instants as well as floating dates
 }
 
 type microsoftCalendarEvent struct {
@@ -154,9 +154,7 @@ func (e microsoftWireEvent) timing(zone *time.Location) (microsoftCalendarTime, 
 		out.Status = e.ShowAs
 	}
 	if *e.AllDay {
-		var ok bool
-		out.StartDate, out.EndDate, ok = e.allDayDates(start, end)
-		if !ok {
+		if !e.allDayDates(&out) {
 			return microsoftCalendarTime{}, false
 		}
 	} else {
@@ -169,37 +167,56 @@ func (e microsoftWireEvent) timing(zone *time.Location) (microsoftCalendarTime, 
 // original local midnights to UTC. Do not select dates in the caller's zone:
 // that can shift a birthday a day. If neither format yields two verified
 // midnights, omit the row and tell the caller the window is incomplete.
-func (e microsoftWireEvent) allDayDates(start, end time.Time) (string, string, bool) {
+func (e microsoftWireEvent) allDayDates(t *microsoftCalendarTime) bool {
 	midnight := func(t time.Time) bool {
 		return t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 && t.Nanosecond() == 0
 	}
-	if !midnight(start) || !midnight(end) {
-		zone := e.OriginalStartZone
-		if zone == "" || zone != e.OriginalEndZone {
-			return "", "", false
-		}
-		if iana, ok := microsoftCalendarWindowsZones[zone]; ok {
-			zone = iana
-		}
-		location := loadMicrosoftCalendarZone(zone)
-		if location == nil {
-			return "", "", false
-		}
-		start, end = start.In(location), end.In(location)
+	start, end := t.startUTC, t.endUTC
+	zone := e.OriginalStartZone
+	if zone != e.OriginalEndZone {
+		zone = ""
 	}
-	from, to := start.Format(time.DateOnly), end.Format(time.DateOnly)
-	return from, to, midnight(start) && midnight(end) && from < to
+	if iana, ok := microsoftCalendarWindowsZones[zone]; ok {
+		zone = iana
+	}
+	original := loadMicrosoftCalendarZone(zone)
+	if midnight(start) && midnight(end) {
+		if original != nil {
+			localMidnight := func(date time.Time) time.Time {
+				y, m, d := date.Date()
+				return time.Date(y, m, d, 0, 0, 0, 0, original)
+			}
+			from, to := localMidnight(start), localMidnight(end)
+			// A historical clock jump can remove a local midnight entirely.
+			if midnight(from) && midnight(to) && from.Format(time.DateOnly) == start.Format(time.DateOnly) && to.Format(time.DateOnly) == end.Format(time.DateOnly) {
+				t.startUTC, t.endUTC, t.zoned = from.UTC(), to.UTC(), true
+			}
+		}
+	} else {
+		if original == nil {
+			return false
+		}
+		start, end = start.In(original), end.In(original)
+		if !midnight(start) || !midnight(end) {
+			return false
+		}
+		t.zoned = true // the Graph instants were the original midnights
+	}
+	t.StartDate, t.EndDate = start.Format(time.DateOnly), end.Format(time.DateOnly)
+	return t.StartDate < t.EndDate
 }
 
 func (w microsoftCalendarWindow) overlaps(t microsoftCalendarTime) bool {
+	start, end := t.startUTC, t.endUTC
+	instants := start.Before(w.end) && (end.After(w.start) || start.Equal(end) && start.Equal(w.start))
 	if t.StartDate != "" {
 		// The end date is exclusive, but a request ending partway through
 		// that day's local date still overlaps an event starting that day.
-		return t.StartDate <= w.end.Add(-time.Nanosecond).In(w.zone).Format(time.DateOnly) &&
+		dates := t.StartDate <= w.end.Add(-time.Nanosecond).In(w.zone).Format(time.DateOnly) &&
 			t.EndDate > w.start.In(w.zone).Format(time.DateOnly)
+		return dates || t.zoned && instants
 	}
-	start, end := t.startUTC, t.endUTC
-	return start.Before(w.end) && (end.After(w.start) || start.Equal(end) && start.Equal(w.start))
+	return instants
 }
 
 func (e microsoftWireEvent) event(t microsoftCalendarTime) microsoftCalendarEvent {
@@ -223,71 +240,118 @@ func (e microsoftWireEvent) event(t microsoftCalendarTime) microsoftCalendarEven
 	return out
 }
 
-func (w microsoftCalendarWindow) graphRange() (start, end time.Time) {
-	// Include the UTC dates corresponding to the requested local dates, so
-	// that floating all-day events are not missed at a UTC date boundary.
-	// Filter timed events back to the exact interval, and all-day events by
-	// local date, below. Do not pull a whole extra day on either side.
+type microsoftCalendarGraphPeriod struct {
+	start, end time.Time
+	offset     int
+}
+
+func (p microsoftCalendarGraphPeriod) valid() bool {
+	return p.start.Before(p.end) && p.end.Sub(p.start) <= microsoftCalendarMaxPeriod+3*24*time.Hour &&
+		p.offset >= 0 && p.offset < microsoftCalendarMaxPages*microsoftCalendarPageSize
+}
+
+func (p microsoftCalendarGraphPeriod) add(q url.Values) {
+	q.Set("startDateTime", p.start.Format(time.RFC3339))
+	q.Set("endDateTime", p.end.Format(time.RFC3339))
+	if p.offset > 0 {
+		q.Set("$skip", strconv.Itoa(p.offset))
+	}
+}
+
+func (w microsoftCalendarWindow) graphRange() microsoftCalendarGraphPeriod {
+	// Include UTC dates that can overlap the range as floating dates or as
+	// events in their original zone. UTC-12 through UTC+14 bound how far
+	// the original midnights can be from their dates stored at UTC midnight.
+	// Filter back to the requested window after decoding.
 	utcDate := func(t time.Time) time.Time {
 		y, m, d := t.In(w.zone).Date()
 		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 	}
-	start, end = w.start.UTC(), w.end.UTC()
+	start, end := w.start.UTC().Add(-12*time.Hour), w.end.UTC().Add(14*time.Hour)
 	if first := utcDate(w.start); first.Before(start) {
 		start = first
 	}
 	if last := utcDate(w.end.Add(-time.Nanosecond)).AddDate(0, 0, 1); last.After(end) {
 		end = last
 	}
-	return start, end
+	// Graph need not accept Go's nanosecond precision; the local filter still
+	// uses the caller's exact bounds.
+	if end.Nanosecond() != 0 {
+		end = end.Truncate(time.Second).Add(time.Second)
+	}
+	return microsoftCalendarGraphPeriod{start: start.Truncate(time.Second), end: end}
 }
 
 // A continuation is evidence of a next numeric Outlook page, not a new
-// destination. Accept only the same closed request with the next offset;
-// rebuild it ourselves. Opaque or changed queries cannot extend the effect.
+// destination. Accept the next offset for the same route and scope. Graph can
+// omit fixed parameters or normalize their spelling without changing the
+// effect; the next request still uses our original range and projection.
 func microsoftNextCalendarPage(raw, path string, base url.Values, expectedOffset int) bool {
 	if len(raw) > 4096 || strings.Contains(raw, "#") {
 		return false
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host != microsoftGraphHost || u.User != nil || u.Path != path || u.RawPath != "" {
+	if err != nil || u.Scheme != "https" || u.Host != microsoftGraphHost || u.User != nil || !strings.EqualFold(u.Path, path) || u.RawPath != "" {
 		return false
 	}
 	q, err := url.ParseQuery(u.RawQuery)
-	if err != nil || !slices.Equal(q["$skip"], []string{strconv.Itoa(expectedOffset)}) {
+	if err != nil {
 		return false
 	}
-	delete(q, "$skip")
-	return maps.EqualFunc(q, base, slices.Equal[[]string, string])
+	seen := map[string]bool{}
+	for key, values := range q {
+		key = strings.ToLower(key)
+		if seen[key] || len(values) != 1 {
+			return false
+		}
+		seen[key] = true
+		switch key {
+		case "$skip":
+			if values[0] != strconv.Itoa(expectedOffset) {
+				return false
+			}
+		case "startdatetime", "enddatetime":
+			name := "startDateTime"
+			if key == "enddatetime" {
+				name = "endDateTime"
+			}
+			got, parseErr := time.Parse(time.RFC3339Nano, values[0])
+			want, _ := time.Parse(time.RFC3339, base.Get(name))
+			if parseErr != nil || !got.Equal(want) {
+				return false
+			}
+		case "$select", "$top", "$orderby":
+			if !slices.Equal(values, base[key]) {
+				return false
+			}
+		default:
+			return false // an opaque cursor or a different query is not this effect
+		}
+	}
+	return seen["$skip"]
 }
 
 func (g microsoftGraph) calendarView(ctx context.Context, a microsoftAuthority, token microsoftToken, op *microsoftOperation, w microsoftCalendarWindow, recheck func(context.Context) error) (microsoftCalendarPage, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	start, end := w.graphRange()
-	base := maps.Clone(op.query)
-	base.Set("startDateTime", start.Format(time.RFC3339Nano))
-	base.Set("endDateTime", end.Format(time.RFC3339Nano))
+	period := w.graphRange()
 	out := microsoftCalendarPage{Start: w.start.In(w.zone).Format(time.RFC3339Nano), End: w.end.In(w.zone).Format(time.RFC3339Nano), Zone: w.zone.String()}
 	if op == microsoftListEvents {
 		out.Events = &[]microsoftCalendarEvent{}
 	} else {
 		out.Availability = &[]microsoftCalendarTime{}
 	}
-	offset := 0
+	anchor := ""
 	for page := range microsoftCalendarMaxPages {
-		q := maps.Clone(base)
 		if page > 0 {
 			if err := recheck(ctx); err != nil {
 				return microsoftCalendarPage{}, err
 			}
-			q.Set("$skip", strconv.Itoa(offset))
 		}
-		req, err := g.request(ctx, a, token, op, microsoftTarget{}, "", nil)
+		req, err := g.requestWithCalendarPeriod(ctx, a, token, op, microsoftTarget{}, "", nil, &period)
 		if err != nil {
 			return microsoftCalendarPage{}, err
 		}
-		req.URL.RawQuery = q.Encode()
 		var wire struct {
 			Rows *[]json.RawMessage `json:"value"`
 			Next string             `json:"@odata.nextLink"`
@@ -299,21 +363,46 @@ func (g microsoftGraph) calendarView(ctx context.Context, a microsoftAuthority, 
 			return microsoftCalendarPage{}, errMicrosoftGraph
 		}
 		rows := *wire.Rows
-		out.appendRows(rows[:min(len(rows), microsoftCalendarPageSize)], w)
+		first := 0
+		if page > 0 {
+			// Offset paging isn't a snapshot. Re-read the preceding row to
+			// detect shifts before reporting the next rows as complete.
+			if len(rows) < 2 || microsoftCalendarAnchor(rows[0]) != anchor {
+				out.ContinuationUnavailable = true
+				return out, nil
+			}
+			first = 1
+		}
+		out.appendRows(rows[first:min(len(rows), microsoftCalendarPageSize)], w)
+		next := period.offset + len(rows)
 		switch {
 		case len(rows) > microsoftCalendarPageSize || wire.Next != "" && page+1 == microsoftCalendarMaxPages:
 			out.LimitReached = true
 		case wire.Next == "":
 			out.Complete = !out.Omitted
-		case len(rows) == 0 || !microsoftNextCalendarPage(wire.Next, op.path, base, offset+len(rows)):
+		case len(rows) < 2 || !microsoftNextCalendarPage(wire.Next, op.path, req.URL.Query(), next):
 			out.ContinuationUnavailable = true
 		default:
-			offset += len(rows)
-			continue
+			anchor = microsoftCalendarAnchor(rows[len(rows)-1])
+			if anchor != "" {
+				period.offset = next - 1
+				continue
+			}
+			out.ContinuationUnavailable = true
 		}
 		return out, nil
 	}
 	return out, nil
+}
+
+func microsoftCalendarAnchor(raw json.RawMessage) string {
+	var row struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(raw, &row) != nil || !validMicrosoftMailID(row.ID) {
+		return ""
+	}
+	return row.ID
 }
 
 func (out *microsoftCalendarPage) appendRows(rows []json.RawMessage, w microsoftCalendarWindow) {
@@ -331,6 +420,11 @@ func (out *microsoftCalendarPage) appendRows(rows []json.RawMessage, w microsoft
 			out.Omitted = true
 			continue
 		}
+		if out.Availability != nil && timing.StartDate != "" && !timing.zoned {
+			// Its calendar dates are known, but its actual hours could
+			// straddle a date boundary in the requested display zone.
+			out.Omitted = true
+		}
 		if !w.overlaps(timing) {
 			continue
 		}
@@ -344,6 +438,9 @@ func (out *microsoftCalendarPage) appendRows(rows []json.RawMessage, w microsoft
 			row.Text, row.Location, row.TextOmitted = "", "", false
 			*out.Events = append(*out.Events, row)
 		} else {
+			if timing.StartDate != "" && timing.zoned {
+				timing.Start, timing.End = timing.startUTC.In(w.zone).Format(time.RFC3339Nano), timing.endUTC.In(w.zone).Format(time.RFC3339Nano)
+			}
 			*out.Availability = append(*out.Availability, timing)
 		}
 	}

@@ -116,16 +116,17 @@ func validMicrosoftMailID(s string) bool { return len(s) <= 512 && microsoftMail
 type microsoftOperation struct {
 	need string // personal switch; empty only for the sign-in's own /me
 	// scopes are alternatives: every permission of one of them is needed.
-	scopes  [][]string
-	target  microsoftKind
-	method  string // GET when empty
-	path    string // {id} and {within} are the target's
-	query   url.Values
-	search  bool   // takes the one free-text value, as a query parameter
-	quoted  bool   // that value is a mail search phrase
-	body    bool   // takes a body this file constructed
-	prefer  string // fixed Prefer header
-	success int    // 200 when 0
+	scopes         [][]string
+	target         microsoftKind
+	method         string // GET when empty
+	path           string // {id} and {within} are the target's
+	query          url.Values
+	calendarPeriod bool   // takes the bounded CalendarView range and numeric offset
+	search         bool   // takes the one free-text value, as a query parameter
+	quoted         bool   // that value is a mail search phrase
+	body           bool   // takes a body this file constructed
+	prefer         string // fixed Prefer header
+	success        int    // 200 when 0
 }
 
 var (
@@ -260,6 +261,10 @@ func newMicrosoftGraph() microsoftGraph {
 // request checks everything about one dispatch and constructs it. Nothing
 // reaches the network from here.
 func (g microsoftGraph) request(ctx context.Context, a microsoftAuthority, token microsoftToken, op *microsoftOperation, target microsoftTarget, search string, body any) (*http.Request, error) {
+	return g.requestWithCalendarPeriod(ctx, a, token, op, target, search, body, nil)
+}
+
+func (g microsoftGraph) requestWithCalendarPeriod(ctx context.Context, a microsoftAuthority, token microsoftToken, op *microsoftOperation, target microsoftTarget, search string, body any, period *microsoftCalendarGraphPeriod) (*http.Request, error) {
 	if a.rule != nil {
 		if err := a.rule(op.need); err != nil {
 			return nil, err
@@ -267,7 +272,8 @@ func (g microsoftGraph) request(ctx context.Context, a microsoftAuthority, token
 	}
 	if ctx.Err() != nil || !a.permits(op) || token.identity != a.pin || token.audience != "https://"+microsoftGraphHost ||
 		target.kind != op.target || !target.valid() || op.search != (search != "") || op.quoted && strings.ContainsAny(search, `"\`) || op.body != (body != nil) ||
-		!token.expires.After(time.Now()) || len(token.bearer) > 32<<10 || !microsoftBearer.MatchString(token.bearer) {
+		!token.expires.After(time.Now()) || len(token.bearer) > 32<<10 || !microsoftBearer.MatchString(token.bearer) ||
+		op.calendarPeriod != (period != nil) || period != nil && !period.valid() {
 		return nil, errMicrosoftReadRefused
 	}
 	if !op.covered(token.scopes) {
@@ -279,6 +285,9 @@ func (g microsoftGraph) request(ctx context.Context, a microsoftAuthority, token
 	q := url.Values{}
 	for k, v := range op.query {
 		q[k] = v
+	}
+	if period != nil {
+		period.add(q)
 	}
 	switch {
 	case op.quoted:
@@ -342,6 +351,9 @@ func (g microsoftGraph) send(req *http.Request, op *microsoftOperation) (*http.R
 		return res, nil
 	}
 	defer res.Body.Close()
+	if op == microsoftReadEvent && res.StatusCode == http.StatusNotFound {
+		return nil, errMicrosoftUnknown
+	}
 	if op.writes() && (res.StatusCode < 400 || res.StatusCode >= 500) {
 		return nil, errMicrosoftOutcome
 	}
@@ -378,7 +390,7 @@ func (g microsoftGraph) decode(req *http.Request, op *microsoftOperation, wire a
 	}
 	defer res.Body.Close()
 	limit := int64(microsoftGraphBodyLimit)
-	if op == microsoftReadMail {
+	if op == microsoftReadMail || op == microsoftReadEvent {
 		limit = microsoftMailBodyLimit
 	}
 	b, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
@@ -387,7 +399,7 @@ func (g microsoftGraph) decode(req *http.Request, op *microsoftOperation, wire a
 		return nil
 	case op.writes():
 		return errMicrosoftOutcome // it happened; what came of it is unread
-	case int64(len(b)) > limit && op == microsoftReadMail:
+	case int64(len(b)) > limit && (op == microsoftReadMail || op == microsoftReadEvent):
 		return errMicrosoftTooLarge
 	}
 	return errMicrosoftGraph
