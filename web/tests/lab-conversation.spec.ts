@@ -1095,7 +1095,9 @@ test("@lab combined stream reconciles a forced gap without reposting", async ({
       new URL(route.request().url()).searchParams.get("after") ?? "";
     const match = /^ev1:([0-9a-f-]{36}):(\d+)$/.exec(after);
     if (!match) throw new Error("missing snapshot cursor");
-    const sequence = Number(match[2]) + 2; // Deliberately skip one frame.
+    // Deliberately far ahead: the daemon's own late events (a title, a read
+    // position) must not reach this cursor, or reopening would be right.
+    const sequence = Number(match[2]) + 1000;
     const cursor = `ev1:${match[1]}:${sequence}`;
     const frame = {
       schema_version: 1,
