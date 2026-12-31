@@ -219,6 +219,15 @@ for (const width of [1280, 390]) {
     await expect(page.getByTestId("archive-notice")).toContainText(
       "Arkistoitu",
     );
+    await openWorkspace();
+    await newConversation();
+    await expect(
+      page.getByText(/Tämä versio ei tarjoa työtilojen tilauksia/),
+    ).toBeVisible();
+    const newDraft = page.getByTestId("message-input");
+    await newDraft.fill("Do not send on the paused sign-in");
+    await expect(page.getByTestId("send")).toBeDisabled();
+    await newDraft.fill("");
     await openSettings(page, "tekoaly");
     await expect(assigned).toBeVisible();
     await expect(add).toHaveCount(0);
@@ -235,8 +244,9 @@ for (const width of [1280, 390]) {
     await expect(settings).toHaveCount(0);
     expect((await page.request.get(path)).status()).toBe(404);
     await closeSettings();
-    await openWorkspace();
-    await newConversation();
+    await expect(
+      page.getByText(/Tämä versio ei tarjoa työtilojen tilauksia/),
+    ).toHaveCount(0);
     await send(page, "Check the personal notebook");
     await expect
       .poll(() => trace(page))

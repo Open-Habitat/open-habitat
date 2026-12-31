@@ -6649,6 +6649,7 @@ function BrowserConversationContent({
             <div className="ncp-draft-tools">{newShellPlace(draftSource)}</div>
           ) : null}
           <div className="ah-composer-stack">
+            {creating && subscriptionWithheld ? aiNotice : null}
             {creating &&
               workspaceSignIn?.choice === "choose" &&
               subscriptionState &&
