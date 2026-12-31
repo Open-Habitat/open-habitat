@@ -289,6 +289,7 @@ func (c *ConversationController) observeWorkerAttention(parent context.Context, 
 	// and reuse immutable terminal timestamps while the same offer holds.
 	fresh := map[string]time.Time{}
 	budget := 12
+	writerRechecks := 4
 	for _, candidate := range candidates {
 		if ctx.Err() != nil {
 			break
@@ -307,7 +308,15 @@ func (c *ConversationController) observeWorkerAttention(parent context.Context, 
 				continue
 			}
 		} else {
-			if writers[session.path] != "not_observed" {
+			writer := writers[session.path]
+			if writer == "unknown" && writerRechecks > 0 {
+				// The batch census can see a passing process's fd vanish.
+				// Use the same pinned-writer proof as a native continuation
+				// before taking that transient uncertainty for a live Pi.
+				writerRechecks--
+				writer = c.piWriter(session.path, session.cwd)
+			}
+			if writer != "not_observed" {
 				continue
 			}
 			record, err := readUnsent(c.home, id)
