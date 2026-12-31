@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: unlaned
@@ -21,7 +21,7 @@ The maintainer met it on an installation with eight workspaces and saw it as wor
 
 ## Acceptance Criteria
 
-- [ ] Every quick workspace button and *Others …* is visible and pressable without scrolling, with the start page present, from 1280 × 640 upwards, with one to eight workspaces and with long names
-- [ ] The start page yields the room: it is the only region that scrolls, and it is visible that it goes on
-- [ ] When the window is too low for everything (a phone, the on-screen keyboard, a large text size), the buttons get smaller or fewer in a way that shows there is more, instead of being clipped
-- [ ] Choosing another workspace, typing and the start page folding behind its line do not move the message field
+- [x] Every quick workspace button and *Others …* is visible and pressable without scrolling, with the start page present, from 1280 × 640 upwards, with one to eight workspaces and with long names
+- [x] The start page yields the room: it is the only region that scrolls, and it is visible that it goes on
+- [x] When the window is too low for everything (a phone, the on-screen keyboard, a large text size), the buttons get smaller or fewer in a way that shows there is more, instead of being clipped
+- [x] Choosing another workspace, typing and the start page folding behind its line do not move the message field
