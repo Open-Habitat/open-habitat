@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@workspace-subscriptions-chat', '@subscription-per-workspace']
 preparation: ready
