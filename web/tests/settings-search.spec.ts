@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settingsSections } from "../src/app/settingsIndex";
 import { hostOrigin } from "../test-ports.mjs";
+import { experimentLanded } from "./experiment-catalog";
 import { expect, type Page, test } from "./worker-host";
 
 // Search in Settings (proto-settings-search, Sivupalkissa): results replace
@@ -66,7 +67,11 @@ test("@settings-search every index row is on its section's page and every page r
     }
     const ids: string[] = section.rows.map((r) => r.id);
     for (const r of section.rows) {
-      if ("requiresExperiment" in r)
+      // A withheld experiment keeps its row in the index source only.
+      if (
+        "requiresExperiment" in r ||
+        (section.id === "kokeelliset" && !experimentLanded(r.id))
+      )
         await expect(row(page, r.id)).toHaveCount(0);
       else if (!("when" in r)) await expect(row(page, r.id)).toBeAttached();
     }
