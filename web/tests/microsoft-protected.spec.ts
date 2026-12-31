@@ -212,6 +212,8 @@ for (const locale of ["fi-FI", "en-US"] as const)
       test("Explain identifies calendar reading without turning it on", async ({
         page,
       }) => {
+        const explainWidth = width === 390 ? width : 1440;
+        await page.setViewportSize({ width: explainWidth, height: 900 });
         await open(page);
         await connect(page);
         const session = await (await page.request.get("/auth/session")).json();
@@ -249,7 +251,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         await expect(calendar).toHaveAttribute("aria-pressed", "false");
         expect(requests).toEqual([]);
         if (captures) {
-          const dir = `${captures}/${locale}-${width}`;
+          const dir = `${captures}/${locale}-${explainWidth}`;
           mkdirSync(dir, { recursive: true });
           await page.screenshot({ path: `${dir}/calendar-explain.png` });
         }
