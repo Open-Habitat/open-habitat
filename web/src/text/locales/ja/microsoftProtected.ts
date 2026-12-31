@@ -51,7 +51,7 @@ export default locale("ja", microsoftProtectedText, {
   },
 
   services: "接続の状態",
-  service: { files: "ファイル", mail: "メール" },
+  service: { files: "ファイル", mail: "メール", calendar: "予定表" },
   switch: {
     files_read: {
       name: "ファイル名",
@@ -70,6 +70,11 @@ export default locale("ja", microsoftProtectedText, {
     mail_drafts: {
       name: "下書き",
       detail: "下書きを作成し、エージェント自身が作成した下書きを変更します。",
+    },
+    calendar_read: {
+      name: "予定表の閲覧",
+      detail:
+        "自分の予定表の予定（非公開の予定を含む）と、空き時間や予定が入っている時間を確認します。",
     },
   },
   newBadge: "新規",
@@ -102,6 +107,8 @@ export default locale("ja", microsoftProtectedText, {
   notGranted: "Microsoftで未許可",
   notGrantedReason:
     "錠のマークが付いた項目は、組織が許可していません。管理者がMicrosoftで許可を追加したら、もう一度サインインしてください。",
+  calendarNotGranted:
+    "組織が予定表の読み取りを許可していません。Microsoftの管理者に許可を依頼してください。その後もここに許可が表示されなければ、もう一度サインインしてください。",
   changedElsewhere:
     "選択はすでに別の場所で変更されていました。現在の状態を表示しています。",
   changeFailed: "選択を保存できませんでした。",

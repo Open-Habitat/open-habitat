@@ -45,7 +45,7 @@ export default locale("zh-TW", microsoftProtectedText, {
   },
 
   services: "連線狀態",
-  service: { files: "檔案", mail: "郵件" },
+  service: { files: "檔案", mail: "郵件", calendar: "行事曆" },
   switch: {
     files_read: {
       name: "檔案名稱",
@@ -62,6 +62,11 @@ export default locale("zh-TW", microsoftProtectedText, {
     mail_drafts: {
       name: "草稿",
       detail: "撰寫草稿，並修改它自己撰寫的草稿。",
+    },
+    calendar_read: {
+      name: "讀取行事曆",
+      detail:
+        "查看你自己的行事曆活動（包括私人活動），以及你的空閒和忙碌時間。",
     },
   },
   newBadge: "新",
@@ -94,6 +99,8 @@ export default locale("zh-TW", microsoftProtectedText, {
   notGranted: "Microsoft未授予",
   notGrantedReason:
     "你的組織沒有授予標示鎖頭的權限。管理員在Microsoft中新增後，請重新登入。",
+  calendarNotGranted:
+    "你的組織尚未授予行事曆讀取權限。請 Microsoft 管理員授予這項權限。若之後這裡仍未顯示權限，請重新登入。",
   changedElsewhere: "這個選擇已在其他地方變更。現在顯示的是最新狀態。",
   changeFailed: "未能儲存你的選擇。",
 

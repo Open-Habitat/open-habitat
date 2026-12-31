@@ -13,7 +13,7 @@
   "$defs": {
     "id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
     "tenant": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
-    "switches": {"description": "files_read: find sites and list names. files_content: search in files and open them; needs files_read. mail_read: read and search mail and its attachments. mail_drafts: write drafts and change those the agent wrote; needs mail_read. There is none that sends.", "type": "array", "uniqueItems": true, "items": {"enum": ["files_read", "files_content", "mail_read", "mail_drafts"]}},
+    "switches": {"description": "files_read: find sites and list names. files_content: search in files and open them; needs files_read. mail_read: read and search mail and its attachments. mail_drafts: write drafts and change those the agent wrote; needs mail_read. calendar_read: read the primary calendar and its availability, including private events. There is none that sends.", "type": "array", "uniqueItems": true, "items": {"enum": ["files_read", "files_content", "mail_read", "mail_drafts", "calendar_read"]}},
     "view": {
       "type": "object",
       "additionalProperties": false,

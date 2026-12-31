@@ -3807,7 +3807,9 @@ A person can connect Microsoft 365 so that their agents never hold the
 sign-in: it stays with the person's secrets companion, and the person chooses
 in Settings what the agents may do. In this release that is finding files in
 SharePoint and downloading them, reading and searching the person's own mail,
-and writing drafts. Agents cannot send, share, move or delete anything.
+writing drafts, and reading events and availability on the person's primary
+Outlook calendar, including private events. Agents cannot change calendar
+events or send, share, move or delete anything.
 It is separate from the Microsoft accounts and levels above, which keep
 working as they are; nothing is moved between the two.
 
@@ -3823,14 +3825,19 @@ and its own redirect.
    `https://<your Habitat address>/auth/microsoft/callback`.
 2. Leave *Allow public client flows* at **No**.
 3. API permissions › Microsoft Graph › **Delegated**: `User.Read`,
-   `Sites.Read.All`, `Files.Read.All` and `Mail.ReadWrite`. Then *Grant admin
-   consent*; to begin with one person, first read *Start with one person*
-   below. `Mail.ReadWrite` is what drafts need; Microsoft has no narrower
-   permission for them. Use `Mail.Read` instead to allow reading mail without
-   drafts, or neither to leave mail out. Never add `Mail.Send`. People see what
-   was left out as not granted by Microsoft. After adding a permission later,
-   grant consent again and ask people to press *Sign in again* in the
-   connection's window.
+   `Sites.Read.All`, `Files.Read.All`, `Mail.ReadWrite` and `Calendars.Read`.
+   Then *Grant admin consent*; to begin with one person, first read *Start with
+   one person* below. Use `Mail.Read` instead to allow reading mail without
+   drafts, or neither to leave mail out. Never add `Mail.Send`. An administrator
+   who wants to avoid a second consent round for eventual calendar changes may
+   grant `Calendars.ReadWrite` instead of `Calendars.Read`; Habitat still only
+   reads the calendar. With neither calendar permission, files and mail keep
+   working under their existing grants and the calendar switch stays locked.
+   For an existing installation, add the calendar permission and grant admin
+   consent again in each organisation where it is wanted. If the calendar still
+   shows as not granted in Habitat, ask the person to press *Sign in again* in
+   the protected connection's window. Calendar reading starts off even after
+   consent or an upgrade; only the person turns it on.
 4. Make a certificate on the server, as root, where nobody else can read it:
 
    ```sh

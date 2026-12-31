@@ -14,7 +14,8 @@ export type MicrosoftSwitch =
   | "files_read"
   | "files_content"
   | "mail_read"
-  | "mail_drafts";
+  | "mail_drafts"
+  | "calendar_read";
 
 export type MicrosoftConnection = {
   id: string;

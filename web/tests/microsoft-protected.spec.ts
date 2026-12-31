@@ -158,7 +158,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         // Only what is enforced today is offered.
         await expect(
           page.locator('[data-testid^="microsoft-protected-switch-"]'),
-        ).toHaveCount(4);
+        ).toHaveCount(5);
         await id(page, "-allow-read").click();
         await expect(box).toBeChecked();
         await expect(id(page, "-switch-files_read")).toHaveAttribute(
@@ -167,7 +167,7 @@ for (const locale of ["fi-FI", "en-US"] as const)
         );
         await look(page, "05-window-allowed", true);
         await id(page, "-done").click();
-        await expect(id(page, "-agent")).toContainText("3/4");
+        await expect(id(page, "-agent")).toContainText("4/5");
         await id(page, "-service-files").click();
         await look(page, "06-allowed");
         await page.reload();
@@ -195,13 +195,64 @@ for (const locale of ["fi-FI", "en-US"] as const)
           "aria-pressed",
           "false",
         );
+        await id(page, "-switch-calendar_read").click();
+        await expect(id(page, "-switch-calendar_read")).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
         await id(page, "-done").click();
-        await expect(id(page, "-agent")).toContainText("0/4");
+        await expect(id(page, "-agent")).toContainText("0/5");
         await id(page, "-disconnect").click();
         await look(page, "07-disconnect", true);
         await id(page, "-disconnect-confirm").click();
         await expect(id(page, "-card")).toHaveCount(0);
         await expect(id(page, "-connect")).toBeVisible();
+      });
+
+      test("Explain identifies calendar reading without turning it on", async ({
+        page,
+      }) => {
+        await open(page);
+        await connect(page);
+        const session = await (await page.request.get("/auth/session")).json();
+        expect(
+          (
+            await page.request.put("/api/v1/account/preferences", {
+              headers: {
+                Origin: hostOrigin,
+                "X-Agent-Host-CSRF": session.csrf,
+              },
+              data: { experimental: { "explain-mode": true } },
+            })
+          ).ok(),
+        ).toBe(true);
+        await page.reload();
+        if (width === 390) await page.getByTestId("navigation-open").click();
+        await page.getByTestId("account-menu-trigger").click();
+        await page.getByTestId("menu-explain").click();
+        await expect(page.getByTestId("explain-bar")).toBeVisible();
+        await id(page, "-choose").click();
+        const calendar = id(page, "-switch-calendar_read");
+        await calendar.hover();
+        const card = page.getByTestId("explain-card");
+        await expect(card).toHaveAttribute("data-card", "MS14");
+        await expect(card).toContainText(
+          /yksityiset tapahtumat|private events/,
+        );
+        const requests: string[] = [];
+        page.on("request", (r) => {
+          if (r.url().endsWith("/account/microsoft/allow"))
+            requests.push(r.url());
+        });
+        await calendar.click();
+        await expect(card).toHaveAttribute("data-card", "MS14");
+        await expect(calendar).toHaveAttribute("aria-pressed", "false");
+        expect(requests).toEqual([]);
+        if (captures) {
+          const dir = `${captures}/${locale}-${width}`;
+          mkdirSync(dir, { recursive: true });
+          await page.screenshot({ path: `${dir}/calendar-explain.png` });
+        }
       });
 
       test("each trouble says one thing to do", async ({ page }) => {
@@ -304,7 +355,7 @@ test("a change whose fate cannot be read leaves no choice on the page", async ({
   await expect(id(page, "-card")).toHaveCount(0);
   await page.unroute("**/account/microsoft/status");
   await id(page, "-retry").click();
-  await expect(id(page, "-agent")).toContainText("0/4");
+  await expect(id(page, "-agent")).toContainText("0/5");
 });
 
 test("allowing nothing can be saved after a choice was not stored", async ({
@@ -332,10 +383,15 @@ test("what came with a later version is off and marked new until chosen", async 
   await connect(page);
   await world(page, "upgraded");
   await id(page, "-refresh").click();
-  await expect(id(page, "-agent")).toContainText("1/4");
+  await expect(id(page, "-agent")).toContainText("1/5");
   await id(page, "-agent").click();
   const fresh = page.locator('[data-testid^="microsoft-protected-new-"]');
-  await expect(fresh).toHaveCount(3);
+  await expect(fresh).toHaveCount(4);
+  await expect(id(page, "-new-calendar_read")).toBeVisible();
+  await expect(id(page, "-switch-calendar_read")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect(id(page, "-new-files_read")).toHaveCount(0);
   if (captures) await page.screenshot({ path: `${captures}/new.png` });
   await id(page, "-switch-files_content").click();
@@ -373,6 +429,32 @@ test("a permission Microsoft did not grant cannot be allowed", async ({
   await expect(id(page, "-card")).toBeVisible();
   await id(page, "-agent").click();
   await expect(id(page, "-switch-mail_read")).toBeEnabled();
+});
+
+test("missing calendar consent leaves file and mail access on", async ({
+  page,
+}) => {
+  await open(page);
+  await connect(page);
+  await world(page, "calendar-ungranted");
+  await id(page, "-refresh").click();
+  await expect(id(page, "-service-calendar")).toHaveAttribute(
+    "data-mark",
+    "notGranted",
+  );
+  await expect(id(page, "-service-files")).toHaveAttribute(
+    "data-mark",
+    "allowed",
+  );
+  await expect(id(page, "-service-mail")).toHaveAttribute(
+    "data-mark",
+    "allowed",
+  );
+  await id(page, "-agent").click();
+  await expect(id(page, "-switch-calendar_read")).toBeDisabled();
+  await expect(id(page, "-ungranted")).toContainText(
+    /kalenterin lukuoikeutta|calendar read access/,
+  );
 });
 
 test("with several organisations the person picks one", async ({ page }) => {

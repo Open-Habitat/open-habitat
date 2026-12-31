@@ -10,6 +10,25 @@ import (
 	"testing"
 )
 
+func TestMicrosoftProtectedCalendarSkill(t *testing.T) {
+	c := &Catalog{env: Env{MicrosoftProtected: func() bool { return true }}}
+	accounts := c.skillAccounts(nil)
+	if len(accounts) != 1 || string(renderSkill(accounts)) == "" {
+		t.Fatal("missing guidance for protected-only accounts")
+	}
+	native := SkillAccount{Address: "calendar@example.test", Label: "Microsoft 365", Kinds: []string{"calendar"}, Body: "Use the older Microsoft calendar tools."}
+	skill := string(renderSkill(append(accounts, native)))
+	for _, hint := range []string{"ms-protected", "calendar_read", "even if the same account has an older Microsoft connection", "Do not retry", native.Body} {
+		if !strings.Contains(skill, hint) {
+			t.Errorf("missing route %q", hint)
+		}
+	}
+	c.env.MicrosoftProtected = func() bool { return false }
+	if len(c.skillAccounts(nil)) != 0 {
+		t.Fatal("disabled experiment should not be advertised")
+	}
+}
+
 func TestSyncMicrosoftProtectedOwnsOnlyItsEntry(t *testing.T) {
 	env := Env{Home: newHome(t), Relay: "/opt/open-habitat/current/open-habitat"}
 	path := filepath.Join(env.Home, ".pi", "agent", "mcp.json")

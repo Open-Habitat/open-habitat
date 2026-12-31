@@ -58,6 +58,7 @@ const switches: readonly {
   },
   { id: "mail_read", bundle: "read", service: "mail" },
   { id: "mail_drafts", bundle: "change", service: "mail", needs: "mail_read" },
+  { id: "calendar_read", bundle: "read", service: "calendar" },
 ];
 const bundles: readonly { id: Bundle; icon: IconName }[] = [
   { id: "read", icon: "eye" },
@@ -66,6 +67,7 @@ const bundles: readonly { id: Bundle; icon: IconName }[] = [
 const services: readonly { id: Service; icon: IconName }[] = [
   { id: "files", icon: "folder" },
   { id: "mail", icon: "mail" },
+  { id: "calendar", icon: "calendar" },
 ];
 
 /** The whole choice after turning some switches on or off: on brings what
@@ -918,7 +920,12 @@ function AgentWindow({
           className="mp-ungranted"
           data-testid="microsoft-protected-ungranted"
         >
-          <p className="ig-meta">{t.notGrantedReason}</p>
+          {switches.some(
+            (s) => s.id !== "calendar_read" && !c.granted.includes(s.id),
+          ) && <p className="ig-meta">{t.notGrantedReason}</p>}
+          {!c.granted.includes("calendar_read") && (
+            <p className="ig-meta">{t.calendarNotGranted}</p>
+          )}
           <ControlButton
             size="row"
             isDisabled={busy}

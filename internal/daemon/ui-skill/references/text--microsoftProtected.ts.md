@@ -55,7 +55,7 @@ const fi = {
   },
 
   services: "Yhteyden tila",
-  service: { files: "Tiedostot", mail: "Sähköposti" },
+  service: { files: "Tiedostot", mail: "Sähköposti", calendar: "Kalenteri" },
   switch: {
     files_read: {
       name: "Tiedostojen nimet",
@@ -75,6 +75,11 @@ const fi = {
       name: "Luonnokset",
       detail:
         "Kirjoittaa luonnoksia ja muuttaa niitä, jotka se on itse tehnyt.",
+    },
+    calendar_read: {
+      name: "Kalenterin luku",
+      detail:
+        "Näyttää oman kalenterisi tapahtumat, myös yksityiset, ja vapaat sekä varatut ajat.",
     },
   },
   newBadge: "Uusi",
@@ -109,6 +114,8 @@ const fi = {
   notGranted: "Microsoft ei myönnä",
   notGrantedReason:
     "Lukolla merkittyihin organisaatiosi ei ole antanut lupaa. Kun ylläpitäjä on lisännyt luvan Microsoftissa, kirjaudu uudelleen.",
+  calendarNotGranted:
+    "Organisaatiosi ei ole myöntänyt kalenterin lukuoikeutta. Pyydä Microsoft-ylläpitäjää hyväksymään se. Jos oikeus ei sen jälkeen näy tässä, kirjaudu uudelleen.",
   changedElsewhere:
     "Valinta oli jo muuttunut toisaalla. Näet nyt ajantasaisen tilan.",
   changeFailed: "Valintaa ei saatu tallennettua.",
@@ -179,7 +186,7 @@ export const microsoftProtectedText = catalog(
     },
 
     services: "Connection status",
-    service: { files: "Files", mail: "Mail" },
+    service: { files: "Files", mail: "Mail", calendar: "Calendar" },
     switch: {
       files_read: {
         name: "File names",
@@ -197,6 +204,11 @@ export const microsoftProtectedText = catalog(
       mail_drafts: {
         name: "Drafts",
         detail: "Write drafts, and change the ones it wrote itself.",
+      },
+      calendar_read: {
+        name: "Calendar reading",
+        detail:
+          "Shows events on your own calendar, including private events, and when you are free or busy.",
       },
     },
     newBadge: "New",
@@ -230,6 +242,8 @@ export const microsoftProtectedText = catalog(
     notGranted: "Not granted by Microsoft",
     notGrantedReason:
       "Your organization has not granted what is marked with a lock. When your administrator has added it in Microsoft, sign in again.",
+    calendarNotGranted:
+      "Your organization hasn’t granted calendar read access. Ask your Microsoft admin to grant it. If access still doesn’t show here after that, sign in again.",
     changedElsewhere:
       "The choice had already changed somewhere else. You now see the current state.",
     changeFailed: "Your choice could not be saved.",
@@ -259,6 +273,8 @@ export const microsoftProtectedText = catalog(
     },
     notGrantedReason:
       "Your organisation has not granted what is marked with a lock. When your administrator has added it in Microsoft, sign in again.",
+    calendarNotGranted:
+      "Your organisation hasn’t granted calendar read access. Ask your Microsoft admin to grant it. If access still doesn’t show here after that, sign in again.",
     organisation: "Organisation",
   },
 );

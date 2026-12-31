@@ -1422,6 +1422,10 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-testid="ml-directories"] [data-testid="ml-copy"]',
   },
+  MS14: {
+    kind: "once",
+    sel: '[data-testid="microsoft-protected-switch-calendar_read"]',
+  },
   N01: {
     kind: "menu",
     sel: 'fieldset[data-testid="segmented-choice"]:has([data-testid="segment-directory"])',
@@ -1540,6 +1544,7 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "MS14",
   "Y45",
   "Y46",
   "QM05",

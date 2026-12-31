@@ -45,7 +45,7 @@ export default locale("zh-CN", microsoftProtectedText, {
   },
 
   services: "连接状态",
-  service: { files: "文件", mail: "邮件" },
+  service: { files: "文件", mail: "邮件", calendar: "日历" },
   switch: {
     files_read: {
       name: "文件名称",
@@ -62,6 +62,10 @@ export default locale("zh-CN", microsoftProtectedText, {
     mail_drafts: {
       name: "草稿",
       detail: "撰写草稿，并修改它自己撰写的草稿。",
+    },
+    calendar_read: {
+      name: "读取日历",
+      detail: "查看你自己的日历事件（包括私密事件）以及你的空闲和忙碌时间。",
     },
   },
   newBadge: "新",
@@ -94,6 +98,8 @@ export default locale("zh-CN", microsoftProtectedText, {
   notGranted: "Microsoft未授予",
   notGrantedReason:
     "你的组织未授予带锁标记的权限。管理员在Microsoft中添加后，请重新登录。",
+  calendarNotGranted:
+    "你的组织尚未授予日历读取权限。请让 Microsoft 管理员授予该权限。如果之后这里仍未显示该权限，请重新登录。",
   changedElsewhere: "该选择已在其他地方更改。现在显示的是最新状态。",
   changeFailed: "未能保存你的选择。",
 

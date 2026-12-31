@@ -3539,6 +3539,11 @@ const fi = {
       know: "Kopiointi ei muuta Habitatin eikä Entran listaa.",
       try: "Kopioi hakemistotunnus",
     },
+    MS14: {
+      name: "Kalenterin luku",
+      lead: "Sallii oman kalenterisi lukemisen, myös yksityiset tapahtumat. Agentti ei voi muuttaa tapahtumia.",
+      grey: "Lukko tarkoittaa, ettei organisaatiosi ole antanut lupaa kalenterin lukemiseen.",
+    },
     N01: {
       name: "Työtilan lähde",
       lead: "Valitse, kloonataanko työtila valmiista reposta vai luodaanko uusi tyhjä hakemisto.",
@@ -7259,6 +7264,11 @@ export const explainModeText = catalog(
         know: "Copying does not change either the Habitat or Entra list.",
         try: "Copy directory ID",
       },
+      MS14: {
+        name: "Calendar reading",
+        lead: "Lets the agent read your own calendar, including private events. It cannot change events.",
+        grey: "A lock means your organization has not granted calendar read access.",
+      },
       N01: {
         name: "Workspace source",
         lead: "Choose whether to clone the workspace from an existing repository or create a new empty folder.",
@@ -7512,6 +7522,9 @@ export const explainModeText = catalog(
         name: "Connect organisation",
         lead: "Connects Microsoft 365 to this organisation's data.",
         know: "As a guest, you sign in with your own work account. Each organisation is its own connection and card.",
+      },
+      MS14: {
+        grey: "A lock means your organisation has not granted calendar read access.",
       },
       MS12: {
         lead: "Shows the app and organisation details Habitat will save or has already saved.",

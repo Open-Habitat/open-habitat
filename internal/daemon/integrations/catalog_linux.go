@@ -175,6 +175,9 @@ type Env struct {
 	CloudCeilings    func() siterules.CloudCeilings
 	// PinsPaused reports a site rule that leaves the folder experiment out.
 	PinsPaused func() bool
+	// MicrosoftProtected reports whether Pi is offered the protected relay.
+	// Connection and grant state stay with the companion, not in this catalog.
+	MicrosoftProtected func() bool
 	// FixtureTools admits tools that root does not own. Only same-UID tests
 	// and the synthetic browser host set it; the product never does.
 	FixtureTools bool
@@ -1380,12 +1383,32 @@ func (c *Catalog) reconcile() SkillState {
 	return state
 }
 
+// RefreshPersonalDataSkill picks up an experiment change without restarting
+// the catalog's sync clients or writing a partial account inventory.
+func (c *Catalog) RefreshPersonalDataSkill() {
+	c.write.Lock()
+	defer c.write.Unlock()
+	if c.stopping {
+		return
+	}
+	accounts, unread := c.accounts()
+	if len(unread) == 0 {
+		state := writeSkill(c.env.Home, c.skillAccounts(accounts))
+		if state != SkillCurrent && state != SkillNone {
+			c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")
+		}
+	}
+}
+
 func microsoftSettingsPath(account string) string {
 	return uiroutes.AgentDataConnection(string(Microsoft), catalogAddress(Microsoft, account), microsoftTenantOf(account))
 }
 
 func (c *Catalog) skillAccounts(accounts []listed) []SkillAccount {
 	var out []SkillAccount
+	if c.env.MicrosoftProtected != nil && c.env.MicrosoftProtected() {
+		out = append(out, microsoftProtectedCalendarSkill())
+	}
 	for _, a := range c.active(accounts) {
 		p := a.entry.Provider()
 		s := a.entry.Skill(c.env, a.address)

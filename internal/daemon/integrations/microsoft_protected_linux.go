@@ -25,6 +25,18 @@ func microsoftProtectedEntry(relay string) map[string]any {
 	}
 }
 
+func microsoftProtectedCalendarSkill() SkillAccount {
+	return SkillAccount{Address: "Protected Microsoft", Label: "Outlook calendar", Kinds: []string{"calendar"}, Body: `For Outlook calendar reads, start with the protected Microsoft relay (` + "`ms-protected`" + `): call
+` + "`list_connections`" + ` to match the person’s account and organisation. If the matching
+connection has ` + "`calendar_read`" + ` in its granted or allowed switches, use it for the
+calendar even if the same account has an older Microsoft connection below.
+Use ` + "`list_events`" + `, ` + "`read_event`" + ` and ` + "`calendar_availability`" + ` with the person's time zone.
+A partial result cannot establish that the person is free. If the protected
+connection refuses the request, tell the person what is missing and point them
+to the protected Microsoft card in Settings → Data for agents. Do not retry
+through another connection. The protected calendar is read-only.`}
+}
+
 // ownsMicrosoftProtected recognises the entry by what it runs, so one the
 // person made under the same name is left alone.
 func ownsMicrosoftProtected(raw json.RawMessage) bool {

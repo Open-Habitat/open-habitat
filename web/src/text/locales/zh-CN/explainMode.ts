@@ -3433,6 +3433,11 @@ export default locale("zh-CN", explainModeText, {
       know: "复制不会更改Habitat或Entra中的列表。",
       try: "复制目录ID",
     },
+    MS14: {
+      name: "读取日历",
+      lead: "允许代理读取你自己的日历，包括私密事件。代理不能修改事件。",
+      grey: "锁表示你的组织尚未授予日历读取权限。",
+    },
     N01: {
       name: "工作区来源",
       lead: "选择从现有代码仓库克隆工作区，还是新建一个空文件夹。",

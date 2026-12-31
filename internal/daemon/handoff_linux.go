@@ -135,11 +135,8 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	go controller.watchUpgradeNotice(ctx)
 	go controller.recapRestingConversations(ctx)
 	controller.wakeTimer = newWakeTimerEnv(cfg)
-	controller.syncTools = func() { syncMicrosoftProtected(ctx, cfg, integrationEnv) }
-	go controller.syncTools()
 	go controller.watchScheduledWakes(ctx)
 	go controller.watchWorktreeRule(ctx, cfg)
-	go controller.watchExperimentRules(ctx)
 	go controller.watchCensusReports(ctx)
 	signedIn = func() {
 		controller.ClearPiAuthFailures()
@@ -209,6 +206,12 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	// A recovery, migration or login cancelled at shutdown finishes its step
 	// before the daemon exits.
 	defer catalog.Stop()
+	controller.syncTools = func() {
+		syncMicrosoftProtected(ctx, cfg, integrationEnv)
+		catalog.RefreshPersonalDataSkill()
+	}
+	go controller.syncTools()
+	go controller.watchExperimentRules(ctx)
 	integrationRoutes := catalog.Handler(func(r *http.Request) bool { return historyAuthorized(cfg, server.TrustedPeer, r) })
 	for _, path := range []string{integrations.ListPath, integrations.AccountsPath, integrations.LoginPath, integrations.GiteaPath, integrations.GiteaReposPath, integrations.GitLabPath, integrations.GitLabReposPath, integrations.GitLabTokensPath, integrations.FilesPath, integrations.GitHubPath} {
 		mux.Handle(path, integrationRoutes)
@@ -328,7 +331,10 @@ func newIntegrationEnv(cfg transport.Config) integrations.Env {
 	if executable, err := os.Executable(); err == nil {
 		relay = launchedExecutable(executable, os.Args[0])
 	}
-	return integrations.Env{Home: cfg.Home, LoadConfig: load, Relay: relay, MailAccounts: siteRulesReader(nil).mailAccounts, MicrosoftCeiling: siteRulesReader(nil).microsoftCeiling, CloudCeilings: siteRulesReader(nil).cloudCeilings, PinsPaused: func() bool { return !experimentAllowed(cfg.Home, microsoftPinFeature) }}
+	return integrations.Env{Home: cfg.Home, LoadConfig: load, Relay: relay, MailAccounts: siteRulesReader(nil).mailAccounts, MicrosoftCeiling: siteRulesReader(nil).microsoftCeiling, CloudCeilings: siteRulesReader(nil).cloudCeilings, PinsPaused: func() bool { return !experimentAllowed(cfg.Home, microsoftPinFeature) }, MicrosoftProtected: func() bool {
+		on, _ := microsoftProtectedChosen(cfg.Home)
+		return on
+	}}
 }
 
 // newGitea is the one Gitea adapter the integrations routes and the clone

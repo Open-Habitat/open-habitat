@@ -24,10 +24,15 @@ func MicrosoftPinHandler(cfg transport.Config, trusted func(*http.Request) bool,
 // connections (ADR 0049) in Settings and names their tools to Pi.
 const MicrosoftProtectedFeature = "microsoft-protected"
 
+func microsoftProtectedChosen(home string) (bool, error) {
+	prefs, err := readPreferences(home)
+	return err == nil && prefs.Experimental[MicrosoftProtectedFeature] && experimentAllowed(home, MicrosoftProtectedFeature), err
+}
+
 func syncMicrosoftProtected(ctx context.Context, cfg transport.Config, env integrations.Env) {
-	prefs, err := readPreferences(cfg.Home)
+	on, err := microsoftProtectedChosen(cfg.Home)
 	if err == nil {
-		err = integrations.SyncMicrosoftProtected(ctx, env, prefs.Experimental[MicrosoftProtectedFeature] && experimentAllowed(cfg.Home, MicrosoftProtectedFeature))
+		err = integrations.SyncMicrosoftProtected(ctx, env, on)
 	}
 	if err != nil && ctx.Err() == nil {
 		diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username).Warn("microsoft_protected_tools", "outcome", "failed")

@@ -3433,6 +3433,11 @@ export default locale("zh-TW", explainModeText, {
       know: "複製不會變更Habitat或Entra中的清單。",
       try: "複製目錄ID",
     },
+    MS14: {
+      name: "讀取行事曆",
+      lead: "允許代理讀取你自己的行事曆，包括私人活動。代理不能修改活動。",
+      grey: "鎖表示你的組織尚未授予行事曆讀取權限。",
+    },
     N01: {
       name: "工作區來源",
       lead: "選擇從現有的儲存庫複製（clone）工作區，或建立新的空白資料夾。",
