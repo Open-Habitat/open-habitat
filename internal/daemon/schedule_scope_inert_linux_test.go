@@ -137,6 +137,12 @@ syncBuiltinESMExports();
 		default:
 			t.Fatal("ordinary writer not reaped")
 		}
+		// A Pi stopped this soon after its start can leave the lock of its
+		// model list behind (stopping-fresh-pi-orphans-lock). The fixture's
+		// clock stands still, so the next Pi would wait for it for ever.
+		if err := os.Remove(filepath.Join(home, ".pi", "agent", "models-store.json.lock")); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
 	}
 	replay := func() []byte {
 		t.Helper()
