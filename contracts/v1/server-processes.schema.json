@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/server-processes.schema.json",
   "title": "Administrator process census page",
-  "description": "A short-lived, read-only snapshot. Accounts, work groups, rows and cursors have opaque keys. Program labels are from the fixed reader dictionary, not values copied from the OS. Missing metrics are null; partial coverage is never an exhaustive list.",
+  "description": "A short-lived, read-only snapshot. Accounts, work groups, rows and cursors have opaque keys. Account keys may carry over to the next reading so rows stay put; process and work keys are snapshot-local. Program labels are from the fixed reader dictionary, not values copied from the OS. Missing metrics are null; partial coverage is never an exhaustive list.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "state", "sampled_at", "next", "accounts"],

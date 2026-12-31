@@ -24,6 +24,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Continuing in a new conversation or archiving no longer asks before stopping a plain Taskfleet wait, even if the run belongs elsewhere. A wait inside a script still asks before stopping, and the dialog warns about lost work and logs only once.
 - If a runtime profile needs another profile you left out of `site.json`, the installer tells you which one is missing and shows the `profiles` line to paste in before anything is installed.
 - Stopping an agent just as it starts no longer leaves the next conversation waiting up to 30 seconds for its model list.
+- In **Server › Programs on the server**, accounts stay put while you read or open them. Small memory readings show in megabytes, and the table explains why a dash is not zero.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.6.0] - 2026-12-31

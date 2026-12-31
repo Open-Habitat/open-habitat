@@ -94,7 +94,7 @@ test("@census compares two busy accounts in one table and keeps named own work s
   const programs = panel.getByTestId("server-process-program");
   await expect(panel.getByRole("table")).toHaveCount(1);
   await expect(accounts).toHaveCount(3);
-  await expect(accounts.first()).toContainText("GitHub 43"); // Largest first, by memory.
+  await expect(accounts.first()).toContainText("@bob"); // Largest first, by memory; use the known handle.
   await expect(
     panel.getByRole("columnheader", { name: "Järjestä: Muisti" }),
   ).toHaveAttribute("aria-sort", "descending");
@@ -130,6 +130,171 @@ test("@census compares two busy accounts in one table and keeps named own work s
     .getByTestId("own-work-open-process")
     .click();
   await expect(page.getByTestId("own-work-stop")).toBeVisible();
+});
+
+// Use a compact synthetic roster so the live polling, missing readings and
+// responsive layout are exercised without tying the case to proc fixtures.
+async function liveRoster(page: Page) {
+  await state(page, "accounts");
+  await page.goto("/workspaces");
+  await enter(page, "42");
+  await page.clock.install();
+  const key = (n: number) => String(n).padStart(22, "a");
+  let first = 410,
+    second = 380;
+  let revision = 0;
+  const labels = [
+    "Atlas Demo",
+    "Beacon Demo",
+    "Cider Demo",
+    "Delta Demo",
+    "Elm Demo",
+    "Fern Demo",
+    "Grove Demo",
+    null,
+    null,
+    null,
+  ];
+  await page.route("**/api/v1/server/processes", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        state: "complete",
+        sampled_at: new Date().toISOString(),
+        next: null,
+        accounts: labels.map((label, i) => {
+          const memory =
+            [first, second, 2350, 110, 97, 13, 0, 2, 0.4, 76][i] * 1_000_000;
+          const disk = i < 6 ? i * 120_000 : null;
+          return {
+            key: key(i),
+            kind: i === 9 ? "service" : i >= 7 ? "unbound" : "account",
+            label,
+            pss_bytes: i < 7 ? memory : null,
+            cpu_bp: i % 4 === 3 ? null : i * 2100,
+            disk_bytes_per_second: null,
+            work_count: i < 7 ? i : null,
+            rows: [
+              {
+                key: key(100 + ++revision),
+                program: i === 9 ? "open-habitat" : "node",
+                age_seconds: 10,
+                pss_bytes: i < 7 ? memory : null,
+                rss_bytes: memory,
+                cpu_bp: i % 4 === 3 ? null : i * 2100,
+                disk_bytes_per_second: disk,
+                work_kind: "unknown",
+                work_key: null,
+              },
+            ],
+          };
+        }),
+      },
+    }),
+  );
+  await page.goto("/server");
+  const panel = page.getByTestId("server-process-census");
+  const rows = panel.getByTestId("server-process-account");
+  await expect(rows).toHaveCount(10);
+  return {
+    panel,
+    rows,
+    async update(a: number, b: number) {
+      first = a;
+      second = b;
+      await page.clock.runFor(5500);
+      await expect(rows.filter({ hasText: "Beacon Demo" })).toContainText(
+        `${b} Mt`,
+      );
+    },
+  };
+}
+
+test("@census keeps live rows still under focus, the pointer and an open account", async ({
+  page,
+}) => {
+  const { panel, rows, update } = await liveRoster(page);
+  const atlas = rows.getByRole("button", { name: "Atlas Demo" });
+  await expect(rows.nth(1)).toContainText("Atlas Demo");
+  await update(385, 420); // Crossing by 35 MB does not move a row, even when idle.
+  await expect(rows.nth(1)).toContainText("Atlas Demo");
+  await atlas.focus();
+  const focusedAt = await atlas.boundingBox();
+  await update(310, 460);
+  await expect(atlas).toBeFocused();
+  expect(await atlas.boundingBox()).toEqual(focusedAt);
+  await atlas.blur();
+  await expect(rows.nth(1)).toContainText("Beacon Demo");
+
+  await atlas.hover();
+  await update(640, 470);
+  await expect(rows.nth(1)).toContainText("Beacon Demo");
+  await page.mouse.move(0, 0);
+  await expect(rows.nth(1)).toContainText("Atlas Demo");
+
+  await atlas.press("Enter");
+  await expect(atlas).toHaveAttribute("aria-expanded", "true");
+  await atlas.blur();
+  await update(310, 480);
+  await expect(rows.nth(1)).toContainText("Atlas Demo");
+  await expect(panel.getByTestId("server-process-program")).toContainText(
+    "310 Mt",
+  );
+  await panel.getByRole("button", { name: "Järjestä: Muisti" }).click();
+  await expect(rows.first()).toContainText("Grove Demo");
+  await expect(rows.last()).toContainText("Palvelujen ohjelmat");
+  await page.reload();
+  await expect(rows.nth(1)).toContainText("Beacon Demo");
+});
+
+test.describe("touch roster", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 900 } });
+  test("@census mobile reads small memory, missing readings and service groups", async ({
+    page,
+  }) => {
+    const { panel, rows, update } = await liveRoster(page);
+    await expect(rows.filter({ hasText: "Grove Demo" })).toContainText("0 Mt");
+    await expect(rows.filter({ hasText: "Muu tili" }).last()).toContainText(
+      "<1 Mt",
+    );
+    await expect(
+      panel.getByRole("rowheader", { name: "Järjestelmäpalvelut" }),
+    ).toBeVisible();
+    await expect(
+      panel.getByText("Se ei tarkoita nollaa.", { exact: false }),
+    ).toBeVisible();
+    await expect(
+      panel.getByText("Linux-tilejä", { exact: false }),
+    ).toBeVisible();
+    const out = process.env.OH_CENSUS_ROSTER_PICTURES;
+    if (out) {
+      await mkdir(out, { recursive: true });
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const theme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await expect(page.locator("html")).toHaveAttribute(
+            "data-theme",
+            theme,
+          );
+          await panel.evaluate((node) =>
+            node.scrollIntoView({ block: "start" }),
+          );
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({
+            path: join(out, `roster-${width}-${theme}.png`),
+            scale: "css",
+          });
+        }
+      }
+    }
+    const disk = rows.nth(1).locator(".srv-io-cell");
+    await disk.tap();
+    await update(310, 460);
+    await expect(rows.nth(1)).toContainText("Atlas Demo");
+    await panel.getByRole("heading").tap();
+    await expect(rows.nth(1)).toContainText("Beacon Demo");
+  });
 });
 
 test("@census off tells the operator how to enable it and keeps own work", async ({

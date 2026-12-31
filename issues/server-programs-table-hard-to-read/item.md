@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@memory-pressure-visible', '@busy-processor-is-not-a-warning']
 preparation: ready
@@ -25,7 +25,7 @@ Seen in a recording of an administrator using *Server* › *Programs on the serv
 
 ## Acceptance Criteria
 
-- [ ] Rows keep their places while the pointer or focus is in the table or an account is open; the order is refreshed when the person sorts, returns to the page, or a difference is large enough to matter
-- [ ] An account shows the best name the server knows (Linux account name as the last resort, not a provider's number alone), and accounts that belong to Habitat's own services are named or grouped as such
-- [ ] Small amounts are readable, for example in megabytes
-- [ ] What a dash means can be read on the page
+- [x] Rows keep their places while the pointer or focus is in the table or an account is open; the order is refreshed when the person sorts, returns to the page, or a difference is large enough to matter
+- [ ] An account shows the best name the server knows (Linux account name as the last resort, not a provider's number alone), and accounts that belong to Habitat's own services are named or grouped as such. **Partly met:** the table uses known display names and handles and groups system services. Linux login names remain outside the disclosure boundary; see [Decisions](result.md#decisions).
+- [x] Small amounts are readable, for example in megabytes
+- [x] What a dash means can be read on the page

@@ -68,11 +68,18 @@ type censusPage struct {
 	Accounts  []censusAccount `json:"accounts"`
 }
 
+type censusAccountIdentity struct {
+	kind string
+	uid  uint32
+}
+
 type censusProjection struct {
 	at               time.Time
 	state, timeLabel string
 	binding          CensusBindingVersion
 	accounts         []censusAccount
+	boot             string
+	accountKeys      map[censusAccountIdentity]string
 }
 
 type censusCursor struct {
@@ -174,6 +181,45 @@ func (c *serverCensus) projection(ctx context.Context, a *Auth, reader CensusBin
 	}
 }
 
+// Use names already available to administrators without polling GitHub on
+// each reading or using a Unix login or gateway-private verified address.
+func (a *Auth) censusAccountNames(ctx context.Context, byUID map[uint32]string, rows []procreader.Row) map[string]string {
+	names := a.profileNames()
+	missingLogins := map[string]bool{}
+	seen := map[string]bool{}
+	a.mu.Lock()
+	for _, row := range rows {
+		id := byUID[row.UID]
+		if !row.UniformUID || id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if name := memberName(a.people[id].Name); name != "" {
+			names[id] = name
+		} else if name = memberName(names[id]); name != "" {
+			names[id] = name
+		} else {
+			delete(names, id)
+			if githubSubject(id) {
+				missingLogins[id] = true
+			}
+		}
+	}
+	a.mu.Unlock()
+	if broker, ok := a.accessBroker(); ok && len(missingLogins) > 0 {
+		ctx, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		if page, err := broker.AccessList(ctx); err == nil {
+			for _, row := range page.Rows {
+				if missingLogins[row.ID] && githubLoginName(row.LoginHint) {
+					names[row.ID] = "@" + row.LoginHint
+				}
+			}
+		}
+	}
+	return names
+}
+
 func (c *serverCensus) loadProjection(ctx context.Context, a *Auth, reader CensusBindingReader) (*censusProjection, error) {
 	bound, binding, err := reader.CensusBindings(ctx, false)
 	if err != nil {
@@ -185,7 +231,7 @@ func (c *serverCensus) loadProjection(ctx context.Context, a *Auth, reader Censu
 		c.latest, c.previous = nil, nil
 		clear(c.cursors)
 	}
-	since := c.bindingSince
+	since, prior := c.bindingSince, c.latest
 	c.mu.Unlock()
 	snapshot, err := c.read(ctx)
 	if err != nil {
@@ -204,16 +250,17 @@ func (c *serverCensus) loadProjection(ctx context.Context, a *Auth, reader Censu
 		byUID[b.UID] = b.Subject
 		subjects[b.Subject] = true
 	}
-	p := &censusProjection{at: snapshot.SampledAt, state: "complete", timeLabel: snapshot.SampledAt.UTC().Format("2006-01-02T15:04:05.000Z"), binding: binding}
+	p := &censusProjection{at: snapshot.SampledAt, state: "complete", timeLabel: snapshot.SampledAt.UTC().Format("2006-01-02T15:04:05.000Z"), binding: binding, boot: snapshot.Boot, accountKeys: map[censusAccountIdentity]string{}}
 	if snapshot.Partial {
 		p.state = "partial"
 	}
-	profiles := a.profileNames()
-	type accountIdentity struct {
-		kind string
-		uid  uint32
+	// Keep the browser's account slot across consecutive readings, not a
+	// persistent identity. Process and work keys are still fresh each time.
+	if prior != nil && (prior.boot != p.boot || a.now().Sub(prior.at) >= procreader.Expiry) {
+		prior = nil
 	}
-	groups := map[accountIdentity]int{}
+	names := a.censusAccountNames(ctx, byUID, snapshot.Rows)
+	groups := map[censusAccountIdentity]int{}
 	reports := c.reports.aligned(binding, snapshot.Boot, snapshot.SampledAt, a.now())
 	if c.siteFixture != nil {
 		if fixture, ok := reader.(interface {
@@ -239,11 +286,11 @@ func (c *serverCensus) loadProjection(ctx context.Context, a *Auth, reader Censu
 		if !procreader.ValidProgram(process.Program) {
 			return nil, procreader.ErrUnavailable
 		}
-		id := accountIdentity{kind: "unknown"}
+		id := censusAccountIdentity{kind: "unknown"}
 		var label *string
 		if subject := byUID[process.UID]; subject != "" && process.UniformUID {
-			id = accountIdentity{"account", process.UID}
-			name := memberName(profiles[subject])
+			id = censusAccountIdentity{"account", process.UID}
+			name := names[subject]
 			if name == "" {
 				name = fallbackName(subject)
 			}
@@ -251,15 +298,22 @@ func (c *serverCensus) loadProjection(ctx context.Context, a *Auth, reader Censu
 				label = &name
 			}
 		} else if process.Service {
-			id = accountIdentity{kind: "service"}
+			id = censusAccountIdentity{kind: "service"}
 		} else if process.UniformUID && process.UID != 0 {
-			id = accountIdentity{"unbound", process.UID}
+			id = censusAccountIdentity{"unbound", process.UID}
 		}
 		i, found := groups[id]
 		if !found {
+			key := ""
+			if prior != nil {
+				key = prior.accountKeys[id]
+			}
+			if key == "" {
+				key = opaqueCensusKey()
+			}
 			i = len(p.accounts)
-			groups[id] = i
-			p.accounts = append(p.accounts, censusAccount{Key: opaqueCensusKey(), Kind: id.kind, Label: label})
+			groups[id], p.accountKeys[id] = i, key
+			p.accounts = append(p.accounts, censusAccount{Key: key, Kind: id.kind, Label: label})
 		}
 		g := &p.accounts[i]
 		row := censusRow{Key: opaqueCensusKey(), Program: process.Program, Age: process.AgeSeconds, RSS: process.RSSBytes, CPU: process.CPUBP, WorkKind: "unknown"}

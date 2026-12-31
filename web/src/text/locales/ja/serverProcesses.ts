@@ -10,8 +10,7 @@ export default locale("ja", serverProcessesText, {
   unavailable:
     "現在、他の利用者のプログラムを読み取れません。自分の作業は下に表示されます。サーバーの運用担当者は「site.json」の「server_census」設定と読み取りサービスの状態を確認できます。",
   loading: "サーバー上のプログラムを読み込んでいます…",
-  partial:
-    "一部のプログラムを読み取れませんでした。取得できなかった数値はダッシュで表示されます。",
+  partial: "一部のプログラムを読み取れませんでした。",
   empty: "表示できるプログラムはありません。",
   noMatch: "検索に一致するプログラムはありません。",
   search: "プログラムまたはアカウントを検索",
@@ -21,7 +20,14 @@ export default locale("ja", serverProcessesText, {
   shellTools: "シェルツール",
   missing: "測定値なし",
   service: "システムサービス",
+  servicePrograms: "サービスのプログラム",
+  dashNote: "ダッシュ（–）は測定値がないことを示します。ゼロではありません。",
+  memoryMB: (value) => `${value} MB`,
+  memoryGB: (value) => `${value} GB`,
+  memoryUnderMB: "1 MB未満",
   unbound: "その他のアカウント",
+  unboundNote:
+    "「その他のアカウント」は、このサーバー上にある、Habitatへのサインインには使われていないLinuxアカウントです。",
   unnamed: "名前のないアカウント",
   other: "その他のプログラム",
   estimate: "推定値",

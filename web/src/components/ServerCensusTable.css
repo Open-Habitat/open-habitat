@@ -1,11 +1,7 @@
 .srv-work.srv-census .srv-usage {
-  grid-template-areas: "name count memory cpu";
-  grid-template-columns: minmax(0, 1fr) 44px 60px 62px;
-  column-gap: 6px;
-}
-.srv-work.srv-census[data-disk] .srv-usage {
   grid-template-areas: "name count memory cpu io";
-  grid-template-columns: minmax(0, 1fr) 44px 60px 62px 60px;
+  grid-template-columns: minmax(0, 1fr) 44px 94px 62px 60px;
+  column-gap: 6px;
 }
 .srv-work.srv-census .srv-census-name {
   grid-area: name;
@@ -26,6 +22,22 @@
 }
 .srv-census-figure {
   font-family: var(--ah-mono);
+}
+.srv-work.srv-census .srv-usage > .srv-census-figure {
+  text-align: end;
+}
+.srv-census-services {
+  display: block;
+  padding: var(--ah-s2) 6px var(--ah-s1);
+  border-bottom: 1px solid var(--ah-line-soft);
+  color: var(--ah-muted);
+}
+.srv-census .srv-work-legend {
+  display: grid;
+  gap: var(--ah-s1);
+}
+.srv-census .srv-work-legend p {
+  margin: 0;
 }
 .srv-census .srv-census-account th,
 .srv-census .srv-census-program th {
@@ -76,11 +88,8 @@
 @container (max-width: 680px) {
   .srv-work.srv-census .srv-usage {
     min-height: 38px;
-    grid-template-columns: minmax(0, 1fr) 36px 46px 53px;
+    grid-template-columns: minmax(0, 1fr) 32px 76px 47px 47px;
     column-gap: 3px;
-  }
-  .srv-work.srv-census[data-disk] .srv-usage {
-    grid-template-columns: minmax(0, 1fr) 36px 46px 53px 53px;
   }
   .srv-work.srv-census .srv-usage > .srv-census-figure {
     grid-row: 1;

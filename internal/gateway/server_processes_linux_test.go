@@ -18,8 +18,14 @@ import (
 
 type censusTestBroker struct {
 	*srBroker
-	gen atomic.Uint64
-	n   atomic.Int64
+	AccessBroker
+	access AccessPage
+	gen    atomic.Uint64
+	n      atomic.Int64
+}
+
+func (b *censusTestBroker) AccessList(context.Context) (AccessPage, error) {
+	return b.access, nil
 }
 
 func (b *censusTestBroker) CensusBindings(_ context.Context, headOnly bool) ([]CensusBinding, CensusBindingVersion, error) {
@@ -46,6 +52,54 @@ func newCensusTest(t *testing.T, source func(*srHarness, context.Context) (procr
 }
 
 const censusTestBoot = "00000000-0000-4000-8000-000000000001"
+
+func TestCensusAccountNamesAndSlots(t *testing.T) {
+	rows := []procreader.Row{
+		{UID: 501, PID: 90, StartTicks: 1, UniformUID: true, Program: "node"},
+		{UID: 502, PID: 91, StartTicks: 2, UniformUID: true, Program: "pi"},
+		{UID: 503, PID: 92, StartTicks: 3, UniformUID: true, Program: "bash"},
+		{UID: 0, PID: 93, StartTicks: 4, UniformUID: true, Program: "open-habitat", Service: true},
+	}
+	h, b := newCensusTest(t, func(h *srHarness, _ context.Context) (procreader.Snapshot, error) {
+		return procreader.Snapshot{SampledAt: h.clock.Now(), Boot: censusTestBoot, Rows: rows}, nil
+	})
+	s := h.auth.sessions["browser"]
+	s.profile.Name = "Atlas Demo"
+	h.auth.sessions["browser"] = s
+	b.access.Rows = []AccessRow{{ID: "42", LoginHint: "atlas-demo"}, {ID: "43", LoginHint: "beacon-demo", Username: "private-unix-name"}}
+	take := func() censusPage {
+		t.Helper()
+		res := h.request(http.MethodGet, serverProcessesPath, nil)
+		var page censusPage
+		if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &page) != nil || len(page.Accounts) != 4 {
+			t.Fatalf("census: %d %s", res.Code, res.Body)
+		}
+		if strings.Contains(res.Body.String(), "private-unix-name") {
+			t.Fatal("Unix name left gateway")
+		}
+		return page
+	}
+	first := take()
+	if got := first.Accounts; got[0].Label == nil || *got[0].Label != "@beacon-demo" || got[1].Label == nil || *got[1].Label != "Atlas Demo" || got[2].Kind != "service" || got[2].Label != nil || got[3].Kind != "unbound" || got[3].Label != nil {
+		t.Fatalf("unexpected census accounts: %+v", got)
+	}
+	rows[0], rows[1] = rows[1], rows[0] // Discovery order is not identity.
+	h.clock.Advance(procreader.Interval)
+	second := take()
+	for i, old := range first.Accounts {
+		if got := second.Accounts[i]; got.Key != old.Key || got.Rows[0].Key == old.Rows[0].Key {
+			t.Fatalf("account slot or fresh process key lost: %v", got)
+		}
+	}
+	b.gen.Add(1)
+	h.clock.Advance(procreader.Interval)
+	third := take()
+	for i, old := range second.Accounts {
+		if third.Accounts[i].Key == old.Key {
+			t.Fatal("an account key crossed a binding generation")
+		}
+	}
+}
 
 func TestCensusRoleIsCheckedBeforeReaderAndAfterBlocking(t *testing.T) {
 	first := make(chan struct{})
