@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 related: ['@handoff-asks-about-own-waits', '@worker-asks-parent']
 preparation: ready

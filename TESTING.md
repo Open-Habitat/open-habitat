@@ -913,6 +913,15 @@ for 0.28.1, 0.29.1, 0.33.0 and 0.36.0. `OH_TEST_UPGRADE_HOME_SYSTEMD_STUB`
 names an executable copy of Taskfleet's user-manager test stub. No scratch Taskfleet build is
 needed.
 
+`lab-worker-attention.spec.ts` uses a real Taskfleet supervisor and a synthetic
+shell worker to exercise questions while the conversation Pi is live, stopped,
+or left stopped by a daemon restart. Set `OH_WORKER_ATTENTION_TASKFLEET` to
+an absolute released Taskfleet executable and `OH_WORKER_ATTENTION_SYSTEMD_STUB`
+to a user-manager test stub that starts `exec` services in the background. The
+worker and state stay in the lab; the user's Taskfleet store and systemd services
+are not used. The observation control steps the production check without
+changing the real worker's deadline.
+
 `taskfleet-owner-native.spec.ts` is an opt-in disposable browser test, not a
 normal test-host dependency. Give `OH_NATIVE_TRIAL_PI` the independently
 verified absolute standalone Pi path and `OH_NATIVE_TRIAL_TASKFLEET` the
