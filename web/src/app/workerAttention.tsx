@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AgentNavModel } from "../components/Navigation";
 import { ToastRegion } from "../components/Status";
 import { formatNumber, liveText, useText } from "../i18n";
@@ -36,6 +36,11 @@ function timeLeft(notice: WorkerAttention, now: number) {
 
 const noticeKey = (row: AgentNavModel) =>
   `${row.agentId}:${row.workerAttention?.key}`;
+const tabHidden = () => document.visibilityState === "hidden";
+function onVisibility(change: () => void) {
+  document.addEventListener("visibilitychange", change);
+  return () => document.removeEventListener("visibilitychange", change);
+}
 
 /** A short in-app notice, using the same episode as the row and its sound.
  * Remember only opaque keys on this device so a refresh or daemon restart
@@ -50,6 +55,7 @@ export function WorkerAttentionNotice({
   connected: boolean;
 }) {
   useText(conversationHandoffText);
+  const hidden = useSyncExternalStore(onVisibility, tabHidden);
   const storage = identity && `nah:${identity}:worker-notices`;
   const seen = useRef<{ storage: string; keys: string[] }>(undefined);
   const [shown, show] = useState<{
@@ -59,10 +65,19 @@ export function WorkerAttentionNotice({
   }>();
   const current =
     connected && shown?.storage === storage
-      ? rows.find((row) => row.workerAttention && noticeKey(row) === shown?.key)
+      ? rows.find(
+          (row) =>
+            row.workerAttention &&
+            (hidden || !row.selected) &&
+            noticeKey(row) === shown?.key,
+        )
       : undefined;
   useEffect(() => {
-    if (!connected || !storage || current) return;
+    if (shown) {
+      if (!current) show(undefined);
+      return;
+    }
+    if (!connected || !storage) return;
     if (seen.current?.storage !== storage) {
       let keys: string[] = [];
       try {
@@ -78,7 +93,10 @@ export function WorkerAttentionNotice({
     }
     let keys = seen.current.keys;
     const next = rows.find(
-      (row) => row.workerAttention && !keys.includes(noticeKey(row)),
+      (row) =>
+        row.workerAttention &&
+        (hidden || !row.selected) &&
+        !keys.includes(noticeKey(row)),
     );
     if (!next) return;
     const key = noticeKey(next);
@@ -90,23 +108,19 @@ export function WorkerAttentionNotice({
       // The in-memory receipt lasts until this tab closes.
     }
     show({ storage, key, at: Date.now() });
-  }, [connected, current, rows, storage]);
+  }, [connected, current, hidden, rows, shown, storage]);
   useEffect(() => {
     if (!shown) return;
-    if (!connected || shown.storage !== storage) {
-      show(undefined);
-      return;
-    }
     const timer = window.setTimeout(() => show(undefined), 8000);
     return () => window.clearTimeout(timer);
-  }, [shown, connected, storage]);
+  }, [shown]);
   if (!shown || !current?.workerAttention) return null;
   const fact = current.workerAttention;
   return (
     <ToastRegion
       message={
         <span data-testid="worker-attention-notice">
-          {[workerReason(fact), timeLeft(fact, shown.at)]
+          {[workerReason(fact, true), timeLeft(fact, shown.at)]
             .filter(Boolean)
             .join(factSeparator())}
         </span>

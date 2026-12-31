@@ -14,7 +14,7 @@ import { promisify } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
-import type { Page } from "./worker-host";
+import type { Locator, Page } from "./worker-host";
 import { workspaceId } from "./workspaces";
 
 // A real Taskfleet supervisor and a disposable shell worker, not a shaped
@@ -93,6 +93,34 @@ async function setup(page: Page, handoff: boolean) {
     .getByTestId("rail-not-now-conversation")
     .click();
   return { id, status, offer, csrf };
+}
+
+async function capture(
+  page: Page,
+  folder: string,
+  part: "row" | "card",
+  visible: Locator,
+) {
+  await mkdir(folder, { mode: 0o700, recursive: true });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const drawer = part === "row" && width === 390;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        colorScheme,
+      );
+      if (drawer) await page.getByTestId("navigation-open").click();
+      await expect(visible).toBeVisible();
+      await page.screenshot({
+        path: join(folder, `${part}-${width}-${colorScheme}.png`),
+        animations: "disabled",
+      });
+      if (drawer) await page.getByTestId("close-navigation").click();
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
 }
 
 for (const mode of ["live", "stopped", "restarted", "no-offer"] as const) {
@@ -242,23 +270,31 @@ for (const mode of ["live", "stopped", "restarted", "no-offer"] as const) {
                 ?.idempotency_key,
           )
           .toBeDefined();
-        await observe();
-      } else {
-        await observe();
-        expect(await fact()).toBeUndefined();
       }
       await observe();
+      if (mode !== "restarted") expect(await fact()).toBeUndefined();
+      await observe();
       const episode = await fact();
-      expect(episode).toMatchObject({ kind: "question", others: 0 });
+      expect(episode).toMatchObject({
+        kind: "question",
+        others: 0,
+      });
       await expect(railReason).toBeVisible();
       await expect(notice).toBeVisible();
       expect(typeof episode.handoff_id === "string").toBe(mode !== "no-offer");
       await observe();
-      expect((await fact()).key).toBe(episode.key);
+      expect((await fact())?.key).toBe(episode.key);
       await expect(notice).toHaveCount(1);
+      const folder =
+        mode === "live" && info.repeatEachIndex === 0 ? evidence : undefined;
+      if (folder) await capture(page, folder, "row", railReason);
       await row.getByTestId("agent-link").click();
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get("conversation") === source.id,
+      );
       if (mode !== "no-offer") await expect(cardReason).toBeVisible();
       else await expect(cardReason).toHaveCount(0);
+      await expect(notice).toHaveCount(0);
       expect((await (await get(page, source.status, 200)).json()).state).toBe(
         mode === "stopped" || mode === "restarted" ? "stopped" : "idle",
       );
@@ -269,34 +305,7 @@ for (const mode of ["live", "stopped", "restarted", "no-offer"] as const) {
           .include('[data-testid="rail-worker-attention"]')
           .analyze();
         expect(cardAxe.violations).toEqual([]);
-        if (evidence && info.repeatEachIndex === 0) {
-          await mkdir(evidence, { mode: 0o700, recursive: true });
-          for (const width of [1280, 390]) {
-            await page.setViewportSize({ width, height: 900 });
-            for (const colorScheme of ["light", "dark"] as const) {
-              await page.emulateMedia({ colorScheme });
-              await expect(page.locator("html")).toHaveAttribute(
-                "data-theme",
-                colorScheme,
-              );
-              if (width === 390)
-                await page.getByTestId("navigation-open").click();
-              await expect(railReason).toBeVisible();
-              await page.screenshot({
-                path: join(evidence, `row-${width}-${colorScheme}.png`),
-                animations: "disabled",
-              });
-              if (width === 390)
-                await page.getByTestId("close-navigation").click();
-              await expect(cardReason).toBeVisible();
-              await page.screenshot({
-                path: join(evidence, `card-${width}-${colorScheme}.png`),
-                animations: "disabled",
-              });
-            }
-          }
-          await page.setViewportSize({ width: 1280, height: 900 });
-        }
+        if (folder) await capture(page, folder, "card", cardReason);
       }
       await run(
         "run",
