@@ -37,8 +37,7 @@ func TestInspectReleaseArchivesNamesMissingDependencyProfiles(t *testing.T) {
 	if err := os.Chmod(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	// Write only the archives explicitly selected by the site; the dependency
-	// archives are missing.
+	// The site lists the dependency profiles, but their archives are missing.
 	for _, profile := range []string{"core", "uv", "documents"} {
 		a, err := r.Select([]string{profile})
 		if err != nil {
@@ -56,14 +55,15 @@ func TestInspectReleaseArchivesNamesMissingDependencyProfiles(t *testing.T) {
 		}
 	}
 	owner := uint32(os.Geteuid())
-	problems, ids := inspectReleaseArchivesWith(r, []string{"core", "uv", "documents"}, dir, owner, testReleaseDirOpener)
+	profiles := []string{"core", "uv", "documents", "native-build", "media"}
+	problems, ids := inspectReleaseProfilesWith(r, profiles, dir, owner, testReleaseDirOpener)
 	if len(ids) != 5 {
 		t.Fatalf("selected artifacts = %d, want 5", len(ids))
 	}
 	if len(problems) != 2 {
 		t.Fatalf("problems = %+v, want two missing dependency archives", problems)
 	}
-	byProfile := map[string]runtimeArchiveProblem{}
+	byProfile := map[string]runtimeProfileProblem{}
 	for _, p := range problems {
 		byProfile[p.Profile] = p
 	}
@@ -72,14 +72,14 @@ func TestInspectReleaseArchivesNamesMissingDependencyProfiles(t *testing.T) {
 		if p.Reason != "archive_missing" || p.Archive != profile+"-linux-amd64.tar.gz" || len(p.RequiredBy) != 1 || p.RequiredBy[0] != dependent {
 			t.Fatalf("problem for %s = %+v", profile, p)
 		}
-		w := runtimeArchiveWarning(p)
+		w := runtimeProfileWarning(p)
 		for _, want := range []string{profile, p.Archive, dependent, "Download and verify a release", "docs/operations.md"} {
 			if !strings.Contains(w.Message+w.FixSuggestion, want) {
 				t.Fatalf("warning for %s lacks %q: %+v", profile, want, w)
 			}
 		}
 	}
-	if got := runtimeArchiveReason(problems); got != "runtime_profile_archive_missing" {
+	if got := runtimeProfileReason(problems); got != "runtime_profile_archive_missing" {
 		t.Fatalf("reason = %q", got)
 	}
 	// Supplying the dependency archives clears the problem.
@@ -96,8 +96,40 @@ func TestInspectReleaseArchivesNamesMissingDependencyProfiles(t *testing.T) {
 			}
 		}
 	}
-	if problems, _ := inspectReleaseArchivesWith(r, []string{"core", "uv", "documents"}, dir, owner, testReleaseDirOpener); len(problems) != 0 {
+	if problems, _ := inspectReleaseProfilesWith(r, profiles, dir, owner, testReleaseDirOpener); len(problems) != 0 {
 		t.Fatalf("problems remain with all archives: %+v", problems)
+	}
+}
+
+func TestInspectReleaseProfilesRejectsUndeclaredTransitiveDependencies(t *testing.T) {
+	artifact := func(profile string, requires ...string) ReleaseArtifact {
+		a, _ := releaseFixture(t)
+		a.Profile, a.Archive = profile, profile+".tar.gz"
+		a.Requires = append([]string{}, requires...)
+		return a
+	}
+	// Use a synthetic dependency chain rather than the dependencies of any
+	// shipped profile, and include an unselected profile with its own dependency.
+	r := authenticatedFixture(t, releaseManifest(
+		artifact("core"), artifact("integrations"), artifact("extra", "middle"),
+		artifact("middle", "base"), artifact("base"), artifact("other", "unused"), artifact("unused"),
+	))
+	problems, ids := inspectReleaseProfilesWith(r, []string{"extra", "integrations", "core"}, "", 0, func(string, uint32, bool) (int, error) {
+		t.Fatal("an incomplete declaration must be refused before archive inspection")
+		return -1, nil
+	})
+	if len(problems) != 2 || len(ids) != 0 || runtimeProfileReason(problems) != "runtime_profile_dependency_not_declared" {
+		t.Fatalf("problems = %+v, archive IDs = %+v", problems, ids)
+	}
+	findings := doctorReleaseProfileFindings(problems, "/etc/open-habitat/site.json")
+	for i, edge := range []struct{ missing, requiring string }{{"base", "middle"}, {"middle", "extra"}} {
+		f := findings[i]
+		if f.Outcome != "blocked" || f.Condition != "release.profile."+edge.missing || f.Reason != "dependency_not_declared" {
+			t.Fatalf("finding = %+v", f)
+		}
+		if !strings.Contains(f.Effect, edge.requiring+" requires "+edge.missing) || !strings.Contains(f.FixSuggestion, `"profiles": ["base", "core", "extra", "integrations", "middle"]`) {
+			t.Fatalf("finding lacks the dependency and replacement line: %+v", f)
+		}
 	}
 }
 
@@ -117,20 +149,20 @@ func TestInspectReleaseArchivesClassifiesUnsafeAndWrongSize(t *testing.T) {
 	if err := os.WriteFile(wrongSize, []byte("short"), 0444); err != nil {
 		t.Fatal(err)
 	}
-	if problems, _ := inspectReleaseArchivesWith(r, []string{"core"}, dir, owner, testReleaseDirOpener); len(problems) != 1 || problems[0].Reason != "archive_size_mismatch" {
+	if problems, _ := inspectReleaseProfilesWith(r, []string{"core"}, dir, owner, testReleaseDirOpener); len(problems) != 1 || problems[0].Reason != "archive_size_mismatch" {
 		t.Fatalf("size problem = %+v", problems)
 	}
 	if err := os.Chmod(wrongSize, 0666); err != nil {
 		t.Fatal(err)
 	}
-	if problems, _ := inspectReleaseArchivesWith(r, []string{"core"}, dir, owner, testReleaseDirOpener); len(problems) != 1 || problems[0].Reason != "archive_untrusted" {
+	if problems, _ := inspectReleaseProfilesWith(r, []string{"core"}, dir, owner, testReleaseDirOpener); len(problems) != 1 || problems[0].Reason != "archive_untrusted" {
 		t.Fatalf("mode problem = %+v", problems)
 	}
 }
 
 func TestDoctorNamesMissingReleaseArchive(t *testing.T) {
 	p := "/etc/open-habitat/site.json"
-	findings := doctorReleaseArchiveFindings([]runtimeArchiveProblem{{
+	findings := doctorReleaseProfileFindings([]runtimeProfileProblem{{
 		Profile: "native-build", Archive: "native-build-linux-amd64.tar.gz", Reason: "archive_missing", RequiredBy: []string{"uv"},
 	}}, p)
 	if len(findings) != 1 {

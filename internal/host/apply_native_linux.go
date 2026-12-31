@@ -349,17 +349,17 @@ func nativeInspection(ctx context.Context, s Site, r *Inspection) {
 	rel, e := loadRelease(s)
 	if e == nil {
 		set("release.manifest", "pass", "authenticated_release")
-		problems, archiveIDs := inspectReleaseArchives(rel, s.Profiles, releaseDirectory, 0)
+		problems, archiveIDs := inspectReleaseProfiles(rel, s.Profiles, releaseDirectory, 0)
 		ids, _ := json.Marshal(archiveIDs)
 		h := sha256.Sum256(ids)
 		r.Inputs["archive_observation"] = hex.EncodeToString(h[:])
 		if len(problems) != 0 {
-			set("release.runtime", "fail", runtimeArchiveReason(problems))
+			set("release.runtime", "fail", runtimeProfileReason(problems))
 			for _, p := range problems {
 				if p.Profile != "" {
 					set("release.profile."+p.Profile, "fail", p.Reason)
 				}
-				r.Warnings = append(r.Warnings, runtimeArchiveWarning(p))
+				r.Warnings = append(r.Warnings, runtimeProfileWarning(p))
 			}
 		} else if packagesAvailable {
 			set("release.runtime", "pass", "qualified_runtime_available")
@@ -389,7 +389,7 @@ func nativeInspection(ctx context.Context, s Site, r *Inspection) {
 		set("release.manifest", "pass", "authenticated_release")
 		set("release.runtime", "fail", "release_profile_unavailable")
 		set("runtime.taskfleet", "unavailable", "release_profile_unavailable")
-		r.Warnings = append(r.Warnings, runtimeArchiveWarning(runtimeArchiveProblem{}))
+		r.Warnings = append(r.Warnings, runtimeProfileWarning(runtimeProfileProblem{}))
 	}
 	if e == nil {
 		status, reason := coreAgentToolsObserved(ctx, rel, generationPath(s)+"/payloads/core/")

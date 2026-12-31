@@ -258,10 +258,9 @@ includes apply. What the schema cannot tell you:
   quota is nonzero.
 - List each profile's dependency profiles too: `uv` requires `native-build`,
   `python` requires `uv`, `browser` requires `python`, and `documents` requires
-  `media`. Download every archive the manifest names in the guide's "Download
-  and verify a release" step; `host check` and `host plan` report a missing
-  archive as `release.profile.<profile>` and `release.runtime`, naming the
-  profile and the profile that requires it.
+  `media`. The host commands refuse an incomplete declaration and show the
+  replacement `profiles` line. If an archive is missing instead, download it
+  in the guide's "Download and verify a release" step.
 - A person's first sign-in creates a Linux account named after their GitHub
   login in lower case, and an existing account is never taken over. Before
   the first sign-in, check each admitted login with `getent passwd` and

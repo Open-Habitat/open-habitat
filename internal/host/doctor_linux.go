@@ -260,22 +260,22 @@ func doctorReleaseFindings(s Site, path string) []Finding {
 	rel, err := loadRelease(s)
 	if err != nil {
 		if errors.Is(err, ErrReleaseProfile) {
-			w := runtimeArchiveWarning(runtimeArchiveProblem{})
+			w := runtimeProfileWarning(runtimeProfileProblem{})
 			return []Finding{{Outcome: "blocked", Condition: "release_profile_unavailable", Scope: "runtime release archives",
 				Effect: w.Message, FixSuggestion: w.FixSuggestion, Verification: doctorCommandFor(path)}}
 		}
 		return nil
 	}
-	problems, _ := inspectReleaseArchives(rel, s.Profiles, releaseDirectory, 0)
-	return doctorReleaseArchiveFindings(problems, path)
+	problems, _ := inspectReleaseProfiles(rel, s.Profiles, releaseDirectory, 0)
+	return doctorReleaseProfileFindings(problems, path)
 }
 
-func doctorReleaseArchiveFindings(problems []runtimeArchiveProblem, path string) []Finding {
+func doctorReleaseProfileFindings(problems []runtimeProfileProblem, path string) []Finding {
 	out := []Finding{}
 	for _, p := range problems {
-		w := runtimeArchiveWarning(p)
+		w := runtimeProfileWarning(p)
 		out = append(out, Finding{Outcome: "blocked", Condition: "release.profile." + p.Profile, Reason: p.Reason,
-			Scope: "runtime release archives", Effect: w.Message, FixSuggestion: w.FixSuggestion, Verification: doctorCommandFor(path)})
+			Scope: "runtime release profiles", Effect: w.Message, FixSuggestion: w.FixSuggestion, Verification: doctorCommandFor(path)})
 	}
 	return out
 }

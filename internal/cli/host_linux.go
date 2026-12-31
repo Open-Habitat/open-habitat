@@ -162,9 +162,8 @@ func hostBlocked(code, message string, result any) *cliError {
 	return &cliError{code: code, message: message, exit: 1, result: b}
 }
 
-// hostResultWarnings keeps blocked check, plan and apply envelopes shaped like
-// host check's: the operator sees the fix beside the failure in JSON and in
-// human output, whether the warnings came from the inspection or a later step.
+// hostResultWarnings keeps the operator's fix beside the failure in both
+// JSON and human output.
 func hostResultWarnings(result any) []host.Warning {
 	switch r := result.(type) {
 	case host.Inspection:
@@ -185,6 +184,14 @@ func hostResultWarnings(result any) []host.Warning {
 			return r.Warnings
 		}
 		return r.Plan.Warnings
+	case host.DoctorReport:
+		var warnings []host.Warning
+		for _, f := range r.Findings {
+			if f.Outcome == "blocked" && strings.HasPrefix(f.Condition, "release.profile.") {
+				warnings = append(warnings, host.Warning{Code: "release_profile_" + f.Reason, Message: f.Effect, FixSuggestion: f.FixSuggestion})
+			}
+		}
+		return warnings
 	}
 	return nil
 }

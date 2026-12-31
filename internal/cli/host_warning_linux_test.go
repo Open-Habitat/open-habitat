@@ -12,10 +12,11 @@ import (
 )
 
 func TestHostBlockedEnvelopeCarriesResultWarnings(t *testing.T) {
+	const declaration = `"profiles": ["core", "integrations", "native-build", "uv"]`
 	warning := host.Warning{
-		Code:          "release_profile_archive_missing",
-		Message:       "The release archive native-build-linux-amd64.tar.gz for profile native-build (required by uv) is missing from the release directory.",
-		FixSuggestion: "Add native-build to profiles and run the \"Download and verify a release\" step in docs/operations.md again; then run host check and host plan again.",
+		Code:          "release_profile_dependency_not_declared",
+		Message:       "Profile uv requires native-build, which is not listed in site.json.",
+		FixSuggestion: "Replace the profiles entry in site.json with " + declaration + "; then run host check and host plan again.",
 	}
 	inspection := host.Inspection{Warnings: []host.Warning{warning}}
 	cases := []struct {
@@ -26,6 +27,10 @@ func TestHostBlockedEnvelopeCarriesResultWarnings(t *testing.T) {
 		{"plan", host.Plan{Inspection: inspection}},
 		{"apply", host.ApplyResult{Plan: host.Plan{Inspection: inspection}, Warnings: []host.Warning{warning}}},
 		{"apply plan fallback", host.ApplyResult{Plan: host.Plan{Inspection: inspection}}},
+		{"doctor", host.DoctorReport{Findings: []host.Finding{{
+			Outcome: "blocked", Condition: "release.profile.native-build", Reason: "dependency_not_declared",
+			Effect: warning.Message, FixSuggestion: warning.FixSuggestion,
+		}}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -43,7 +48,7 @@ func TestHostBlockedEnvelopeCarriesResultWarnings(t *testing.T) {
 			if code := emitError(ce, options{}, &text); code != 1 {
 				t.Fatalf("code = %d", code)
 			}
-			for _, want := range []string{"native-build", "uv", "Download and verify a release"} {
+			for _, want := range []string{warning.Message, declaration} {
 				if !strings.Contains(text.String(), want) {
 					t.Fatalf("human error lacks %q: %s", want, text.String())
 				}

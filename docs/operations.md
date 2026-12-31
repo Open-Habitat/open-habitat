@@ -316,12 +316,13 @@ the connected machine).
 Some optional profiles depend on other profiles in the same manifest: `uv`
 requires `native-build`, `python` requires `uv` (and therefore `native-build`),
 `browser` requires `python` (and therefore `uv` and `native-build`), and
-`documents` requires `media`. List each dependency profile in both `site.json`
-`profiles` and this block's `profiles` array. `apply` needs every selected
-profile's archive even if only the dependent profile is listed. A missing one
-is reported as `release.profile.<profile>` and a `release.runtime` failure
-naming the archive and the profile that requires it; add the missing profile
-and run this block again.
+`documents` requires `media`. List every dependency in both the `profiles`
+entry in `site.json` and this block's `profiles` array. If the site declaration
+omits a dependency, `host check`, `host plan`, `host apply` and `doctor --host`
+name what is missing, what requires it, and the replacement `profiles` line
+for `site.json`. Apply stops before staging or installing anything, even if the
+archives are already present. If a declared profile's archive is missing, the
+diagnostic names the archive instead; run this download block again.
 
 ```bash
 set -euo pipefail

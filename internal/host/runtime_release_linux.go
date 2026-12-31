@@ -4,34 +4,36 @@ package host
 
 import (
 	"errors"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sys/unix"
 )
 
-// runtimeArchiveProblem is one selected runtime profile whose authenticated
-// release archive cannot be used as supplied. Profile and archive names come
-// from the authenticated manifest, never from site input.
-type runtimeArchiveProblem struct {
-	Profile    string
-	Archive    string
-	Reason     string
-	RequiredBy []string
+// Profile and archive names come from the authenticated manifest, never from
+// site input.
+type runtimeProfileProblem struct {
+	Profile     string
+	Archive     string
+	Reason      string
+	RequiredBy  []string
+	Declaration string
 }
 
-// inspectReleaseArchives checks every artifact the site selects, including
-// profile dependencies from the manifest's requires field. It reads directory
-// entries without extracting archives and returns the archive stat records
-// that bind the observation into the plan fingerprint.
-func inspectReleaseArchives(rel AuthenticatedRelease, profiles []string, dir string, owner uint32) ([]runtimeArchiveProblem, []unix.Stat_t) {
-	return inspectReleaseArchivesWith(rel, profiles, dir, owner, openDir)
+// inspectReleaseProfiles requires the site to explicitly select every profile
+// whose archive will be staged, since profile selectors are published only for
+// those listed in site.json. For a complete declaration it checks the directory
+// entries without extraction and returns stat records for the plan fingerprint.
+func inspectReleaseProfiles(rel AuthenticatedRelease, profiles []string, dir string, owner uint32) ([]runtimeProfileProblem, []unix.Stat_t) {
+	return inspectReleaseProfilesWith(rel, profiles, dir, owner, openDir)
 }
 
-func inspectReleaseArchivesWith(rel AuthenticatedRelease, profiles []string, dir string, owner uint32, open func(string, uint32, bool) (int, error)) ([]runtimeArchiveProblem, []unix.Stat_t) {
+func inspectReleaseProfilesWith(rel AuthenticatedRelease, profiles []string, dir string, owner uint32, open func(string, uint32, bool) (int, error)) ([]runtimeProfileProblem, []unix.Stat_t) {
 	artifacts, err := rel.Select(profiles)
 	if err != nil {
-		return []runtimeArchiveProblem{{Reason: "selected_profiles_unavailable"}}, nil
+		return []runtimeProfileProblem{{Reason: "selected_profiles_unavailable"}}, nil
 	}
 	dependents := map[string][]string{}
 	for _, a := range artifacts {
@@ -42,41 +44,59 @@ func inspectReleaseArchivesWith(rel AuthenticatedRelease, profiles []string, dir
 	for profile := range dependents {
 		sort.Strings(dependents[profile])
 	}
-	problems := []runtimeArchiveProblem{}
+	problems := []runtimeProfileProblem{}
+	for _, a := range artifacts {
+		if !slices.Contains(profiles, a.Profile) {
+			problems = append(problems, runtimeProfileProblem{Profile: a.Profile, Reason: "dependency_not_declared", RequiredBy: dependents[a.Profile]})
+		}
+	}
+	if len(problems) != 0 {
+		var names []string
+		for _, a := range artifacts {
+			names = append(names, strconv.Quote(a.Profile))
+		}
+		declaration := `"profiles": [` + strings.Join(names, ", ") + `]`
+		for i := range problems {
+			problems[i].Declaration = declaration
+		}
+		return problems, nil
+	}
+
 	archiveIDs := make([]unix.Stat_t, 0, len(artifacts))
 	fd, dirErr := open(dir, owner, false)
 	if dirErr == nil {
 		defer unix.Close(fd)
 	}
 	for _, a := range artifacts {
-		if a.Closure == nil {
-			problems = append(problems, runtimeArchiveProblem{Profile: a.Profile, Archive: a.Archive, Reason: "inventory_missing", RequiredBy: dependents[a.Profile]})
-			archiveIDs = append(archiveIDs, unix.Stat_t{})
-			continue
-		}
-		if dirErr != nil {
-			problems = append(problems, runtimeArchiveProblem{Profile: a.Profile, Archive: a.Archive, Reason: "archive_unavailable", RequiredBy: dependents[a.Profile]})
-			archiveIDs = append(archiveIDs, unix.Stat_t{})
-			continue
-		}
 		var st unix.Stat_t
-		e := unix.Fstatat(fd, a.Archive, &st, unix.AT_SYMLINK_NOFOLLOW)
-		archiveIDs = append(archiveIDs, st)
+		var reason string
 		switch {
-		case errors.Is(e, unix.ENOENT):
-			problems = append(problems, runtimeArchiveProblem{Profile: a.Profile, Archive: a.Archive, Reason: "archive_missing", RequiredBy: dependents[a.Profile]})
-		case e != nil:
-			problems = append(problems, runtimeArchiveProblem{Profile: a.Profile, Archive: a.Archive, Reason: "archive_unavailable", RequiredBy: dependents[a.Profile]})
-		case st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != owner || st.Mode&0022 != 0:
-			problems = append(problems, runtimeArchiveProblem{Profile: a.Profile, Archive: a.Archive, Reason: "archive_untrusted", RequiredBy: dependents[a.Profile]})
-		case st.Size != a.Size:
-			problems = append(problems, runtimeArchiveProblem{Profile: a.Profile, Archive: a.Archive, Reason: "archive_size_mismatch", RequiredBy: dependents[a.Profile]})
+		case a.Closure == nil:
+			reason = "inventory_missing"
+		case dirErr != nil:
+			reason = "archive_unavailable"
+		default:
+			e := unix.Fstatat(fd, a.Archive, &st, unix.AT_SYMLINK_NOFOLLOW)
+			switch {
+			case errors.Is(e, unix.ENOENT):
+				reason = "archive_missing"
+			case e != nil:
+				reason = "archive_unavailable"
+			case st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != owner || st.Mode&0022 != 0:
+				reason = "archive_untrusted"
+			case st.Size != a.Size:
+				reason = "archive_size_mismatch"
+			}
+		}
+		archiveIDs = append(archiveIDs, st)
+		if reason != "" {
+			problems = append(problems, runtimeProfileProblem{Profile: a.Profile, Archive: a.Archive, Reason: reason, RequiredBy: dependents[a.Profile]})
 		}
 	}
 	return problems, archiveIDs
 }
 
-func runtimeArchiveReason(problems []runtimeArchiveProblem) string {
+func runtimeProfileReason(problems []runtimeProfileProblem) string {
 	if len(problems) == 0 {
 		return ""
 	}
@@ -92,11 +112,16 @@ func runtimeArchiveReason(problems []runtimeArchiveProblem) string {
 	return "runtime_profile_" + reason
 }
 
-func runtimeArchiveWarning(p runtimeArchiveProblem) Warning {
+func runtimeProfileWarning(p runtimeProfileProblem) Warning {
 	if p.Profile == "" {
 		return Warning{Code: "release_profile_unavailable",
 			Message:       "The release does not contain every profile selected in site.json or its required dependency profiles.",
 			FixSuggestion: "Check profiles and their dependencies in the \"Download and verify a release\" section of docs/operations.md, then run host check and host plan again."}
+	}
+	if p.Reason == "dependency_not_declared" {
+		return Warning{Code: "release_profile_dependency_not_declared",
+			Message:       "Profile " + strings.Join(p.RequiredBy, ", ") + " requires " + p.Profile + ", which is not listed in site.json.",
+			FixSuggestion: "Replace the profiles entry in site.json with " + p.Declaration + "; then run host check and host plan again."}
 	}
 	var msg strings.Builder
 	msg.WriteString("The release archive " + p.Archive + " for profile " + p.Profile)
@@ -115,10 +140,7 @@ func runtimeArchiveWarning(p runtimeArchiveProblem) Warning {
 	default:
 		msg.WriteString(" cannot be read from the release directory.")
 	}
-	fix := "Add " + p.Profile + " to profiles and run the \"Download and verify a release\" step in docs/operations.md again"
-	if len(p.RequiredBy) != 0 {
-		fix += " (it is a dependency of " + strings.Join(p.RequiredBy, ", ") + ")"
-	}
+	fix := "Download " + p.Archive + " as described in the \"Download and verify a release\" step of docs/operations.md"
 	if p.Reason != "archive_missing" {
 		fix = "Put the root-owned " + p.Archive + " named by the release manifest in the release directory again as described in the \"Download and verify a release\" step of docs/operations.md"
 	}
