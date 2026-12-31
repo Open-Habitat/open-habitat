@@ -1,6 +1,7 @@
 import {
   type RefObject,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -109,13 +110,24 @@ export function GeneralFeedback({
       window.removeEventListener("scroll", place, true);
     };
   }, [anchor, placement, sheet]);
-  useEffect(() => {
+  const currentFeedback = useEffectEvent(() => ({
+    anchor,
+    close,
+    explain,
+    hasDraft: !!note.trim() && !done,
+    onClose,
+    sheet,
+  }));
+  // Replacing a capture listener during dispatch can make it miss that
+  // press. Keep these listeners for the panel's lifetime, not each render.
+  useLayoutEffect(() => {
     const block = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
     };
     const down = (e: PointerEvent) => {
+      const { anchor, explain, hasDraft } = currentFeedback();
       outside.current = false;
       if (
         !(e.target instanceof Element) ||
@@ -126,7 +138,7 @@ export function GeneralFeedback({
         return;
       outside.current = true;
       block(e);
-      if (note.trim() && !done) setNudge(true);
+      if (hasDraft) setNudge(true);
     };
     const swallow = (e: Event) => {
       if (outside.current) block(e);
@@ -135,16 +147,19 @@ export function GeneralFeedback({
       if (!outside.current) return;
       block(e);
       outside.current = false;
-      if (!note.trim() || done) close();
+      const { hasDraft, close } = currentFeedback();
+      if (!hasDraft) close();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !isImeKey(e)) {
         block(e);
-        if (sheet && note.trim() && !done) setNudge(true);
+        const { hasDraft, sheet, close } = currentFeedback();
+        if (sheet && hasDraft) setNudge(true);
         else close();
       }
     };
     const focus = (e: FocusEvent) => {
+      const { anchor, hasDraft, onClose, sheet } = currentFeedback();
       if (sheet) return;
       if (
         !(e.target instanceof Element) ||
@@ -153,7 +168,7 @@ export function GeneralFeedback({
         e.target.closest(".ah-explain-bar")
       )
         return;
-      if (!note.trim() || done) onClose();
+      if (!hasDraft) onClose();
     };
     window.addEventListener("focusin", focus);
     window.addEventListener("pointerdown", down, true);
@@ -171,7 +186,7 @@ export function GeneralFeedback({
       window.removeEventListener("click", click, true);
       window.removeEventListener("keydown", key, true);
     };
-  });
+  }, []);
   const empty = !note.trim();
   const content = (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: Both conditional roles (group inside the modal, dialog on desktop) support aria-labelledby.
