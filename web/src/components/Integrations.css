@@ -476,7 +476,12 @@
 .ig-row.start {
   justify-content: flex-start;
 }
+/* A text link in the button's shape is as tall as a button, so its text
+   needs centring too. */
 .ig-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-decoration: none;
 }
 /* Each step on its own row (Jari, 2026-10-18). */
