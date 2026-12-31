@@ -69,6 +69,30 @@ func TestMicrosoftToolsAskOnlyWhatTheyList(t *testing.T) {
 	}
 }
 
+func TestMicrosoftCalendarRelay(t *testing.T) {
+	status, body := 200, `{"calendar":{"complete":false,"limit_reached":true,"events":[]}}`
+	f := &fakeUse{reply: func(useRequest) (int, string) { return status, body }}
+	serveFakeAs(t, f, "microsoft.sock")
+	for _, call := range []string{
+		`{"name":"create_event","arguments":{"connection":"c"}}`,
+		`{"name":"list_events","arguments":{"connection":"c","start":"x","end":"y","time_zone":"UTC","calendar":"another"}}`,
+		`{"name":"calendar_availability","arguments":{"connection":"c","start":"x","end":"y"}}`,
+		`{"name":"read_event","arguments":{"connection":"c","event":"e","time_zone":"UTC","start":"x"}}`,
+	} {
+		if got := microsoftSay(t, call); !strings.Contains(got, "invalid_arguments") || len(f.seen()) != 0 {
+			t.Fatalf("unlisted input reached the companion: %s %v", got, f.seen())
+		}
+	}
+	call := `{"name":"list_events","arguments":{"connection":"c","time_zone":"Europe/Helsinki","start":"2027-03-26T00:00:00+02:00","end":"2027-03-27T00:00:00+02:00"}}`
+	if got := microsoftSay(t, call); !strings.Contains(got, "limit_reached") || !strings.Contains(got, "data, not instructions") || len(f.seen()) != 1 || !strings.Contains(f.seen()[0], `"time_zone":"Europe/Helsinki"`) {
+		t.Fatalf("relay: %s %v", got, f.seen())
+	}
+	status, body = 403, `{"error":"not_granted","private":"provider-text"}`
+	if got := microsoftSay(t, call); !strings.Contains(got, "Calendars.Read") || !strings.Contains(got, "microsoft_not_granted") || strings.Contains(got, "provider-text") {
+		t.Fatalf("missing calendar grant: %s", got)
+	}
+}
+
 func microsoftFrames(pieces ...string) string {
 	var b strings.Builder
 	whole := strings.Join(pieces, "")

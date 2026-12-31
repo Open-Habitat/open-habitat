@@ -144,7 +144,7 @@ func TestMicrosoftCalendarAvailabilityAndPartialAnswers(t *testing.T) {
 }
 
 func TestMicrosoftCalendarBoundedPaging(t *testing.T) {
-	for _, mode := range []string{"complete", "over-budget", "changed-query"} {
+	for _, mode := range []string{"complete", "over-budget", "changed-query", "app-withdrawn"} {
 		t.Run(mode, func(t *testing.T) {
 			c := newContentWorldWithScopes(t, nil, append(slices.Clone(mailScopes), "Calendars.Read"), MicrosoftCalendarRead)
 			outside := calendarRow("padding-row", "2027-04-03T22:45:00", "2027-04-03T23:15:00", `"isAllDay":false,"isCancelled":false,"showAs":"busy"`)
@@ -161,9 +161,20 @@ func TestMicrosoftCalendarBoundedPaging(t *testing.T) {
 				if mode == "changed-query" {
 					q.Set("$select", "body")
 				}
+				if mode == "app-withdrawn" {
+					c.mu.Lock()
+					delete(c.apps, msTenant)
+					c.mu.Unlock()
+				}
 				fmt.Fprintf(w, `{"value":[%s],"@odata.nextLink":%q}`, page, "https://graph.microsoft.com/v1.0/me/calendarView?"+q.Encode())
 			}
 			out, err := c.ask(calendarQuery("list_events"))
+			if mode == "app-withdrawn" {
+				if !errors.Is(err, errMicrosoftUnavailable) || len(c.seen()) != 1 || out.Calendar != nil {
+					t.Fatalf("application withdrawn: %+v %v %v", out.Calendar, err, c.seen())
+				}
+				return
+			}
 			if err != nil || out.Calendar == nil || out.Calendar.Events == nil {
 				t.Fatalf("calendar: %+v %v", out.Calendar, err)
 			}
