@@ -233,6 +233,11 @@ for (const locale of ["fi-FI", "en-US"] as const)
         await page.getByTestId("account-menu-trigger").click();
         await page.getByTestId("menu-explain").click();
         await expect(page.getByTestId("explain-bar")).toBeVisible();
+        if (width === 390)
+          await page
+            .getByTestId("close-navigation")
+            .filter({ visible: true })
+            .click();
         await id(page, "-choose").click();
         const calendar = id(page, "-switch-calendar_read");
         await calendar.hover();

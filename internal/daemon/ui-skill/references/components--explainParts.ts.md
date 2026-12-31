@@ -1342,7 +1342,7 @@ export const parts: Record<CardId, Part> = {
   },
   PM06: {
     kind: "once",
-    sel: '[data-testid^="microsoft-protected-allow-"], [data-testid^="microsoft-protected-switch-"]',
+    sel: '[data-testid^="microsoft-protected-allow-"], [data-testid^="microsoft-protected-switch-"]:not([data-testid="microsoft-protected-switch-calendar_read"])',
   },
   PM07: {
     kind: "panel",
