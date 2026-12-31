@@ -502,7 +502,13 @@ func (h *MicrosoftHost) perform(ctx context.Context, admission microsoftAdmissio
 		}
 		out.Draft = h.give(admission, made)
 	case microsoftListEvents, microsoftCalendarAvailability:
-		page, err := h.graph.calendarView(ctx, a, t, op, window)
+		page, err := h.graph.calendarView(ctx, a, t, op, window, func(ctx context.Context) error {
+			// An operator can remove the application between Graph pages.
+			if client, err := h.apps.App(ctx, a.pin.Tenant); err != nil || client != a.pin.Client {
+				return errMicrosoftUnavailable
+			}
+			return nil
+		})
 		if err != nil {
 			return out, err
 		}

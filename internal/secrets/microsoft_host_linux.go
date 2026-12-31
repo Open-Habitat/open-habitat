@@ -509,6 +509,10 @@ func (c *microsoftConnection) permittedLocked(op *microsoftOperation) error {
 	switch {
 	case c.closed || c.blocked || !c.rec.readable():
 		return errMicrosoftNotAllowed
+	case op.need == MicrosoftCalendarRead && !op.covered(c.rec.Scopes):
+		// A refresh can lose the grant without clearing the person's choice.
+		// Do not dial to renew a token for a known-ungranted calendar call.
+		return errMicrosoftNotGranted
 	case !slices.Contains(c.rec.Allowed, op.need):
 		// The person cannot allow what the organisation did not grant, so
 		// that is the answer then, and not their own setting.

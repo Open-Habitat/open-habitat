@@ -18,7 +18,7 @@ func TestMicrosoftProtectedCalendarSkill(t *testing.T) {
 	}
 	native := SkillAccount{Address: "calendar@example.test", Label: "Microsoft 365", Kinds: []string{"calendar"}, Body: "Use the older Microsoft calendar tools."}
 	skill := string(renderSkill(append(accounts, native)))
-	for _, hint := range []string{"ms-protected", "calendar_read", "even if the same account has an older Microsoft connection", "Do not retry", native.Body} {
+	for _, hint := range []string{"ms-protected", "calendar_read", "matching protected connection even if the same account has an older Microsoft", "report missing Microsoft consent", "Do not use the older", native.Body} {
 		if !strings.Contains(skill, hint) {
 			t.Errorf("missing route %q", hint)
 		}
