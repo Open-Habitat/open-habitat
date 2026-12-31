@@ -1,4 +1,7 @@
-import experimentCatalog from "../../../internal/experimental/catalog.json";
+// The browser tests load this file in Node, which needs the attribute.
+import experimentCatalog from "../../../internal/experimental/catalog.json" with {
+  type: "json",
+};
 import type { IconName } from "../components/Icon";
 import { currentLanguage, type Language } from "../i18n";
 import {
