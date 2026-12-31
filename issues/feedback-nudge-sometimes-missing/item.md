@@ -5,6 +5,7 @@ type: bug
 status: open
 priority: normal
 lane: unlaned
+related: ['@lab-feedback-nudge-observation-window']
 ---
 
 # A press outside a started feedback note sometimes shows no reminder
