@@ -124,6 +124,15 @@ test("@turn-changes a refresh first shows the formatted tail with its Changes ro
   }
   await expect(card(page)).toBeInViewport();
 
+  // Backend jitter and wall-clock scheduling must not spend the opening
+  // budget while the test is arranging which reads complete within it.
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 60_000));
+  let releaseReads!: () => void;
+  const heldReads = new Promise<void>((resolve) => {
+    releaseReads = resolve;
+  });
   let failMarkdown = false;
   let releaseMarkdown!: () => void;
   const heldMarkdown = new Promise<void>((resolve) => {
@@ -135,18 +144,12 @@ test("@turn-changes a refresh first shows the formatted tail with its Changes ro
       await route.abort();
       return;
     }
-    const [response] = await Promise.all([
-      route.fetch(),
-      new Promise((resolve) => setTimeout(resolve, 10)),
-    ]);
-    await route.fulfill({ response });
+    await heldReads;
+    await route.continue();
   });
   await page.route(/\/rewind\?turn=/, async (route) => {
-    const [response] = await Promise.all([
-      route.fetch(),
-      new Promise((resolve) => setTimeout(resolve, 15)),
-    ]);
-    await route.fulfill({ response });
+    await heldReads;
+    await route.continue();
   });
   await page.addInitScript(() => {
     type Paint = {
@@ -199,19 +202,27 @@ test("@turn-changes a refresh first shows the formatted tail with its Changes ro
     };
     requestAnimationFrame(sample);
   });
-  const measurement = async (after: "tail" | "settled") => {
-    await page.waitForFunction(
-      (key) => Reflect.get(window, "reloadPaint")?.[key],
-      after,
-    );
-    return page.evaluate(() => Reflect.get(window, "reloadPaint"));
-  };
-  await page.reload({ waitUntil: "domcontentloaded" });
-  const promptLoad = await measurement("settled");
+  const measurement = () =>
+    page.evaluate(() => Reflect.get(window, "reloadPaint"));
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(reply).toBeAttached();
+    await page.clock.runFor(32);
+    expect((await measurement()).tail).toBeNull();
+  } finally {
+    releaseReads();
+  }
+  // Wait for render and all card inputs (including tool-block reads), not
+  // just the intercepted responses. The opening clock is still paused.
+  await expect(reply.locator(".ah-markdown p").first()).toBeAttached();
+  await expect(page.getByTestId("turn-changes").first()).toBeAttached();
+  await page.clock.runFor(64);
+  const promptLoad = await measurement();
   console.log("Reload with delayed reads:", JSON.stringify(promptLoad));
   expect(promptLoad).toMatchObject({
     composer: expect.any(Number),
     tail: { formatted: true, changes: true },
+    settled: { gap: expect.any(Number) },
   });
   expect(promptLoad.composer).toBeLessThanOrEqual(promptLoad.tail.at);
   await expect(reply).toContainText(phrase);
@@ -221,9 +232,11 @@ test("@turn-changes a refresh first shows the formatted tail with its Changes ro
   failMarkdown = true;
   try {
     await page.reload({ waitUntil: "domcontentloaded" });
-    const slowLoad = await measurement("tail");
+    await expect(reply).toBeAttached();
+    await page.clock.runFor(400);
+    const slowLoad = await measurement();
     console.log("Reload with a stalled renderer:", JSON.stringify(slowLoad));
-    expect(slowLoad.tail.formatted).toBe(false);
+    expect(slowLoad.tail).toMatchObject({ formatted: false });
     expect(slowLoad.tail.at - slowLoad.history).toBeLessThan(450);
     await expect(reply).toContainText(phrase);
     const failed = page.waitForEvent("requestfailed", {
