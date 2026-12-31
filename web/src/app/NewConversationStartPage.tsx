@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { goalAppendDraft, goalDraft } from "../components/StartHere";
@@ -69,6 +69,7 @@ export function NewConversationStartPage({
     goal: StartGoal;
   }>();
   const [open, setOpen] = useState(false);
+  const [shortStream, setShortStream] = useState(false);
   const [skillError, setSkillError] = useState<{
     workspaceId: string;
     text: string;
@@ -144,8 +145,41 @@ export function NewConversationStartPage({
       ? currentRead.page
       : null;
   const hasText = draft.length > 0;
-  const expanded = !hasText || open;
+  const canFold = hasText || shortStream;
+  const expanded = !canFold || open;
   const full = !!authored && !activePending && expanded;
+
+  // The composer and workspace controls have already taken their space.
+  // Measure the remaining scrollport, not the height of the page we may fold.
+  useLayoutEffect(() => {
+    const start = root.current;
+    const stream = start?.closest<HTMLElement>(".ah-conversation-stream");
+    if (!authored || !start || !stream) return;
+    const markBelow = () => {
+      stream.toggleAttribute(
+        "data-start-more-below",
+        stream.scrollHeight - stream.clientHeight - stream.scrollTop > 1,
+      );
+    };
+    const measure = () => {
+      const em = Number.parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      );
+      // Below an introduction and a first goal row, offer the line instead.
+      setShortStream(stream.clientHeight < em * 13.5);
+      markBelow();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(stream);
+    observer.observe(start);
+    stream.addEventListener("scroll", markBelow, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      stream.removeEventListener("scroll", markBelow);
+      stream.removeAttribute("data-start-more-below");
+    };
+  }, [authored]);
 
   const pickGoal = async (goal: StartGoal, page: StartPage) => {
     if (preparation.current || !("goals" in page)) return;
@@ -298,7 +332,7 @@ export function NewConversationStartPage({
         </fieldset>
       ) : (
         <>
-          {hasText ? (
+          {canFold ? (
             <button
               type="button"
               className="ah-new-start-line"

@@ -1,16 +1,25 @@
 /* The plus's workspace place, its list dialogs and the # list. Production
    tokens only: the same surfaces, lines and focus ring as the rest. */
-/* Draft navigation leaves with the draft. It isn't part of the composer
-   stack, whose position and height should stay stable on Send. On a short
-   screen the navigation scrolls rather than covering the field. */
+/* Draft navigation leaves with the draft, outside the composer stack.
+   Give it its full height; only the stream above it gives up space. Use the
+   frame, not the window, for density (the phone keyboard shrinks the frame). */
+.ah-conversation-frame:has(> .ncp-draft-tools) {
+  container: draft-frame / size;
+}
+/* The placeholder names the workspace. Its length must not size the field;
+   once someone writes, the text can still grow the field as usual. */
+.ah-conversation-frame:has(> .ncp-draft-tools)
+.ah-cbox-field:placeholder-shown {
+  field-sizing: fixed;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .ncp-draft-tools {
-  flex: 0 1 auto;
+  flex: none;
   width: min(100%, var(--ah-conversation-width));
-  min-height: 0;
   box-sizing: border-box;
   margin-inline: auto;
   padding-inline: var(--ah-column-pad-inline);
-  overflow: auto;
 }
 .ncp-tools {
   width: min(100%, var(--ah-conversation-width));
@@ -90,6 +99,14 @@
   color: var(--ah-ink-2);
   font: var(--ah-size-meta) / 1.4 var(--ah-font);
 }
+.ncp-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  gap: 4px;
+}
 .ncp-lead {
   margin: 0;
   color: var(--ah-ink-2);
@@ -103,6 +120,14 @@
   min-width: 0;
   border-radius: var(--ah-r-md);
 }
+.ncp-name-icon,
+.ncp-name-icon-short {
+  display: inline-flex;
+  flex: none;
+}
+.ncp-name-icon-short {
+  display: none;
+}
 .ncp-name h2 {
   margin: 0;
   color: var(--ah-ink);
@@ -110,11 +135,13 @@
   font-size: 26px;
   font-weight: 600;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ncp-why {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 2px 12px;
   box-sizing: border-box;
@@ -124,8 +151,12 @@
   font-size: var(--ah-size-meta);
 }
 .ncp-why p {
+  flex: 1;
   min-width: 0;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ncp-key {
   margin-inline-start: auto;
@@ -318,6 +349,12 @@
   background: transparent;
   color: inherit;
   outline: none;
+}
+/* Keep iOS from zooming into the search field and panning the sheet away. */
+@media (pointer: coarse) {
+  .ncp-find input {
+    font-size: max(16px, var(--ah-size-ui));
+  }
 }
 .ncp-rows {
   flex: 0 1 auto;
@@ -545,6 +582,10 @@
   .ncp-key {
     display: none;
   }
+  .ncp-why {
+    /* The Undo link must not add another line when the workspace changes. */
+    min-height: 40px;
+  }
   .ncp-name h2 {
     font-size: 22px;
   }
@@ -566,6 +607,72 @@
   }
   .ncp-edit-row[data-away] small {
     display: block;
+  }
+}
+
+.ncp-more-short {
+  display: none;
+}
+
+@container draft-frame (height < 44rem) {
+  .ncp-place {
+    gap: 2px;
+    margin-block-end: 4px;
+  }
+  .ncp-heading {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .ncp-lead {
+    flex: none;
+    min-width: 0;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ncp-name {
+    gap: 6px;
+  }
+  .ncp-name-icon {
+    display: none;
+  }
+  .ncp-name-icon-short {
+    display: inline-flex;
+  }
+  .ncp-name h2 {
+    font-size: var(--ah-size-ui);
+  }
+  .ncp-key {
+    display: none;
+  }
+}
+
+/* When there isn't room for the rows, keep the current workspace and put
+   the other choices one press away. Edit stays accessible beside the list. */
+@container draft-frame (height < 30rem) {
+  .ncp-place {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--ah-s2);
+    align-items: center;
+  }
+  .ncp-place > :not(.ncp-five):not(.ncp-home) {
+    grid-column: 1 / -1;
+  }
+  .ncp-home p,
+  .ncp-tools .ncp-five .ncp-go[aria-pressed="false"],
+  .ncp-more-full {
+    display: none;
+  }
+  .ncp-five {
+    display: flex;
+  }
+  .ncp-five .ncp-go {
+    flex: 1;
+  }
+  .ncp-more-short {
+    display: inline;
   }
 }
 

@@ -1511,8 +1511,8 @@ const fi = {
     },
     A06: {
       name: "Aloitussivun rivi",
-      lead: "Näyttää aloitussivun kirjoittaessasi; painallus avaa ja sulkee sen.",
-      know: "Sivu palaa itsestään, kun tyhjennät viestikentän.",
+      lead: "Avaa tai sulkee työtilan aloitussivun.",
+      know: "Sivu taittuu riviksi, kun kirjoitat tai ikkunassa on vähän tilaa.",
       try: "Avaa aloitussivu",
     },
     A07: {
@@ -5231,8 +5231,8 @@ export const explainModeText = catalog(
       },
       A06: {
         name: "Start page line",
-        lead: "Shows the start page while you write; a press opens and closes it.",
-        know: "The page comes back by itself when you empty the message field.",
+        lead: "Opens or closes the workspace start page.",
+        know: "The page folds to a line while you write or when the window is short.",
         try: "Open the start page",
       },
       A07: {

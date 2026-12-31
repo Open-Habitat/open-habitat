@@ -6,6 +6,16 @@
   min-width: 0;
 }
 
+/* The cut at the bottom of the stream is a continuation, not a card edge.
+   Leave it sharp once the reader reaches the end. */
+.ah-conversation-stream[data-start-more-below] {
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--ah-s5)),
+    transparent
+  );
+}
+
 /* The empty area starts at the top whether the page is full or folded behind
    its line, so the first waiting message takes its place without moving the
    timeline. */

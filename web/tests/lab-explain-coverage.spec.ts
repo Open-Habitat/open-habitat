@@ -1,11 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
+import { snapshot } from "../lab/session.mjs";
 import type { Spinoffs } from "../src/app/spinoffs";
 import { labOrigin } from "../test-ports.mjs";
 import { type Control, controls } from "./explain-coverage";
 import { expect, test } from "./lab-host";
-import { startEmptyConversation } from "./workspaces";
+import { startEmptyConversation, workspaceId } from "./workspaces";
 
 // Explain-mode coverage: every control a view shows has a card in the mode,
 // its own or its region's, or a reason here why it has none. A new chip or
@@ -87,6 +88,41 @@ async function workspace(page: Page, name = "aurinkokello") {
 async function newConversation(page: Page) {
   await startEmptyConversation(page, "aurinkokello");
   await expect(page.getByTestId("start-here")).toBeVisible();
+}
+
+for (const width of [1440, 390]) {
+  for (const language of ["fi", "en-US"] as const) {
+    test(`@lab explains the folded start page at ${width} (${language})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page, language);
+      await page.goto(
+        `/workspaces/${await workspaceId(page, "aurinkokello")}?conversation=new`,
+      );
+      await page.getByTestId("message-input").fill("Draft");
+      const line = page.getByTestId("new-start-line");
+      await expect(line).toHaveAttribute("aria-expanded", "false");
+      await page.getByTestId("message-input").blur();
+      await page.keyboard.press("?");
+      await line.hover();
+      const card = page.getByTestId("explain-card");
+      await expect(card).toHaveAttribute("data-card", "A06");
+      await expect(card).toContainText(
+        language === "fi" ? "ikkunassa on vähän tilaa" : "the window is short",
+      );
+      await expect(card).toBeInViewport({ ratio: 1 });
+      const dir = process.env.OH_CAPTURE_DIR;
+      if (dir && process.env.OH_VISUAL_CAPTURE === "1") {
+        await snapshot(page, `${dir}/explain-A06-${width}-${language}`, {
+          labOrigin,
+        });
+      }
+      await line.click();
+      await expect(line).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByTestId("message-input")).toHaveValue("Draft");
+    });
+  }
 }
 
 async function answered(page: Page) {

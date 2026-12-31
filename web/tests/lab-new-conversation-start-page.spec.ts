@@ -385,9 +385,19 @@ test("@lab short windows and a long start page scroll inside the area and keep t
   ] as const) {
     await page.setViewportSize({ width, height });
     await openNew(page, id("aurinkokello"));
+    const before = await fieldTop(page);
+    if (height === 470) {
+      const line = page.getByTestId("new-start-line");
+      await expect(line).toHaveAttribute("aria-expanded", "false");
+      await line.click();
+      await expect(line).toHaveAttribute("aria-expanded", "true");
+      expect(await fieldTop(page)).toBe(before);
+    }
     await expect(page.getByTestId("landing-title")).toBeVisible();
     await expect(page.getByTestId("starting-goal")).toHaveCount(8);
-    const before = await fieldTop(page);
+    const stream = page.getByTestId("conversation-stream");
+    await expect(stream).toHaveAttribute("data-start-more-below", "");
+    await expect(stream).toHaveCSS("mask-image", /linear-gradient/);
     const scroll = await page.evaluate(() => {
       const rect = (selector: string) => {
         const element = document.querySelector(selector);
@@ -402,7 +412,6 @@ test("@lab short windows and a long start page scroll inside the area and keep t
       const start = rect('[data-testid="new-conversation-start"]');
       const streamBox = stream.getBoundingClientRect();
       const scrolls = stream.scrollHeight > stream.clientHeight;
-      stream.scrollTop = stream.scrollHeight;
       return {
         scrolls,
         topAtStart: start.top >= streamBox.top - 1,
@@ -412,6 +421,17 @@ test("@lab short windows and a long start page scroll inside the area and keep t
     expect(scroll.scrolls).toBe(true);
     expect(scroll.topAtStart).toBe(true);
     expect(scroll.fieldVisible).toBe(true);
+    await stream.hover({ position: { x: 8, y: 80 } });
+    await page.mouse.wheel(0, 4000);
+    await expect
+      .poll(() =>
+        stream.evaluate(
+          (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+    await expect(stream).not.toHaveAttribute("data-start-more-below");
+    await expect(stream).toHaveCSS("mask-image", "none");
     expect(await fieldTop(page)).toBe(before);
   }
 });
@@ -465,3 +485,262 @@ test("@lab a slow or failed start page read leaves writing and sending free", as
   await page.getByTestId("new-start-retry").click();
   await expect(page.getByTestId("landing-title")).toBeVisible();
 });
+
+async function expectDraftToolsFit(page: Page, buttons: number) {
+  const tools = page.locator(".ncp-draft-tools");
+  const quick = tools.locator(".ncp-five .ncp-go:visible");
+  await expect(quick).toHaveCount(buttons);
+  expect(
+    await tools.evaluate((el) => el.scrollHeight - el.clientHeight),
+  ).toBeLessThanOrEqual(1);
+  // Check hit targets without Playwright scrolling any of them into view.
+  await expect
+    .poll(() =>
+      quick.evaluateAll((elements) =>
+        elements
+          .filter((button) => {
+            const { top, right, bottom, left, width, height } =
+              button.getBoundingClientRect();
+            const hit = document.elementFromPoint(
+              left + width / 2,
+              top + height / 2,
+            );
+            return (
+              top < 0 ||
+              left < 0 ||
+              bottom > innerHeight ||
+              right > innerWidth ||
+              !button.contains(hit)
+            );
+          })
+          .map((button) => button.getAttribute("data-testid")),
+      ),
+    )
+    .toEqual([]);
+  await expect(page.getByTestId("message-input")).toBeInViewport({ ratio: 1 });
+}
+
+for (const count of [1, 3, 8]) {
+  test(`@lab workspace buttons fit with six goals and ${count} workspaces`, async ({
+    page,
+  }, testInfo) => {
+    const { id } = await signIn(page, 1440, "light");
+    const selected = id("aurinkokello");
+    const second = id("kotisivu");
+    const ids = [
+      selected,
+      second,
+      id("muistiinpanot"),
+      ...Array.from({ length: 5 }, (_, i) => `ws_fictional_${i}`),
+    ].slice(0, count);
+    await page.route("**/api/v1/snapshot", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const example = body.workspaces.find(
+        (w: Workspace) => w.workspace_id === selected,
+      );
+      body.workspaces = ids.map((workspace_id, i) => ({
+        ...(body.workspaces.find(
+          (w: Workspace) => w.workspace_id === workspace_id,
+        ) ?? example),
+        workspace_id,
+        name:
+          i < 3
+            ? body.workspaces.find(
+                (w: Workspace) => w.workspace_id === workspace_id,
+              ).name
+            : `project-${i}`,
+        display_name:
+          i === 0
+            ? "Aurinkokello"
+            : `Experimental Observatory Design Workshop ${i}`,
+      }));
+      await route.fulfill({ response, json: body });
+    });
+    await page.route(
+      "**/api/v1/account/workspace-quick-choices",
+      async (route) => {
+        await route.fulfill({
+          json: {
+            schema_version: 1,
+            list: ids.slice(0, 5),
+            answered: [],
+            quick: ids.slice(0, 5),
+            default: selected,
+            offer: null,
+            usage: {},
+          },
+        });
+      },
+    );
+    if (count === 8) {
+      await page.addInitScript(() => {
+        const viewport = new EventTarget();
+        Object.assign(viewport, { height: 844, offsetTop: 0, scale: 1 });
+        Object.defineProperty(window, "visualViewport", { value: viewport });
+      });
+    }
+    await openNew(page, selected);
+    const sizes = [
+      [1280, 640],
+      [1280, 800],
+      [1440, 900],
+      [900, 700],
+      [390, 844],
+    ];
+    if (count === 8) sizes.push([1632, 700]);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByTestId("starting-goal")).toHaveCount(6);
+      if (process.env.OH_VISUAL_CAPTURE === "1") {
+        for (const theme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.evaluate((t) => {
+            document.documentElement.dataset.theme = t;
+          }, theme);
+          await settled(page);
+          await capture(page, testInfo, `${width}x${height}-${count}-${theme}`);
+        }
+      }
+      if (count === 1) {
+        await expect(page.getByTestId("place")).toHaveCount(0);
+        await expect(page.getByTestId("message-input")).toBeInViewport({
+          ratio: 1,
+        });
+      } else {
+        await expectDraftToolsFit(page, Math.min(5, count) + 1);
+      }
+      if (width === 1632) {
+        // Both lines of text in the second row must be above the fade.
+        const edge = await page
+          .getByTestId("conversation-stream")
+          .evaluate((el) => {
+            const fade = Number.parseFloat(
+              getComputedStyle(el).getPropertyValue("--ah-s5"),
+            );
+            return el.getBoundingClientRect().bottom - fade;
+          });
+        for (const goal of (
+          await page.getByTestId("starting-goal").all()
+        ).slice(2, 4)) {
+          const description = await goal.locator("span").boundingBox();
+          expect(
+            description && description.y + description.height,
+          ).toBeLessThanOrEqual(edge + 1);
+        }
+      }
+    }
+    if (count === 8) {
+      await page.setViewportSize({ width: 1280, height: 640 });
+      // The product tokens use px, so scale them as well as root-relative text.
+      await page.evaluate(() => {
+        const root = document.documentElement;
+        const sizes = ["h1", "h2", "title", "body", "ui", "meta", "code"];
+        const style = getComputedStyle(root);
+        const doubled = sizes.map((name) => {
+          const token = `--ah-size-${name}`;
+          return [
+            token,
+            `${2 * Number.parseFloat(style.getPropertyValue(token))}px`,
+          ];
+        });
+        root.style.fontSize = "200%";
+        for (const [token, value] of doubled)
+          root.style.setProperty(token, value);
+      });
+      if (process.env.OH_VISUAL_CAPTURE === "1") {
+        for (const theme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.evaluate((t) => {
+            document.documentElement.dataset.theme = t;
+          }, theme);
+          await capture(page, testInfo, `1280x640-${count}-${theme}-text200`);
+        }
+      }
+      await expectDraftToolsFit(page, 2);
+      await expect(page.getByTestId("new-start-line")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openNew(page, selected); // Drop the text scale override.
+      const field = page.getByTestId("message-input");
+      await field.focus();
+      await page.evaluate(() => {
+        const viewport = window.visualViewport;
+        if (!viewport) throw new Error("missing visual viewport");
+        Object.assign(viewport, { height: 440, offsetTop: 30 });
+        viewport.dispatchEvent(new Event("resize"));
+      });
+      await expectDraftToolsFit(page, 2);
+      expect(
+        await field.evaluate((el) => el.getBoundingClientRect().bottom),
+      ).toBeLessThanOrEqual(470);
+      const before = await fieldTop(page);
+      await expect(page.getByTestId("new-start-line")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+      await field.fill("X");
+      expect(await fieldTop(page)).toBe(before);
+      await expect(page.getByTestId("place-more")).toHaveAccessibleName(/7/);
+      await page.getByTestId("place-more").click();
+      const picker = page.getByRole("dialog");
+      await expect
+        .poll(async () => {
+          const box = await picker.boundingBox();
+          return !!box && box.y >= 30 && box.y + box.height <= 470;
+        })
+        .toBe(true);
+      await capture(page, testInfo, "390x844-8-keyboard-others");
+      const other = page.getByRole("option", {
+        name: /Experimental Observatory Design Workshop 1/,
+      });
+      await other.click();
+      await expect(page.getByTestId(`place-${second}`)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(field).toHaveValue("X");
+      expect(await fieldTop(page)).toBe(before);
+      await field.fill("");
+
+      const { csrf } = await (await page.request.get("/auth/session")).json();
+      const preference = await page.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": csrf,
+        },
+        data: { language: "ja" },
+      });
+      expect(preference.ok()).toBe(true);
+      await page.setViewportSize({ width: 900, height: 700 });
+      await openNew(page, selected);
+      await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+      await expect(field).toHaveValue("");
+      const beforeJapaneseSwitch = await fieldTop(page);
+      await page.getByTestId(`place-${second}`).click();
+      await expect(page.getByTestId("ncp-undo-place")).toBeInViewport({
+        ratio: 1,
+      });
+      const heading = await page.locator(".ncp-heading").evaluate((el) => {
+        const label = el.querySelector(".ncp-lead");
+        const name = el.querySelector("h2")?.getBoundingClientRect();
+        if (!label || !name) throw new Error("missing heading");
+        const lead = label.getBoundingClientRect();
+        return {
+          centering: Math.abs(
+            lead.top + lead.height / 2 - name.top - name.height / 2,
+          ),
+          labelFits: label.scrollWidth <= label.clientWidth + 1,
+        };
+      });
+      expect(heading.centering).toBeLessThanOrEqual(1);
+      expect(heading.labelFits).toBe(true);
+      await expect(field).toHaveValue("");
+      expect(await fieldTop(page)).toBe(beforeJapaneseSwitch);
+      await capture(page, testInfo, "900x700-8-ja-long-name");
+    }
+  });
+}

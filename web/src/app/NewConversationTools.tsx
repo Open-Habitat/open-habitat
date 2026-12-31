@@ -242,6 +242,7 @@ export function NewConversationTools({
       setBox(undefined);
       return;
     }
+    const viewport = window.visualViewport;
     const measure = () => {
       const anchor = fiveRef.current;
       const place = placeRef.current;
@@ -252,11 +253,16 @@ export function NewConversationTools({
       const vh = window.innerHeight;
       let next: CSSProperties;
       if (vw <= 800) {
+        // Others replaces the quick rows while the keyboard is up. Keep
+        // its picker in the same visible area, not behind that keyboard.
+        const visibleHeight = viewport?.scale === 1 ? viewport.height : vh;
+        const visibleTop =
+          viewport?.scale === 1 ? Math.max(0, viewport.offsetTop) : 0;
         next = {
           left: 8,
           width: vw - 16,
-          bottom: 8,
-          maxHeight: vh - 16,
+          bottom: Math.max(0, vh - visibleHeight - visibleTop) + 8,
+          maxHeight: visibleHeight - 16,
         };
       } else {
         const width = Math.min(560, whole.width);
@@ -285,9 +291,13 @@ export function NewConversationTools({
     measure();
     const timer = window.setInterval(measure, 100);
     window.addEventListener("resize", measure);
+    viewport?.addEventListener("resize", measure);
+    viewport?.addEventListener("scroll", measure);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("resize", measure);
+      viewport?.removeEventListener("resize", measure);
+      viewport?.removeEventListener("scroll", measure);
     };
   }, [dialog]);
   const dialogStyle: CSSProperties = box ?? {};
@@ -685,10 +695,17 @@ export function NewConversationTools({
           data-testid="place"
           data-workspace={workspaceId}
         >
-          <p className="ncp-lead">{t.lead}</p>
-          <div className="ncp-name" key={workspaceId}>
-            {iconOf(workspaceId, "l")}
-            <h2>{current.name}</h2>
+          <div className="ncp-heading">
+            <p className="ncp-lead">{t.lead}</p>
+            <div className="ncp-name" key={workspaceId}>
+              <span className="ncp-name-icon" aria-hidden="true">
+                {iconOf(workspaceId, "l")}
+              </span>
+              <span className="ncp-name-icon-short" aria-hidden="true">
+                {iconOf(workspaceId, "s")}
+              </span>
+              <h2 title={current.name}>{current.name}</h2>
+            </div>
           </div>
           <div className="ncp-why">
             {fromName ? (
@@ -767,9 +784,10 @@ export function NewConversationTools({
               const allButtons = [
                 ...e.currentTarget.querySelectorAll<HTMLElement>(".ncp-go"),
               ];
-              const at = allButtons.indexOf(
-                document.activeElement as HTMLElement,
+              const shown = allButtons.filter(
+                (button) => getComputedStyle(button).display !== "none",
               );
+              const at = shown.indexOf(document.activeElement as HTMLElement);
               if (e.key === "Escape") {
                 (document.activeElement as HTMLElement)?.blur();
                 return;
@@ -783,13 +801,12 @@ export function NewConversationTools({
               }[e.key];
               if (step) {
                 e.preventDefault();
-                allButtons[
-                  (at + step + allButtons.length) % allButtons.length
-                ]?.focus();
+                shown[(at + step + shown.length) % shown.length]?.focus();
               } else if (!e.altKey && !e.ctrlKey && !e.metaKey) {
                 if (/^[1-9]$/.test(e.key)) {
-                  const id = quick[Number(e.key) - 1];
-                  if (id) {
+                  const index = Number(e.key) - 1;
+                  const id = quick[index];
+                  if (id && shown.includes(allButtons[index])) {
                     e.preventDefault();
                     choosePlace(id);
                   }
@@ -804,6 +821,7 @@ export function NewConversationTools({
                 variant="secondary"
                 className="ncp-go"
                 data-testid={`place-${id}`}
+                title={nameOf(id)}
                 aria-pressed={id === workspaceId}
                 aria-label={
                   id === quick[0]
@@ -829,7 +847,12 @@ export function NewConversationTools({
               aria-haspopup="dialog"
               onPress={() => setDialog({ kind: "more" })}
             >
-              {rest.length ? t.more(rest.length) : t.moreNew}
+              <span className="ncp-more-full">
+                {rest.length ? t.more(rest.length) : t.moreNew}
+              </span>
+              <span className="ncp-more-short">
+                {t.more(visible.filter((w) => w.id !== workspaceId).length)}
+              </span>
             </ControlButton>
           </div>
           <div className="ncp-home">
