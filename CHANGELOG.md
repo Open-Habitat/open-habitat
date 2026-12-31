@@ -15,6 +15,9 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- **You see when a worker is waiting for you.** When a worker asks something, finishes or stops and no agent is there to notice, for example behind a new conversation you have not opened, its conversation moves to *Your turn* with one notice that gives the reason and any deadline.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.6.0] - 2026-12-31
