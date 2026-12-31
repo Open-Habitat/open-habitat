@@ -110,7 +110,7 @@ func (a *googleLogin) command(ctx context.Context, action string) (*exec.Cmd, er
 
 // status asks Pi whether the stored plan sign-in is still usable.
 func (a *googleLogin) status(parent context.Context) string {
-	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+	ctx, cancel := piHelperContext(parent, 15*time.Second)
 	defer cancel()
 	cmd, err := a.command(ctx, "status")
 	if err != nil {

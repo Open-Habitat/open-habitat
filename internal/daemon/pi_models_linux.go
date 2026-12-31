@@ -213,7 +213,7 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 	if err := p.validateSettings(); err != nil {
 		return result, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	ctx, cancel := piHelperContext(ctx, 12*time.Second)
 	defer cancel()
 	var claudeSDK, claudeBinary string
 	var refused []string
@@ -281,8 +281,8 @@ func (p *PiDevice) runModelSettings(ctx context.Context, dir, action, selected s
 		"OH_CLAUDE_DEFAULT_CHECK="+string(checkJSON))
 	cmd.Dir = dir
 	cmd.Stderr = &storageDiagnostics{operation: "pi_models"}
-	// The SDK capability read must not leave a Claude child behind after a
-	// disconnected request, including if Node is stuck importing the SDK.
+	// The SDK capability read must not leave a Claude child behind when it
+	// runs out of time, including if Node is stuck importing the SDK.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second

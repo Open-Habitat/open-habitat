@@ -33,8 +33,9 @@ const WorkspaceCommandsPath = "/api/v1/workspaces/commands"
 // start takes about a second.
 const commandHelperTimeout = 15 * time.Second
 
-// commandHelpers bounds concurrent list-only Pi processes per daemon.
-var commandHelpers = make(chan struct{}, 2)
+// commandHelpers bounds concurrent list-only Pi processes per daemon. One whose
+// page has gone still holds its place until Pi answers.
+var commandHelpers = make(chan struct{}, 4)
 
 // Pi's llama manager explicitly refuses RPC mode. MCP, in contrast, has RPC
 // status/subcommands using the dialogs and notifications we already relay.
@@ -225,9 +226,7 @@ func (c *ConversationController) helperCommands(w http.ResponseWriter, r *http.R
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(commandHelperTimeout + 5*time.Second))
-	ctx, cancel := context.WithTimeout(r.Context(), commandHelperTimeout)
-	defer cancel()
-	commands, ok := c.listCommands(ctx, prefix, ws)
+	commands, ok := c.listCommands(r.Context(), prefix, ws)
 	if !ok {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
@@ -237,8 +236,12 @@ func (c *ConversationController) helperCommands(w http.ResponseWriter, r *http.R
 	historyJSON(w, view)
 }
 
-// listCommands runs the list-only Pi as a helper of this daemon.
+// listCommands runs the list-only Pi as a helper of this daemon. A page that
+// leaves does not end it: Pi takes its locks while it starts, and sending the
+// first message is what usually ends this request.
 func (c *ConversationController) listCommands(ctx context.Context, prefix []string, workspace *os.File) ([]piCommand, bool) {
+	ctx, cancel := piHelperContext(ctx, commandHelperTimeout)
+	defer cancel()
 	return listOnlyPi(ctx, c.runtime.Node, prefix, c.home, workspace, []string{agentPath(c.home), "USER=" + c.cfg.Username}, c.ownHelper)
 }
 

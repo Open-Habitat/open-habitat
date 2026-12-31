@@ -197,6 +197,14 @@ func (p *PiDevice) siteKeyState(ctx context.Context, action, provider string, in
 	return out.site, nil
 }
 
+// piHelperContext bounds a short native helper by its own time only. The
+// helper takes Pi's locks (auth.json, models-store.json) even to read, and an
+// ended one can leave them behind: Pi then waits until they are stale (30 s)
+// before the next answer. A page that closes must not end it halfway.
+func piHelperContext(parent context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(parent), limit)
+}
+
 // GiveSiteKey writes the site key where the check, repeated under Pi's own
 // file lock, says absent or earlier: seeded, replaced, already_current or
 // kept (the person's own credential, never touched). An error leaves the
@@ -237,7 +245,7 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 	if p.validateConfiguration() != nil || p.validateCredentials() != nil || p.validateSettings() != nil {
 		return helperResult{}, fail
 	}
-	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
+	ctx, cancel := piHelperContext(parent, 12*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piCredentialsHelper, p.Entry, p.Manifest, action, provider, providerregistry.KeyRulesJSON())
 	var env []string

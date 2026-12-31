@@ -22,6 +22,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - A busy processor no longer tells you to wait beside the message field or puts a dot on *Server*. The page still shows processor use. Low memory and disk space warn as before.
+- A message sent right after opening a new conversation or leaving the AI settings no longer sometimes waits 30 seconds for the agent.
 - On a server with local sign-in, *Connect to GitHub* no longer seems to freeze the settings: its window is visible, and it can always be closed or tried again. A GitHub sign-in made in the terminal is recognised when you return to the page.
 - In a new conversation every workspace button stays in sight. The start page gives way, and it fades at its lower edge while there is more to read. In a low window the start page folds to a line and *Others* holds the rest of the workspaces.
 <!-- oss-changelog:unreleased-end -->
