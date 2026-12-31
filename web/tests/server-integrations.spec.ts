@@ -270,13 +270,29 @@ test("@server-integrations @a11y an administrator sets Microsoft's level apps in
   // The levels are explained behind Levels, not on the row (round 4).
   await expect(row.getByTestId("si-levels-microsoft")).toHaveCount(0);
 
-  await row
-    .getByRole("button")
-    .and(page.getByTestId("si-setup-microsoft"))
-    .click();
+  const setup = row.getByTestId("si-setup-microsoft");
+  const sawPending = await setup.evaluateHandle((button) => {
+    let seen = false;
+    const observer = new MutationObserver((records) => {
+      seen ||=
+        button.hasAttribute("data-pending") ||
+        records.some((r) => r.oldValue !== null);
+    });
+    observer.observe(button, {
+      attributeFilter: ["data-pending"],
+      attributeOldValue: true,
+    });
+    return () => {
+      observer.disconnect();
+      return seen;
+    };
+  });
+  await setup.click();
   const dialog = page.getByTestId("ml-dialog");
   const begin = dialog.getByTestId("ml-begin");
   await expect(begin).toHaveText("Aloita: 4 tasoa");
+  expect(await sawPending.evaluate((read) => read())).toBe(true);
+  await expect(setup).not.toHaveAttribute("data-pending");
   // Only the full and the no-send level now; the rest wait.
   await dialog.getByTestId("ml-pick-drafts").click();
   await dialog.getByTestId("ml-pick-read").click();
@@ -290,9 +306,17 @@ test("@server-integrations @a11y an administrator sets Microsoft's level apps in
   const next = dialog.getByRole("button").and(dialog.getByTestId("ml-next"));
   const save = dialog.getByRole("button").and(dialog.getByTestId("ml-save"));
   const steps: string[] = [];
+  const panel = dialog.getByTestId("ml-panel");
   while (!(await save.count())) {
     const step = (await stepname.getAttribute("data-step")) ?? "";
     if (steps.at(-1) !== step) steps.push(step);
+    const part = await panel.getAttribute("data-part");
+    if (part === "public.full.add") {
+      await expect(panel).toContainText("Authentication › Add a platform");
+    } else if (part === "permissions.full.menu") {
+      await expect(panel).toContainText("App registrations");
+      await expect(panel).toContainText("Enterprise applications › Properties");
+    }
     await next.click();
   }
   expect(steps).toEqual(["register", "public", "permissions", "consent"]);
@@ -332,6 +356,9 @@ test("@server-integrations @a11y an administrator sets Microsoft's level apps in
   await dialog
     .getByTestId("ml-field-tenant")
     .fill("b81e5c27-4a93-4f0d-86c2-1d9e7a3f5b60");
+  await expect(dialog.getByTestId("ml-consent-link")).toContainText(
+    "This is not the right page",
+  );
   await save.click();
   await expect(row).toHaveAttribute("data-status", "set");
   // Saved: the next chosen level starts, with the saved tenant reused.

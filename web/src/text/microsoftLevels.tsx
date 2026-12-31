@@ -210,8 +210,16 @@ const fi = {
   ),
   addRedirect: (add: ReactNode, kind: ReactNode, configure: ReactNode) => (
     <>
-      Valitse {add}, sitten {kind}. Rastita ehdotuksista tämä osoite ja valitse{" "}
-      {configure}.
+      Valitse {add} › {kind}, rastita tämä osoite ja valitse {configure}. Jos
+      alustaa ei näy esikatselussa, valitse{" "}
+      <b>Authentication › Add a platform</b>.
+    </>
+  ),
+  permissionsPage: (item: ReactNode) => (
+    <>
+      Valitse <b>App registrations</b> › {item}. Jos haluat rajata
+      kirjautumisen, aseta saman sovelluksen <b>Assignment required?</b>{" "}
+      kohdassa <b>Enterprise applications › Properties</b>.
     </>
   ),
   publicFlows: (
@@ -273,7 +281,10 @@ const fi = {
       joten sitä ei tarvitse kopioida.
     </>
   ),
-  noSecret: "Salaisuutta ei tarvita.",
+  noSecret: "Tähän sovellukseen ei tarvita salaisuutta eikä varmennetta.",
+  opening: "Avataan…",
+  consentReturn:
+    "Hyväksynnän jälkeen Microsoftin nativeclient-sivu voi näyttää tietojenkalasteluvaroituksen ja tekstin ”This is not the right page”. Se kuuluu tähän siirtymään. Sulje sivu jakamatta sen osoitetta.",
   ifNoRole: "Jos rooli puuttuu, lähetä hyväksyntälinkki sille, jolla se on.",
   linkFills: "Linkki täyttyy, kun tunnukset on liitetty.",
   consentLink: "hyväksyntälinkki",
@@ -560,8 +571,16 @@ export const microsoftLevelsText = catalog(
     fromMenu: (item) => <>Choose {item} in the app's left menu.</>,
     addRedirect: (add, kind, configure) => (
       <>
-        Choose {add}, then {kind}. Tick this address among the suggestions and
-        choose {configure}.
+        Choose {add} › {kind}, select this address and choose {configure}. If
+        the platform is missing in Preview, use{" "}
+        <b>Authentication › Add a platform</b>.
+      </>
+    ),
+    permissionsPage: (item) => (
+      <>
+        Open <b>App registrations</b> › {item}. To restrict sign-in, set{" "}
+        <b>Assignment required?</b> for the same app under{" "}
+        <b>Enterprise applications › Properties</b>.
       </>
     ),
     publicFlows: (tab, field, enabled, save) => (
@@ -615,7 +634,10 @@ export const microsoftLevelsText = catalog(
         {level}, so there is no need to copy it.
       </>
     ),
-    noSecret: "No secret is needed.",
+    noSecret: "This app does not need a secret or certificate.",
+    opening: "Opening…",
+    consentReturn:
+      "After approval, Microsoft's nativeclient page may show a phishing warning and say “This is not the right page.” That's expected after this redirect. Close the page without sharing its address.",
     ifNoRole:
       "If you lack the role, send the consent link to someone who has it.",
     linkFills: "The link fills in once the credentials are pasted.",

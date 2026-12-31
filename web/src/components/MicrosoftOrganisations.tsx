@@ -339,6 +339,7 @@ function ConsentBody({
     publisher,
     links: links.map((l) => ({ level: level(l.level), url: l.url })),
     teams,
+    consentReturn: levelsTxt.consentReturn,
   });
   if (!org.links.length)
     return (
@@ -389,6 +390,7 @@ function ConsentBody({
           />
         ))}
       </div>
+      <p>{levelsTxt.consentReturn}</p>
       <More lines={txt.moreConsent} testId="mo-more-consent" />
     </div>
   );

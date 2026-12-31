@@ -903,6 +903,7 @@ test("tenant refusals are said plainly, and leaving the dialog cancels the sign-
   await start();
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expect(dialog.getByTestId("integration-consent-link")).toBeVisible();
+  await expect(dialog).toContainText("This is not the right page");
   await dialog
     .getByRole("button")
     .and(dialog.getByTestId("dialog-close"))

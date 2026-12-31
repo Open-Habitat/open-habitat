@@ -87,7 +87,7 @@ export default locale("ja", microsoftOrganisationsText, {
       "次のアクセスレベルのうち、1つ以上を承認してください：",
       ...p.links.map((l) => `${l.level}：${l.url}`),
       "",
-      "承認にはCloud Application Administratorロールが必要です。承認すると、最後にMicrosoftの空白のページが表示されます。アプリケーションの利用の制限（Assignment required）や削除は、Enterprise applicationsで行えます。",
+      `承認にはCloud Application Administratorロールが必要です。${p.consentReturn} アプリケーションの利用の制限（Assignment required）や削除は、Enterprise applicationsで行えます。`,
       "",
       "よろしくお願いいたします。",
       p.publisher,

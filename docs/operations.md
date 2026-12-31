@@ -3159,20 +3159,23 @@ step. By hand, in the Entra admin center:
 
 1. *Entra ID › App registrations › New registration*: any name, *Supported
    account types: Single tenant only*, no redirect URI, *Register*.
-2. *Authentication*: *Allow public client flows* enabled (device code), and
-   the *Mobile and desktop applications* redirect URI
-   `https://login.microsoftonline.com/common/oauth2/nativeclient`, which the
-   consent link names. No client secret is created.
-3. *API permissions › Add a permission › Microsoft Graph › Delegated
-   permissions*: `openid`, `profile`, `User.Read`, `offline_access`,
+2. *Authentication (Preview) › Add Redirect URI › Mobile and desktop
+   applications*: select `https://login.microsoftonline.com/common/oauth2/nativeclient`.
+   If that platform is missing in Preview, use *Authentication › Add a platform*.
+   In Preview, use *Settings › Allow public client flows › Enabled* for device code.
+   No secret or certificate is needed for this app.
+3. In *App registrations*, open *API permissions › Add a permission › Microsoft
+   Graph › Delegated permissions*: `openid`, `profile`, `User.Read`, `offline_access`,
    `Files.ReadWrite.All`, `Sites.ReadWrite.All`, `Mail.ReadWrite`,
    `Mail.Send`, `Calendars.ReadWrite`, `Contacts.ReadWrite`,
    `Team.ReadBasic.All` and `Channel.ReadBasic.All`. The last two only list
    the person's teams and channels by name; earlier releases used them to
    offer Teams libraries for sync, and nothing reads them now.
-4. *Grant admin consent for <organisation>* (Cloud Application Administrator,
-   Application Administrator or Privileged Role Administrator), so nobody is
-   asked to consent and the tenant's user-consent policy cannot block a person.
+4. To restrict sign-in to assigned users, go to the same app under *Enterprise
+   applications › Properties › Assignment required?*, then assign those users.
+   Back under *App registrations › API permissions*, select *Grant admin consent
+   for <organisation>* (Cloud Application Administrator, Application Administrator
+   or Privileged Role Administrator).
    A sign-in asks for what the tenant consented to the application (Graph's
    `.default`), so an organisation that consents to less, for example
    `Mail.ReadWrite` without `Mail.Send`, still connects: the page shows each
@@ -3220,12 +3223,15 @@ controls whether the files area also offers write tools; see
 rewrites the pinned server's tool metadata to use the delegated `Files.*.All`
 and `Sites.*.All` scopes and refuses to build if the upstream metadata changes.
 
-If consent is still missing when a person connects, the page shows an
-administrator link plainly. It goes to the tenant's own administrator:
+If consent is missing, Habitat shows a link for the tenant administrator:
 
 ```text
 https://login.microsoftonline.com/<TENANT_ID>/v2.0/adminconsent?client_id=<APP_CLIENT_ID>&redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient&scope=openid%20profile%20User.Read%20offline_access%20Files.ReadWrite.All%20Sites.ReadWrite.All%20Mail.ReadWrite%20Mail.Send%20Calendars.ReadWrite%20Contacts.ReadWrite%20Team.ReadBasic.All%20Channel.ReadBasic.All
 ```
+
+After approval, Microsoft's `nativeclient` page can say “This is not the right
+page” and show a phishing warning. That's expected after this redirect; close
+it without sharing its address. Check the grant in Entra's *API permissions*.
 
 A Conditional Access policy blocking device code is a different failure; an
 administrator must decide whether that flow is allowed. Do not bypass policy.
@@ -3854,8 +3860,9 @@ and its own redirect.
      -subj "/CN=open-habitat-microsoft" -keyout key.pem -out cert.pem
    ```
 
-   Upload `cert.pem`, never `key.pem`, under Certificates & secrets ›
-   Certificates. Create no client secret.
+   In *App registrations › Certificates & secrets › Certificates*, upload the
+   public certificate (`cert.pem`), never `key.pem`. If handing it to the Entra
+   administrator by email, zip only the public certificate.
 
 **2. Approve it on the server.** Continue in the same shell, with the two
 values from the application's Overview page in lowercase:
@@ -3887,9 +3894,9 @@ agent is refused, and people are asked to disconnect. To remove a person's
 access at Microsoft as well, revoke their sessions in Entra; disconnecting in
 Habitat deletes the sign-in from the server but does not tell Microsoft.
 
-**Start with one person.** Before you grant consent in step 1, open Entra ›
-Enterprise applications › the application › Properties and set *Assignment
-required?* to **Yes**. Then assign only that person under *Users and groups*.
+**Start with one person.** Before granting consent in *App registrations*,
+find the same app under *Enterprise applications › Properties* and set
+*Assignment required?* to **Yes**. Assign that person under *Users and groups*.
 Microsoft refuses the sign-in of everyone else, with one exception it
 documents: a Global Administrator does not need an assignment. Add people there
 one at a time. In Habitat every person still has their own switch, off until

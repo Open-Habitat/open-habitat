@@ -1111,7 +1111,7 @@ function permissions(l: MsLevel): Part[] {
       id: "menu",
       name: "API permissions",
       at: ["perms", "menu"],
-      body: <Act>{txt.fromMenu(em("API permissions"))}</Act>,
+      body: <Act>{txt.permissionsPage(em("API permissions"))}</Act>,
     },
     {
       id: "add",
@@ -1169,7 +1169,10 @@ function ConsentLink({ ctx, l }: { ctx: Ctx; l: MsLevel }) {
         {!ok && txt.linkFills}
       </span>
       {ok && (
-        <Value value={consentURL(tenant, client)} label={txt.consentLink} />
+        <>
+          <Value value={consentURL(tenant, client)} label={txt.consentLink} />
+          <span className="ml-quiet">{txt.consentReturn}</span>
+        </>
       )}
     </div>
   );

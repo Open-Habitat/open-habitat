@@ -1,4 +1,11 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   Dialog as AriaDialog,
   RadioGroup as AriaRadioGroup,
@@ -64,6 +71,7 @@ import {
 import { atlassianText } from "../text/atlassian";
 import { integrationsText } from "../text/integrations";
 import { iprallyText } from "../text/iprally";
+import { microsoftLevelsText } from "../text/microsoftLevels";
 import { siteRulesText } from "../text/siteRules";
 import { trelloText } from "../text/trello";
 import { ControlButton, controlClassName, Segmented } from "./ControlElements";
@@ -80,6 +88,7 @@ import { MicrosoftPin } from "./MicrosoftPin";
 import { Checkbox, TextField } from "./Primitives";
 
 const txt = liveText(integrationsText);
+const microsoftText = liveText(microsoftLevelsText);
 const rules = liveText(siteRulesText);
 const microsoftSitePaused = (a: Account) =>
   a.services.some(
@@ -1340,6 +1349,17 @@ export function IntegrationsOverview({
   /** The clock a token's expiry is counted from. */
   now?: number;
 }) {
+  const [opening, startOpening] = useTransition();
+  const [openingTenant, setOpeningTenant] = useState<string>();
+  const connect = (p: Provider, tenant?: string) => {
+    const open = () => (tenant ? onConnect(p, tenant) : onConnect(p));
+    if (p.id !== "microsoft") return open();
+    if (opening) return;
+    setOpeningTenant(tenant);
+    startOpening(open);
+  };
+  const isOpening = (p: Provider, tenant?: string) =>
+    p.id === "microsoft" && opening && openingTenant === tenant;
   const key = accountKey;
   const isChecking = (a: Account) => checking === "all" || checking.has(key(a));
   const giteaConnections = list.gitea?.connections ?? [];
@@ -1386,9 +1406,10 @@ export function IntegrationsOverview({
           size="row"
           variant="secondary"
           isDisabled={!p.available}
-          onPress={() => onConnect(p)}
+          isPending={isOpening(p)}
+          onPress={() => connect(p)}
         >
-          {txt.connect}
+          {isOpening(p) ? microsoftText.opening : txt.connect}
         </ControlButton>
       )}
       {!p.available ? (
@@ -1654,10 +1675,17 @@ export function IntegrationsOverview({
                               data-testid="integration-org-connect"
                               size="row"
                               variant="secondary"
-                              aria-label={txt.org.connectName(label)}
-                              onPress={() => onConnect(p, o.tenant_id)}
+                              aria-label={
+                                isOpening(p, o.tenant_id)
+                                  ? microsoftText.opening
+                                  : txt.org.connectName(label)
+                              }
+                              isPending={isOpening(p, o.tenant_id)}
+                              onPress={() => connect(p, o.tenant_id)}
                             >
-                              {txt.org.connect}
+                              {isOpening(p, o.tenant_id)
+                                ? microsoftText.opening
+                                : txt.org.connect}
                             </ControlButton>
                           </div>
                         </Surface>
@@ -1682,10 +1710,13 @@ export function IntegrationsOverview({
                     data-testid={`integration-add-${p.id}`}
                     size="row"
                     variant="quiet"
-                    onPress={() => onConnect(p)}
+                    isPending={isOpening(p)}
+                    onPress={() => connect(p)}
                   >
                     <Icon name="plus" />
-                    {txt.addAnother(p.id, providerCopy[p.id].name)}
+                    {isOpening(p)
+                      ? microsoftText.opening
+                      : txt.addAnother(p.id, providerCopy[p.id].name)}
                   </ControlButton>
                 </div>
               ) : null}
@@ -2702,6 +2733,9 @@ function FailedStep({
                 <code data-testid="integration-consent-link">{consent}</code>
                 <CopyButton value={consent} label={txt.consentLink} />
               </div>
+              {view.provider === "microsoft" && (
+                <p className="ig-p">{microsoftText.consentReturn}</p>
+              )}
             </>
           ) : null}
           <p className="ig-p">{txt.afterConsent}</p>

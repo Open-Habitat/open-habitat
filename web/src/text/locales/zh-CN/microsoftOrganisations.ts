@@ -81,7 +81,7 @@ export default locale("zh-CN", microsoftOrganisationsText, {
       "请批准一个或多个级别：",
       ...p.links.map((l) => `${l.level}：${l.url}`),
       "",
-      "批准需要Cloud Application Administrator角色。完成后，Microsoft会显示空白页面。您可以在Enterprise applications中限制该应用（Assignment required）或将其移除。",
+      `批准需要Cloud Application Administrator角色。${p.consentReturn}您可以在Enterprise applications中限制该应用（Assignment required）或将其移除。`,
       "",
       "此致",
       p.publisher,

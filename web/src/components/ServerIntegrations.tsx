@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState, useTransition } from "react";
 import type { Provider, ProviderId } from "../app/integrations";
 import { adminOrganisations } from "../app/microsoftOrganisations";
 import { providerOrder } from "../app/onboardingConfig";
@@ -961,6 +961,7 @@ function CountButton({
   name,
   variant,
   isDisabled,
+  isPending,
   onPress,
 }: {
   testId: string;
@@ -969,6 +970,7 @@ function CountButton({
   name: string;
   variant: "quiet" | "secondary";
   isDisabled?: boolean;
+  isPending?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -980,6 +982,7 @@ function CountButton({
       aria-label={name}
       tooltip={name}
       isDisabled={isDisabled}
+      isPending={isPending}
       onPress={onPress}
     >
       {label}{" "}
@@ -995,12 +998,14 @@ function MicrosoftRowButtons({
   apps,
   set,
   locked,
+  openingLevels,
   onOrganisations,
   onLevels,
 }: {
   apps: IntegrationApps;
   set: string[];
   locked: boolean;
+  openingLevels: boolean;
   onOrganisations: () => void;
   onLevels: () => void;
 }) {
@@ -1025,14 +1030,19 @@ function MicrosoftRowButtons({
       />
       <CountButton
         testId="si-setup-microsoft"
-        label={levelsTxt.levels}
+        label={openingLevels ? levelsTxt.opening : levelsTxt.levels}
         count={`${set.length}/${msLevels.length}`}
         variant={missing ? "secondary" : "quiet"}
-        name={orgsTxt.levelsName(
-          levelsTxt.levelsSet(set.length, names),
-          missing,
-        )}
+        name={
+          openingLevels
+            ? levelsTxt.opening
+            : orgsTxt.levelsName(
+                levelsTxt.levelsSet(set.length, names),
+                missing,
+              )
+        }
         isDisabled={locked}
+        isPending={openingLevels}
         onPress={onLevels}
       />
     </>
@@ -1104,10 +1114,13 @@ export function ServerIntegrations({
   // draft for the lifetime of this Integrations page, not the modal overlay.
   const [levelsStarted, setLevelsStarted] = useState(false);
   const [resume, setResume] = useState<MsResume>();
+  const [openingLevels, startOpeningLevels] = useTransition();
   const openLevels = () => {
-    setResume(undefined);
-    setLevelsStarted(true);
-    setOpen({ kind: "levels" });
+    startOpeningLevels(() => {
+      setResume(undefined);
+      setLevelsStarted(true);
+      setOpen({ kind: "levels" });
+    });
   };
   const [tables, setTables] = useState<TableProvider[]>([]);
   const toggleTable = (p: TableProvider) =>
@@ -1349,6 +1362,7 @@ export function ServerIntegrations({
                           apps={apps}
                           set={msSet.map((x) => x.level)}
                           locked={locked}
+                          openingLevels={openingLevels}
                           onOrganisations={() =>
                             setOpen({ kind: "organisations" })
                           }
@@ -1360,9 +1374,14 @@ export function ServerIntegrations({
                           size="row"
                           variant="secondary"
                           isDisabled={locked}
+                          isPending={openingLevels}
                           onPress={openLevels}
                         >
-                          {resume ? levelsTxt.levels : levelsTxt.createApps}
+                          {openingLevels
+                            ? levelsTxt.opening
+                            : resume
+                              ? levelsTxt.levels
+                              : levelsTxt.createApps}
                         </ControlButton>
                       )
                     ) : s.kind === "uncertain" ? (

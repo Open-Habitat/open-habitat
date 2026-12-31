@@ -26,6 +26,7 @@ it carries. To upgrade, deliver the successor release and change only
 - If a runtime profile needs another profile you left out of `site.json`, the installer tells you which one is missing and shows the `profiles` line to paste in before anything is installed.
 - Stopping an agent just as it starts no longer leaves the next conversation waiting up to 30 seconds for its model list.
 - In **Server › Programs on the server**, accounts stay put while you read or open them. Small memory readings show in megabytes, and the table explains why a dash is not zero.
+- When you open Microsoft 365, the button shows that it is opening. The setup guide tells you where to find each Entra setting and what to expect after approving access.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.6.0] - 2026-12-31

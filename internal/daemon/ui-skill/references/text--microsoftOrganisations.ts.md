@@ -96,6 +96,7 @@ const fi = {
     publisher: string;
     links: { level: string; url: string }[];
     teams: boolean;
+    consentReturn: string;
   }) =>
     [
       "Hei,",
@@ -116,7 +117,7 @@ const fi = {
       "Hyväksykää yksi tai useampi taso:",
       ...p.links.map((l) => `${l.level}: ${l.url}`),
       "",
-      "Hyväksyntään tarvitaan rooli Cloud Application Administrator. Lopuksi Microsoft näyttää tyhjän sivun. Sovelluksen voi rajata (Assignment required) tai poistaa kohdassa Enterprise applications.",
+      `Hyväksyntään tarvitaan rooli Cloud Application Administrator. ${p.consentReturn} Sovelluksen voi rajata (Assignment required) tai poistaa kohdassa Enterprise applications.`,
       "",
       "Terveisin",
       p.publisher,
@@ -227,7 +228,7 @@ export const microsoftOrganisationsText = catalog(
         "Approve one or more levels:",
         ...p.links.map((l) => `${l.level}: ${l.url}`),
         "",
-        "Approving needs the Cloud Application Administrator role. Microsoft then shows a blank page. You can restrict the application (Assignment required) or remove it under Enterprise applications.",
+        `Approving needs the Cloud Application Administrator role. ${p.consentReturn} You can restrict the application (Assignment required) or remove it under Enterprise applications.`,
         "",
         "Best regards",
         p.publisher,

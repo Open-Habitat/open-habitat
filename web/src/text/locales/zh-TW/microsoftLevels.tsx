@@ -175,7 +175,15 @@ export default locale("zh-TW", microsoftLevelsText, {
   fromMenu: (item) => <>在應用程式的左側選單選擇{item}。</>,
   addRedirect: (add, kind, configure) => (
     <>
-      選擇{add}，然後選擇{kind}。在建議項目中勾選這個位址，再選擇{configure}。
+      選擇{add}，再選擇{kind}。勾選這個位址並選擇{configure}。
+      如果預覽中沒有此平台，請使用<b>Authentication › Add a platform</b>。
+    </>
+  ),
+  permissionsPage: (item) => (
+    <>
+      在<b>App registrations</b>中開啟{item}。若要限制登入，請在
+      <b>Enterprise applications › Properties</b>中為同一個應用程式設定
+      <b>Assignment required?</b>。
     </>
   ),
   publicFlows: (tab, field, enabled, save) => (
@@ -224,7 +232,10 @@ export default locale("zh-TW", microsoftLevelsText, {
       四個等級的{tenant}都相同。它已經隨「{level}」等級儲存，因此不必複製。
     </>
   ),
-  noSecret: "不需要密鑰。",
+  noSecret: "此應用程式不需要密鑰或憑證。",
+  opening: "正在開啟…",
+  consentReturn:
+    "核准後，Microsoft 的 nativeclient 頁面可能會顯示網路釣魚警告及「This is not the right page」。這是此重新導向的正常情況。請關閉頁面，不要分享其位址。",
   ifNoRole: "如果你沒有這個角色，請將同意連結傳給有這個角色的人。",
   linkFills: "貼上憑證後，連結就會自動補齊。",
   consentLink: "同意連結",

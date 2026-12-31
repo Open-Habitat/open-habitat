@@ -182,8 +182,16 @@ export default locale("ja", microsoftLevelsText, {
   fromMenu: (item) => <>アプリの左側のメニューで{item}を選びます。</>,
   addRedirect: (add, kind, configure) => (
     <>
-      {add}、{kind}の順に選びます。候補の中から次のアドレスにチェックを入れ、
-      {configure}を選びます。
+      {add}、{kind}の順に選び、次のアドレスにチェックを入れて{configure}
+      {"を選びます。プレビューにこのプラットフォームがない場合は、"}
+      <b>Authentication › Add a platform</b>を使います。
+    </>
+  ),
+  permissionsPage: (item) => (
+    <>
+      <b>App registrations</b>で{item}を開きます。サインインを制限するには、
+      <b>Enterprise applications › Properties</b>で同じアプリの
+      <b>Assignment required?</b>を設定します。
     </>
   ),
   publicFlows: (tab, field, enabled, save) => (
@@ -241,7 +249,10 @@ export default locale("ja", microsoftLevelsText, {
       ですでに保存されているため、コピーする必要はありません。
     </>
   ),
-  noSecret: "シークレットは不要です。",
+  noSecret: "このアプリにはシークレットも証明書も不要です。",
+  opening: "開いています…",
+  consentReturn:
+    "承認後、Microsoftのnativeclientページにフィッシングの警告と「This is not the right page」が表示されることがあります。このリダイレクトでは想定どおりです。アドレスを共有せず、ページを閉じてください。",
   ifNoRole:
     "自分にこのロールがない場合は、ロールを持つ人に同意用リンクを送ってください。",
   linkFills: "認証情報を貼り付けると、リンクが完成します。",

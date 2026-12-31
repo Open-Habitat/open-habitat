@@ -175,7 +175,15 @@ export default locale("zh-CN", microsoftLevelsText, {
   fromMenu: (item) => <>在应用的左侧菜单中选择{item}。</>,
   addRedirect: (add, kind, configure) => (
     <>
-      选择{add}，然后选择{kind}。在建议的地址中勾选此地址，再选择{configure}。
+      选择{add}，再选择{kind}。勾选此地址并选择{configure}。
+      如果预览中没有此平台，请使用<b>Authentication › Add a platform</b>。
+    </>
+  ),
+  permissionsPage: (item) => (
+    <>
+      在<b>App registrations</b>中打开{item}。要限制登录，请在
+      <b>Enterprise applications › Properties</b>中为同一个应用设置
+      <b>Assignment required?</b>。
     </>
   ),
   publicFlows: (tab, field, enabled, save) => (
@@ -224,7 +232,10 @@ export default locale("zh-CN", microsoftLevelsText, {
       四个级别的{tenant}都相同。它已随“{level}”级别保存，因此无需复制。
     </>
   ),
-  noSecret: "不需要客户端密码。",
+  noSecret: "此应用不需要客户端密码或证书。",
+  opening: "正在打开…",
+  consentReturn:
+    "批准后，Microsoft 的 nativeclient 页面可能会显示网络钓鱼警告和“This is not the right page”。这是此重定向的正常表现。请关闭页面，不要分享其地址。",
   ifNoRole: "如果你没有该角色，请将同意授权链接发送给拥有该角色的人。",
   linkFills: "粘贴凭据后，链接会自动填写完整。",
   consentLink: "同意授权链接",
