@@ -458,6 +458,9 @@ func TestMicrosoftNameMigrationFinishesAnInterruptedRun(t *testing.T) {
 		}
 		m := &microsoft{}
 		c := New(env, []Entry{m}, nil)
+		// Align reconciles and can start the fixture's rclone loop. Join it
+		// before TempDir starts removing the home it still writes to.
+		t.Cleanup(c.sync.stopAll)
 		keys, _ := m.Accounts(env)
 		if len(keys) != 1 {
 			t.Fatalf("step %d: interrupted connection listed as %v", step, keys)
