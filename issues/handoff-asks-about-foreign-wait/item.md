@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@handoff-asks-about-own-waits']
 preparation: ready
@@ -22,6 +22,6 @@ The dialog also says the same thing twice: once in the process card and again un
 
 ## Acceptance Criteria
 
-- [ ] A plain direct `taskfleet run wait` never raises the question at handoff or archive, whoever owns the run. A wrapper, or a command that does something after the wait, still asks.
-- [ ] A wait on a run that does not move with the handoff is still named to the successor, with its command, so that it can start its own.
-- [ ] The dialog states once what may be lost.
+- [x] A plain direct `taskfleet run wait` never raises the question at handoff or archive, whoever owns the run. A wrapper, or a command that does something after the wait, still asks.
+- [x] A wait on a run that does not move with the handoff is still named to the successor, with its command, so that it can start its own.
+- [x] The dialog states once what may be lost.
