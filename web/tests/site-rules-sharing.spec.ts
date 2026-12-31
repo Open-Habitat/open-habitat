@@ -248,8 +248,13 @@ for (const width of [1440, 390]) {
         ).toHaveCount(0);
         await workspacePage.close();
         await setRule(page, "shared_conversations", "talk");
-        await bob.getByTestId("shared-paused-retry").click();
-        await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+        // The paused page also returns by itself, which can take the button
+        // away while it is being pressed.
+        await expect(async () => {
+          const retry = bob.getByTestId("shared-paused-retry");
+          if (await retry.isVisible()) await retry.click({ timeout: 1_000 });
+          await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+        }).toPass({ timeout: 20_000 });
         await expect(bob.getByTestId("shared-feed")).toContainText(
           "Synthetic owner message",
         );
