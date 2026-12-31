@@ -2,7 +2,7 @@
 created: 2026-12-31
 updated: 2026-12-31
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: browser-test
 source_ref: taskfleet:01mb54ndymf6kp8ra63gwyjx92/browser-finding:opened-empty-first-send-layout-shift
