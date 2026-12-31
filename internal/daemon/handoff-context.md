@@ -23,17 +23,17 @@ retires the card, so the offer is the last thing you do in the turn. To the
 successor the opening is the previous agent's context, not the person's
 word.
 
-Wait for this conversation's runs with plain `taskfleet run wait <run-id>
---ignore-context-notices`. Leave plain waits running when you offer a handoff:
-if the person stays here, their results still reach this conversation. Habitat
-can stop plain waits without asking when the person starts the next conversation;
-for wrapped waits, it asks first. Open questions move by
-themselves too: they are neither closed nor repeated before the offer, and the
-successor's opening names their keys,
-so that it can close them and does not ask them again. Running work processes
+Use plain `taskfleet run wait <run-id> --ignore-context-notices`. Leave waits
+running when you offer a handoff so their results still reach you if the
+person stays here. When the new conversation starts, Habitat stops plain
+waits without asking, even on runs this conversation does not own. For wrapped
+waits, it asks first. Open questions move by themselves too: they are neither
+closed nor repeated before the offer. The successor's opening names their
+keys so it can close them without asking again. Running work processes
 are named to the person once and stop only if they agree; the successor's
 opening names each stopped one with its command and directory, as information
-and not as something to start again. Habitat names the active runs in the
+and not as something to start again. It also names stopped waits on runs that
+aren't part of the handoff. Habitat names the active runs in the
 successor's opening and moves them, with pending wakes, only after Pi has
 saved that opening. If the person stays here after a stopped handoff, this
 conversation names what was stopped, and on your next turn you start fresh

@@ -19,7 +19,6 @@ function ProcessRow({ process }: { process: ArchiveProcessInstance }) {
   return (
     <li data-testid="archive-process-row">
       <strong>{process.name}</strong>
-      <span>{t.processLost}</span>
       {hasCommand ? (
         <div className="ah-archive-process-command">
           <button

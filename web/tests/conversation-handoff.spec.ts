@@ -741,16 +741,19 @@ const handoffProcessCopy = {
     startFailed: "Jatko ei käynnistynyt",
     commandNote: "Prosessien keskeneräinen työ ja lokit voivat kadota.",
     restoreNote: "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
-    runsMove: "Taskfleet-ajot siirtyvät uuteen keskusteluun itsestään.",
+    runsMove:
+      "Tämän keskustelun Taskfleet-ajot siirtyvät uuteen keskusteluun itsestään.",
   },
   en: {
     locale: "en-US",
     heading: "Continue in a new conversation?",
     confirm: "Continue and stop",
     startFailed: "The continuation didn't start",
-    commandNote: "Unfinished work and logs from these processes can be lost.",
+    commandNote:
+      "Stopping background processes can lose unfinished work and logs.",
     restoreNote: "Restore does not start stopped processes again.",
-    runsMove: "Taskfleet runs move to the new conversation on their own.",
+    runsMove:
+      "This conversation’s Taskfleet runs move to the new conversation on their own.",
   },
 } as const;
 

@@ -411,23 +411,50 @@ func TestArchiveFailedCommitWithExitReaderRaceLeavesStopped(t *testing.T) {
 }
 
 func TestArchiveWithOnlyTaskfleetWaitArchivesWithoutQuestion(t *testing.T) {
+	const runID = "01m53wnktnxb4w2xgdd79a66de"
+	for _, tc := range []struct{ name, creator string }{
+		{"no ownership record", ""},
+		{"foreign", "55555555-5555-4555-8555-555555555555"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHeldHarness(t)
+			h.setFile("background", "1")
+			h.setFile("background-wait-command", "taskfleet run wait "+runID+" --ignore-context-notices --output json")
+			if tc.creator != "" {
+				fake := newFakeArchiveTaskfleet(t, h.root)
+				fake.setRuns([]map[string]any{handoffWaitRun(h.root, runID, tc.creator)})
+			}
+			c, stop := h.daemon()
+			defer stop()
+			id := h.create(c)
+			h.converse(c, id, "Odota workeria", activityCommand(1))
+			h.quiescent(c, id)
+			w := h.archiveAttempt(c, id, nil)
+			if w.Code != 200 || strings.Contains(w.Body.String(), `"stopped_processes"`) {
+				t.Fatalf("wait-only archive: %d %s", w.Code, w.Body.String())
+			}
+			if h.live(c, id) {
+				t.Fatal("wait-only archive kept Pi")
+			}
+		})
+	}
+}
+
+func TestArchiveAsksAboutWrapperEvenWithKnownRunIDs(t *testing.T) {
+	const runID = "01m53wnktnxb4w2xgdd79a66de"
 	h := newHeldHarness(t)
 	h.setFile("background", "1")
-	h.setFile("background-wait", "1")
+	h.setFile("background-wait-command", "taskfleet run wait "+runID+" && ./build.sh")
+	h.setFile("background-wait-run-ids", runID)
 	c, stop := h.daemon()
 	defer stop()
 	id := h.create(c)
-	h.converse(c, id, "Odota workeria", activityCommand(1))
+	h.converse(c, id, "Odota skriptillä", activityCommand(1))
 	h.quiescent(c, id)
 	w := h.archiveAttempt(c, id, nil)
-	if w.Code != 200 {
-		t.Fatalf("wait-only archive: %d %s", w.Code, w.Body.String())
-	}
-	if strings.Contains(w.Body.String(), `"stopped_processes"`) {
-		t.Fatalf("wait was named in the archive notice: %s", w.Body.String())
-	}
-	if h.live(c, id) {
-		t.Fatal("wait-only archive kept Pi")
+	code, details := archiveRefusal(t, w.Body.String())
+	if w.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("wrapped wait did not ask: %d %s", w.Code, w.Body.String())
 	}
 }
 

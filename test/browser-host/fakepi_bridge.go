@@ -520,7 +520,7 @@ func (b *fakeBridge) archiveStop(agreed []struct {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	brief := func(p *fakeProc) map[string]any {
-		return map[string]any{"id": p.id, "name": p.name, "command": p.command, "cwd": p.cwd, "startTime": p.start, "status": p.status}
+		return map[string]any{"id": p.id, "name": p.name, "command": p.command, "cwd": p.cwd, "startTime": p.start, "status": p.status, "auto_wait": p.autoWait}
 	}
 	all := []*fakeProc{}
 	work := []*fakeProc{}
@@ -657,11 +657,15 @@ func (b *fakeBridge) startArchiveProcesses(prompt string) {
 		)
 	case "fixture archive other wait":
 		b.procs = append(b.procs,
-			&fakeProc{id: "proc_a11a", name: "toisen odotus", command: "taskfleet run wait 01m53wnktnxb4w2xgdd79a66df --output json", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
+			&fakeProc{id: "proc_a11a", name: "toisen odotus", command: "taskfleet run wait 01m53wnktnxb4w2xgdd79a66df --output json", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, autoWait: true},
 		)
 	case "fixture archive unknown wait":
 		b.procs = append(b.procs,
-			&fakeProc{id: "proc_a11a", name: "ehkä odotus", command: "/tmp/wait-loop.sh", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
+			&fakeProc{id: "proc_a11a", name: "odotus", command: "taskfleet run wait missing-worker --ignore-context-notices", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, autoWait: true},
+		)
+	case "fixture archive wait script":
+		b.procs = append(b.procs,
+			&fakeProc{id: "proc_a11a", name: "silmukka", command: "./wait-loop.sh", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
 		)
 	case "fixture archive wait and work":
 		b.procs = append(b.procs,
@@ -673,6 +677,9 @@ func (b *fakeBridge) startArchiveProcesses(prompt string) {
 			&fakeProc{id: "proc_a11a", name: "preview", command: "npm run dev", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
 			&fakeProc{id: "proc_b22b", name: "tests", command: "npm test -- --watch", cwd: b.s.cwd, start: start + 1, status: "running", lastOutput: start + 1, wakes: true},
 		)
+	}
+	if prompt == "fixture archive three processes" {
+		b.procs = append(b.procs, &fakeProc{id: "proc_c33c", name: "docs", command: "npm run docs -- --watch", cwd: b.s.cwd, start: start + 2, status: "running", lastOutput: start + 2, wakes: true})
 	}
 	b.mu.Unlock()
 	b.s.reply(b.emit, "Käynnistin esikatselun ja testit.")

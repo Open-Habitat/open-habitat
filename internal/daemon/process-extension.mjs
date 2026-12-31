@@ -41,8 +41,7 @@ export function waitRuns(command) {
   return ops.every(w => runPattern.test(w)) ? ops : [];
 }
 // The same grammar with a named worker's name accepted where a run id is
-// (the daemon's taskfleetWaitOperands); only readers that resolve names
-// against the conversation's own runs use it.
+// (the daemon's taskfleetWaitOperands).
 export function waitOperands(command) {
   if (typeof command !== 'string' || /[\n\r]/.test(command)) return [];
   let words = command.split(/[ \t]+/).filter(Boolean);
@@ -168,41 +167,9 @@ async function waitRunID(name, cwd, deadline) {
   return runPattern.test(run?.run_id ?? '') ? run.run_id : null;
 }
 
-// A stop without consent requires a single literal command, and fresh proof
-// of ownership. Resolve names with Taskfleet, not by guessing from the subset
-// of names in this conversation. No process-tree observation can grant this.
-function archiveWaitCheck(context) {
-  const sessionId = context?.sessionManager?.getSessionId?.(), cwd = context?.cwd;
-  const deadline = Date.now() + 1200;
-  let inventory;
-  const names = new Map();
-  return async p => {
-    if (!sessionId || !cwd || !recordAlive(p)) return false;
-    const operands = waitOperands(p.command);
-    if (!operands.length) return false;
-    if (inventory === undefined) {
-      const owners = readRunOwners(homedir(), { strict: true });
-      inventory = owners && conversationRunInventory(sessionId, cwd, taskfleet, owners, 1200);
-    }
-    const own = await inventory;
-    if (!own) return false;
-    for (const op of operands) {
-      let id = op;
-      if (!runPattern.test(op)) {
-        const cd = p.command.match(/^[ \t]*cd[ \t]+([^ \t]+)[ \t]+&&/);
-        // A relative or shell-expanded cd may resolve somewhere else. For
-        // named operands, ask unless we can use the same directory as wait.
-        if (cd && (!cd[1].startsWith('/') || cd[1].includes('~'))) return false;
-        const dir = cd?.[1] ?? (p.cwd || cwd);
-        const k = `${dir}\0${op}`;
-        if (!names.has(k)) names.set(k, await waitRunID(op, dir, deadline));
-        id = names.get(k);
-      }
-      if (!own.mine.some(r => r.run_id === id)) return false;
-    }
-    return true;
-  };
-}
+// A literal direct wait is read-only regardless of who owns the runs. A
+// live wait found inside a shell program is not permission to stop the shell.
+const directWait = p => waitOperands(p.command).length > 0;
 
 export async function foregroundWaitRuns(tools, records, scan = liveWaitRuns) {
   for (let attempt = 0; attempt < 2 && tools.size; attempt++) {
@@ -382,18 +349,16 @@ function spinoffState(r) {
 }
 // Habitat's record of the runs a conversation took over (open-habitat agent
 // run update, run_owners_linux.go): run id → the session now responsible. An
-// unreadable record leaves attribution to Taskfleet's creator for display,
-// but cannot justify stopping a wait without agreement.
-export function readRunOwners(home = homedir(), { strict = false } = {}) {
+// unreadable record leaves attribution to Taskfleet's creator for display.
+export function readRunOwners(home = homedir()) {
   const owners = new Map();
   try {
     const value = JSON.parse(readFileSync(join(home, '.config', 'open-habitat', 'run-owners.json'), 'utf8'));
-    if (value?.schema_version !== 1 || typeof value.runs !== 'object' || !value.runs || Array.isArray(value.runs)) return strict ? null : owners;
+    if (value?.schema_version !== 1 || typeof value.runs !== 'object' || !value.runs || Array.isArray(value.runs)) return owners;
     for (const [id, o] of Object.entries(value.runs)) {
       if (runPattern.test(id) && typeof o?.conversation === 'string' && /^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(o.conversation)) owners.set(id, o.conversation.slice(3));
-      else if (strict) return null;
     }
-  } catch (e) { return strict && e?.code !== 'ENOENT' ? null : new Map(); }
+  } catch { return new Map(); }
   return owners;
 }
 // A run this conversation is responsible for (the daemon's belongsSpinoff):
@@ -2799,7 +2764,6 @@ export default function (pi) {
       const waitsOnly = q.waits_only === true;
       let targets = liveRecords;
       let workIDs = new Set();
-      const autoWait = archiveWaitCheck(context);
       if (waitsOnly) {
         const mismatched = [];
         targets = [];
@@ -2807,13 +2771,12 @@ export default function (pi) {
           if (agreed.get(p.id) !== token(p)) continue;
           // Takeover proves the direct operands against ownership before and
           // after the move in Go. They are no longer ours by this point.
-          if (waitOperands(p.command).length) targets.push(p);
+          if (directWait(p)) targets.push(p);
           else mismatched.push(p);
         }
         if (mismatched.length) return { result: 'refused', processes: mismatched.map(processBrief) };
       } else {
-        const work = [];
-        for (const p of liveRecords) if (!(await autoWait(p))) work.push(p);
+        const work = liveRecords.filter(p => !directWait(p));
         if (work.some(p => agreed.get(p.id) !== token(p))) {
           return { result: 'refused', processes: work.map(processBrief) };
         }
@@ -2861,11 +2824,12 @@ export default function (pi) {
         if (now && token(now) === token(p) && aliveForStop(now)) remaining.push(p);
         else stopped.push(p);
       }
+      const stoppedBriefs = stopped.map(p => ({ ...processBrief(p), auto_wait: !workIDs.has(p.id) }));
       if (remaining.length) {
         if (!waitsOnly) archiving = false;
-        return { result: 'failed', stopped: stopped.map(processBrief), remaining: remaining.map(processBrief) };
+        return { result: 'failed', stopped: stoppedBriefs, remaining: remaining.map(processBrief) };
       }
-      return { result: 'stopped', stopped: stopped.map(processBrief) };
+      return { result: 'stopped', stopped: stoppedBriefs };
     }
     if (q.op === 'resource_identities') {
       // Only verified live process-group launch identities for the daemon's
@@ -2887,9 +2851,7 @@ export default function (pi) {
       const branch = context.sessionManager.getBranch();
       const runIDsKnown = [];
       const runIDs = await inventoryWaitRuns(records, runIDsKnown);
-      const autoWait = q.for_archive === true ? archiveWaitCheck(context) : null;
-      const autoWaits = [];
-      if (autoWait) for (const p of records) autoWaits.push(await autoWait(p));
+
       // Bash tools do not belong to pi-processes. While one is executing,
       // observe this Pi's descendants, excluding all managed background trees:
       // those have their own wake policy and must not gain a foreground mark.
@@ -2901,7 +2863,7 @@ export default function (pi) {
         exitCode: p.exitCode, signal: p.signal, endReason: p.endReason,
         wakes_agent: wakes(p, branch), wakes_on_exit: wakes(p, branch, wakesOnBoth),
         run_ids: runIDs[i], run_ids_known: runIDsKnown[i],
-        auto_wait: autoWaits[i] === true,
+        auto_wait: q.for_archive === true && recordAlive(p) && directWait(p),
         last_output_at: lastOutput.get(p.id) >= p.startTime ? lastOutput.get(p.id) : null,
       })), protocol: 1, extension_version: extensionVersion };
     }

@@ -39,6 +39,7 @@ type archiveProcessNative struct {
 	Cwd       string `json:"cwd"`
 	StartTime int64  `json:"startTime"`
 	Status    string `json:"status"`
+	AutoWait  bool   `json:"auto_wait"`
 }
 
 type archiveStopReply struct {
@@ -238,7 +239,13 @@ type processStopOutcome struct {
 	kind      string // stopped, refused, failed, unknown
 	refused   []archiveProcessWire
 	stopped   []archiveProcessWire // work processes only, named to the person
+	waits     []stoppedTaskfleetWait
 	remaining []archiveProcessWire
+}
+
+type stoppedTaskfleetWait struct {
+	process archiveProcessWire
+	runIDs  []string // empty if any operand could not be resolved
 }
 
 // archiveProcessListing is the companion's live process-tool instances split
@@ -308,21 +315,6 @@ func stopListedProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList [
 	if err != nil {
 		return processStopOutcome{kind: "unknown"}
 	}
-	waitIDs := map[string]bool{}
-	for _, p := range list.live {
-		if p.autoWait {
-			waitIDs[p.ID] = true
-		}
-	}
-	workStopped := func(list []archiveProcessWire) []archiveProcessWire {
-		out := make([]archiveProcessWire, 0, len(list))
-		for _, p := range list {
-			if !waitIDs[p.ID] {
-				out = append(out, p)
-			}
-		}
-		return clean(out)
-	}
 	switch reply.Result {
 	case "refused":
 		wire, valid := archiveWireList(reply.Processes)
@@ -330,19 +322,33 @@ func stopListedProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList [
 			return processStopOutcome{kind: "unknown"}
 		}
 		return processStopOutcome{kind: "refused", refused: clean(wire)}
-	case "failed":
+	case "failed", "stopped":
 		stoppedWire, validStopped := archiveWireList(reply.Stopped)
 		remainingWire, validRemaining := archiveWireList(reply.Remaining)
 		if !validStopped || !validRemaining {
 			return processStopOutcome{kind: "unknown"}
 		}
-		return processStopOutcome{kind: "failed", stopped: workStopped(stoppedWire), remaining: clean(remainingWire)}
-	case "stopped":
-		stoppedWire, valid := archiveWireList(reply.Stopped)
-		if !valid {
-			return processStopOutcome{kind: "unknown"}
+		out := processStopOutcome{kind: reply.Result, stopped: []archiveProcessWire{}, remaining: clean(remainingWire)}
+		for i, p := range clean(stoppedWire) {
+			r := reply.Stopped[i]
+			if !r.AutoWait || len(taskfleetWaitOperands(r.Command)) == 0 {
+				out.stopped = append(out.stopped, p)
+				continue
+			}
+			ids := taskfleetWait(r.Command)
+			if len(ids) == 0 {
+				// Use live observations to resolve names, but only for the
+				// exact stopped instance. Unknown waits stay visible to the successor.
+				for _, live := range list.live {
+					if live.ID == r.ID && live.Start == r.StartTime && live.rawCommand == r.Command && live.runIDsKnown {
+						ids = live.RunIDs
+						break
+					}
+				}
+			}
+			out.waits = append(out.waits, stoppedTaskfleetWait{process: p, runIDs: ids})
 		}
-		return processStopOutcome{kind: "stopped", stopped: workStopped(stoppedWire)}
+		return out
 	default:
 		return processStopOutcome{kind: "unknown"}
 	}

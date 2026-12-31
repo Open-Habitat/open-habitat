@@ -55,7 +55,7 @@ function request(path, q) {
   });
 }
 
-test('live argv covers a run, but only a direct own wait may stop without agreement', async () => {
+test('live argv covers a run, but only a direct wait may stop without agreement', async () => {
   const { dir, env } = await fixture();
   const home = join(dir, 'home'); await mkdir(home);
   const router = join(dir, 'router');
@@ -94,7 +94,7 @@ test('live argv covers a run, but only a direct own wait may stop without agreem
       [`while true; do ${wait}; sleep 1; done`, ownID, false],
       [script, ownID, false],
       [`${wait} && printf done`, ownID, false],
-      [`taskfleet run wait ${otherID} --ignore-context-notices`, otherID, false],
+      [`taskfleet run wait ${otherID} --ignore-context-notices`, otherID, true],
     ]) {
       const started = await startWait(env, dir, command);
       try {
@@ -108,12 +108,14 @@ test('live argv covers a run, but only a direct own wait may stop without agreem
         const denied = await request(path, { op: 'archive_stop', processes: [] });
         if (automatic) {
           assert.equal(denied.data.result, 'stopped');
+          assert.equal(denied.data.stopped[0].auto_wait, true);
           assert.deepEqual(kills.map(k => k.signal), ['SIGKILL']);
         } else {
           assert.equal(denied.data.result, 'refused');
           assert.deepEqual(kills, []);
           const agreed = await request(path, { op: 'archive_stop', processes: [{ id: 'proc_aaaa', token: `pt_${records[0].startTime}` }] });
           assert.equal(agreed.data.result, 'stopped');
+          assert.equal(agreed.data.stopped[0].auto_wait, false);
           assert.deepEqual(kills.map(k => k.signal), ['SIGTERM']);
         }
         await request(path, { op: 'archive_release' });
@@ -127,15 +129,20 @@ test('live argv covers a run, but only a direct own wait may stop without agreem
       const config = join(home, '.config', 'open-habitat');
       await mkdir(config, { recursive: true });
       const owners = join(config, 'run-owners.json');
-      await writeFile(owners, JSON.stringify({ schema_version: 1, runs: { [ownID]: { conversation: 'pi:22222222-2222-4222-8222-222222222222' } } }));
-      assert.equal((await request(path, { op: 'archive_stop', processes: [] })).data.result, 'refused', 'the run moved to another conversation');
-      await writeFile(owners, '{ unreadable');
-      assert.equal((await request(path, { op: 'archive_stop', processes: [] })).data.result, 'refused', 'ownership could not be established');
-      await rm(owners);
       await writeFile(router, '#!/bin/sh\nexit 1\n');
-      assert.equal((await request(path, { op: 'list', for_archive: true })).data.records[0].auto_wait, false);
-      assert.equal((await request(path, { op: 'archive_stop', processes: [] })).data.result, 'refused', 'Taskfleet could not be read');
-      assert.deepEqual(kills, []);
+      for (const ownerRecord of [
+        JSON.stringify({ schema_version: 1, runs: { [ownID]: { conversation: 'pi:22222222-2222-4222-8222-222222222222' } } }),
+        '{ unreadable',
+        null,
+      ]) {
+        if (ownerRecord === null) await rm(owners);
+        else await writeFile(owners, ownerRecord);
+        records = [started.record()];
+        assert.equal((await request(path, { op: 'list', for_archive: true })).data.records[0].auto_wait, true);
+        assert.equal((await request(path, { op: 'archive_stop', processes: [] })).data.result, 'stopped');
+        await request(path, { op: 'archive_release' });
+      }
+      assert.deepEqual(kills.map(k => k.signal), ['SIGKILL', 'SIGKILL', 'SIGKILL']);
     } finally { await stop(started.child); }
 
   } finally {

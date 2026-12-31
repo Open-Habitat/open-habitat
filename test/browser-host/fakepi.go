@@ -495,6 +495,8 @@ func runFakePi(args []string) {
 					prompt == "fixture archive wrapped wait" ||
 					prompt == "fixture archive other wait" ||
 					prompt == "fixture archive unknown wait" ||
+					prompt == "fixture archive wait script" ||
+					prompt == "fixture archive three processes" ||
 					prompt == "fixture archive wait and work" {
 					bridge.startArchiveProcesses(prompt)
 				} else {

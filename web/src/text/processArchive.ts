@@ -6,7 +6,7 @@ const fi = {
   dialogTitle: "Arkistoidaanko keskustelu?",
   handoffTitle: "Jatketaanko uudessa keskustelussa?",
   handoffLead:
-    "Nämä taustaprosessit pysäytetään ennen kuin uusi keskustelu alkaa. Taskfleet-ajot siirtyvät uuteen keskusteluun itsestään. Uusi keskustelu saa tiedon pysäytetyistä prosesseista ja voi käynnistää ne tarvittaessa uudelleen:",
+    "Nämä taustaprosessit pysäytetään ennen kuin uusi keskustelu alkaa. Tämän keskustelun Taskfleet-ajot siirtyvät uuteen keskusteluun itsestään. Uusi keskustelu saa tiedon pysäytetyistä prosesseista ja voi käynnistää ne tarvittaessa uudelleen:",
   handoffConfirm: "Jatka ja pysäytä",
   dialogLead:
     "Keskustelulla on käynnissä olevia taustaprosesseja. Ne pysäytetään ennen arkistointia:",
@@ -31,8 +31,6 @@ const fi = {
   processRestoreNote:
     "Palautus ei käynnistä pysäytettyjä prosesseja uudelleen.",
   showCommand: "Näytä komento",
-  processLost:
-    "Sen keskeneräinen työ ja lokit voivat kadota, kun se pysäytetään.",
   workerNote:
     "Workerien työ jää haaraansa ja työpuuhunsa. Palautus ei käynnistä niitä uudelleen.",
   helperNote:
@@ -91,7 +89,7 @@ export const processArchiveText = catalog(fi, {
   dialogTitle: "Archive this conversation?",
   handoffTitle: "Continue in a new conversation?",
   handoffLead:
-    "These background processes will stop before the new conversation begins. Taskfleet runs move to the new conversation on their own. The new conversation is told which processes were stopped and can start them again if needed:",
+    "These background processes will stop before the new conversation begins. This conversation’s Taskfleet runs move to the new conversation on their own. The new conversation is told which processes were stopped and can start them again if needed:",
   handoffConfirm: "Continue and stop",
   dialogLead:
     "This conversation has background processes running. They will stop before it is archived:",
@@ -112,10 +110,10 @@ export const processArchiveText = catalog(fi, {
     "This conversation has unfinished workers and a helper in the middle of a round. The workers will stop and the helper's round will be interrupted before it is archived:",
   dialogLeadAll:
     "This conversation has background processes running, unfinished workers and a helper in the middle of a round. The processes and workers will stop and the helper's round will be interrupted before it is archived:",
-  commandNote: "Unfinished work and logs from these processes can be lost.",
+  commandNote:
+    "Stopping background processes can lose unfinished work and logs.",
   processRestoreNote: "Restore does not start stopped processes again.",
   showCommand: "Show command",
-  processLost: "Stopping it can lose unfinished work and logs.",
   workerNote:
     "Workers' work stays in their branch and worktree. Restore does not start them again.",
   helperNote:

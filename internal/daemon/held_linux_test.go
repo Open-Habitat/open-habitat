@@ -95,7 +95,7 @@ if os.path.exists(os.path.join(home,"background")):
             command=open(os.path.join(home,"background-wait-command")).read().strip()
         elif os.path.exists(os.path.join(home,"background-wait")):
             command="taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
-        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1,auto_wait=direct_wait(command) and not os.path.exists(os.path.join(home,"background-wait-foreign")))]
+        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1,auto_wait=direct_wait(command))]
         if os.path.exists(os.path.join(home,"background-wait-run-ids")):
             ids=open(os.path.join(home,"background-wait-run-ids")).read().split()
             for p in records:
@@ -107,7 +107,7 @@ if os.path.exists(os.path.join(home,"background")):
         proc_state["child"]=subprocess.Popen(["/bin/sleep","300"])
         open(os.path.join(home,"background-child.pid"),"w").write(str(proc_state["child"].pid))
     def brief(p):
-        return dict(id=p["id"],name=p["name"],command=p["command"],cwd=p.get("cwd",""),startTime=p["startTime"],status=p["status"])
+        return dict(id=p["id"],name=p["name"],command=p["command"],cwd=p.get("cwd",""),startTime=p["startTime"],status=p["status"],auto_wait=p.get("auto_wait",False))
     # Pi awaits the companion's session_start, which listens before it
     # returns, so the socket accepts before Pi reads its first command.
     srv=socket.socket(socket.AF_UNIX); srv.bind(os.environ["OH_PROCESS_SOCKET"]); srv.listen(4)

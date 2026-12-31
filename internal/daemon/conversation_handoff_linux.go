@@ -732,6 +732,22 @@ func handoffStoppedPayload(stopped []archiveProcessWire) []map[string]any {
 	return out
 }
 
+// The opening already tells the successor to start its own waits for the
+// runs in the handoff. Name the other waits, including unresolved operands.
+func handoffOpeningStops(out processStopOutcome, workerRunIDs []string) []archiveProcessWire {
+	stopped := slices.Clone(out.stopped)
+	for _, wait := range out.waits {
+		allMove := len(wait.runIDs) > 0
+		for _, id := range wait.runIDs {
+			allMove = allMove && slices.Contains(workerRunIDs, id)
+		}
+		if !allMove {
+			stopped = append(stopped, wait.process)
+		}
+	}
+	return stopped
+}
+
 func (p *piRPC) handoffProcessStopped(ctx context.Context, id, generation, key string, stopped []archiveProcessWire) bool {
 	var reply struct {
 		Written bool `json:"written"`
@@ -1118,7 +1134,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		Delivered bool `json:"delivered"`
 	}
 	dispatch, cancel := context.WithTimeout(ctx, 5*time.Second)
-	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs, "stopped_processes": handoffStoppedPayload(stopped), "open_questions": handoffOpeningQuestions(sourceQuestions)}, &outcome)
+	err = dest.rpc.processRequest(dispatch, map[string]any{"op": "conversation_handoff", "session_id": to, "generation": dest.rpc.processGeneration, "handoff_id": key, "title": offer.Title, "prompt": offer.Prompt, "worker_run_ids": runIDs, "stopped_processes": handoffStoppedPayload(handoffOpeningStops(out, runIDs)), "open_questions": handoffOpeningQuestions(sourceQuestions)}, &outcome)
 	cancel()
 	unlockPreferences() // ordered with disabling the experiment at dispatch
 	locked = false

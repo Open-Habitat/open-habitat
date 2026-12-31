@@ -167,6 +167,9 @@ func TestHandoffStopsAutomaticWaitWithoutQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	from, _ := heldSettledSource(t, h, c, "Odota workeria")
+	const runID = "01m53wnktnxb4w2xgdd79a66de"
+	fake := newFakeArchiveTaskfleet(t, h.root)
+	fake.setRuns([]map[string]any{handoffWaitRun(h.root, runID, from)})
 	const key = "22222222-2222-4222-8222-222222222223"
 	handoffTestOffer(t, h, c, from, key)
 	started := handoffStartRequest(t, c, from, key, nil)
@@ -179,6 +182,10 @@ func TestHandoffStopsAutomaticWaitWithoutQuestion(t *testing.T) {
 	})
 	if _, err := os.Stat(filepath.Join(h.root, "handoff-stopped-source.log")); !os.IsNotExist(err) {
 		t.Fatal("automatic wait was named to the source")
+	}
+	opening, err := os.ReadFile(filepath.Join(h.root, "handoff-opening.log"))
+	if err != nil || !bytes.Contains(opening, []byte(runID)) || bytes.Contains(opening, []byte("taskfleet run wait")) {
+		t.Fatalf("opening should name the moved run, not the wait: %s (%v)", opening, err)
 	}
 }
 
@@ -786,24 +793,52 @@ func TestHandoffMixesWaitAndWorkAndNamesOnlyWorkWhenStopped(t *testing.T) {
 	})
 }
 
-func TestHandoffAsksForAnotherConversationsWait(t *testing.T) {
-	const foreign = "01m53wnktnxb4w2xgdd79a66df"
-	h := newHeldHarness(t)
-	h.setFile("background", "1")
-	h.setFile("background-wait-command", "taskfleet run wait "+foreign+" --output json")
-	h.setFile("background-wait-foreign", "1")
-	c, stop := h.daemon()
-	defer stop()
-	if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
-		t.Fatal(err)
+func handoffWaitRun(home, runID, creator string) map[string]any {
+	return map[string]any{
+		"run_id": runID, "kind": "spinoff", "title": "Worker", "status": "running",
+		"agent_owner": "taskfleet", "source_repo": filepath.Join(home, "src", "project"),
+		"created_at": "2026-11-29T08:00:00Z", "node_transcripts": []any{},
+		"created_by_session": map[string]string{"harness": "pi", "session_id": creator},
 	}
-	from, _ := heldSettledSource(t, h, c, "Odota toisen ajoa")
-	const key = "22222222-2222-4222-8222-222222222234"
-	handoffTestOffer(t, h, c, from, key)
-	refused := handoffStartRequest(t, c, from, key, nil)
-	code, details := archiveRefusal(t, refused.Body.String())
-	if refused.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
-		t.Fatalf("foreign wait was not asked about: %d %s", refused.Code, refused.Body.String())
+}
+
+func TestHandoffNamesStoppedWaitsOnRunsThatDoNotMove(t *testing.T) {
+	const parent = "01m53wnktnxb4w2xgdd79a66de"
+	const other = "01m53wnktnxb4w2xgdd79a66df"
+	for _, tc := range []struct{ name, operand string }{
+		{"child of moved run", other},
+		{"mixed moved and foreign", parent + " " + other},
+		{"no ownership record", other},
+		{"unresolved name", "release-worker"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHeldHarness(t)
+			h.setFile("background", "1")
+			command := "taskfleet run wait " + tc.operand + " --ignore-context-notices --output json"
+			h.setFile("background-wait-command", command)
+			c, stop := h.daemon()
+			defer stop()
+			if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
+				t.Fatal(err)
+			}
+			from, _ := heldSettledSource(t, h, c, "Odota toisen ajoa")
+			if tc.name == "child of moved run" || tc.name == "mixed moved and foreign" {
+				fake := newFakeArchiveTaskfleet(t, h.root)
+				child := handoffWaitRun(h.root, other, from)
+				child["created_by_run_id"] = parent
+				fake.setRuns([]map[string]any{handoffWaitRun(h.root, parent, from), child})
+			}
+			const key = "22222222-2222-4222-8222-222222222234"
+			handoffTestOffer(t, h, c, from, key)
+			started := handoffStartRequest(t, c, from, key, nil)
+			if started.Code != 200 || strings.Contains(started.Body.String(), `"stopped_processes"`) {
+				t.Fatalf("plain wait asked or was reported as stopped work: %d %s", started.Code, started.Body.String())
+			}
+			opening, err := os.ReadFile(filepath.Join(h.root, "handoff-opening.log"))
+			if err != nil || !bytes.Contains(opening, []byte(command)) {
+				t.Fatalf("opening did not name the non-moving wait command: %s (%v)", opening, err)
+			}
+		})
 	}
 }
 

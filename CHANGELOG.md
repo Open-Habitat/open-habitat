@@ -18,6 +18,10 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - **You see when a worker is waiting for you.** When a worker asks something, finishes or stops and no agent is there to notice, for example behind a new conversation you have not opened, its conversation moves to *Your turn* with one notice that gives the reason and any deadline.
+
+### Fixed
+
+- Continuing in a new conversation or archiving no longer asks before stopping a plain Taskfleet wait, even if the run belongs elsewhere. A wait inside a script still asks before stopping, and the dialog warns about lost work and logs only once.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.6.0] - 2026-12-31

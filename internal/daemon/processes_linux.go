@@ -67,9 +67,8 @@ func taskfleetWait(command string) []string {
 
 // taskfleetWaitOperands is the same grammar with a named worker's name
 // accepted where a run id is: Taskfleet resolves a resident name among the
-// repository's live runs (ADR 0003). Only readers that resolve names against
-// the conversation's own runs use it (resolveWaitOperands); everything that
-// carries run ids onward uses taskfleetWait.
+// repository's live runs (ADR 0003). The command shape alone decides if
+// a wait can stop; callers that need run IDs must also resolve names.
 func taskfleetWaitOperands(command string) []string {
 	const refused = "|&;<>($`\\\"'\n\r)"
 	const expanded = refused + "#*?[]{}="
