@@ -14,6 +14,10 @@ import (
 const GitHub Provider = "github"
 const GitHubPath = "/api/v1/integrations/github"
 
+// A silent or interactive process must not hold the native login slot for
+// the full device window, which is for the person's approval after the code.
+const githubPromptTimeout = 12 * time.Second
+
 var githubGeneration = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // GitHubCodeHost is a browser-only entry in the relay, not an integration
@@ -94,7 +98,14 @@ func (c *Catalog) startGitHub(owner string) error {
 		defer c.background.Done()
 		defer close(a.done)
 		defer cancel()
+		promptTimer := time.AfterFunc(githubPromptTimeout, cancel)
+		defer promptTimer.Stop()
 		_, err := c.github.ConnectDevice(ctx, func(code string) {
+			if !promptTimer.Stop() {
+				// The timeout owns this attempt even if its callback has not run yet.
+				cancel()
+				return
+			}
 			c.setAttempt(a, func() {
 				a.state = "device_code"
 				a.prompt = Prompt{VerificationURI: nativegh.DeviceVerificationURI, UserCode: code, ExpiresAt: until}
