@@ -157,6 +157,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		questionBeforeTurnOptIn := r.Header.Get(questionBeforeTurnHeader) == "1"
 		questionAnswerPendingOptIn := r.Header.Get(questionAnswerPendingHeader) == "1"
 		wireAdditionsOptIn := wantsWireAdditions(r)
+		workerAttentionOptIn := r.Header.Get(workerAttentionHeader) == "1"
 		// Phase durations are measured side by side; they overlap, not add up.
 		started := time.Now()
 		observation := discover(cfg)
@@ -552,6 +553,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						}
 					}
 				}
+				if workerAttentionOptIn && agent["history"] == "readable" && agent["process"] != "terminal_observed_live" {
+					if notice := controller.workerAttentionViewLocked(id); notice != nil {
+						agent["worker_attention"] = notice
+					}
+				}
 				if active := controller.sessions[id]; active != nil {
 					agent["run_active"] = active.shownActive()
 					agent["pending_question"] = active.question
@@ -662,6 +668,14 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			agent := raw.(map[string]any)
 			id := agent["agent_id"].(string)
 			agent["archive"] = archiveFact(visibility, visibilityErr, id)
+			if attention, ok := agent["worker_attention"].(*workerAttention); ok {
+				session := strings.TrimPrefix(id, "pi:")
+				offer, err := readHandoffOffers(visibility, session)
+				if agent["archive"] != "active" || handoffAnnotation(visibility, session).To != "" || err != nil ||
+					attention.HandoffID != "" && (offer.Offer == nil || offer.Offer.Key != attention.HandoffID) {
+					delete(agent, "worker_attention")
+				}
+			}
 			if list := people[id]; len(list) > 0 && agent["archive"] == "active" {
 				agent["people"] = list
 			}
@@ -947,6 +961,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Add("Vary", replyLineHeader)
 		w.Header().Add("Vary", questionBeforeTurnHeader)
 		w.Header().Add("Vary", questionAnswerPendingHeader)
+		w.Header().Add("Vary", workerAttentionHeader)
 		w.Header().Add("Vary", wireAdditionsHeader)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(200)

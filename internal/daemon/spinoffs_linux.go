@@ -102,6 +102,7 @@ type nativeSpinoff struct {
 		Options   []string `json:"options"`
 		Default   string   `json:"default"`
 		ExpiresAt string   `json:"expires_at"`
+		AskedAt   string   `json:"asked_at"`
 	} `json:"open_ask"`
 	Manifest struct {
 		Selection struct {

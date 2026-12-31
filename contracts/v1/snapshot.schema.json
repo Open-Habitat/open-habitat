@@ -974,6 +974,20 @@
             }
           }
         },
+        "worker_attention": {
+          "description": "One observed uncovered worker attention episode, while the parent conversation is idle. Absence does not prove a worker is being waited for.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key", "title", "kind", "others"],
+          "properties": {
+            "key": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "title": { "type": "string", "maxLength": 200 },
+            "kind": { "enum": ["question", "finished", "stopped"] },
+            "others": { "type": "integer", "minimum": 0 },
+            "expires_at": { "type": "string", "format": "date-time" },
+            "handoff_id": { "type": "string", "format": "uuid" }
+          }
+        },
         "reply_wait": {
           "description": "For a managed conversation, whether a wait that will wake it after last_reply is verified (live), not verified (none), or not yet sampled for that reply (pending). A presentation default, not an agent section choice.",
           "enum": ["live", "none", "pending"]

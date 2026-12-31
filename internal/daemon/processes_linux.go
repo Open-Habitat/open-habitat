@@ -207,6 +207,10 @@ func unavailableProcesses(reason string) processInventory {
 	return processInventory{Schema: 1, Availability: "unavailable", Reason: &reason, Processes: []processRecord{}, Interrupted: []interruptedProcess{}}
 }
 func (p *piRPC) inventory(ctx context.Context) processInventory {
+	return p.readProcessInventory(ctx, true)
+}
+
+func (p *piRPC) readProcessInventory(ctx context.Context, includeWorkerDetails bool) processInventory {
 	result := unavailableProcesses("bridge_unavailable")
 	select {
 	case <-p.exited:
@@ -282,12 +286,15 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 			Token: "pt_" + strconv.FormatInt(r.Start, 10), Status: r.Status, Start: r.Start,
 			End: r.End, ExitCode: r.ExitCode, Signal: signal, EndReason: reason,
 			Wakes: r.Wakes, RunIDs: ids, LastOutput: last, verifiedWake: verified,
+			runIDsKnown: r.RunIDsKnown != nil && *r.RunIDsKnown,
 		})
 	}
-	home, env := processRunHome(p)
-	for i := range records {
-		if len(records[i].RunIDs) > 0 {
-			records[i].Spinoff = readProcessSpinoffs(ctx, home, env, records[i].RunIDs, nativeSession{id: p.processParentID, cwd: p.processWorkspace})
+	if includeWorkerDetails {
+		home, env := processRunHome(p)
+		for i := range records {
+			if len(records[i].RunIDs) > 0 {
+				records[i].Spinoff = readProcessSpinoffs(ctx, home, env, records[i].RunIDs, nativeSession{id: p.processParentID, cwd: p.processWorkspace})
+			}
 		}
 	}
 	return processInventory{ForegroundRunIDs: reply.ForegroundRunIDs, Schema: 1, Generation: &p.processGeneration, Availability: "available", Processes: records, Interrupted: []interruptedProcess{}}

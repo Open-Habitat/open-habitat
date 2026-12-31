@@ -54,12 +54,14 @@ const (
 func (c *ConversationController) watchWaitingRests(ctx context.Context) {
 	ticker := time.NewTicker(wakeCheckInterval)
 	defer ticker.Stop()
+	c.observeWorkerAttention(ctx, time.Now())
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
 			c.wakeWaitingRests(ctx, now)
+			c.observeWorkerAttention(ctx, now)
 		}
 	}
 }

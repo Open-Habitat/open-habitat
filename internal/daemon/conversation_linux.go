@@ -138,7 +138,10 @@ type ConversationController struct {
 	// Automatic wakes (wake_linux.go), protected by mu: when each
 	// conversation was last woken, and the conversations a cut-off wait from
 	// before this daemon started may wake, found once by its first check.
-	autoWoke map[string]time.Time
+	autoWoke             map[string]time.Time
+	workerAttention      map[string]workerAttentionSample // under mu
+	workerAttentionScan  sync.Mutex
+	workerAttentionEnded map[string]time.Time // terminal timestamps, under workerAttentionScan
 	// Scheduled wakes (scheduled_wake_linux.go): wakeFire serializes firing,
 	// wakeSync serializes timer reconciles, wakeMu guards the in-process
 	// timer's next time and kick, wakeTimer is the person's user timer (nil
@@ -402,7 +405,6 @@ func newConversationController(ctx context.Context, cfg transport.Config, runtim
 	c := &ConversationController{life: ctx, started: time.Now().UnixMilli(), cfg: cfg, runtime: runtime, trusted: trusted, status: status, sessions: make(map[string]*conversation), home: cfg.Home, discover: Discover, facts: newSnapshotFacts(ctx)}
 	go func() { <-ctx.Done(); c.shutdown() }()
 	go c.watchIdlePi(ctx)
-	go c.watchWaitingRests(ctx)
 	return c
 }
 
@@ -422,6 +424,7 @@ func ConversationHandlerWithFixtureRuntime(ctx context.Context, cfg transport.Co
 	c.journal = newEventJournal()
 	c.restoreUnsent()
 	c.recoverHandoffs(ctx)
+	go c.watchWaitingRests(ctx)
 	watchCfg := c.nativeCfg()
 	go watchNativeHistory(ctx, watchCfg, c.journal, nil)
 	return c

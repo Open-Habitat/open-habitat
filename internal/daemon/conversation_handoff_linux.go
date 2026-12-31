@@ -104,6 +104,7 @@ func putHandoffOffers(state workspaceVisibility, id string, value handoffOffers)
 // The caller holds c.mu. A person prompt retires the offer before admission,
 // including a held message sent while Pi is stopped. Idempotency survives it.
 func (c *ConversationController) retireHandoffLocked(id string) (err error) {
+	c.clearWorkerAttentionLocked(id)
 	defer func() {
 		if s := c.sessions[id]; s != nil && err == nil {
 			s.handoffTurnUnknown = false
@@ -857,6 +858,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		return
 	}
 	began := c.wakeNow()
+	c.clearWorkerAttentionLocked(id)
 	offer := &handoffAttempt{handoffOffer: *current, generation: s.turnGeneration, commands: len(s.commands), starting: true, began: began}
 	s.handoff = offer
 	path := s.historyPath

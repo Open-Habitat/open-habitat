@@ -19,6 +19,7 @@ func (a *Auth) piStatus(w http.ResponseWriter, r *http.Request) {
 const replyLineHeader = "X-Open-Habitat-Reply-Line"
 const questionBeforeTurnHeader = "X-Open-Habitat-Question-Before-Turn"
 const questionAnswerPendingHeader = "X-Open-Habitat-Question-Answer-Pending"
+const workerAttentionHeader = "X-Open-Habitat-Worker-Attention"
 const wireAdditionsHeader = "X-Open-Habitat-Wire-Additions"
 
 func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path string) {
@@ -30,6 +31,7 @@ func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path s
 		w.Header().Add("Vary", replyLineHeader)
 		w.Header().Add("Vary", questionBeforeTurnHeader)
 		w.Header().Add("Vary", questionAnswerPendingHeader)
+		w.Header().Add("Vary", workerAttentionHeader)
 		w.Header().Add("Vary", wireAdditionsHeader)
 	}
 	s, ok := a.authenticated(r)

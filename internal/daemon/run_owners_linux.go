@@ -172,9 +172,12 @@ func applyRunOwners(home string, runs []nativeSpinoff) {
 		return
 	}
 	owners, err := readRunOwners(home)
-	if err != nil || len(owners.Runs) == 0 {
-		return
+	if err == nil {
+		applyKnownRunOwners(runs, owners)
 	}
+}
+
+func applyKnownRunOwners(runs []nativeSpinoff, owners runOwners) {
 	for i := range runs {
 		if o, ok := owners.Runs[runs[i].ID]; ok {
 			runs[i].adoptedBy = strings.TrimPrefix(o.Conversation, "pi:")
@@ -412,6 +415,11 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 		}
 		if status, code := recordRunOwners(c.home, owners, q.id, results, byID, time.Now()); status != 0 {
 			return status, code
+		}
+		for _, row := range results {
+			if row.Outcome == "taken_over" && row.Previous != "" {
+				c.clearWorkerAttentionLocked(strings.TrimPrefix(row.Previous, "pi:"))
+			}
 		}
 		reply["applied"] = true
 		return 0, ""

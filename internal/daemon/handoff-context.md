@@ -24,8 +24,10 @@ successor the opening is the previous agent's context, not the person's
 word.
 
 Wait for this conversation's runs with plain `taskfleet run wait <run-id>
---ignore-context-notices` so the wait stops without a question; a wrapped wait
-works, but Habitat asks the person before stopping it. Open questions move by
+--ignore-context-notices`. Leave plain waits running when you offer a handoff:
+if the person stays here, their results still reach this conversation. Habitat
+can stop plain waits without asking when the person starts the next conversation;
+for wrapped waits, it asks first. Open questions move by
 themselves too: they are neither closed nor repeated before the offer, and the
 successor's opening names their keys,
 so that it can close them and does not ask them again. Running work processes

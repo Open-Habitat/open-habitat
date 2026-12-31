@@ -136,6 +136,8 @@ type branchScan struct {
 	// block, nor another participant's custom message. A steer keeps the
 	// origin; an answer, a stop or a wake clears it.
 	turnPerson bool
+	// Unlike turnAt, this also counts input steered into an open turn.
+	lastInputAt int64
 	// refused and works say, per AI provider, when the branch last met a
 	// provider refusing the sign-in and when a reply last came from it,
 	// Unix ms. The snapshot weighs them against each other and against the
@@ -636,8 +638,11 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 		} else if f.message {
 			afterRule = false
 			wasOpen := scan.turnCut
-			if f.person && !wasOpen {
-				scan.turnAt = f.at
+			if f.person {
+				scan.lastInputAt = max(scan.lastInputAt, f.at)
+				if !wasOpen {
+					scan.turnAt = f.at
+				}
 			}
 			if !wasOpen {
 				// Only a message that opens a turn decides whose turn it is; a
