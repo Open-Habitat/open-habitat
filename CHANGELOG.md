@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- On a server with local sign-in, *Connect to GitHub* no longer seems to freeze the settings: its window is visible, and it can always be closed or tried again. A GitHub sign-in made in the terminal is recognised when you return to the page.
 - In a new conversation every workspace button stays in sight. The start page gives way, and it fades at its lower edge while there is more to read. In a low window the start page folds to a line and *Others* holds the rest of the workspaces.
 <!-- oss-changelog:unreleased-end -->
 
