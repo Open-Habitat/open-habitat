@@ -42,8 +42,8 @@ One shared server for several customers is outside this issue: the separation st
 
 ## Acceptance Criteria
 
-- [ ] The report answers each question from the code and current vendor documentation, and marks what was not tested.
-- [ ] It recommends one sign-in arrangement for small provider-run installations and says when a customer should have its own application instead.
-- [ ] Every proposal states its effect on self-hosters against the constraint above.
-- [ ] It names the smallest useful first step and lists the proposed follow-up issues, none of them started.
-- [ ] It describes the live test that is needed, with synthetic tenants, before anyone relies on the recommendation.
+- [x] The report answers each question from the code and current vendor documentation, and marks what was not tested.
+- [x] It recommends one sign-in arrangement for small provider-run installations and says when a customer should have its own application instead.
+- [x] Every proposal states its effect on self-hosters against the constraint above.
+- [x] It names the smallest useful first step and lists the proposed follow-up issues, none of them started.
+- [x] It describes the live test that is needed, with synthetic tenants, before anyone relies on the recommendation.
