@@ -21,7 +21,6 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- In Explain mode, pressing outside a feedback note you’ve started shows the reminder and keeps the focus in your note.
 - On a Mac, press Ctrl+Shift+Return to open the terminal or move between it and its tabs. Shift-drag to select text and press ⌘C to copy it; Ctrl+C interrupts the running command.
 - Continuing in a new conversation or archiving no longer asks before stopping a plain Taskfleet wait, even if the run belongs elsewhere. A wait inside a script still asks before stopping, and the dialog warns about lost work and logs only once.
 - If a runtime profile needs another profile you left out of `site.json`, the installer tells you which one is missing and shows the `profiles` line to paste in before anything is installed.
