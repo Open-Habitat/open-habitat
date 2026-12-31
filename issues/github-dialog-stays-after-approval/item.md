@@ -1,8 +1,8 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-31
 type: bug
-status: open
+status: testing
 priority: low
 ---
 

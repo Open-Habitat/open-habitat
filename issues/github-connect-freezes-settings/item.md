@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: high
 preparation: ready
 lane: unlaned
