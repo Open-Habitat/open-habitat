@@ -37,7 +37,8 @@ await test('a stale confirmation cannot signal a group whose leader was reaped',
   assert.equal(job.stop.available(), false);
   assert.deepEqual(job.stop.stop(noNotice)(), { result: 'refused' });
   assert.equal(job.signals(), 0);
-  assert.match(readFileSync(`/proc/${Number(pid)}/stat`, 'utf8'), /\(sleep\) [SRD]/);
+  // The member lives. It may still be the forked shell, about to become sleep.
+  assert.match(readFileSync(`/proc/${Number(pid)}/stat`, 'utf8'), /\((sleep|sh)\) [SRD]/);
 });
 
 await test('an ignoring member is named after the leader exits; no repeat reaches another job', async () => {
