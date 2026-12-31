@@ -3,6 +3,7 @@ import type { CDPSession } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { startEmptyConversation } from "./workspaces";
 
 const test = createHostTest(false, {
   BROWSER_HOST_LOCAL_SIGN_IN: "1",
@@ -320,9 +321,19 @@ test("@local-invites Explain mode blocks making an invite", async ({
   }
 });
 
-async function localGitHub(page: Page) {
+async function localGitHubOwner(page: Page) {
   await authenticator(page);
-  await setup(page);
+  await completeOwnerSetup(page);
+  const keys = await page.request.get("/auth/passkeys");
+  expect(keys.ok()).toBe(true);
+  expect(await keys.json()).toMatchObject({
+    session_method: "passkey",
+    passkeys: [expect.any(Object)],
+  });
+}
+
+async function localGitHub(page: Page) {
+  await localGitHubOwner(page);
   await page.goto("/settings/code-hosts");
   return page.getByTestId("local-github-action");
 }
@@ -364,6 +375,7 @@ test("@local-github local passkey settings can connect and disconnect without si
     ).ok(),
   ).toBe(false);
   await action.click();
+  await githubShot(page, "disconnect-confirmation");
   const finish = page.waitForResponse((response) =>
     response.url().endsWith("/auth/passkey/github-disconnect/finish"),
   );
@@ -457,6 +469,413 @@ test("@local-github cancelling the device dialog cancels the owned native attemp
     state: "disconnected",
   });
 });
+
+const githubLogin = "/api/v1/integrations/login";
+const githubAttemptPath = `${githubLogin}?provider=github`;
+const githubAccountPath = "/api/v1/integrations/github";
+const githubFixture = "/fixture/github-approve";
+
+async function githubShot(page: Page, name: string) {
+  const dir = process.env.OH_GITHUB_FREEZE_CAPTURE;
+  if (dir) await snapshot(page, `${dir}/${name}`, { labOrigin: host });
+}
+
+function deferred() {
+  let release!: () => void;
+  const done = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { done, release };
+}
+
+async function expectOnscreenGitHubDialog(page: Page) {
+  const dialog = page.getByTestId("local-github-dialog");
+  await expect(dialog).toBeInViewport();
+  await expect(dialog.getByTestId("local-github-cancel")).toBeInViewport();
+  expect(
+    await dialog.getByRole("heading").evaluate((heading) => {
+      const { x, y, width, height } = heading.getBoundingClientRect();
+      return heading.contains(
+        document.elementFromPoint(x + width / 2, y + height / 2),
+      );
+    }),
+  ).toBe(true);
+  return dialog;
+}
+
+test("@github-freeze a held start reply does not trap Settings or reopen a dismissed dialog", async ({
+  page,
+}) => {
+  const action = await localGitHub(page);
+  await action.click();
+  const dialog = await expectOnscreenGitHubDialog(page);
+  await githubShot(page, "consent");
+  const held = deferred();
+  const replied = deferred();
+  const ended = deferred();
+  await page.route(`**${githubLogin}`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    try {
+      const response = await route.fetch();
+      replied.release();
+      await held.done;
+      await route.fulfill({ response });
+    } finally {
+      ended.release();
+    }
+  });
+  try {
+    await dialog.getByTestId("local-github-continue").click();
+    await expect(dialog.getByRole("status")).toHaveText("Haetaan koodia…", {
+      timeout: 1000,
+    });
+    await replied.done;
+    await githubShot(page, "held-start");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("settings-close")).toBeVisible();
+  } finally {
+    held.release();
+  }
+  await ended.done;
+  await expect(dialog).toHaveCount(0);
+  await page.getByTestId("settings-close").click();
+  await expect(page).not.toHaveURL(/\/settings/);
+});
+
+test("@github-freeze a lost start reply recovers the admitted code without another start", async ({
+  page,
+}) => {
+  await localGitHub(page);
+  let starts = 0;
+  await page.route(`**${githubLogin}`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    starts++;
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.abort();
+  });
+  await getGitHubDeviceCode(page);
+  await expectOnscreenGitHubDialog(page);
+  await githubShot(page, "device-code");
+  expect(starts).toBe(1);
+});
+
+test("@github-freeze an unanswered start explains the delay and can be retried", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await localGitHub(page);
+  await page.getByTestId("local-github-action").click();
+  const dialog = await expectOnscreenGitHubDialog(page);
+  const held = deferred();
+  let firstStart = true;
+  await page.route(`**${githubLogin}`, async (route) => {
+    if (route.request().method() !== "POST" || !firstStart)
+      return route.continue();
+    firstStart = false;
+    await held.done;
+    await route.abort();
+  });
+  try {
+    const proceed = dialog.getByTestId("local-github-continue");
+    await proceed.click();
+    await expect(dialog.getByRole("status")).toHaveText("Haetaan koodia…", {
+      timeout: 1000,
+    });
+    await expect(dialog.getByRole("alert")).toContainText(
+      "Koodia ei saatu ajoissa",
+      { timeout: 7500 },
+    );
+    await expect(proceed).toHaveText("Yritä uudelleen");
+    await githubShot(page, "unanswered-start-phone");
+    await proceed.click();
+    await expect(dialog.getByTestId("local-github-code")).toHaveText(
+      "B4K7-QX2M",
+    );
+  } finally {
+    held.release();
+  }
+});
+
+test("@github-freeze reload resumes a server-side starting attempt without trapping Settings", async ({
+  page,
+}) => {
+  const action = await localGitHub(page);
+  await expect(action).toBeEnabled();
+  expect((await page.request.post(`${githubFixture}?mode=slow`)).ok()).toBe(
+    true,
+  );
+  const { csrf } = await (await page.request.get("/auth/session")).json();
+  const start = await page.request.post(githubLogin, {
+    headers: { Origin: host, "X-Agent-Host-CSRF": csrf },
+    data: { action: "start", provider: "github" },
+  });
+  const admitted = await start.json();
+  expect(admitted).toMatchObject({ state: "starting" });
+  // Wait for this document's native read before measuring the recovered UI;
+  // booting the whole SPA under CPU throttle is a separate operation.
+  const recovered = page.waitForResponse(
+    (response) => response.url().endsWith(githubAttemptPath) && response.ok(),
+  );
+  await page.reload();
+  expect(await (await recovered).json()).toMatchObject({
+    state: "starting",
+    attempt_id: admitted.attempt_id,
+  });
+  const dialog = await expectOnscreenGitHubDialog(page);
+  await expect(dialog.getByRole("status")).toHaveText("Haetaan koodia…");
+  await githubShot(page, "reloaded-starting");
+  const hold = deferred();
+  await page.route(`**${githubLogin}`, async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    const response = await route.fetch();
+    await hold.done;
+    await route.fulfill({ response });
+  });
+  try {
+    await dialog.getByTestId("local-github-cancel").click();
+    await expect(dialog.getByRole("status")).toHaveText(
+      "Peruutetaan yhdistämistä…",
+    );
+    await githubShot(page, "cancelling");
+    await dialog.getByTestId("local-github-cancel").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("settings-close")).toBeVisible();
+  } finally {
+    hold.release();
+  }
+});
+
+for (const mode of ["input", "silent"]) {
+  test(`@github-freeze native gh ${mode} makes the attempt retryable`, async ({
+    page,
+  }) => {
+    const action = await localGitHub(page);
+    expect(
+      (await page.request.post(`${githubFixture}?mode=${mode}`)).ok(),
+    ).toBe(true);
+    await action.click();
+    await page.getByTestId("local-github-continue").click();
+    const dialog = await expectOnscreenGitHubDialog(page);
+    // The silent process is stopped by the production pre-code deadline, not
+    // by a fake clock or by the client ceasing to poll.
+    await expect(dialog.getByTestId("local-github-error")).toBeVisible({
+      timeout: mode === "silent" ? 14500 : 5000,
+    });
+    expect(
+      await (await page.request.get(githubAttemptPath)).json(),
+    ).toMatchObject({ state: "failed", failure: "tool_failed" });
+    await githubShot(page, `native-${mode}`);
+    expect(
+      (await page.request.post(`${githubFixture}?mode=release`)).ok(),
+    ).toBe(true);
+    await dialog.getByTestId("local-github-continue").click();
+    await expect(dialog.getByTestId("local-github-code")).toBeVisible();
+  });
+}
+
+const missingGh = createHostTest(false, {
+  BROWSER_HOST_LOCAL_SIGN_IN: "1",
+  BROWSER_HOST_GITHUB_MISSING: "1",
+  BROWSER_HOST_LAB: process.env.OH_VISUAL_CAPTURE === "1" ? "1" : "0",
+});
+missingGh.use({ baseURL: host, ignoreHTTPSErrors: true, locale: "fi-FI" });
+missingGh(
+  "@github-freeze a missing gh executable produces a dismissible failure",
+  async ({ page }) => {
+    const action = await localGitHub(page);
+    await action.click();
+    await page.getByTestId("local-github-continue").click();
+    const dialog = await expectOnscreenGitHubDialog(page);
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await githubShot(page, "native-missing");
+    await dialog.getByTestId("local-github-cancel").click();
+    await expect(dialog).toHaveCount(0);
+  },
+);
+
+for (const [part, path] of [
+  ["attempt", githubAttemptPath],
+  ["account", githubAccountPath],
+] as const) {
+  test(`@github-freeze approval survives a single failed ${part} read`, async ({
+    page,
+  }) => {
+    await localGitHub(page);
+    await getGitHubDeviceCode(page);
+    let failed = false;
+    const hold = deferred();
+    await page.route(
+      (url) => url.pathname + url.search === path,
+      async (route) => {
+        if (part === "account") await hold.done;
+        failed = true;
+        await route.fulfill({
+          status: 503,
+          json: { error: "native_unavailable" },
+        });
+      },
+      { times: 1 },
+    );
+    const dialog = page.getByTestId("local-github-dialog");
+    try {
+      expect((await page.request.post(githubFixture)).ok()).toBe(true);
+      if (part === "account") {
+        await expect(dialog.getByRole("status")).toHaveText(
+          "Tarkistetaan, onnistuiko yhdistäminen…",
+        );
+        await githubShot(page, "checking-approval");
+      }
+    } finally {
+      hold.release();
+    }
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("local-github-status")).toContainText(
+      "fixture-octo",
+    );
+    expect(failed).toBe(true);
+    await githubShot(page, `connected-after-${part}-read`);
+  });
+}
+
+for (const result of ["failed", "cancelled", "replaced"] as const) {
+  test(`@github-freeze a ${result} attempt ends approval polling`, async ({
+    page,
+  }) => {
+    await localGitHub(page);
+    await getGitHubDeviceCode(page);
+    const { attempt_id } = await (
+      await page.request.get(githubAttemptPath)
+    ).json();
+    await page.route(
+      (url) => url.pathname + url.search === githubAttemptPath,
+      async (route) => {
+        await route.fulfill({
+          json: {
+            schema_version: 1,
+            provider: "github",
+            attempt_id:
+              result === "replaced" ? "20200101T000000.000000000" : attempt_id,
+            state: result === "replaced" ? "starting" : "failed",
+            ...(result === "replaced"
+              ? {}
+              : {
+                  failure: result === "cancelled" ? "cancelled" : "tool_failed",
+                }),
+          },
+        });
+      },
+      { times: 1 },
+    );
+    if (result === "cancelled")
+      await expect(page.getByTestId("local-github-dialog")).toHaveCount(0);
+    else await expect(page.getByTestId("local-github-error")).toBeVisible();
+    await expect(page.getByTestId("local-github-code")).toHaveCount(0);
+  });
+}
+
+const githubWorkspace = createHostTest(false, {
+  BROWSER_HOST_LOCAL_SIGN_IN: "1",
+  BROWSER_HOST_LAB: "1",
+});
+githubWorkspace.use({
+  baseURL: host,
+  ignoreHTTPSErrors: true,
+  locale: "fi-FI",
+});
+async function openLocalGitHubConversation(page: Page) {
+  await localGitHubOwner(page);
+  const { workspaces } = await (
+    await page.request.get("/api/v1/snapshot")
+  ).json();
+  const repo = workspaces.find((w: { name: string }) => w.name === "kotisivu");
+  expect(repo.git_summary.github_repo).toBeTruthy();
+  // The historical lab conversations are read-only and have no composer.
+  await page.goto(`/workspaces/${repo.workspace_id}`);
+  await startEmptyConversation(page);
+  await page.getByTestId("message-input").fill("Check the fixture repository");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  return page.url();
+}
+
+githubWorkspace(
+  "@github-freeze a terminal sign-in updates the conversation and Settings on return",
+  async ({ page }) => {
+    const conversation = await openLocalGitHubConversation(page);
+    const warning = page.getByTestId("github-connection-warning");
+    await expect(warning).toBeVisible();
+    await warning.getByTestId("github-connection-fix").click();
+    await expect(page).toHaveURL(/\/settings\/code-hosts#github$/);
+    const status = page.getByTestId("local-github-status");
+    await expect(status).toHaveText("Ei yhdistetty");
+    expect(
+      (await page.request.post(`${githubFixture}?mode=terminal`)).ok(),
+    ).toBe(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(status).toContainText("fixture-octo");
+    // Wait for the native read instead of passing just because the warning is
+    // not rendered during the first observation.
+    const check = page.waitForResponse(
+      (response) => response.url().endsWith(githubAccountPath) && response.ok(),
+    );
+    await page.getByTestId("settings-close").click();
+    await expect(page).toHaveURL(conversation);
+    expect(await (await check).json()).toMatchObject({
+      state: "connected",
+      login: "fixture-octo",
+    });
+    await expect(warning).toHaveCount(0);
+    await githubShot(page, "conversation-after-terminal-login");
+  },
+);
+
+githubWorkspace(
+  "@github-freeze returning from the terminal rechecks an account read already in flight",
+  async ({ page }) => {
+    await openLocalGitHubConversation(page);
+    const warning = page.getByTestId("github-connection-warning");
+    await expect(warning).toBeVisible();
+    const held = deferred();
+    const replied = deferred();
+    await page.route(
+      `**${githubAccountPath}`,
+      async (route) => {
+        const response = await route.fetch();
+        expect(await response.json()).toMatchObject({ state: "disconnected" });
+        replied.release();
+        await held.done;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await replied.done;
+      expect(
+        (await page.request.post(`${githubFixture}?mode=terminal`)).ok(),
+      ).toBe(true);
+      const fresh = page.waitForResponse(
+        async (response) =>
+          response.url().endsWith(githubAccountPath) &&
+          response.ok() &&
+          (await response.json()).state === "connected",
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      held.release();
+      expect(await (await fresh).json()).toMatchObject({
+        login: "fixture-octo",
+      });
+      await expect(warning).toHaveCount(0);
+    } finally {
+      held.release();
+    }
+  },
+);
 
 async function newKey(page: Page, old: { cdp: CDPSession; id: string }) {
   await old.cdp.send("WebAuthn.removeVirtualAuthenticator", {

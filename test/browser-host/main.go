@@ -1078,7 +1078,7 @@ esac
 	delayReply := replyDelayFromEnv()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/fixture/github-approve" && localBroker != nil && r.Method == http.MethodPost {
-			approveFixtureGitHub(w, tmp, broker)
+			githubFixture(w, r, tmp, webDir, broker)
 			return
 		}
 		// Moves the gateway's clock forward by seconds, on either sign-in
