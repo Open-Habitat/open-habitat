@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2026-12-31
 type: task
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@oidc-sign-in', '@m365-tenants-setup-guide-shared-apps']
 preparation: ready
