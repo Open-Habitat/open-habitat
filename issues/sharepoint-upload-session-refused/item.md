@@ -49,6 +49,8 @@ Not tested: other organisations, accounts, sites or OneDrive; `conflictBehavior:
 - Consider a tool that creates the session and uploads the bytes itself, so the agent never handles the secret URL, and that cancels the session on failure to release the name.
 - Until then, give agents a safe route for small new files, if a simple upload can be sent with `conflictBehavior=fail`.
 
+The generated `personal-data` advice now stops on the first `401 invalidToken`, reports the unsaved file and possible temporary name hold, and rules out the overwrite-capable fallback. The generated-text checks passed. There was no connected SharePoint files account available for a live replay; the managed create-only upload tool still needs to be built and tested with a live upload and read-back.
+
 ## Acceptance Criteria
 
 - [ ] An agent can save a new file to SharePoint by the route the skill recommends, without replacing an existing file.
