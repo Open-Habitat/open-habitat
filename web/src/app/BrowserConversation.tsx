@@ -1143,6 +1143,7 @@ function BrowserConversationContent({
     acknowledgeLayoutAction,
     clear: clearLayoutSpace,
     retained: retainedLayoutSpace,
+    sendLayoutOutcome,
   } = useReadingLayoutSpace({
     feed,
     scope: `${identity}/${id ?? ""}/${contextOpen}`,
@@ -1681,11 +1682,11 @@ function BrowserConversationContent({
     archive?.archive === "archived",
   );
   const waitingOutcome = useCallback(
-    (event: SendWindowEvent, command?: string) => {
-      if (event === "pending" || event === "direct-send") clearLayoutSpace();
+    (event: SendWindowEvent, command?: string, keptMessage?: string) => {
+      sendLayoutOutcome(event, command, keptMessage);
       waitingWindow.outcome(event, command);
     },
-    [waitingWindow.outcome, clearLayoutSpace],
+    [waitingWindow.outcome, sendLayoutOutcome],
   );
   const questionSnapshot = store.readMetadata().snapshotCursor;
   const {
@@ -1853,6 +1854,7 @@ function BrowserConversationContent({
     givenReplaces,
     givenReplacesOnly,
     onHandoff,
+    keptMessage,
   ) => {
     if (heldSendBlocked) return Promise.resolve();
     clearSideAnswer();
@@ -1875,6 +1877,7 @@ function BrowserConversationContent({
           }
           onHandoff?.(command);
         },
+        keptMessage,
       );
       return true;
     }).then(() => undefined);
@@ -2512,6 +2515,8 @@ function BrowserConversationContent({
         undefined,
         next.replaces,
         next.replaces_only,
+        undefined,
+        next.id,
       );
     else
       tell(
@@ -6350,6 +6355,7 @@ function BrowserConversationContent({
                           ...keptItems.map((k) => ({
                             id: `kept:${k.id}`,
                             kind: "user",
+                            keptMessage: k.mode ? k.id : undefined,
                             content: (
                               <WaitingMessage
                                 text={k.text}

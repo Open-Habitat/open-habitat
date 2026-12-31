@@ -4,6 +4,7 @@ Generated from web/src/app/readingLayoutSpace.ts; do not edit.
 
 ```tsx
 import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
+import type { SendWindowEvent } from "./nextWaiting";
 
 export const tailReadingSpace = "--ah-reading-space";
 const inlineSpace = "--ah-reading-inline-space";
@@ -51,6 +52,7 @@ type Layout = {
   contentKey?: string;
   reply?: { node: HTMLElement; text: string; offset: number };
   replyText?: string;
+  kept?: Map<string, { space: number; beforeReply: boolean }>;
 };
 
 /** Leave a following reader where the last layout put them when space is
@@ -82,6 +84,7 @@ export function useReadingLayoutSpace({
     reply?: HTMLElement;
     input?: "action" | "draft";
     frame?: number;
+    queueHandoff?: string;
   }>({ held: 0, inline: 0 });
   const latest = useRef({ contentKey, live });
   latest.current = { contentKey, live };
@@ -106,7 +109,18 @@ export function useReadingLayoutSpace({
   const clear = useCallback(() => {
     setSpace(0);
     state.current.layout = undefined;
+    state.current.queueHandoff = undefined;
   }, [setSpace]);
+  const sendLayoutOutcome = useCallback(
+    (event: SendWindowEvent, _command?: string, keptMessage?: string) => {
+      if (event !== "pending" && event !== "direct-send") return;
+      // A kept bubble still occupies the transcript until this queue send
+      // commits. An ordinary send has no such layout to measure against.
+      if (keptMessage) state.current.queueHandoff = keptMessage;
+      else clear();
+    },
+    [clear],
+  );
 
   const measure = useCallback(() => {
     const s = state.current;
@@ -132,8 +146,9 @@ export function useReadingLayoutSpace({
     // it, keep that part there rather than moving the reply up while keeping
     // everything earlier still. Match its text across the native handoff.
     let reply: Layout["reply"];
+    const list = viewport.querySelector(".ah-feed");
     for (
-      let row = viewport.querySelector(".ah-feed")?.lastElementChild;
+      let row = list?.lastElementChild;
       row;
       row = row.previousElementSibling
     ) {
@@ -150,6 +165,36 @@ export function useReadingLayoutSpace({
         break;
       }
     }
+    let kept: Layout["kept"];
+    if (list) {
+      const rows = list.querySelectorAll<HTMLElement>(
+        ":scope > [data-kept-message]",
+      );
+      if (rows.length) {
+        kept = new Map();
+        const gap = Number.parseFloat(getComputedStyle(list).rowGap) || 0;
+        for (const row of rows) {
+          const key = row.dataset.keptMessage;
+          const height = row.getBoundingClientRect().height;
+          if (key && height) {
+            // The feed can tighten the gap next to an active work row.
+            const { marginTop, marginBottom } = getComputedStyle(row);
+            kept.set(key, {
+              space:
+                height +
+                gap +
+                (parseFloat(marginTop) || 0) +
+                (parseFloat(marginBottom) || 0),
+              beforeReply: !!(
+                reply &&
+                row.compareDocumentPosition(reply.node) &
+                  Node.DOCUMENT_POSITION_FOLLOWING
+              ),
+            });
+          }
+        }
+      }
+    }
     const previous = s.layout;
     s.reading ||= !opening || !!latest.current.live || !!readingAnchor?.current;
     const next = {
@@ -158,6 +203,7 @@ export function useReadingLayoutSpace({
       top,
       content,
       reply,
+      kept,
       // A stream/native handoff can briefly have no rendered reply at all.
       replyText: reply?.text ?? previous?.replyText,
       windowHeight: window.innerHeight,
@@ -167,6 +213,10 @@ export function useReadingLayoutSpace({
       contentKey: latest.current.contentKey,
     };
     s.layout = next;
+    const handoff = s.queueHandoff;
+    const moved =
+      handoff && !kept?.has(handoff) ? previous?.kept?.get(handoff) : undefined;
+    if (handoff && !kept?.has(handoff)) s.queueHandoff = undefined;
     if (
       !previous ||
       previous.width !== next.width ||
@@ -178,7 +228,10 @@ export function useReadingLayoutSpace({
       return;
     }
     const growth = height - previous.height;
-    const lost = previous.content - content;
+    // This tab moved its waiting bubble into the composer, not out of the
+    // conversation. Ignore only the bubble's loss; other geometry changes in
+    // the same layout can still require reading protection.
+    const lost = previous.content - content - (moved?.space ?? 0);
     if (
       Math.abs(growth) < 0.1 &&
       Math.abs(lost) < 0.1 &&
@@ -218,7 +271,11 @@ export function useReadingLayoutSpace({
           ? previous.reply
           : undefined;
       const beforeReply =
-        readingReply && reply ? readingReply.offset - reply.offset : 0;
+        readingReply && reply
+          ? readingReply.offset -
+            reply.offset -
+            (moved?.beforeReply ? moved.space : 0)
+          : 0;
       // A replacement with different text is content, not a closed row. The
       // regular stream-rebuild guard handles missing intermediate content.
       const retained = next.replyText === previous.replyText ? s.held : 0;
@@ -377,7 +434,7 @@ export function useReadingLayoutSpace({
     [],
   );
   const retained = useCallback(() => state.current.held, []);
-  return { acknowledgeLayoutAction, clear, retained };
+  return { acknowledgeLayoutAction, clear, retained, sendLayoutOutcome };
 }
 
 ```

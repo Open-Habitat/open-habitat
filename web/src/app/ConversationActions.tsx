@@ -192,6 +192,7 @@ export function useConversationActions({
   onSendOutcome?: (
     event: import("./nextWaiting").SendWindowEvent,
     command?: string,
+    keptMessage?: string,
   ) => void;
   refresh: (proof?: boolean, history?: boolean) => Promise<void>;
   onLogin: () => void;
@@ -552,6 +553,7 @@ export function useConversationActions({
     replaces?: string[],
     replacesOnly?: boolean,
     onHandoff?: (command: string) => void,
+    keptMessage?: string,
   ) => {
     if (
       busy ||
@@ -599,7 +601,7 @@ export function useConversationActions({
       if (!keepDraft) changeDraft("");
       onHandoff?.(command);
       setReceipt(txt.awaitingAck);
-      onSendOutcome?.("pending");
+      onSendOutcome?.("pending", undefined, keptMessage);
       const agent = current.agent_id;
       const request = () =>
         queueMessage(

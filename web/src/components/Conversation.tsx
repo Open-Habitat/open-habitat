@@ -37,12 +37,14 @@ const TimelineRow = memo(function TimelineRow({
   entry,
   unread,
   divider,
+  keptMessage,
   children,
 }: {
   kind?: string;
   entry?: string;
   unread?: boolean;
   divider?: string;
+  keptMessage?: string;
   children: ReactNode;
 }) {
   return (
@@ -58,6 +60,7 @@ const TimelineRow = memo(function TimelineRow({
       ) : null}
       <li
         data-kind={kind}
+        data-kept-message={keptMessage}
         data-away-entry={entry}
         data-away-unread={unread ? "" : undefined}
       >
@@ -87,6 +90,7 @@ export function ConversationTimeline({
     kind?: string;
     awayEntry?: string;
     messageThrough?: string;
+    keptMessage?: string;
   })[];
   recap?: { after?: string; content: ReactNode };
   readCorner?: ReadCornerControl;
@@ -166,6 +170,7 @@ export function ConversationTimeline({
               <TimelineRow
                 key={item.id}
                 kind={item.kind}
+                keptMessage={item.keptMessage}
                 entry={sinceAway ? item.awayEntry : undefined}
                 unread={
                   !!item.awayEntry && sinceAway?.unreadRows.has(item.awayEntry)
