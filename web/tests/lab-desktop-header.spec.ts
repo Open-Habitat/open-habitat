@@ -316,14 +316,23 @@ async function expectReadingHeader(page: Page, header: Locator, width: number) {
       "header-archive",
     ])
       await expect(header.getByTestId(id)).toBeInViewport({ ratio: 1 });
-    const [explain, archive, model, title] = await Promise.all(
-      [
-        "header-explain",
-        "header-archive",
-        "conversation-model",
-        "header-details",
-      ].map((id) => header.getByTestId(id).boundingBox()),
-    );
+    // Archive is replaced when the turn or a rename settles, and a box read
+    // across that has no element. Read again; an absent action still fails.
+    const readActions = () =>
+      Promise.all(
+        [
+          "header-explain",
+          "header-archive",
+          "conversation-model",
+          "header-details",
+        ].map((id) => header.getByTestId(id).boundingBox()),
+      );
+    let [explain, archive, model, title] = await readActions();
+    await expect(async () => {
+      if (!explain || !archive || !model || !title)
+        [explain, archive, model, title] = await readActions();
+      expect([explain, archive, model, title]).not.toContain(null);
+    }).toPass({ timeout: 5_000 });
     if (!explain || !archive || !model || !title)
       throw new Error("Missing header action");
     expect(explain.x).toBeGreaterThanOrEqual(model.x + model.width - 1);
