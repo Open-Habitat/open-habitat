@@ -77,7 +77,7 @@ type microsoftCalendarTime struct {
 	EndDate          string `json:"end_date_exclusive,omitempty"`
 	Status           string `json:"status"`
 	startUTC, endUTC time.Time
-	zoned            bool // an all-day row has verified instants as well as floating dates
+	zoned            bool // an all-day row has useful instants derived from its original zone
 }
 
 type microsoftCalendarEvent struct {
@@ -165,8 +165,8 @@ func (e microsoftWireEvent) timing(zone *time.Location) (microsoftCalendarTime, 
 
 // Graph may return floating dates as UTC midnight, or convert an event's
 // original local midnights to UTC. Do not select dates in the caller's zone:
-// that can shift a birthday a day. If neither format yields two verified
-// midnights, omit the row and tell the caller the window is incomplete.
+// that can shift a birthday a day. If neither format yields two dates,
+// omit the row and tell the caller the window is incomplete.
 func (e microsoftWireEvent) allDayDates(t *microsoftCalendarTime) bool {
 	midnight := func(t time.Time) bool {
 		return t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 && t.Nanosecond() == 0
@@ -182,13 +182,9 @@ func (e microsoftWireEvent) allDayDates(t *microsoftCalendarTime) bool {
 	original := loadMicrosoftCalendarZone(zone)
 	if midnight(start) && midnight(end) {
 		if original != nil {
-			localMidnight := func(date time.Time) time.Time {
-				y, m, d := date.Date()
-				return time.Date(y, m, d, 0, 0, 0, 0, original)
-			}
-			from, to := localMidnight(start), localMidnight(end)
-			// A historical clock jump can remove a local midnight entirely.
-			if midnight(from) && midnight(to) && from.Format(time.DateOnly) == start.Format(time.DateOnly) && to.Format(time.DateOnly) == end.Format(time.DateOnly) {
+			from, fromOK := microsoftCalendarDayStart(start, original)
+			to, toOK := microsoftCalendarDayStart(end, original)
+			if fromOK && toOK && from.Before(to) {
 				t.startUTC, t.endUTC, t.zoned = from.UTC(), to.UTC(), true
 			}
 		}
@@ -197,13 +193,33 @@ func (e microsoftWireEvent) allDayDates(t *microsoftCalendarTime) bool {
 			return false
 		}
 		start, end = start.In(original), end.In(original)
-		if !midnight(start) || !midnight(end) {
+		if !microsoftStartsCalendarDate(start) || !microsoftStartsCalendarDate(end) {
 			return false
 		}
-		t.zoned = true // the Graph instants were the original midnights
+		t.zoned = true // the Graph instants delimit the original dates
 	}
 	t.StartDate, t.EndDate = start.Format(time.DateOnly), end.Format(time.DateOnly)
 	return t.StartDate < t.EndDate
+}
+
+func microsoftStartsCalendarDate(t time.Time) bool {
+	return t.Format(time.DateOnly) != t.Add(-time.Nanosecond).Format(time.DateOnly)
+}
+
+func microsoftCalendarDayStart(date time.Time, zone *time.Location) (time.Time, bool) {
+	y, m, d := date.Date()
+	local := time.Date(y, m, d, 0, 0, 0, 0, zone)
+	prev, next := local.ZoneBounds()
+	// Some zones advance the clock over midnight. In that case the start
+	// of the new date can be the transition rather than 00:00 local time.
+	var start time.Time
+	for _, candidate := range []time.Time{local, prev.In(zone), next.In(zone)} {
+		if !candidate.IsZero() && candidate.Format(time.DateOnly) == date.Format(time.DateOnly) && microsoftStartsCalendarDate(candidate) &&
+			(start.IsZero() || candidate.Before(start)) {
+			start = candidate
+		}
+	}
+	return start, !start.IsZero()
 }
 
 func (w microsoftCalendarWindow) overlaps(t microsoftCalendarTime) bool {
@@ -342,6 +358,7 @@ func (g microsoftGraph) calendarView(ctx context.Context, a microsoftAuthority, 
 		out.Availability = &[]microsoftCalendarTime{}
 	}
 	anchor := ""
+	seen := map[string]bool{}
 	for page := range microsoftCalendarMaxPages {
 		if page > 0 {
 			if err := recheck(ctx); err != nil {
@@ -367,13 +384,28 @@ func (g microsoftGraph) calendarView(ctx context.Context, a microsoftAuthority, 
 		if page > 0 {
 			// Offset paging isn't a snapshot. Re-read the preceding row to
 			// detect shifts before reporting the next rows as complete.
-			if len(rows) < 2 || microsoftCalendarAnchor(rows[0]) != anchor {
+			if len(rows) == 0 || microsoftCalendarAnchor(rows[0]) != anchor {
 				out.ContinuationUnavailable = true
 				return out, nil
 			}
 			first = 1
 		}
-		out.appendRows(rows[first:min(len(rows), microsoftCalendarPageSize)], w)
+		selected := rows[first:min(len(rows), microsoftCalendarPageSize)]
+		for i, raw := range selected {
+			id := microsoftCalendarAnchor(raw)
+			if id == "" {
+				continue
+			}
+			if seen[id] {
+				// Rows tied on start time can change order without moving
+				// the anchor. A repeated row is evidence of a shifted view.
+				out.appendRows(selected[:i], w)
+				out.ContinuationUnavailable = true
+				return out, nil
+			}
+			seen[id] = true
+		}
+		out.appendRows(selected, w)
 		next := period.offset + len(rows)
 		switch {
 		case len(rows) > microsoftCalendarPageSize || wire.Next != "" && page+1 == microsoftCalendarMaxPages:
@@ -420,7 +452,7 @@ func (out *microsoftCalendarPage) appendRows(rows []json.RawMessage, w microsoft
 			out.Omitted = true
 			continue
 		}
-		if out.Availability != nil && timing.StartDate != "" && !timing.zoned {
+		if out.Availability != nil && timing.StartDate != "" && !timing.zoned && timing.Status != "free" {
 			// Its calendar dates are known, but its actual hours could
 			// straddle a date boundary in the requested display zone.
 			out.Omitted = true

@@ -85,6 +85,10 @@ func TestMicrosoftCalendarEventRead(t *testing.T) {
 	if _, err := c.ask(read); !errors.Is(err, errMicrosoftUnknown) {
 		t.Fatalf("missing event: %v", err)
 	}
+	c.on(detailRoute, 404, `{"error":{"code":"MailboxNotEnabledForRESTAPI"}}`)
+	if _, err := c.ask(read); !errors.Is(err, errMicrosoftNoMailbox) {
+		t.Fatalf("missing mailbox: %v", err)
+	}
 	c.on(detailRoute, 200, strings.Repeat("x", microsoftMailBodyLimit+1))
 	if _, err := c.ask(read); !errors.Is(err, errMicrosoftTooLarge) {
 		t.Fatalf("oversized event: %v", err)
@@ -94,7 +98,7 @@ func TestMicrosoftCalendarEventRead(t *testing.T) {
 func assertNoCalendarLeak(t *testing.T, out microsoftUseReply) {
 	t.Helper()
 	encoded, _ := json.Marshal(out)
-	for _, forbidden := range []string{syntheticEvent, "second-event", "day-event", "converted-day", "FLE Standard Time", "never-return"} {
+	for _, forbidden := range []string{syntheticEvent, "second-event", "day-event", "converted-day", "availability-fixture-", "FLE Standard Time", "never-return"} {
 		if strings.Contains(string(encoded), forbidden) {
 			t.Fatalf("unprojected data %q: %s", forbidden, encoded)
 		}
@@ -105,8 +109,8 @@ func TestMicrosoftCalendarAvailabilityAndPartialAnswers(t *testing.T) {
 	c := newContentWorldWithScopes(t, nil, append(slices.Clone(mailScopes), "Calendars.ReadWrite"), MicrosoftCalendarRead)
 	statuses := []string{"free", "busy", "tentative", "oof", "workingElsewhere", "unknown"}
 	rows := []string{}
-	for _, status := range statuses {
-		rows = append(rows, calendarRow(syntheticEvent, "2027-03-26T07:00:00", "2027-03-26T07:30:00", fmt.Sprintf(`"isAllDay":false,"isCancelled":false,"showAs":%q`, status)))
+	for i, status := range statuses {
+		rows = append(rows, calendarRow(fmt.Sprintf("availability-fixture-%d", i), "2027-03-26T07:00:00", "2027-03-26T07:30:00", fmt.Sprintf(`"isAllDay":false,"isCancelled":false,"showAs":%q`, status)))
 	}
 	rows = append(rows, `{"isCancelled":true}`)
 	page := `{"value":[` + strings.Join(rows, ",") + `]`
@@ -132,12 +136,16 @@ func TestMicrosoftCalendarAvailabilityAndPartialAnswers(t *testing.T) {
 	}
 	assertNoCalendarLeak(t, out)
 
+	oversized := make([]string, microsoftCalendarPageSize+1)
+	for i := range oversized {
+		oversized[i] = strings.Replace(rows[0], "availability-fixture-0", fmt.Sprintf("availability-fixture-%d", i), 1)
+	}
 	for _, trial := range []struct {
 		body                         string
 		limit, omitted, continuation bool
 	}{
 		{page + `,"@odata.nextLink":"https://never-return.example.test/cursor"}`, false, false, true},
-		{`{"value":[` + strings.Repeat(rows[0]+",", microsoftCalendarPageSize) + rows[0] + `]}`, true, false, false},
+		{`{"value":[` + strings.Join(oversized, ",") + `]}`, true, false, false},
 		{`{"value":[null,{"start":"wrong"}]}`, false, true, false},
 		{`{"value":[` + calendarRow("opaque-event", "2027-03-27T22:00:00", "2027-03-28T22:00:00", `"isAllDay":true,"isCancelled":false,"showAs":"busy","originalStartTimeZone":"tzone://Microsoft/Custom"`) + `]}`, false, true, false},
 	} {
@@ -157,41 +165,52 @@ func TestMicrosoftCalendarAvailabilityAndPartialAnswers(t *testing.T) {
 
 func TestMicrosoftCalendarAllDayAvailabilityAcrossZones(t *testing.T) {
 	c := newContentWorldWithScopes(t, nil, append(slices.Clone(mailScopes), "Calendars.Read"), MicrosoftCalendarRead)
-	for _, tc := range []struct{ start, end, zone, windowStart, windowEnd, date, wantStart string }{
-		{"2027-03-25T22:00:00", "2027-03-26T22:00:00", "FLE Standard Time", "2027-03-25T22:00:00Z", "2027-03-26T00:00:00Z", "2027-03-26", "2027-03-25T22:00:00Z"},
-		{"2027-03-26T00:00:00", "2027-03-27T00:00:00", "Eastern Standard Time", "2027-03-27T00:00:00Z", "2027-03-27T03:00:00Z", "2027-03-26", "2027-03-26T04:00:00Z"},
-		{"2027-03-26T00:00:00", "2027-03-27T00:00:00", "", "2027-03-26T01:00:00Z", "2027-03-26T02:00:00Z", "2027-03-26", ""},
+	for _, tc := range []struct{ start, end, zone, windowStart, windowEnd, date, wantStart, status string }{
+		{"2027-03-25T22:00:00", "2027-03-26T22:00:00", "FLE Standard Time", "2027-03-25T22:00:00Z", "2027-03-26T00:00:00Z", "2027-03-26", "2027-03-25T22:00:00Z", "oof"},
+		{"2027-03-26T00:00:00", "2027-03-27T00:00:00", "Eastern Standard Time", "2027-03-27T00:00:00Z", "2027-03-27T03:00:00Z", "2027-03-26", "2027-03-26T04:00:00Z", "oof"},
+		{"2027-03-26T00:00:00", "2027-03-27T00:00:00", "", "2027-03-26T01:00:00Z", "2027-03-26T02:00:00Z", "2027-03-26", "", "oof"},
+		{"2027-03-26T00:00:00", "2027-03-27T00:00:00", "", "2027-03-26T01:00:00Z", "2027-03-26T02:00:00Z", "2027-03-26", "", "free"},
+		// Egypt's spring transition skips midnight at the start of April 30.
+		{"2027-04-30T00:00:00", "2027-05-01T00:00:00", "Africa/Cairo", "2027-04-29T22:00:00Z", "2027-04-29T23:00:00Z", "2027-04-30", "2027-04-29T22:00:00Z", "busy"},
+		{"2027-04-29T22:00:00", "2027-04-30T21:00:00", "Egypt Standard Time", "2027-04-29T22:00:00Z", "2027-04-29T23:00:00Z", "2027-04-30", "2027-04-29T22:00:00Z", "busy"},
 	} {
-		event := calendarRow(syntheticEvent, tc.start, tc.end, fmt.Sprintf(`"isAllDay":true,"isCancelled":false,"showAs":"oof","originalStartTimeZone":%q,"originalEndTimeZone":%q`, tc.zone, tc.zone))
+		event := calendarRow(syntheticEvent, tc.start, tc.end, fmt.Sprintf(`"isAllDay":true,"isCancelled":false,"showAs":%q,"originalStartTimeZone":%q,"originalEndTimeZone":%q`, tc.status, tc.zone, tc.zone))
 		c.on("GET /v1.0/me/calendarView", 200, `{"value":[`+event+`]}`)
 		reply, err := c.ask(microsoftUseRequest{Operation: "calendar_availability", TimeZone: "UTC", Start: tc.windowStart, End: tc.windowEnd})
-		if err != nil || reply.Calendar == nil || reply.Calendar.Complete != (tc.zone != "") || reply.Calendar.Availability == nil || len(*reply.Calendar.Availability) != 1 {
+		if err != nil || reply.Calendar == nil || reply.Calendar.Complete != (tc.zone != "" || tc.status == "free") || reply.Calendar.Availability == nil || len(*reply.Calendar.Availability) != 1 {
 			t.Fatalf("availability: %+v %v", reply.Calendar, err)
 		}
 		row := (*reply.Calendar.Availability)[0]
-		if row.Start != tc.wantStart || row.StartDate != tc.date || row.Status != "oof" {
+		if row.Start != tc.wantStart || row.StartDate != tc.date || row.Status != tc.status {
 			t.Fatalf("availability: %+v", row)
 		}
 	}
 }
 
 func TestMicrosoftCalendarBoundedPaging(t *testing.T) {
-	for _, mode := range []string{"complete", "over-budget", "changed-query", "app-withdrawn", "shifted"} {
+	for _, mode := range []string{"complete", "anchor-only", "over-budget", "changed-query", "app-withdrawn", "shifted", "tied-reorder"} {
 		t.Run(mode, func(t *testing.T) {
 			c := newContentWorldWithScopes(t, nil, append(slices.Clone(mailScopes), "Calendars.Read"), MicrosoftCalendarRead)
-			outside := calendarRow("padding-row", "2027-04-03T22:45:00", "2027-04-03T23:15:00", `"isAllDay":false,"isCancelled":false,"showAs":"busy"`)
+			outside := func(i int) string {
+				return calendarRow(fmt.Sprintf("padding-row-%d", i), "2027-04-03T22:45:00", "2027-04-03T23:15:00", `"isAllDay":false,"isCancelled":false,"showAs":"busy"`)
+			}
 			inside := calendarRow(syntheticEvent, "2027-04-02T07:00:00", "2027-04-02T08:00:00", `"isAllDay":false,"isCancelled":false,"showAs":"tentative"`)
-			page := strings.Repeat(outside+",", microsoftCalendarPageSize-1) + outside
 			c.answers["GET /v1.0/me/calendarView"] = func(w http.ResponseWriter, r *http.Request) {
 				q := r.URL.Query()
 				offset, _ := strconv.Atoi(q.Get("$skip"))
 				if offset == microsoftCalendarPageSize-1 {
 					switch mode {
 					case "complete":
-						fmt.Fprintf(w, `{"value":[%s,%s]}`, outside, inside)
+						fmt.Fprintf(w, `{"value":[%s,%s]}`, outside(offset), inside)
+						return
+					case "anchor-only":
+						fmt.Fprintf(w, `{"value":[%s]}`, outside(offset))
 						return
 					case "shifted":
-						fmt.Fprintf(w, `{"value":[%s,%s]}`, strings.Replace(outside, "padding-row", "row-was-removed", 1), inside)
+						fmt.Fprintf(w, `{"value":[%s,%s]}`, outside(offset+1), inside)
+						return
+					case "tied-reorder":
+						fmt.Fprintf(w, `{"value":[%s,%s]}`, outside(offset), outside(offset-1))
 						return
 					}
 				}
@@ -211,7 +230,11 @@ func TestMicrosoftCalendarBoundedPaging(t *testing.T) {
 					delete(c.apps, msTenant)
 					c.mu.Unlock()
 				}
-				fmt.Fprintf(w, `{"value":[%s],"@odata.nextLink":%q}`, page, "https://graph.microsoft.com"+path+"?"+q.Encode())
+				rows := make([]string, microsoftCalendarPageSize)
+				for i := range rows {
+					rows[i] = outside(offset + i)
+				}
+				fmt.Fprintf(w, `{"value":[%s],"@odata.nextLink":%q}`, strings.Join(rows, ","), "https://graph.microsoft.com"+path+"?"+q.Encode())
 			}
 			out, err := c.ask(calendarQuery("list_events"))
 			if mode == "app-withdrawn" {
@@ -230,11 +253,11 @@ func TestMicrosoftCalendarBoundedPaging(t *testing.T) {
 			if mode == "changed-query" {
 				wantCalls, events = 1, 0
 			}
-			if mode == "shifted" {
+			if mode == "shifted" || mode == "anchor-only" || mode == "tied-reorder" {
 				events = 0
 			}
 			p := out.Calendar
-			if len(c.seen()) != wantCalls || len(*p.Events) != events || p.Complete != (mode == "complete") || p.LimitReached != (mode == "over-budget") || p.ContinuationUnavailable != (mode == "changed-query" || mode == "shifted") {
+			if len(c.seen()) != wantCalls || len(*p.Events) != events || p.Complete != (mode == "complete" || mode == "anchor-only") || p.LimitReached != (mode == "over-budget") || p.ContinuationUnavailable != (mode == "changed-query" || mode == "shifted" || mode == "tied-reorder") {
 				t.Fatalf("%s: %+v %v", mode, p, c.seen())
 			}
 			assertNoCalendarLeak(t, out)

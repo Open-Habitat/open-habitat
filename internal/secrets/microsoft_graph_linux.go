@@ -351,9 +351,6 @@ func (g microsoftGraph) send(req *http.Request, op *microsoftOperation) (*http.R
 		return res, nil
 	}
 	defer res.Body.Close()
-	if op == microsoftReadEvent && res.StatusCode == http.StatusNotFound {
-		return nil, errMicrosoftUnknown
-	}
 	if op.writes() && (res.StatusCode < 400 || res.StatusCode >= 500) {
 		return nil, errMicrosoftOutcome
 	}
@@ -368,6 +365,9 @@ func (g microsoftGraph) send(req *http.Request, op *microsoftOperation) (*http.R
 		if err == nil && json.Unmarshal(body, &wire) == nil && slices.Contains([]string{"MailboxNotEnabledForRESTAPI", "MailboxNotSupportedForRESTAPI", "MailboxNotFound", "ErrorNonExistentMailbox"}, wire.Error.Code) {
 			return nil, errMicrosoftNoMailbox
 		}
+	}
+	if op == microsoftReadEvent && res.StatusCode == http.StatusNotFound {
+		return nil, errMicrosoftUnknown
 	}
 	return nil, errMicrosoftGraph
 }
