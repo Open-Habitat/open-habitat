@@ -92,6 +92,7 @@ for (const locale of ["fi-FI", "en-US"]) {
         expect(page.getByTestId("general-nudge")).toBeVisible(),
         page.mouse.click(outside.x, outside.y),
       ]);
+      await expect(field).toBeFocused();
       await expect(field).toHaveValue("Synthetic general feedback");
       await expect(card(page)).toHaveCount(0);
       expect(
