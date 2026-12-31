@@ -222,6 +222,11 @@ test("@lab @server-resources day history reads old processor wait without warnin
   const day = historyDayReply(false, true);
   day.warnings[0].reasons = ["cpu_wait"];
   day.warnings[1].reasons = ["disk_low", "cpu_wait"];
+  day.warnings.splice(2, 0, {
+    at: "2026-01-01T12:15:00.000Z",
+    since: "2026-01-01T11:00:00.000Z",
+    reasons: ["disk_low"],
+  });
   await page.route(
     /\/api\/v1\/server\/resources\/history\?range=day$/,
     (route) => route.fulfill({ json: day }),
@@ -245,6 +250,7 @@ test("@lab @server-resources day history reads old processor wait without warnin
   await expect(page.getByTestId("server-history-warning-1")).toContainText(
     "Levytila oli vähissä",
   );
+  await expect(page.getByTestId("server-history-warning-2")).toHaveCount(0);
   await expect(
     page.locator('[data-metric="cpu"] rect[fill="var(--ah-warn-soft)"]'),
   ).toHaveCount(1);

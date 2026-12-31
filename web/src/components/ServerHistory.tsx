@@ -190,10 +190,14 @@ function warningSpans(data: ServerHistoryReply): WarningSpan[] {
       if (active) close(at);
       continue;
     }
-    if (active && same(active.reasons, edge.reasons)) continue;
+    // Keep an old CPU-only event as a fact, but don't split a memory/disk
+    // span when the legacy CPU reason appeared or disappeared beside it.
+    const warnings = edge.reasons.filter(isWarningReason);
+    const reasons = warnings.length ? warnings : edge.reasons;
+    if (active && same(active.reasons, reasons)) continue;
     if (active) close(at);
     active = {
-      reasons: [...edge.reasons],
+      reasons: [...reasons],
       startMs: at,
       endMs: null,
     };
@@ -715,13 +719,10 @@ export function ServerHistory({
   const warning = warningIndex >= 0 ? spans[warningIndex] : undefined;
 
   const warningSentence = (span: WarningSpan) => {
-    const warnings = span.reasons.filter(isWarningReason);
-    // Keep an old CPU-only event readable as a fact, not a warning band.
-    const reasons = warnings.length ? warnings : span.reasons;
     const phrase =
       span.endMs === null
-        ? reasonText(reasons, txt)
-        : pastReasonText(reasons, txt);
+        ? reasonText(span.reasons, txt)
+        : pastReasonText(span.reasons, txt);
     const start = withDay(span.startMs);
     return span.endMs === null
       ? txt.warningActive(phrase, start)
