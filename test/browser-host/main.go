@@ -1645,6 +1645,10 @@ esac
 				_ = os.Remove(waking)
 				w.WriteHeader(http.StatusNoContent)
 				return
+			case "/fixture/worker-attention":
+				conversationHandlers[0].Load().(*daemon.ConversationController).FixtureObserveWorkerAttention(r.Context())
+				w.WriteHeader(http.StatusNoContent)
+				return
 			case "/fixture/due-wakes":
 				fired := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureFireWakes(r.Context())
 				w.Header().Set("Content-Type", "application/json")
