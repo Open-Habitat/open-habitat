@@ -6,6 +6,7 @@ status: open
 priority: normal
 related: ['@leaving-settings-orphans-auth-lock']
 lane: unlaned
+preparation: ready
 ---
 
 # Stopping a Pi that has just started can delay the next one by 30 seconds
