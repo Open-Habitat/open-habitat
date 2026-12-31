@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- **Calendar through the protected Microsoft connection.** An agent can list the events of your own calendar, read one and see when you are free. It is off until you turn on *Calendar reading*, and it changes nothing in the calendar. Your organisation's administrator first grants the `Calendars.Read` permission; files and mail work without it. The connection signs in through the browser, so it also suits an organisation whose security defaults refuse device codes.
+
 ### Fixed
 
 - On a server with local sign-in, *Connect to GitHub* no longer seems to freeze the settings: its window is visible, and it can always be closed or tried again. A GitHub sign-in made in the terminal is recognised when you return to the page.
