@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.6.0] - 2026-12-31
+
 ### Added
 
 - **Calendar through the protected Microsoft connection.** An agent can list the events of your own calendar, read one and see when you are free. It is off until you turn on *Calendar reading*, and it changes nothing in the calendar. Your organisation's administrator first grants the `Calendars.Read` permission; files and mail work without it. The connection signs in through the browser, so it also suits an organisation whose security defaults refuse device codes.
@@ -25,7 +29,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A message sent right after opening a new conversation or leaving the AI settings no longer sometimes waits 30 seconds for the agent.
 - On a server with local sign-in, *Connect to GitHub* no longer seems to freeze the settings: its window is visible, and it can always be closed or tried again. A GitHub sign-in made in the terminal is recognised when you return to the page.
 - In a new conversation every workspace button stays in sight. The start page gives way, and it fades at its lower edge while there is more to read. In a low window the start page folds to a line and *Others* holds the rest of the workspaces.
-<!-- oss-changelog:unreleased-end -->
+
 
 ## [0.5.0] - 2026-12-30
 
@@ -975,6 +979,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.6.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.3.0
