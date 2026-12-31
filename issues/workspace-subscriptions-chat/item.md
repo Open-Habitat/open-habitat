@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-updated: 2026-12-30
+updated: 2026-12-31
 type: feature
 status: testing
 priority: normal
@@ -29,3 +29,9 @@ Expiry, quota and a failed reconnect never switch accounts or discard the draft.
 The daemon checks checkout and assignment revision before starts and changes. The second sign-in has its own native Pi directory. Pi handles login, refresh and inference; Habitat compares only Pi’s account ID on add or reconnect. No credentials in the browser contract. Downgrade is unsupported.
 
 Exercise browser → gateway → daemon → pinned Pi on loopback. Check A/B/A, refresh while the other account works, expiry, wrong-account reconnect, a linked worktree and nested Pi/Claude/Codex. Cross-sign-in transfers make zero provider calls to live and stopped recipients; same-sign-in transfers work. Check old histories, new clone choice, drafts, scoped refusals and the one-sign-in path. Trial with two authorized real sign-ins before offering it in a release. If the live check is incomplete or fails, set `workspace-subscriptions` back to `landed: false` before cutting the next release.
+
+## Decisions
+
+### 2026-12-31T04:40:56Z · @conductor
+
+31.12.2026: the maintainer has no second ChatGPT subscription, so the trial of this slice cannot be done now. Return landed to false before the next release; the trial is looked for with two Claude sign-ins instead (workspace-subscriptions-claude).
