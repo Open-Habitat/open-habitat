@@ -1,7 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { labOrigin } from "../test-ports.mjs";
-import { experimentLanded } from "./experiment-catalog";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { startEmptyConversation, workspaceId } from "./workspaces";
 
@@ -15,11 +14,6 @@ test.use({
 });
 
 const experiment = "workspace-subscriptions";
-test.skip(
-  !experimentLanded(experiment),
-  "workspace subscriptions are withheld",
-);
-
 const path = "/api/v1/account/workspace-subscriptions";
 const label = "Nebula Atelier";
 const control = "/fixture/workspace-subscriptions?action=";
@@ -55,20 +49,12 @@ async function openSettings(page: Page, section: string) {
   await page.getByTestId(`settings-${section}`).click();
 }
 
-const switchSegment = (page: Page, on: boolean) =>
-  page
-    .getByTestId(`experimental-${experiment}-choice`)
-    .getByTestId(on ? "segment-on" : "segment-off");
-
-async function toggle(page: Page, on: boolean) {
-  const segment = switchSegment(page, on);
-  await segment.click();
-  await expect(segment).toHaveAttribute("aria-pressed", "true");
+async function fixtureMode(page: Page, mode: "on" | "off" | "release-mode") {
+  expect((await page.request.get(`${control}${mode}`)).status()).toBe(204);
 }
 
 async function enableForRoutingFixture(page: Page) {
-  await page.goto("/settings/experimental");
-  await toggle(page, true);
+  await fixtureMode(page, "on");
 }
 
 async function screen(page: Page, view: string) {
@@ -122,7 +108,7 @@ async function send(page: Page, words: string) {
 }
 
 for (const width of [1280, 390]) {
-  test(`@lab @subscription-trial walks the subscription switch and both routes at ${width}px`, async ({
+  test(`@lab @subscription-trial pauses an assigned workspace and recovers it while withheld at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -164,16 +150,12 @@ for (const width of [1280, 390]) {
     const assigned = settings.getByTestId("workspace-subscription-added");
 
     await openSettings(page, "kokeelliset");
-    await expect(switchSegment(page, false)).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(card).toContainText("niissä ei voi lähettää uusia viestejä");
-    await capture("01-switch-off", card);
-    await toggle(page, true);
-    await capture("02-switch-on", card);
+    await expect(card).toHaveCount(0);
     await closeSettings();
     await openSettings(page, "tekoaly");
+    await expect(settings).toHaveCount(0);
+    expect((await page.request.get(path)).status()).toBe(404);
+    await enableForRoutingFixture(page);
     await settings.getByRole("textbox", { name: "Tilauksen nimi" }).fill(label);
     await capture("03-add-sign-in", add);
     await add.click();
@@ -202,9 +184,7 @@ for (const width of [1280, 390]) {
     const oldConversation = page.url();
 
     // Turning it off while a workspace is still assigned is not a move.
-    await openSettings(page, "kokeelliset");
-    await toggle(page, false);
-    await closeSettings();
+    await fixtureMode(page, "off");
     await expect(page).toHaveURL(oldConversation);
     await expect(
       page.getByText("Reply from fixture-atelier", { exact: true }),
@@ -221,10 +201,14 @@ for (const width of [1280, 390]) {
       { event: "turn", account: "fixture-atelier" },
     ]);
 
-    await openSettings(page, "kokeelliset");
-    await toggle(page, true);
-    await closeSettings();
+    await fixtureMode(page, "on");
     await expect(paused).toHaveCount(0);
+    await expect(draft).toHaveValue("Keep this draft on the atelier sign-in");
+    await fixtureMode(page, "release-mode");
+    await expect(
+      page.getByText(/Tämä versio ei tarjoa työtilojen tilauksia/),
+    ).toBeVisible();
+    await expect(page.getByTestId("send")).toBeDisabled();
     await expect(draft).toHaveValue("Keep this draft on the atelier sign-in");
     await draft.fill("");
     const conversationMenu = page.getByTestId("conversation-menu");
@@ -236,18 +220,20 @@ for (const width of [1280, 390]) {
       "Arkistoitu",
     );
     await openSettings(page, "tekoaly");
+    await expect(assigned).toBeVisible();
+    await expect(add).toHaveCount(0);
+    await expect(
+      assigned.getByRole("button", { name: "Yhdistä uudelleen" }),
+    ).toHaveCount(0);
+    await capture("07-recovery-only", assigned);
     await assigned
       .getByRole("button", { name: "Valitse kirjautuminen: aurinkokello" })
       .click();
     await page
       .getByRole("menuitemradio", { name: "Oma kirjautuminen", exact: true })
       .click();
-    await expect(assigned.getByText("Ei työtiloja")).toBeVisible();
-    await capture("07-moved-back", assigned);
-    await closeSettings();
-    await openSettings(page, "kokeelliset");
-    await toggle(page, false);
-    await capture("08-off-again", card);
+    await expect(settings).toHaveCount(0);
+    expect((await page.request.get(path)).status()).toBe(404);
     await closeSettings();
     await openWorkspace();
     await newConversation();

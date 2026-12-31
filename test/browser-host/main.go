@@ -707,14 +707,30 @@ esac
 		// The fixture can replace the daemon incarnation between browser cases.
 		conversationRuntime := &core.PiRuntimeConfig{Node: self, Entry: "/synthetic/pi/dist/index.js", Manifest: "/synthetic/pi/package.json"}
 		testSubscriptions := m.Username == "alice" && os.Getenv("BROWSER_HOST_SUBSCRIPTIONS") == "1"
+		var subscriptionMode atomic.Value
 		if testSubscriptions {
+			subscriptionMode.Store("")
 			var closeFixture func()
+			var providerControl http.HandlerFunc
 			var err error
-			conversationRuntime, closeFixture, subscriptionControl, err = subscriptionFixture(home, nativeNode, nativePkg)
+			conversationRuntime, closeFixture, providerControl, err = subscriptionFixture(home, nativeNode, nativePkg)
 			if err != nil {
 				log.Fatal(err)
 			}
 			defer closeFixture()
+			subscriptionControl = func(w http.ResponseWriter, r *http.Request) {
+				switch action := r.URL.Query().Get("action"); action {
+				case "on", "off", "release-mode":
+					if action == "release-mode" {
+						action = ""
+					}
+					subscriptionMode.Store(action)
+					current.Load().(*daemon.ConversationController).FixtureSnapshotNotice()
+					w.WriteHeader(204)
+				default:
+					providerControl(w, r)
+				}
+			}
 			serveSubscriptions := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				current.Load().(*daemon.ConversationController).WorkspaceSubscriptions().ServeHTTP(w, r)
 			})
@@ -724,6 +740,9 @@ esac
 		newConversations := func() (http.Handler, context.CancelFunc) {
 			ctx, cancel := context.WithCancel(context.Background())
 			c := daemon.ConversationHandlerWithFixtureRuntime(ctx, cfg, trusted, status, home, conversationRuntime)
+			if testSubscriptions {
+				c.FixtureSetSubscriptionMode(func() string { return subscriptionMode.Load().(string) })
+			}
 			c.FixtureSetCatalogModel(func(provider, id, thinking string) (string, bool, error) {
 				if provider == "openai-codex" && id == handoffFixtureModel {
 					return "GPT-6 Astra", scenario.Load() != "handoff-model-removed", nil

@@ -30,6 +30,8 @@ export default locale("zh-CN", workspaceSubscriptionsText, {
   readOnly: "此对话属于之前的登录。你可以阅读它，也可以开始新对话。",
   experimentOff:
     "此工作区仍使用单独的账号。要发送消息，请在「设置 › 实验性功能」中开启「工作区订阅」。",
+  withheld:
+    "此版本不提供工作区订阅。请在「设置 › AI › 订阅」中将工作区切换回个人登录，然后开始新对话。",
   unavailable: "无法确认工作区的登录。未发送任何内容。",
   restricted: "使用单独登录时无法执行此操作。",
   transfer: "这两个对话使用不同的登录。文本未转移。",

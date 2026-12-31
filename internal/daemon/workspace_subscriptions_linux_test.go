@@ -12,18 +12,15 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
-	"github.com/open-habitat/open-habitat/internal/experimental"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
-	if experimental.Withheld(workspaceSubscriptionsExperiment) {
-		t.Skip("this release withholds workspace subscriptions")
-	}
 	device, home := piFixture(t)
 	t.Setenv("MOCK_ACCOUNT", "personal-asteroid")
 	if _, err := device.run(context.Background(), "login", func(PiDeviceEvent) {}); err != nil {
@@ -40,13 +37,9 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	cfg := transport.Config{Home: home, UID: os.Geteuid(), Username: "fixture", Provider: "local", Subject: "fixture-subject"}
 	c := ConversationHandlerWithFixtureRuntime(context.Background(), cfg, func(*http.Request) bool { return true }, nil, home, &core.PiRuntimeConfig{Node: device.Node, Entry: device.Entry, Manifest: device.Manifest})
 	t.Cleanup(c.FixtureShutdown)
-	switchExperiment := func(on bool) {
-		t.Helper()
-		if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{workspaceSubscriptionsExperiment: on}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	switchExperiment(true)
+	var mode atomic.Value
+	mode.Store("on")
+	c.FixtureSetSubscriptionMode(func() string { return mode.Load().(string) })
 	h := c.WorkspaceSubscriptions()
 	call := func(method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -130,7 +123,7 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	if dir == "" || problem != "" {
 		t.Fatalf("assigned login not selected: %s", problem)
 	}
-	switchExperiment(false)
+	mode.Store("off")
 	paused, problem := c.subscriptionRouteForWorkspace(workspace)
 	if problem != "" || paused != assigned {
 		t.Fatalf("turning the experiment off did not preserve the route: %s", problem)
@@ -138,7 +131,7 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 	if dir, problem := c.subscriptionAgent(context.Background(), paused); dir != "" || problem != subscriptionExperimentOff {
 		t.Fatalf("paused route was not refused: %q", problem)
 	}
-	switchExperiment(true)
+	mode.Store("on")
 	initGit := exec.Command("git", "init", "-q")
 	initGit.Dir = filepath.Join(home, "src", "asteroid")
 	initGit.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "GIT_CONFIG_NOSYSTEM=1"}
@@ -226,6 +219,36 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 		if _, reason := c.subscriptionReadScope(httptest.NewRequest("GET", AgentHistoryPath, nil)); reason != "subscription_history_read_only" {
 			t.Fatalf("history read without proven caller: %q", reason)
 		}
+		// A previously saved opt-in must not override the release's catalog.
+		if _, err := applyPreferences(home, preferencesWrite{Experimental: map[string]bool{workspaceSubscriptionsExperiment: true}}); err != nil {
+			t.Fatal(err)
+		}
+		mode.Store("")
+		if dir, problem := c.subscriptionAgent(context.Background(), assigned); dir != "" || problem != subscriptionWithheld {
+			t.Fatalf("withheld route was not refused: %q", problem)
+		}
+		if w := call("POST", workspaceSubscriptionsLogin, add); w.Code != 404 {
+			t.Fatalf("enrolment while withheld: %d %s", w.Code, w.Body)
+		}
+		if w := call("PUT", WorkspaceSubscriptionsPath, change); w.Code != 404 {
+			t.Fatalf("assignment while withheld: %d %s", w.Code, w.Body)
+		}
+		if w := call("GET", WorkspaceSubscriptionsPath, ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"recovery_only":true`) || strings.Contains(w.Body.String(), fresh) {
+			t.Fatalf("expected only existing assignments: %d %s", w.Code, w.Body)
+		}
+		const newWorkspace = "personal-notebook"
+		if err := os.Mkdir(filepath.Join(home, "src", newWorkspace), 0700); err != nil {
+			t.Fatal(err)
+		}
+		var newID string
+		for _, w := range c.discover(c.cfg).Entries {
+			if w.Name == newWorkspace {
+				newID = workspaceIDOf(c.nativeCfg(), w)
+			}
+		}
+		if route, reason := c.subscriptionRouteForWorkspace(newID); reason != "" || route.assigned() {
+			t.Fatalf("new workspace while withheld: %q", reason)
+		}
 		back := `{"workspace_id":"` + workspace + `","expected_revision":1,"subscription_id":null}`
 		if w := call("PUT", WorkspaceSubscriptionsPath, back); w.Code != 204 {
 			t.Fatalf("reassign to personal: %d %s", w.Code, w.Body)
@@ -233,6 +256,10 @@ func TestWorkspaceSubscriptionNativeDeviceEnrolment(t *testing.T) {
 		if _, reason := c.subscriptionConversation(a); reason != "subscription_history_read_only" {
 			t.Fatalf("old chat could continue after reassignment: %q", reason)
 		}
+		if w := call("GET", WorkspaceSubscriptionsPath, ""); w.Code != 404 {
+			t.Fatalf("recovery stayed visible after the last move: %d %s", w.Code, w.Body)
+		}
+		mode.Store("on")
 		current, reason := c.subscriptionRouteForWorkspace(workspace)
 		if current.assigned() || current.choice.Revision != 2 || reason != "" {
 			t.Fatalf("new personal route: %+v, %q", current.choice, reason)

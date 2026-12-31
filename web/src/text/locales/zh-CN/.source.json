@@ -11619,6 +11619,7 @@
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.requestFailed": "21392cbd03ec7535",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.readOnly": "000454df5f6427bf",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.experimentOff": "bd521775cd874010",
+  "workspaceSubscriptions.ts#workspaceSubscriptionsText.withheld": "375957ddc1c7c0f5",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.unavailable": "9a495078e2616611",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.restricted": "273e15a2baea84a8",
   "workspaceSubscriptions.ts#workspaceSubscriptionsText.transfer": "e2cbabf05e1396aa",

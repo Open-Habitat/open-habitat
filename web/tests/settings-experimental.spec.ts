@@ -317,7 +317,14 @@ test("@settings-experimental settings search finds a feature and lands on its ca
 }) => {
   await signIn(page);
   await page.goto("/settings");
-  await page.getByTestId("settings-search").fill("onedrive");
+  const search = page.getByTestId("settings-search");
+  if (!experimentLanded("workspace-subscriptions")) {
+    await search.fill("Työtilojen tilaukset");
+    await expect(
+      page.getByTestId("settings-result-row-workspace-subscriptions"),
+    ).toHaveCount(0);
+  }
+  await search.fill("onedrive");
   await page.getByTestId("settings-result-row-microsoft-folder-pin").click();
   await expect(page).toHaveURL(
     /\/settings\/experimental#microsoft-folder-pin$/,

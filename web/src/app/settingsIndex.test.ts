@@ -4,7 +4,12 @@ import paths from "../../../internal/uiroutes/settings.json";
 import { experimentalFeatureCards } from "../components/ExperimentalFeatures";
 import { explainModeText } from "../text/explainMode";
 import { serverSettingsText } from "../text/serverSettings";
-import { highlight, searchSettings, settingsSections } from "./settingsIndex";
+import {
+  highlight,
+  searchSettings,
+  settingsSections,
+  shownSettingsSections,
+} from "./settingsIndex";
 
 const first = (query: string, admin = false) =>
   searchSettings(query, { admin })[0];
@@ -25,7 +30,7 @@ describe("settings index", () => {
   });
 
   it("names every experiment that has a card, and no other", () => {
-    const section = settingsSections.find((s) => s.id === "kokeelliset");
+    const section = shownSettingsSections().find((s) => s.id === "kokeelliset");
     expect(section?.rows.map((r) => r.id as string).sort()).toEqual(
       experimentalFeatureCards()
         .map((f) => f.id)

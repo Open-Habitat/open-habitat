@@ -25,6 +25,7 @@ const WorkspaceSubscriptionsPath = "/api/v1/account/workspace-subscriptions"
 const workspaceSubscriptionsLogin = WorkspaceSubscriptionsPath + "/login"
 const workspaceSubscriptionsExperiment = experimental.WorkspaceSubscriptionsID
 const subscriptionExperimentOff = "subscription_experiment_off"
+const subscriptionWithheld = "subscription_withheld"
 
 var subscriptionAttemptID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
@@ -38,16 +39,37 @@ type workspaceSubscriptionAttempt struct {
 	cancel          context.CancelFunc
 }
 
+// FixtureSetSubscriptionMode supplies an experiment mode before serving a
+// disposable host. It cannot change the shipped catalog or a real daemon.
+func (c *ConversationController) FixtureSetSubscriptionMode(mode func() string) {
+	if c.fixture {
+		c.fixtureSubscriptionMode = mode
+	}
+}
+
 func (c *ConversationController) subscriptionEnrolment() bool {
-	return c.runtime != nil && experimentOn(c.home, workspaceSubscriptionsExperiment)
+	return c.subscriptionPause() == ""
 }
 
 func (c *ConversationController) subscriptionPause() string {
-	if c.subscriptionEnrolment() {
-		return ""
+	if c.fixtureSubscriptionMode != nil && c.runtime != nil {
+		switch c.fixtureSubscriptionMode() {
+		case "on":
+			return ""
+		case "off":
+			return subscriptionExperimentOff
+		}
 	}
-	if c.runtime != nil && !experimental.Withheld(workspaceSubscriptionsExperiment) && experimentAllowed(c.home, workspaceSubscriptionsExperiment) {
-		return subscriptionExperimentOff
+	if experimental.Withheld(workspaceSubscriptionsExperiment) {
+		return subscriptionWithheld
+	}
+	if c.runtime != nil {
+		if experimentOn(c.home, workspaceSubscriptionsExperiment) {
+			return ""
+		}
+		if experimentAllowed(c.home, workspaceSubscriptionsExperiment) {
+			return subscriptionExperimentOff
+		}
 	}
 	return "subscription_enforcement_unavailable"
 }
@@ -65,7 +87,8 @@ func (c *ConversationController) WorkspaceSubscriptions() http.Handler {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		if !c.subscriptionEnrolment() {
+		pause := c.subscriptionPause()
+		if pause != "" && (pause != subscriptionWithheld || r.URL.Path != WorkspaceSubscriptionsPath) {
 			snapshotError(w, 404, "experimental_feature_unavailable")
 			return
 		}
@@ -90,19 +113,21 @@ func (c *ConversationController) workspaceSubscriptionsState(w http.ResponseWrit
 		snapshotError(w, 503, "subscription_enforcement_unavailable")
 		return
 	}
-	historyJSON(w, c.subscriptionState(records, c.discover(c.cfg)))
+	state := c.subscriptionState(records, c.discover(c.cfg))
+	if state == nil {
+		snapshotError(w, 404, "experimental_feature_unavailable")
+		return
+	}
+	historyJSON(w, state)
 }
 
 func (c *ConversationController) subscriptionState(records workspaceSubscriptionRecords, observation Discovery) map[string]any {
-	signIns := []map[string]string{}
-	for id, signIn := range records.SignIns {
-		status := "ready"
-		if _, err := subscriptionAgentDir(c.home, signIn.Store, false); err != nil {
-			status = "reconnect_required"
-		}
-		signIns = append(signIns, map[string]string{"id": id, "label": signIn.Label, "status": status, "usage": "unknown"})
+	pause := c.subscriptionPause()
+	recovery := pause == subscriptionWithheld
+	if pause != "" && (!recovery || len(records.SignIns) == 0) {
+		return nil
 	}
-	sort.Slice(signIns, func(i, j int) bool { return signIns[i]["id"] < signIns[j]["id"] })
+	used := make(map[string]bool)
 	workspaces := []map[string]any{}
 	for _, workspace := range observation.Entries {
 		if !subscriptionListed(workspace) {
@@ -110,16 +135,39 @@ func (c *ConversationController) subscriptionState(records workspaceSubscription
 		}
 		id := workspaceIDOf(c.nativeCfg(), workspace)
 		choice, saved := records.Choices[id]
+		if recovery && choice.SubscriptionID == "" {
+			continue
+		}
 		row := map[string]any{"workspace_id": id, "choice": "personal", "revision": choice.Revision}
 		switch {
 		case choice.SubscriptionID != "":
+			used[choice.SubscriptionID] = true
 			row["choice"], row["subscription_id"] = "assigned", choice.SubscriptionID
 		case !saved && len(records.SignIns) != 0:
 			row["choice"] = "choose"
 		}
 		workspaces = append(workspaces, row)
 	}
-	return map[string]any{"schema_version": 1, "subscriptions": signIns, "workspaces": workspaces}
+	if recovery && len(workspaces) == 0 {
+		return nil
+	}
+	signIns := []map[string]string{}
+	for id, signIn := range records.SignIns {
+		if recovery && !used[id] {
+			continue
+		}
+		status := "ready"
+		if _, err := subscriptionAgentDir(c.home, signIn.Store, false); err != nil {
+			status = "reconnect_required"
+		}
+		signIns = append(signIns, map[string]string{"id": id, "label": signIn.Label, "status": status, "usage": "unknown"})
+	}
+	sort.Slice(signIns, func(i, j int) bool { return signIns[i]["id"] < signIns[j]["id"] })
+	state := map[string]any{"schema_version": 1, "subscriptions": signIns, "workspaces": workspaces}
+	if recovery {
+		state["recovery_only"] = true
+	}
+	return state
 }
 
 func (c *ConversationController) projectSubscription(records workspaceSubscriptionRecords, agent map[string]any) {
@@ -226,6 +274,11 @@ func (c *ConversationController) changeWorkspaceSubscription(w http.ResponseWrit
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	records, err := readWorkspaceSubscriptionRecords(c.home)
+	if pause := c.subscriptionPause(); pause != "" &&
+		(pause != subscriptionWithheld || target != "" || records.Choices[input.WorkspaceID].SubscriptionID == "") {
+		snapshotError(w, 404, "experimental_feature_unavailable")
+		return
+	}
 	checkout, checkoutErr := c.subscriptionCheckout(input.WorkspaceID, ws)
 	if err != nil || checkoutErr != nil || checkout.WorkspaceID != input.WorkspaceID || !c.admits(ws, cwd) || len(records.SignIns) == 0 {
 		snapshotError(w, 409, "subscription_enforcement_unavailable")

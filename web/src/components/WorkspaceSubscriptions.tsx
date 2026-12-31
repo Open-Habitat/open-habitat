@@ -37,6 +37,8 @@ export function workspaceSubscriptionReason(code: string | undefined) {
       return t.readOnly;
     case "subscription_experiment_off":
       return t.experimentOff;
+    case "subscription_withheld":
+      return t.withheld;
     case "subscription_feature_unavailable":
       return t.restricted;
     case "subscription_transfer_unavailable":
@@ -228,7 +230,11 @@ export function WorkspaceSubscriptionSettings({
   const nameOf = (id: string) => known.get(id) ?? id;
   const targetOptions = (current?: string | null) =>
     state.subscriptions
-      .filter((sub) => sub.id === current || sub.status === "ready")
+      .filter(
+        (sub) =>
+          sub.id === current ||
+          (!state.recovery_only && sub.status === "ready"),
+      )
       .map(({ id, label }) => ({ id, label }));
   const rows = (items: WorkspaceSignInChoice[]) =>
     items.map((row) => {
@@ -270,7 +276,7 @@ export function WorkspaceSubscriptionSettings({
       >
         <Surface pad="none" divided className="s-card">
           {personalSignIns}
-          {state.subscriptions.length > 0 && (
+          {!state.recovery_only && state.subscriptions.length > 0 && (
             <div className="s-row" data-workspace-sign-in-choice>
               <div className="s-lbl">
                 <strong>{t.personal}</strong>
@@ -353,20 +359,26 @@ export function WorkspaceSubscriptionSettings({
                     <div className="s-lbl">
                       <h4>{sub.label}</h4>
                       <span className="s-desc">
-                        {sub.status === "ready" ? t.usage : t.reconnectRequired}
+                        {state.recovery_only
+                          ? t.withheld
+                          : sub.status === "ready"
+                            ? t.usage
+                            : t.reconnectRequired}
                       </span>
                     </div>
-                    <div className="s-val">
-                      <ControlButton
-                        size="row"
-                        variant="secondary"
-                        data-workspace-subscription-login
-                        isDisabled={busy || active}
-                        onPress={() => void start(sub.id)}
-                      >
-                        {t.connect}
-                      </ControlButton>
-                    </div>
+                    {!state.recovery_only && (
+                      <div className="s-val">
+                        <ControlButton
+                          size="row"
+                          variant="secondary"
+                          data-workspace-subscription-login
+                          isDisabled={busy || active}
+                          onPress={() => void start(sub.id)}
+                        >
+                          {t.connect}
+                        </ControlButton>
+                      </div>
+                    )}
                   </div>
                   {assigned.length ? (
                     <ul className="workspace-sign-in-rows">{rows(assigned)}</ul>
@@ -379,76 +391,80 @@ export function WorkspaceSubscriptionSettings({
           </div>
         )}
       </div>
-      <Surface pad="none" className="s-card">
-        {!active && (
-          <form
-            className="s-row"
-            data-workspace-subscription-login
-            onSubmit={begin}
-          >
-            <label className="s-field">
-              {t.name}
-              <input
-                value={label}
-                maxLength={80}
-                onChange={(event) => setLabel(event.target.value)}
-              />
-            </label>
-            <button
-              type="submit"
-              className={controlClassName({ size: "row", text: true })}
-              disabled={busy || !label.trim()}
+      {state.recovery_only ? (
+        problem && <p role="alert">{workspaceSubscriptionReason(problem)}</p>
+      ) : (
+        <Surface pad="none" className="s-card">
+          {!active && (
+            <form
+              className="s-row"
+              data-workspace-subscription-login
+              onSubmit={begin}
             >
-              {t.add}
-            </button>
-          </form>
-        )}
-        {active && (
-          <div
-            className="s-row"
-            data-workspace-subscription-login
-            aria-live="polite"
-          >
-            {attempt?.status === "code" ? (
-              <p>
-                <code>{attempt.user_code}</code>{" "}
-                <a
-                  href={attempt.verification_uri}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t.openDevice}
-                </a>
-              </p>
-            ) : (
-              <p>{t.waiting}</p>
-            )}
-            <button
-              type="button"
-              className={controlClassName({ size: "row", text: true })}
-              onClick={() => {
-                if (attemptID)
-                  void deviceAttempt(csrf, attemptID, true)
-                    .then(setAttempt)
-                    .catch((error: Error) => setProblem(error.message));
-              }}
+              <label className="s-field">
+                {t.name}
+                <input
+                  value={label}
+                  maxLength={80}
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+              </label>
+              <button
+                type="submit"
+                className={controlClassName({ size: "row", text: true })}
+                disabled={busy || !label.trim()}
+              >
+                {t.add}
+              </button>
+            </form>
+          )}
+          {active && (
+            <div
+              className="s-row"
+              data-workspace-subscription-login
+              aria-live="polite"
             >
-              {t.cancel}
-            </button>
-          </div>
-        )}
-        {(problem ||
-          attempt?.status === "refused" ||
-          attempt?.status === "expired") && (
-          <p role="alert">
-            {problem
-              ? workspaceSubscriptionReason(problem)
-              : attempt?.status === "expired"
-                ? t.expired
-                : workspaceSubscriptionReason(attempt?.reason)}
-          </p>
-        )}
-      </Surface>
+              {attempt?.status === "code" ? (
+                <p>
+                  <code>{attempt.user_code}</code>{" "}
+                  <a
+                    href={attempt.verification_uri}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t.openDevice}
+                  </a>
+                </p>
+              ) : (
+                <p>{t.waiting}</p>
+              )}
+              <button
+                type="button"
+                className={controlClassName({ size: "row", text: true })}
+                onClick={() => {
+                  if (attemptID)
+                    void deviceAttempt(csrf, attemptID, true)
+                      .then(setAttempt)
+                      .catch((error: Error) => setProblem(error.message));
+                }}
+              >
+                {t.cancel}
+              </button>
+            </div>
+          )}
+          {(problem ||
+            attempt?.status === "refused" ||
+            attempt?.status === "expired") && (
+            <p role="alert">
+              {problem
+                ? workspaceSubscriptionReason(problem)
+                : attempt?.status === "expired"
+                  ? t.expired
+                  : workspaceSubscriptionReason(attempt?.reason)}
+            </p>
+          )}
+        </Surface>
+      )}
     </div>
   );
 }

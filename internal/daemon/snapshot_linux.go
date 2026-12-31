@@ -924,8 +924,8 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		if wireAdditionsOptIn && controller != nil {
 			if subscriptions, err := readWorkspaceSubscriptionRecords(nativeHome); err == nil {
-				if controller.subscriptionEnrolment() {
-					body["workspace_subscriptions"] = controller.subscriptionState(subscriptions, observation)
+				if state := controller.subscriptionState(subscriptions, observation); state != nil {
+					body["workspace_subscriptions"] = state
 				}
 				if len(subscriptions.SignIns) != 0 {
 					for _, raw := range agents {

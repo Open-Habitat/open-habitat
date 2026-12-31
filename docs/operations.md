@@ -1805,6 +1805,13 @@ holds both the operation lock and its own kernel lease, so no other host
 command can open a host whose upgrade writer died.
 
 Do not start an older Habitat against a home with workspace sign-in assignments.
+This release withholds the `workspace-subscriptions` experiment. An assigned
+workspace keeps its separate sign-in and cannot send messages. To resume on
+the personal sign-in, archive open conversations and stop other managed work
+in that workspace, then choose **Personal sign-in** for it under **Settings ›
+AI › Subscriptions**. Start a new conversation: the old history remains readable
+and never continues on the personal sign-in. There is no recovery control for
+people with no assigned workspace.
 
 Before reopening, the owner requires component executables adopted, Node and
 Pi starting under real mapped UIDs, both peer-authenticated listeners, and

@@ -18,6 +18,7 @@ export type WorkspaceSignIn = {
 };
 export type WorkspaceSubscriptions = {
   schema_version: 1;
+  recovery_only?: true;
   subscriptions: WorkspaceSignIn[];
   workspaces: WorkspaceSignInChoice[];
 };

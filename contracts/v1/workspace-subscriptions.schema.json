@@ -39,6 +39,7 @@
       "required": ["schema_version", "subscriptions", "workspaces"],
       "properties": {
         "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+        "recovery_only": { "description": "This release only lets the owner move existing assignments to the personal sign-in.", "const": true },
         "subscriptions": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/subscription" } },
         "workspaces": { "type": "array", "items": { "$ref": "#/$defs/workspace" } }
       }
@@ -60,7 +61,7 @@
         "label": { "$ref": "#/$defs/label" },
         "assignment_revision": { "$ref": "#/$defs/assignmentRevision" },
         "send_state": { "enum": ["ready", "read_only", "blocked"] },
-        "reason": { "enum": ["subscription_history_read_only", "subscription_reconnect_required", "subscription_quota_exhausted", "subscription_experiment_off", "subscription_enforcement_unavailable"] }
+        "reason": { "enum": ["subscription_history_read_only", "subscription_reconnect_required", "subscription_quota_exhausted", "subscription_experiment_off", "subscription_withheld", "subscription_enforcement_unavailable"] }
       },
       "if": { "properties": { "send_state": { "const": "ready" } } },
       "then": { "required": ["label", "assignment_revision"], "not": { "required": ["reason"] } },

@@ -3,6 +3,7 @@
 Generated from web/src/app/settingsIndex.ts; do not edit.
 
 ```tsx
+import experimentCatalog from "../../../internal/experimental/catalog.json";
 import type { IconName } from "../components/Icon";
 import { currentLanguage, type Language } from "../i18n";
 import {
@@ -1192,10 +1193,26 @@ export type ShownSection = {
   readonly rows: readonly RowEntry[];
 };
 
+const withheldExperimentRows = new Set(
+  experimentCatalog.features
+    .filter((feature) => !feature.landed)
+    .map(({ id }) => id),
+);
+const visibleSections: readonly (SectionEntry & {
+  id: SettingsSection["id"];
+})[] = settingsSections.map((section) =>
+  section.id === "kokeelliset"
+    ? {
+        ...section,
+        rows: section.rows.filter((row) => !withheldExperimentRows.has(row.id)),
+      }
+    : section,
+);
+
 /** The sections named in a language other than Finnish. A search also
  * finds a section or row by its Finnish and English names. */
 function namedSections(names: SettingsIndexNames): readonly ShownSection[] {
-  return settingsSections
+  return visibleSections
     .filter(
       (section) => section.id !== "kokeelliset" || section.rows.length > 0,
     )
@@ -1222,7 +1239,7 @@ function namedSections(names: SettingsIndexNames): readonly ShownSection[] {
       };
     });
 }
-const finnish: readonly ShownSection[] = settingsSections
+const finnish: readonly ShownSection[] = visibleSections
   .filter((section) => section.id !== "kokeelliset" || section.rows.length > 0)
   .map((section) => {
     const en = settingsIndexEnglish[section.id] as {
@@ -1257,7 +1274,7 @@ export function shownSettingsSections(
 }
 
 const rowOf = new Map<string, { row: RowEntry; section: SectionEntry }>(
-  settingsSections.flatMap((section) =>
+  visibleSections.flatMap((section) =>
     section.rows.map((row) => [row.id, { row, section }] as const),
   ),
 );

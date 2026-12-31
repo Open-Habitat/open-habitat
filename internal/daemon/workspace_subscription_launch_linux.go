@@ -24,6 +24,7 @@ func subscriptionProblemMessage(code string) string {
 	return map[string]string{
 		subscriptionUnsupported:                "This action is not available in a workspace with a separate sign-in.",
 		subscriptionExperimentOff:              "This workspace still uses a separate sign-in. Turn on Workspace subscriptions under Experimental features to send messages.",
+		subscriptionWithheld:                   "This release does not offer workspace subscriptions. Move the workspace to your personal sign-in in Settings › AI › Subscriptions before starting a new conversation.",
 		"subscription_checkout_changed":        "The workspace sign-in or checkout changed. Reload before sending.",
 		"subscription_choice_required":         "Choose a sign-in for this workspace before starting AI work.",
 		"subscription_history_read_only":       "This conversation belongs to a previous sign-in. Start a new conversation.",
@@ -57,6 +58,11 @@ func (c *ConversationController) subscriptionRoute(workspace string, ws *os.File
 		return workspaceSubscriptionRoute{}, "subscription_checkout_changed"
 	}
 	choice, reason := r.choice(checkout)
+	if reason == "subscription_choice_required" && c.subscriptionPause() == subscriptionWithheld {
+		// An unassigned checkout has nothing to recover. Keep the personal
+		// route after verification; never clear an assigned or changed one.
+		reason = ""
+	}
 	return workspaceSubscriptionRoute{choice, r.SignIns[choice.SubscriptionID]}, reason
 }
 

@@ -34,6 +34,8 @@ const fi = {
     "Keskustelu kuuluu aiempaan kirjautumiseen. Voit lukea sen tai avata uuden keskustelun.",
   experimentOff:
     "Työtila käyttää yhä erillistä kirjautumista. Jos haluat lähettää viestejä, kytke Työtilojen tilaukset päälle kohdassa Asetukset › Kokeelliset ominaisuudet.",
+  withheld:
+    "Tämä versio ei tarjoa työtilojen tilauksia. Siirrä työtila omalle kirjautumisellesi kohdassa Asetukset › Tekoäly › Tilaukset ja aloita uusi keskustelu.",
   unavailable:
     "Työtilan kirjautumista ei voitu tarkistaa. Mitään ei lähetetty.",
   restricted: "Toiminto ei ole käytettävissä erillisellä kirjautumisella.",
@@ -77,6 +79,8 @@ export const workspaceSubscriptionsText = catalog(fi, {
     "This conversation belongs to a previous sign-in. You can read it or start a new one.",
   experimentOff:
     "This workspace still uses a separate sign-in. To send messages, turn on Workspace subscriptions under Settings › Experimental features.",
+  withheld:
+    "This release does not offer workspace subscriptions. Move the workspace to your personal sign-in in Settings › AI › Subscriptions, then start a new conversation.",
   unavailable:
     "Habitat could not check the workspace sign-in. Nothing was sent.",
   restricted: "This action is unavailable with a separate sign-in.",

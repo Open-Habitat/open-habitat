@@ -664,8 +664,13 @@ function BrowserConversationContent({
     : subscriptionState?.subscriptions.find(
         (sub) => sub.id === workspaceSignIn?.subscription_id,
       )?.label;
-  const subscriptionRefusal =
-    conversationSignIn && conversationSignIn.send_state !== "ready"
+  const subscriptionWithheld = id
+    ? conversationSignIn?.reason === "subscription_withheld"
+    : subscriptionState?.recovery_only &&
+      workspaceSignIn?.choice === "assigned";
+  const subscriptionRefusal = subscriptionWithheld
+    ? workspaceSubscriptionReason("subscription_withheld")
+    : conversationSignIn && conversationSignIn.send_state !== "ready"
       ? workspaceSubscriptionReason(conversationSignIn.reason)
       : undefined;
   const subscriptionChip = subscriptionLabel ? (
@@ -2362,6 +2367,7 @@ function BrowserConversationContent({
     subscriptionLabel,
   ]);
   const aiNotice =
+    subscriptionWithheld ||
     conversationSignIn?.reason === "subscription_experiment_off" ? (
       <WarningBanner subject="workspace-subscription" tone="warning">
         {subscriptionRefusal}
@@ -5021,8 +5027,9 @@ function BrowserConversationContent({
       testId="composer-model-picker"
     />
   );
-  const creationBlocked =
-    workspaceSignIn?.choice === "choose"
+  const creationBlocked = subscriptionWithheld
+    ? subscriptionRefusal
+    : workspaceSignIn?.choice === "choose"
       ? workspaceSubscriptionReason("subscription_choice_required")
       : creation &&
         (creationBlock(creation) ||

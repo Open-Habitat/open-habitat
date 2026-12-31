@@ -96,6 +96,9 @@ type ConversationController struct {
 	siteRules              siteRulesReader                         // fixture only; nil reads the installed rules
 	fileOfferQuota         func() (storagequota.Quota, error)      // unit fixture only
 	fileOfferCapacity      func() (storagequota.Filesystem, error) // unit fixture only
+
+	fixtureSubscriptionMode func() string // fixture only, set before serving
+
 	// The caller's own resource sweep (account_resources_linux.go): seams
 	// for tests, one shared sweep and its short numeric baselines only.
 	resourcesNow       func() time.Time
