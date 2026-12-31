@@ -22,6 +22,7 @@ type Frame = {
   empty: boolean;
   loading: boolean;
   stack: number[] | null;
+  stackParts: string[];
   bar: number[] | null;
   strip: number[] | null;
   progress: number[] | null;
@@ -90,6 +91,11 @@ for (const width of [1440, 390]) {
           release();
           await startEmptyConversation(page);
           await expect(page).toHaveURL(/conversation=pi:/);
+          // The loading shell accepts input too, but this case exercises
+          // the ready send, not a message kept while opening the view.
+          await expect(
+            page.locator('.ah-conversation-frame[data-view="opened"]'),
+          ).toBeVisible();
         } else {
           await page.getByTestId("conversation-start").click();
           await expect(page).toHaveURL(/conversation=new$/);
@@ -224,6 +230,15 @@ for (const width of [1440, 390]) {
                 '[data-testid="conversation-loading"]',
               ),
               stack: rect(document.querySelector(".ah-composer-stack")),
+              stackParts: Array.from(
+                document.querySelectorAll(
+                  '.ah-composer-stack > *, .ah-notice-stack [data-testid], .ah-bg-strip[aria-hidden="true"]',
+                ),
+              )
+                .filter((node) => node.getBoundingClientRect().height > 0)
+                .map(
+                  (node) => node.getAttribute("data-testid") ?? node.className,
+                ),
               bar: rect(document.querySelector(".ah-composer")),
               strip: rect(
                 document.querySelector('[data-testid="background-work"]'),

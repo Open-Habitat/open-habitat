@@ -785,8 +785,7 @@ function BrowserConversationContent({
   // arrives. The old empty status isn't a failure; a failed read clears
   // readingStatusAfterSend and restores the normal warning.
   const readingFirstSend =
-    !createdInView.current &&
-    startedEmpty.current &&
+    (createdInView.current || startedEmpty.current) &&
     nativeHistory === "missing" &&
     readingStatusAfterSend;
   const visibleStatusStale = useSettledWarning(

@@ -329,71 +329,81 @@ describe("the conversation view while it becomes ready", () => {
     ).toBeNull();
   });
 
-  it("does not flash a stale-status card while the opened empty conversation's first send is being rechecked", async () => {
-    render(view({ id: agent, archive: conversation({}) }));
-    await act(() => transport.deliver("status 1"));
-    fireEvent.change(field(), { target: { value: "First message" } });
-    fireEvent.keyDown(field(), { key: "Enter" });
-    expect(sent).toEqual(["First message"]);
+  it.each(["opened empty", "created here"])(
+    "does not flash a stale-status card during the first send recheck (%s)",
+    async (phase) => {
+      const props = { id: agent, archive: conversation({}) };
+      if (phase === "created here") {
+        const loading = { viewKey: "created-here", creation: {} };
+        const shown = render(view(loading));
+        shown.rerender(view({ ...loading, ...props }));
+      } else {
+        render(view(props));
+      }
+      await act(() => transport.deliver("status 1"));
+      fireEvent.change(field(), { target: { value: "First message" } });
+      fireEvent.keyDown(field(), { key: "Enter" });
+      expect(sent).toEqual(["First message"]);
 
-    rereadStatus.mockImplementationOnce(async () => {
-      await transport.reply("first status read fails", undefined);
-      throw new Error("offline");
-    });
-    vi.useFakeTimers();
-    try {
-      act(() => {
-        store.routeEvent(
-          {
-            resource: { agent_id: agent },
-            kind: "command.changed",
-            payload: { acceptance: "pending" },
-            cursor: `ev1:${life}:2`,
-            server_instance_id: life,
-            sequence: 2,
-            event_id: "first-command-pending",
-            emitted_at: "2026-01-01T00:00:00Z",
-          },
-          agent,
-        );
-        store.applyPage(agent, {
-          schema_version: 1,
-          agent_id: agent,
-          native_revision: "first-turn",
-          entries: [
-            {
-              entry_key: "first-message",
-              kind: "user",
-              content: {
-                media_type: "text/plain",
-                text: "First message",
-                complete: true,
-              },
-            },
-            {
-              entry_key: "first-reply",
-              kind: "assistant",
-              content: {
-                media_type: "text/plain",
-                text: "First reply",
-                complete: true,
-              },
-            },
-          ],
-        });
+      rereadStatus.mockImplementationOnce(async () => {
+        await transport.reply("first status read fails", undefined);
+        throw new Error("offline");
       });
-      expect(screen.getByText("First reply")).toBeTruthy();
-      expect(store.statusStale(agent)).toBe(true);
-      await act(() => vi.advanceTimersByTimeAsync(1500));
-      expect(screen.queryByTestId("conversation-stale")).toBeNull();
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          store.routeEvent(
+            {
+              resource: { agent_id: agent },
+              kind: "command.changed",
+              payload: { acceptance: "pending" },
+              cursor: `ev1:${life}:2`,
+              server_instance_id: life,
+              sequence: 2,
+              event_id: "first-command-pending",
+              emitted_at: "2026-01-01T00:00:00Z",
+            },
+            agent,
+          );
+          store.applyPage(agent, {
+            schema_version: 1,
+            agent_id: agent,
+            native_revision: "first-turn",
+            entries: [
+              {
+                entry_key: "first-message",
+                kind: "user",
+                content: {
+                  media_type: "text/plain",
+                  text: "First message",
+                  complete: true,
+                },
+              },
+              {
+                entry_key: "first-reply",
+                kind: "assistant",
+                content: {
+                  media_type: "text/plain",
+                  text: "First reply",
+                  complete: true,
+                },
+              },
+            ],
+          });
+        });
+        expect(screen.getByText("First reply")).toBeTruthy();
+        expect(store.statusStale(agent)).toBe(true);
+        await act(() => vi.advanceTimersByTimeAsync(1500));
+        expect(screen.queryByTestId("conversation-stale")).toBeNull();
 
-      await act(() => transport.deliver("first status read fails"));
-      await act(() => vi.advanceTimersByTimeAsync(800));
-      expect(screen.getByTestId("conversation-stale")).toBeTruthy();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        await act(() => transport.deliver("first status read fails"));
+        await act(() => vi.advanceTimersByTimeAsync(800));
+        expect(screen.getByTestId("conversation-stale")).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("keeps messages sent while it loads and sends them in order once it has opened", async () => {
     render(view({ id: agent }));
