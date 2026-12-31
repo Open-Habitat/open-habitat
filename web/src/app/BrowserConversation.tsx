@@ -763,6 +763,13 @@ function BrowserConversationContent({
     [navigate],
   );
   const nativeHistory = current?.native_history;
+  const emptyConversation = !next && !entries.some((e) => e.kind === "user");
+  // An already opened but empty conversation should lay out its first send
+  // just like a draft this document creates. Don't infer this from unloaded
+  // history: existing conversations must still open at their reading place.
+  const startedEmpty = useRef(false);
+  if (opened && emptyConversation && current?.state === "idle")
+    startedEmpty.current = true;
   useEffect(() => {
     onNativeHistory?.(nativeHistory);
   }, [nativeHistory, onNativeHistory]);
@@ -774,8 +781,16 @@ function BrowserConversationContent({
   // the read so a normal first send does not flash an outage card.
   // During an outage the connection banner says it; these wait for the
   // recovery reads after it rather than appearing as it ends.
+  // An ordinary send re-read can still be in flight when the first reply
+  // arrives. The old empty status isn't a failure; a failed read clears
+  // readingStatusAfterSend and restores the normal warning.
+  const readingFirstSend =
+    !createdInView.current &&
+    startedEmpty.current &&
+    nativeHistory === "missing" &&
+    readingStatusAfterSend;
   const visibleStatusStale = useSettledWarning(
-    statusStale && !connectionQuiet,
+    statusStale && !connectionQuiet && !readingFirstSend,
     `${identity}/${id ?? ""}`,
   );
   const visibleHistoryError = useSettledWarning(
@@ -890,13 +905,6 @@ function BrowserConversationContent({
       ? recoveredCreationChoice(identity, workspace.workspace_id)
       : undefined;
   const { data: models } = usePiModels();
-  const emptyConversation = !next && !entries.some((e) => e.kind === "user");
-  // An already opened but empty conversation should lay out its first send
-  // just like a draft this document creates. Don't infer this from unloaded
-  // history: existing conversations must still open at their reading place.
-  const startedEmpty = useRef(false);
-  if (opened && emptyConversation && current?.state === "idle")
-    startedEmpty.current = true;
   const modelChoice = emptyConversation
     ? (draftChoice ?? recoveredChoice)
     : undefined;
@@ -7114,10 +7122,11 @@ function BrowserConversationContent({
                             />
                           ) : null}
                           <BackgroundStrip
-                            // An existing chat may already have workers. A
-                            // new chat would insert and remove an empty row
-                            // between creation and its first inventory read.
-                            reserveWorkerRow={!createdInView.current}
+                            // Don't insert an empty row that the first worker
+                            // read would remove while the first answer arrives.
+                            reserveWorkerRow={
+                              !createdInView.current && !startedEmpty.current
+                            }
                             agentIdle={
                               presentation.activity === "waiting_background" ||
                               presentation.activity === "waiting"
