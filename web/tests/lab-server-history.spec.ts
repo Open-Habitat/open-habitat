@@ -216,6 +216,40 @@ function historyDayReply(firstGap: boolean, warnings = false) {
   };
 }
 
+test("@lab @server-resources day history reads old processor wait without warning shading", async ({
+  page,
+}) => {
+  const day = historyDayReply(false, true);
+  day.warnings[0].reasons = ["cpu_wait"];
+  day.warnings[1].reasons = ["disk_low", "cpu_wait"];
+  await page.route(
+    /\/api\/v1\/server\/resources\/history\?range=day$/,
+    (route) => route.fulfill({ json: day }),
+  );
+  await signIn(page);
+  await serverFixture(page, "normal");
+  await historyFixture(page, "ordinary_day");
+  await page.goto("/server");
+  await page.getByTestId("server-history-toggle").click();
+  await page
+    .getByTestId("server-history-range")
+    .getByTestId("segment-day")
+    .click();
+  const cpu = page.getByTestId("server-history-warning-0");
+  await expect(cpu).toContainText("Työt odottivat suoritinta");
+  await cpu.click();
+  await expect(page.getByTestId("server-history-time")).toHaveAttribute(
+    "aria-valuetext",
+    /Työt odottivat suoritinta/,
+  );
+  await expect(page.getByTestId("server-history-warning-1")).toContainText(
+    "Levytila oli vähissä",
+  );
+  await expect(
+    page.locator('[data-metric="cpu"] rect[fill="var(--ah-warn-soft)"]'),
+  ).toHaveCount(1);
+});
+
 test("@lab @server-resources history reads a gap at its own time and keeps the pressed gap as events expire", async ({
   page,
 }) => {

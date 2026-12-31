@@ -9,7 +9,6 @@ export default locale("zh-TW", serverResourcesText, {
   warningReason: {
     memory_low: "記憶體不足",
     disk_low: "磁碟空間不足",
-    cpu_wait: "工作正在等待處理器",
   },
   pageLabel: "伺服器狀態",
   title: "伺服器",
@@ -35,10 +34,6 @@ export default locale("zh-TW", serverResourcesText, {
       title: "伺服器磁碟空間不足",
       advice: "儲存新檔案前請稍等。",
     },
-    cpu_wait: {
-      title: "工作正在等待處理器",
-      advice: "開始新的繁重工作前請稍等。",
-    },
     multiple: {
       title: "伺服器餘量不足",
       advice: "開始新的繁重工作前請稍等。",
@@ -51,6 +46,7 @@ export default locale("zh-TW", serverResourcesText, {
   disk: "伺服器磁碟",
   cpu: "處理器",
   cpuTitle: (percent) => `處理器 · ${percent}%`,
+  cpuWait: (percent) => `等待處理器 · ${percent}%`,
   cpuThreads: (threads) => `${threads}個執行緒`,
   cpuThreadsWindow: (threads) => `${threads}個執行緒 · 2 分鐘`,
   cpuAria: (low, high) => `處理器最近兩分鐘，${low}–${high}%`,
@@ -73,7 +69,6 @@ export default locale("zh-TW", serverResourcesText, {
   composeAdvice: {
     memory_low: "記憶體不足。開始新的繁重工作前請稍等。",
     disk_low: "伺服器磁碟空間不足。儲存新檔案前請稍等。",
-    cpu_wait: "工作正在等待處理器。開始新的繁重工作前請稍等。",
     multiple: "伺服器餘量不足。開始新的繁重工作前請稍等。",
     missing: "部分伺服器讀數缺少。",
     silent: "伺服器沒有回應。草稿會保留。",
@@ -84,7 +79,7 @@ export default locale("zh-TW", serverResourcesText, {
   admin: {
     short: "伺服器狀態",
     title: (reasons) => `伺服器警告：${reasons}`,
-    body: "伺服器的記憶體、磁碟空間或處理器等待時間不足。原因和建議在伺服器頁面上。",
+    body: "伺服器的可用記憶體或磁碟空間不足。原因和建議在伺服器頁面上。",
     open: "開啟伺服器",
   },
   ownWork: {

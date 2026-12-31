@@ -80,7 +80,7 @@ test("@server-resources the lab has Server state without a settings card", async
   );
 });
 
-test("@server-resources the lab phone menu carries Palvelin and its warning", async ({
+test("@server-resources processor wait is a neutral reading on the phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -91,12 +91,19 @@ test("@server-resources the lab phone menu carries Palvelin and its warning", as
   await page.getByTestId("navigation-open").click();
   const place = page.getByTestId("place-server");
   await expect(place).toBeVisible();
-  await expect(place.locator(".alarm-dot")).toBeVisible();
-  expect(await place.getAttribute("aria-label")).toBeTruthy();
+  await expect(place).toHaveAccessibleName("Palvelin");
+  await expect(place.locator(".alarm-dot")).toHaveCount(0);
   await place.click();
   await expect(page).toHaveURL(/\/server$/);
-  await expect(page.getByTestId("server-resources-page")).toBeVisible();
-  await expect(page.getByTestId("server-cpu")).toBeVisible();
+  const server = page.getByTestId("server-resources-page");
+  await expect(server).toHaveAttribute("data-state", "ok");
+  await expect(server.locator(".alarm-dot")).toHaveCount(0);
+  await expect(page.getByTestId("server-cpu-wait")).toHaveText(
+    "Suorittimen odotus · 28 %",
+  );
+  await expect(page.getByTestId("server-notice")).toHaveText(
+    "Palvelimella on tilaa",
+  );
   await expect(page.getByTestId("server-threads")).toBeVisible();
   expect(
     await page.evaluate(

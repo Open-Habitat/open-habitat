@@ -7,10 +7,12 @@ import type {
   ServerHistoryReply,
   ServerHistoryState,
 } from "../app/serverHistory";
-import type {
-  ServerContactEvent,
-  ServerReason,
-  ServerResourcesState,
+import {
+  isWarningReason,
+  readingReasons,
+  type ServerContactEvent,
+  type ServerReason,
+  type ServerResourcesState,
 } from "../app/serverResources";
 import { formatDate, formatNumber, useText } from "../i18n";
 import { factSeparator, fullStop, sentences } from "../i18n/facts";
@@ -411,7 +413,7 @@ function ContactLog({
       const reading = event.reading;
       const memory = reading.memory;
       const at = parseMs(reading.warning.since ?? reading.sampled_at);
-      const reason = reasonText(reading.warning.reasons, txt);
+      const reason = reasonText(readingReasons(reading), txt);
       if (memory && memory.total_bytes > 0) {
         const percent = (memory.available_bytes / memory.total_bytes) * 100;
         const figures = txt.contact.warningFigures(
@@ -505,6 +507,9 @@ export function ServerHistory({
   const data = state.data;
   const model = useMemo(() => (data ? normalize(data) : undefined), [data]);
   const spans = useMemo(() => (data ? warningSpans(data) : []), [data]);
+  const warningBands = spans.filter((span) =>
+    span.reasons.some(isWarningReason),
+  );
   const gaps = data?.gaps ?? [];
 
   const rangeControl = (
@@ -710,10 +715,13 @@ export function ServerHistory({
   const warning = warningIndex >= 0 ? spans[warningIndex] : undefined;
 
   const warningSentence = (span: WarningSpan) => {
+    const warnings = span.reasons.filter(isWarningReason);
+    // Keep an old CPU-only event readable as a fact, not a warning band.
+    const reasons = warnings.length ? warnings : span.reasons;
     const phrase =
       span.endMs === null
-        ? reasonText(span.reasons, txt)
-        : pastReasonText(span.reasons, txt);
+        ? reasonText(reasons, txt)
+        : pastReasonText(reasons, txt);
     const start = withDay(span.startMs);
     return span.endMs === null
       ? txt.warningActive(phrase, start)
@@ -909,7 +917,7 @@ export function ServerHistory({
                       values={metric.values}
                       scaleMax={metric.scaleMax}
                       index={selectedIndex}
-                      spans={spans}
+                      spans={warningBands}
                       fromMs={fromMs}
                       toMs={toMs}
                       threshold={metric.threshold}

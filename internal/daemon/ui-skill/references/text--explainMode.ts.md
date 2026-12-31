@@ -614,8 +614,8 @@ const fi = {
       know: "Nuolilla liikutaan askel kerrallaan. Sama aika ja luvut luetaan myös näppäimistöltä.",
     },
     J28: {
-      name: "Varoitus",
-      lead: "Siirtää ajan varoitukseen ja kertoo sen sanottuna ja ajankohdan.",
+      name: "Historian tapahtuma",
+      lead: "Näyttää lukemat varoituksen tai aiemmin kirjatun suorittimen odotuksen kohdalta.",
     },
     J29: {
       name: "Katko",
@@ -4342,8 +4342,8 @@ export const explainModeText = catalog(
         know: "Arrow keys move one step at a time. The same time and figures can be read from the keyboard.",
       },
       J28: {
-        name: "Warning",
-        lead: "Moves to a warning and tells it in words with its time.",
+        name: "History event",
+        lead: "Shows readings at the time of a warning or a previously recorded processor wait.",
       },
       J29: {
         name: "Gap",

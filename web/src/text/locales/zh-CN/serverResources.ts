@@ -9,7 +9,6 @@ export default locale("zh-CN", serverResourcesText, {
   warningReason: {
     memory_low: "内存不足",
     disk_low: "磁盘空间不足",
-    cpu_wait: "作业正在等待处理器",
   },
   pageLabel: "服务器状态",
   title: "服务器",
@@ -35,10 +34,6 @@ export default locale("zh-CN", serverResourcesText, {
       title: "服务器磁盘空间不足",
       advice: "保存新文件前请稍等。",
     },
-    cpu_wait: {
-      title: "作业正在等待处理器",
-      advice: "开始新的繁重工作前请稍等。",
-    },
     multiple: {
       title: "服务器余量不足",
       advice: "开始新的繁重工作前请稍等。",
@@ -51,6 +46,7 @@ export default locale("zh-CN", serverResourcesText, {
   disk: "服务器磁盘",
   cpu: "处理器",
   cpuTitle: (percent) => `处理器 · ${percent}%`,
+  cpuWait: (percent) => `等待处理器 · ${percent}%`,
   cpuThreads: (threads) => `${threads}个线程`,
   cpuThreadsWindow: (threads) => `${threads}个线程 · 2 分钟`,
   cpuAria: (low, high) => `处理器最近两分钟，${low}–${high}%`,
@@ -73,7 +69,6 @@ export default locale("zh-CN", serverResourcesText, {
   composeAdvice: {
     memory_low: "内存不足。开始新的繁重工作前请稍等。",
     disk_low: "服务器磁盘空间不足。保存新文件前请稍等。",
-    cpu_wait: "作业正在等待处理器。开始新的繁重工作前请稍等。",
     multiple: "服务器余量不足。开始新的繁重工作前请稍等。",
     missing: "部分服务器读数缺失。",
     silent: "服务器没有响应。草稿会保留。",
@@ -84,7 +79,7 @@ export default locale("zh-CN", serverResourcesText, {
   admin: {
     short: "服务器状态",
     title: (reasons) => `服务器警告：${reasons}`,
-    body: "服务器的内存、磁盘空间或处理器等待时间不足。原因和建议在服务器页面上。",
+    body: "服务器的可用内存或磁盘空间不足。原因和建议在服务器页面上。",
     open: "打开服务器",
   },
   ownWork: {

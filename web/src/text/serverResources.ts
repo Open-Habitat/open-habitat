@@ -12,7 +12,6 @@ const fi = {
   warningReason: {
     memory_low: "Muisti on vähissä",
     disk_low: "Levytila on vähissä",
-    cpu_wait: "Työt odottavat suoritinta",
   },
   pageLabel: "Palvelimen tila",
   title: "Palvelin",
@@ -40,10 +39,6 @@ const fi = {
       title: "Palvelimen levyllä on vähän tilaa",
       advice: "Odota ennen uusien tiedostojen tallentamista.",
     },
-    cpu_wait: {
-      title: "Työt odottavat suoritinta",
-      advice: "Odota ennen uutta isoa työtä.",
-    },
     multiple: {
       title: "Palvelimella on vähän tilaa",
       advice: "Odota ennen uutta isoa työtä.",
@@ -56,6 +51,7 @@ const fi = {
   disk: "Palvelimen levy",
   cpu: "Suoritin",
   cpuTitle: (percent: string) => `Suoritin · ${percent} %`,
+  cpuWait: (percent: string) => `Suorittimen odotus · ${percent} %`,
   cpuThreads: (threads: string) => `${threads} säiettä`,
   cpuThreadsWindow: (threads: string) => `${threads} säiettä · 2 min`,
   cpuAria: (low: string, high: string) =>
@@ -83,7 +79,6 @@ const fi = {
     memory_low: "Muisti on vähissä. Odota ennen uutta isoa työtä.",
     disk_low:
       "Palvelimen levyllä on vähän tilaa. Odota ennen uusien tiedostojen tallentamista.",
-    cpu_wait: "Työt odottavat suoritinta. Odota ennen uutta isoa työtä.",
     multiple: "Palvelimella on vähän tilaa. Odota ennen uutta isoa työtä.",
     missing: "Osa palvelimen lukemista puuttuu.",
     silent: "Palvelin ei vastaa. Luonnos säilyy.",
@@ -94,7 +89,7 @@ const fi = {
   admin: {
     short: "Palvelimen tila",
     title: (reasons: string) => `Palvelin varoittaa: ${reasons}`,
-    body: "Palvelimen muisti, levytila tai suorittimen odotus on vähissä. Syyt ja ohjeet ovat Palvelin-sivulla.",
+    body: "Palvelimen muisti tai levytila on vähissä. Syyt ja ohjeet ovat Palvelin-sivulla.",
     open: "Avaa palvelin",
   },
   ownWork: {
@@ -189,7 +184,6 @@ export const serverResourcesText = catalog(fi, {
   warningReason: {
     memory_low: "Memory is running low",
     disk_low: "Disk space is running low",
-    cpu_wait: "Work is waiting for the processor",
   },
   pageLabel: "Server state",
   title: "Server",
@@ -217,10 +211,6 @@ export const serverResourcesText = catalog(fi, {
       title: "The server's disk is running low",
       advice: "Wait before saving new files.",
     },
-    cpu_wait: {
-      title: "Work is waiting for the processor",
-      advice: "Wait before starting new heavy work.",
-    },
     multiple: {
       title: "There is little room on the server",
       advice: "Wait before starting new heavy work.",
@@ -233,6 +223,7 @@ export const serverResourcesText = catalog(fi, {
   disk: "Server disk",
   cpu: "Processor",
   cpuTitle: (percent) => `Processor · ${percent}%`,
+  cpuWait: (percent) => `Processor wait · ${percent}%`,
   cpuThreads: (threads) => `${threads} threads`,
   cpuThreadsWindow: (threads) => `${threads} threads · 2 min`,
   cpuAria: (low, high) => `Processor, last two minutes, ${low}–${high}%`,
@@ -255,7 +246,6 @@ export const serverResourcesText = catalog(fi, {
   composeAdvice: {
     memory_low: "Memory is running low. Wait before new heavy work.",
     disk_low: "The server's disk is running low. Wait before saving new files.",
-    cpu_wait: "Work is waiting for the processor. Wait before new heavy work.",
     multiple: "There is little room on the server. Wait before new heavy work.",
     missing: "Some server readings are missing.",
     silent: "The server is not answering. Your draft stays.",
@@ -266,7 +256,7 @@ export const serverResourcesText = catalog(fi, {
   admin: {
     short: "Server state",
     title: (reasons) => `The server warns: ${reasons}`,
-    body: "The server's memory, disk space or processor wait is running low. The reasons and advice are on the Server page.",
+    body: "The server is running low on memory or disk space. The reasons and advice are on the Server page.",
     open: "Open server",
   },
   ownWork: {

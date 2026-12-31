@@ -7,7 +7,13 @@ import { readJSON } from "./readJSON";
 // seconds, pauses while hidden and resumes at once. The browser's contact
 // timer is its own monotonic count; a 503 is an answer, silence is not.
 
-export type ServerReason = "memory_low" | "disk_low" | "cpu_wait";
+export type ServerWarningReason = "memory_low" | "disk_low";
+export type ServerReason = ServerWarningReason | "cpu_wait";
+
+// v0.5.0 replies and day history may still contain this observation.
+export const isWarningReason = (
+  reason: ServerReason,
+): reason is ServerWarningReason => reason !== "cpu_wait";
 
 export type ServerMemory = {
   observed_at: string;
@@ -92,7 +98,8 @@ export const initialServerResourcesState: ServerResourcesState = {
 
 export const readingReasons = (
   reading: ServerReading | undefined,
-): ServerReason[] => reading?.warning.reasons ?? [];
+): ServerWarningReason[] =>
+  reading?.warning.reasons.filter(isWarningReason) ?? [];
 
 export const hasWarning = (state: ServerResourcesState) =>
   readingReasons(state.reading).length > 0;
@@ -100,14 +107,10 @@ export const hasWarning = (state: ServerResourcesState) =>
 /** Reasons whose own source is null cannot be confirmed by this reply. */
 export function unconfirmedReasons(
   reading: ServerReading | undefined,
-): ServerReason[] {
+): ServerWarningReason[] {
   if (!reading) return [];
-  return reading.warning.reasons.filter((reason) =>
-    reason === "memory_low"
-      ? reading.memory === null
-      : reason === "disk_low"
-        ? reading.disk === null
-        : reading.cpu_pressure === null,
+  return readingReasons(reading).filter((reason) =>
+    reason === "memory_low" ? reading.memory === null : reading.disk === null,
   );
 }
 
@@ -121,9 +124,7 @@ export function missingReadings(reading: ServerReading | undefined) {
 }
 
 export type ServerAdviceKey =
-  | "memory_low"
-  | "disk_low"
-  | "cpu_wait"
+  | ServerWarningReason
   | "multiple"
   | "missing"
   | "silent"
@@ -501,7 +502,7 @@ export class ServerResourcesPoller {
           this.samples.push({ at: mono, busy_bp: body.cpu.busy_bp });
       }
       const hadWarning = readingReasons(this.state.reading).length > 0;
-      const hasWarning = body.warning.reasons.length > 0;
+      const hasWarning = readingReasons(body).length > 0;
       this.publish({
         outcome: "ok",
         reading: body,

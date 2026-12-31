@@ -9,7 +9,6 @@ export default locale("ja", serverResourcesText, {
   warningReason: {
     memory_low: "メモリが不足しています",
     disk_low: "ディスクの空き容量が不足しています",
-    cpu_wait: "作業がプロセッサを待っています",
   },
   pageLabel: "サーバーの状態",
   title: "サーバー",
@@ -37,10 +36,6 @@ export default locale("ja", serverResourcesText, {
       title: "サーバーのディスクの空き容量が不足しています",
       advice: "新しいファイルを保存する前に待ってください。",
     },
-    cpu_wait: {
-      title: "作業がプロセッサを待っています",
-      advice: "新しい重い作業を始める前に待ってください。",
-    },
     multiple: {
       title: "サーバーの空きが少なくなっています",
       advice: "新しい重い作業を始める前に待ってください。",
@@ -53,6 +48,7 @@ export default locale("ja", serverResourcesText, {
   disk: "サーバーのディスク",
   cpu: "プロセッサ",
   cpuTitle: (percent) => `プロセッサ · ${percent}%`,
+  cpuWait: (percent) => `プロセッサ待ち · ${percent}%`,
   cpuThreads: (threads) => `${threads}スレッド`,
   cpuThreadsWindow: (threads) => `${threads}スレッド · 2分`,
   cpuAria: (low, high) => `プロセッサの直近2分、${low}–${high}%`,
@@ -76,8 +72,6 @@ export default locale("ja", serverResourcesText, {
     memory_low: "メモリが不足しています。新しい重い作業の前に待ってください。",
     disk_low:
       "サーバーのディスクの空き容量が不足しています。新しいファイルを保存する前に待ってください。",
-    cpu_wait:
-      "作業がプロセッサを待っています。新しい重い作業の前に待ってください。",
     multiple:
       "サーバーの空きが少なくなっています。新しい重い作業の前に待ってください。",
     missing: "サーバーの数値の一部が欠けています。",
@@ -89,7 +83,7 @@ export default locale("ja", serverResourcesText, {
   admin: {
     short: "サーバーの状態",
     title: (reasons) => `サーバーが警告しています：${reasons}`,
-    body: "サーバーのメモリ、ディスクの空き容量、またはプロセッサの待ちが少なくなっています。理由と案内はサーバーのページにあります。",
+    body: "サーバーのメモリまたはディスクの空き容量が不足しています。理由と案内はサーバーのページにあります。",
     open: "サーバーを開く",
   },
   ownWork: {

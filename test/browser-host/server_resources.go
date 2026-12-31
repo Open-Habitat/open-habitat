@@ -88,10 +88,12 @@ func (f *serverResourcesFixture) ServerResourcesReply(now time.Time) gateway.Ser
 	case "full_disk":
 		disk = &srLabDisk{ObservedAt: stamp, CapacityBytes: 100 << 30, FreeBytes: 3 * (100 << 30) / 100}
 		reasons = []string{"disk_low"}
-	case "waiting_processor":
+	case "waiting_processor", "legacy_waiting_processor":
 		cpu = &srLabCPU{ObservedAt: stamp, BusyBP: 8500, LogicalCPUs: 4, PerCPUBP: []int{8000, 9000, 8500, 8500}}
 		cpuPSI = &srLabPSI{ObservedAt: stamp, SomeAvg10BP: 2800}
-		reasons = []string{"cpu_wait"}
+		if f.state == "legacy_waiting_processor" {
+			reasons = []string{"cpu_wait"}
+		}
 	case "missing_memory":
 		memory = nil
 	case "missing_cpu":
@@ -133,7 +135,8 @@ func (f *serverResourcesFixture) ServerResourcesReply(now time.Time) gateway.Ser
 
 var serverResourcesLabStates = map[string]bool{
 	"normal": true, "falling_memory": true, "full_disk": true, "waiting_processor": true,
-	"missing_memory": true, "missing_cpu": true, "missing_memory_pressure": true,
+	"legacy_waiting_processor": true,
+	"missing_memory":           true, "missing_cpu": true, "missing_memory_pressure": true,
 	"missing_cpu_pressure": true, "missing_disk": true, "all_missing": true,
 	"unconfirmed_memory": true, "unavailable": true, "silence": true,
 }

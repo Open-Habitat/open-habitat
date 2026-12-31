@@ -555,8 +555,8 @@ export default locale("zh-CN", explainModeText, {
       know: "方向键每次移动一步。同一时间点和读数也可以用键盘读取。",
     },
     J28: {
-      name: "警告",
-      lead: "移动到警告的位置，并用文字说明内容和时间。",
+      name: "历史事件",
+      lead: "显示警告或先前记录的处理器等待事件发生时的读数。",
     },
     J29: {
       name: "缺口",

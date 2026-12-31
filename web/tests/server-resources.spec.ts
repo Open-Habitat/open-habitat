@@ -82,6 +82,33 @@ test("@server-resources a retired saved switch does not hide the admin feature",
   await expect(page.getByTestId("server-memory")).toBeVisible();
 });
 
+test("@server-resources processor wait, including a legacy reason, does not advise or warn", async ({
+  page,
+}) => {
+  await signIn(page);
+  await fixture(page, "full_disk");
+  await openWorkspacePage(page, "ordinary-dir");
+  await startEmptyConversation(page);
+  const place = page.getByTestId("place-server");
+  const advice = page.getByTestId("server-advice");
+  await expect(advice).toContainText("levyllä on vähän tilaa");
+  await expect(place.locator(".alarm-dot")).toBeVisible();
+
+  await fixture(page, "legacy_waiting_processor");
+  await expect(place).toHaveAccessibleName("Palvelin");
+  await expect(place.locator(".alarm-dot")).toHaveCount(0);
+  await expect(advice).toHaveCount(0);
+
+  await place.click();
+  const reading = page.getByTestId("server-cpu-wait");
+  await expect(reading).toHaveText("Suorittimen odotus · 28 %");
+  const notice = page.getByTestId("server-notice");
+  await expect(notice).toHaveText("Palvelimella on tilaa");
+  await fixture(page, "normal");
+  await expect(reading).toHaveText("Suorittimen odotus · 0,2 %");
+  await expect(notice).toHaveText("Palvelimella on tilaa");
+});
+
 test("@server-resources warning shows a rail dot and reason, advice opens the page and Back keeps the draft", async ({
   page,
 }) => {

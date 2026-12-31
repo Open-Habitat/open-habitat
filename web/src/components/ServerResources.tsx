@@ -123,6 +123,7 @@ function Machine({
 }) {
   const txt = useText(serverResourcesText);
   const cpu = reading.cpu;
+  const cpuPressure = reading.cpu_pressure;
   const memory = reading.memory;
   const disk = reading.disk;
   const memoryPct = memory
@@ -237,6 +238,15 @@ function Machine({
               </span>
             )}
           </>
+        ) : null}
+        {cpuPressure ? (
+          <span className="srv-cpu-wait" data-testid="server-cpu-wait">
+            {txt.cpuWait(
+              formatNumber(cpuPressure.some_avg10_bp / 100, {
+                maximumFractionDigits: 2,
+              }),
+            )}
+          </span>
         ) : null}
       </div>
       <div className="srv-dials">

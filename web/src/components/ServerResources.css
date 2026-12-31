@@ -259,7 +259,8 @@
   border-radius: 3px;
   height: 12px;
 }
-.srv-threads-missing {
+.srv-threads-missing,
+.srv-cpu-wait {
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
 }
