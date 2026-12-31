@@ -20,7 +20,10 @@ const fi = {
   retry: "Yritä uudelleen",
   loading: "Tarkistetaan GitHub-yhteyttä…",
   preparing: "Haetaan koodia…",
+  noCode: "Koodia ei saatu ajoissa. Yritä uudelleen tai sulje ikkuna.",
   waiting: "Odotetaan hyväksyntää GitHubissa…",
+  checking: "Tarkistetaan, onnistuiko yhdistäminen…",
+  cancelling: "Peruutetaan yhdistämistä…",
   instructions:
     "Avaa GitHubin sivu, kirjoita koodi ja hyväksy GitHub CLI. Jos organisaatiosi käyttää SSO-kirjautumista, valitse sivulla myös sen Authorize.",
   open: "Avaa github.com/login/device",
@@ -52,7 +55,10 @@ export const localGitHubText = catalog(
     retry: "Try again",
     loading: "Checking the GitHub connection…",
     preparing: "Getting a code…",
+    noCode: "A code didn't arrive in time. Try again or close this window.",
     waiting: "Waiting for approval on GitHub…",
+    checking: "Checking whether GitHub connected…",
+    cancelling: "Canceling the connection attempt…",
     instructions:
       "Open GitHub, enter the code, and approve GitHub CLI. If your organization uses SSO, also select its Authorize option on that page.",
     open: "Open github.com/login/device",
@@ -72,6 +78,7 @@ export const localGitHubText = catalog(
       "GitHub asks for repository, read-only organisation, and gist permissions. They can't be limited to one repository.",
     instructions:
       "Open GitHub, enter the code, and approve GitHub CLI. If your organisation uses SSO, also select its Authorize option on that page.",
+    cancelling: "Cancelling the connection attempt…",
   },
 );
 

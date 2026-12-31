@@ -18,7 +18,10 @@ import { type GiteaConnection, host, usable } from "./gitea";
 import { type GitLabConnection, usableGitLab } from "./gitlab";
 import { IntegrationsSettings } from "./IntegrationsSettings";
 import type { IntegrationList, ProviderId } from "./integrations";
-import { LocalGitHubSettings } from "./LocalGitHubSettings";
+import {
+  type LocalGitHubAccount,
+  LocalGitHubSettings,
+} from "./LocalGitHubSettings";
 import type { Workspace } from "./snapshot";
 
 const txt = liveText(codeHostsText);
@@ -370,6 +373,20 @@ export function CodeHostSettings({
       ? (unknownReasons()[nativeReason] ?? states().unknown)
       : states()[nativeState ?? "unknown"];
   const [disconnectNotice, setDisconnectNotice] = useState(false);
+  const [localAccount, setLocalAccount] = useState<{
+    identity: typeof identity;
+    csrf: typeof csrf;
+    observation: LocalGitHubAccount;
+  }>();
+  const onLocalAccount = useCallback(
+    (observation: LocalGitHubAccount) =>
+      setLocalAccount({ identity, csrf, observation }),
+    [identity, csrf],
+  );
+  const localObservation =
+    localAccount?.identity === identity && localAccount?.csrf === csrf
+      ? localAccount?.observation
+      : undefined;
   const [gitea, setGitea] = useState<GiteaConnection[]>();
   const [gitlab, setGitLab] = useState<GitLabConnection[]>();
   const onList = useCallback(
@@ -426,12 +443,18 @@ export function CodeHostSettings({
   // The workflow row and the scope chips need a working login: only then
   // does the host read the token's scopes.
   const connected = nativeState === "connected" && nativeScopes !== undefined;
+  const githubWorkspaceState = githubSignIn
+    ? nativeState
+    : localObservation !== "failed"
+      ? localObservation?.state
+      : undefined;
   const githubTrouble =
-    nativeState === "expired" || nativeState === "disconnected"
+    githubWorkspaceState === "expired" ||
+    githubWorkspaceState === "disconnected"
       ? txt.pushBroken
-      : nativeState === "partial"
+      : githubWorkspaceState === "partial"
         ? txt.pushPartial
-        : nativeState === "unreachable"
+        : githubWorkspaceState === "unreachable"
           ? txt.pushWaits
           : "";
   // A clone names a repository on a server, not an account: it is in trouble
@@ -470,7 +493,12 @@ export function CodeHostSettings({
     <div className="s-stack">
       <p className="s-intro">{txt.intro}</p>
       {!githubSignIn && csrf && (
-        <LocalGitHubSettings key={`${identity}:${csrf}`} csrf={csrf} />
+        <LocalGitHubSettings
+          key={`${identity}:${csrf}`}
+          csrf={csrf}
+          observation={localObservation}
+          onAccount={onLocalAccount}
+        />
       )}
       {githubSignIn && (
         <Surface pad="none" divided className="s-card">

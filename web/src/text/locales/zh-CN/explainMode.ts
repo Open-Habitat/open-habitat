@@ -470,8 +470,8 @@ export default locale("zh-CN", explainModeText, {
       lead: "打开连接或断开连接的对话框。点击后还不会更改连接。",
     },
     GH15: {
-      name: "继续",
-      lead: "从GitHub获取设备代码，用来授权此服务器上的gh。",
+      name: "继续或重试",
+      lead: "获取在GitHub上批准连接的代码，或继续尚未完成的登录。",
     },
     GH16: {
       name: "复制代码",
@@ -483,7 +483,7 @@ export default locale("zh-CN", explainModeText, {
     },
     GH18: {
       name: "取消或关闭",
-      lead: "关闭对话框，并取消正在等待的连接。",
+      lead: "即使还在等待代码或回复，也可以返回设置。",
     },
     GH19: {
       name: "确认并断开连接",

@@ -16,7 +16,10 @@ export default locale("zh-CN", localGitHubText, {
   retry: "重试",
   loading: "正在检查GitHub连接…",
   preparing: "正在获取代码…",
+  noCode: "未能及时收到代码。请重试或关闭此窗口。",
   waiting: "正在等待你在GitHub上批准…",
+  checking: "正在确认是否已连接到GitHub…",
+  cancelling: "正在取消连接…",
   instructions:
     "打开GitHub，输入代码，并批准GitHub CLI。如果你的组织使用SSO，还需在该页面上为组织选择Authorize选项。",
   open: "打开github.com/login/device",

@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Button,
-  Dialog,
-  Heading,
-  Modal,
-  ModalOverlay,
-} from "react-aria-components";
+import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { ControlButton, controlClassName } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
 import { Surface } from "../components/Surface";
 import { useText } from "../i18n";
 import { localGitHubText } from "../text/localGitHub";
 import { controlGitHubLogin, type LoginView, readLogin } from "./integrations";
+import { githubReadSignal, onGitHubReturn } from "./localGitHubObservation";
 import {
   disconnectGitHub,
   type GitHubCodeHost,
@@ -18,168 +14,229 @@ import {
 } from "./passkeys";
 
 type View = LoginView<"github">;
+type Attempt = View & { attempt_id: string };
 type Flow =
-  | { kind: "consent" | "starting" | "disconnecting" | "error" }
+  | { kind: "consent" | "starting" | "cancelling" | "disconnecting" }
+  | { kind: "error"; reason?: "timeout" | "disconnect" }
   | { kind: "disconnect"; generation: string }
-  | { kind: "waiting" | "cancelling"; attempt: View & { attempt_id: string } };
+  | { kind: "waiting"; attempt: Attempt };
 const deviceURL = "https://github.com/login/device";
+const pollInterval = 850;
+const promptLimit = 15_000;
 
-export function LocalGitHubSettings({ csrf }: { csrf: string }) {
+function activeAttempt(view: View): view is Attempt {
+  return (
+    view.provider === "github" &&
+    !!view.attempt_id &&
+    (view.state === "starting" ||
+      view.state === "device_code" ||
+      view.state === "completing" ||
+      view.state === "completed")
+  );
+}
+
+export type LocalGitHubAccount = GitHubCodeHost | null | "failed" | undefined;
+
+export function LocalGitHubSettings({
+  csrf,
+  observation,
+  onAccount,
+}: {
+  csrf: string;
+  observation: LocalGitHubAccount;
+  onAccount: (account: LocalGitHubAccount) => void;
+}) {
   const t = useText(localGitHubText);
-  const [account, setAccount] = useState<GitHubCodeHost | null>();
-  const [readFailed, setReadFailed] = useState(false);
+  const readFailed = observation === "failed";
+  const account = readFailed ? undefined : observation;
   const [flow, setFlow] = useState<Flow>();
   const [copyResult, setCopyResult] = useState<"copied" | "error">();
-  const lifetime = useRef<AbortController>(null);
+  const action = useRef<AbortController>(null);
   const owned = useRef<string>(undefined);
   const poll = useRef<AbortController>(null);
 
-  const readAccount = useCallback(async (signal: AbortSignal) => {
-    try {
-      const next = await readGitHubCodeHost(signal);
-      if (!signal.aborted) {
-        setAccount(next);
-        setReadFailed(false);
-      }
-      return next;
-    } catch (error) {
-      if (!signal.aborted) {
-        setAccount(undefined);
-        setReadFailed(true);
-      }
-      throw error;
-    }
+  const begin = useCallback(() => {
+    action.current?.abort();
+    poll.current?.abort();
+    const controller = new AbortController();
+    action.current = controller;
+    return controller.signal;
   }, []);
 
-  const applyAttempt = useCallback(
-    async (next: View, signal: AbortSignal) => {
-      if (signal.aborted) return;
-      if (next.state === "completed") {
-        owned.current = undefined;
-        setFlow({ kind: "starting" });
-        const actionSignal = lifetime.current?.signal;
-        if (!actionSignal || actionSignal.aborted) return;
-        try {
-          const actual = await readAccount(actionSignal);
-          if (!actionSignal.aborted)
-            setFlow(
-              actual?.state === "connected" ? undefined : { kind: "error" },
-            );
-        } catch {
-          if (!actionSignal.aborted) setFlow({ kind: "error" });
-        }
-        return;
+  const refreshAccount = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const next = await readGitHubCodeHost(githubReadSignal(signal));
+        if (!signal.aborted) onAccount(next);
+      } catch {
+        if (!signal.aborted) onAccount("failed");
       }
-      if (
-        next.provider !== "github" ||
-        !next.attempt_id ||
-        next.state === "failed"
-      ) {
-        owned.current = undefined;
-        setFlow({ kind: "error" });
-        return;
-      }
-      owned.current = next.attempt_id;
-      setFlow({
-        kind: "waiting",
-        attempt: { ...next, attempt_id: next.attempt_id },
-      });
     },
-    [readAccount],
+    [onAccount],
   );
 
+  const accept = useCallback((next: Attempt) => {
+    owned.current = next.state === "completed" ? undefined : next.attempt_id;
+    setFlow({ kind: "waiting", attempt: next });
+  }, []);
+
   const recover = useCallback(
-    async (signal: AbortSignal) => {
-      const next = await readLogin(signal, "github").catch(() => undefined);
-      if (signal.aborted) return false;
+    async (signal: AbortSignal, includeCompleted: boolean) => {
+      const next = await readLogin(githubReadSignal(signal), "github").catch(
+        () => undefined,
+      );
       if (
-        next?.attempt_id &&
-        (next.state === "starting" ||
-          next.state === "device_code" ||
-          next.state === "completing")
-      ) {
-        await applyAttempt(next, signal);
-        return true;
-      }
-      return false;
+        signal.aborted ||
+        !next ||
+        !activeAttempt(next) ||
+        (!includeCompleted && next.state === "completed")
+      )
+        return false;
+      accept(next);
+      return true;
     },
-    [applyAttempt],
+    [accept],
   );
 
   const sync = useCallback(
     async (signal: AbortSignal) => {
-      if (!(await recover(signal)) && !signal.aborted)
-        await readAccount(signal).catch(() => {});
+      if (!(await recover(signal, false)) && !signal.aborted)
+        await refreshAccount(signal);
     },
-    [recover, readAccount],
+    [recover, refreshAccount],
   );
 
   useEffect(() => {
-    const controller = new AbortController();
-    lifetime.current = controller;
-    void sync(controller.signal);
+    void sync(begin());
     return () => {
-      controller.abort();
+      action.current?.abort();
+      poll.current?.abort();
       const attempt = owned.current;
       owned.current = undefined;
-      if (attempt) void controlGitHubLogin(csrf, attempt).catch(() => {});
+      if (attempt)
+        void controlGitHubLogin(csrf, attempt, AbortSignal.timeout(5000)).catch(
+          () => {},
+        );
     };
-  }, [csrf, sync]);
+  }, [begin, csrf, sync]);
 
-  const start = async () => {
-    const signal = lifetime.current?.signal;
-    if (!signal || signal.aborted) return;
+  useEffect(() => {
+    if (flow) return;
+    return onGitHubReturn(() => {
+      const signal = begin();
+      if (observation === undefined) void sync(signal);
+      else void refreshAccount(signal);
+    });
+  }, [begin, flow, observation, refreshAccount, sync]);
+
+  const start = async (retry: boolean) => {
+    const signal = begin();
     setCopyResult(undefined);
     setFlow({ kind: "starting" });
+    // Retry resumes a known active attempt instead of asking the host to
+    // start a second one. A transport failure alone never resends the POST.
+    if (retry && (await recover(signal, false))) return;
+    if (signal.aborted) return;
+    const request = githubReadSignal(signal);
     try {
-      const next = await controlGitHubLogin(csrf);
-      if (signal.aborted && next.attempt_id) {
-        void controlGitHubLogin(csrf, next.attempt_id).catch(() => {});
-      } else {
-        await applyAttempt(next, signal);
-      }
+      const next = await controlGitHubLogin(csrf, undefined, request);
+      if (signal.aborted) return;
+      if (activeAttempt(next)) accept(next);
+      else setFlow({ kind: "error" });
     } catch {
-      if (!signal.aborted && !(await recover(signal)) && !signal.aborted)
-        setFlow({ kind: "error" });
+      if (signal.aborted || (await recover(signal, true)) || signal.aborted)
+        return;
+      setFlow({
+        kind: "error",
+        reason: request.aborted ? "timeout" : undefined,
+      });
     }
   };
 
+  const attempt = flow?.kind === "waiting" ? flow.attempt : undefined;
+  const attemptID = attempt?.attempt_id;
   useEffect(() => {
-    if (flow?.kind !== "waiting") return;
+    if (!attemptID) return;
     const controller = new AbortController();
     poll.current = controller;
     const { signal } = controller;
-    const timer = window.setTimeout(async () => {
+    const promptDeadline = performance.now() + promptLimit;
+    let readFailures = 0;
+    let accountFailures = 0;
+    let timer: number;
+    const tick = async () => {
       try {
-        const next = await readLogin(signal, "github");
+        const next = await readLogin(githubReadSignal(signal), "github");
         if (signal.aborted) return;
-        if (next.attempt_id !== flow.attempt.attempt_id)
-          throw Error("attempt changed");
-        await applyAttempt(next, signal);
+        readFailures = 0;
+        if (next.attempt_id !== attemptID || !activeAttempt(next)) {
+          owned.current = undefined;
+          if (next.attempt_id === attemptID && next.failure === "cancelled") {
+            setFlow(undefined);
+            void refreshAccount(begin());
+          } else setFlow({ kind: "error" });
+          return;
+        }
+        if (next.state === "starting" && performance.now() >= promptDeadline) {
+          setFlow({ kind: "error", reason: "timeout" });
+          return;
+        }
+        accept(next);
+        if (next.state === "completed") {
+          try {
+            const actual = await readGitHubCodeHost(githubReadSignal(signal));
+            if (signal.aborted) return;
+            onAccount(actual);
+            setFlow(
+              actual?.state === "connected" ? undefined : { kind: "error" },
+            );
+            return;
+          } catch {
+            if (signal.aborted) return;
+            if (++accountFailures >= 3) {
+              setFlow({ kind: "error" });
+              return;
+            }
+          }
+        }
       } catch {
-        if (!signal.aborted) setFlow({ kind: "error" });
+        if (signal.aborted) return;
+        if (++readFailures >= 3) {
+          setFlow({ kind: "error" });
+          return;
+        }
       }
-    }, 850);
+      timer = window.setTimeout(tick, pollInterval);
+    };
+    timer = window.setTimeout(tick, pollInterval);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [flow, applyAttempt]);
+  }, [accept, attemptID, begin, onAccount, refreshAccount]);
 
-  const cancel = async () => {
-    const signal = lifetime.current?.signal;
-    if (flow?.kind !== "waiting" || !signal || signal.aborted) return;
-    poll.current?.abort();
-    setFlow({ kind: "cancelling", attempt: flow.attempt });
+  const cancel = async (attemptID: string) => {
+    const signal = begin();
+    setFlow({ kind: "cancelling" });
     try {
-      const next = await controlGitHubLogin(csrf, flow.attempt.attempt_id);
+      const next = await controlGitHubLogin(
+        csrf,
+        attemptID,
+        githubReadSignal(signal),
+      );
       if (signal.aborted) return;
-      if (next.state === "failed" && next.failure === "cancelled") {
+      if (next.attempt_id === attemptID && next.failure === "cancelled") {
         owned.current = undefined;
-        await readAccount(signal);
-        if (!signal.aborted) setFlow(undefined);
+        setFlow(undefined);
+        void refreshAccount(signal);
+      } else if (
+        next.attempt_id === attemptID &&
+        next.state === "completed" &&
+        activeAttempt(next)
+      ) {
+        accept(next);
       } else {
-        await applyAttempt(next, signal);
+        setFlow({ kind: "error" });
       }
     } catch {
       if (!signal.aborted) setFlow({ kind: "error" });
@@ -187,48 +244,63 @@ export function LocalGitHubSettings({ csrf }: { csrf: string }) {
   };
 
   const disconnect = async (generation: string) => {
-    const signal = lifetime.current?.signal;
-    if (!signal || signal.aborted) return;
+    const signal = begin();
     setFlow({ kind: "disconnecting" });
     try {
       const next = await disconnectGitHub(generation, csrf, signal);
       if (next.state !== "disconnected")
         throw Error("invalid disconnect reply");
       if (signal.aborted) return;
-      setAccount(next);
+      onAccount(next);
       setFlow(undefined);
     } catch {
-      if (signal.aborted) return;
-      setFlow({ kind: "error" });
+      if (!signal.aborted) setFlow({ kind: "error", reason: "disconnect" });
     }
   };
 
   const close = () => {
-    if (flow?.kind === "waiting") void cancel();
-    else if (flow?.kind === "error") {
-      const signal = lifetime.current?.signal;
-      if (!signal || signal.aborted) return;
-      // Closing reports and recovers current native state without racing our
-      // own cancellation or losing an attempt whose POST reply was dropped.
-      setFlow(undefined);
-      void sync(signal);
-    } else if (flow?.kind === "disconnect" || flow?.kind === "consent")
-      setFlow(undefined);
+    if (attempt && attempt.state !== "completed") {
+      void cancel(attempt.attempt_id);
+      return;
+    }
+    const signal = begin();
+    setFlow(undefined);
+    // A completed or uncertain operation can have changed the native account.
+    // A close must not reopen an attempt, even if it is still running.
+    if (
+      attempt ||
+      flow?.kind === "error" ||
+      flow?.kind === "cancelling" ||
+      flow?.kind === "disconnecting"
+    )
+      void refreshAccount(signal);
   };
 
   if (account === null) return null;
   const login = account?.state === "connected" ? account : undefined;
-  const attempt = flow?.kind === "waiting" ? flow.attempt : undefined;
   const code =
     attempt?.verification_uri === deviceURL && attempt.state === "device_code"
       ? attempt.user_code
       : undefined;
   const disconnectFlow =
-    flow?.kind === "disconnect" || flow?.kind === "disconnecting";
-  const busy =
-    flow?.kind === "starting" ||
+    flow?.kind === "disconnect" ||
     flow?.kind === "disconnecting" ||
-    flow?.kind === "cancelling";
+    (flow?.kind === "error" && flow.reason === "disconnect");
+  const checking =
+    attempt?.state === "completed" || attempt?.state === "completing";
+  const progress =
+    flow?.kind === "disconnecting"
+      ? t.disconnecting
+      : flow?.kind === "cancelling"
+        ? t.cancelling
+        : checking
+          ? t.checking
+          : code
+            ? t.waiting
+            : flow?.kind === "starting" || attempt
+              ? t.preparing
+              : undefined;
+  const mayRetry = flow?.kind === "error" && !disconnectFlow;
 
   return (
     <Surface
@@ -255,19 +327,22 @@ export function LocalGitHubSettings({ csrf }: { csrf: string }) {
                   : t.loading}
           </span>
         </div>
-        <Button
-          className="ah-btn s-btn"
-          data-testid="local-github-action"
-          isDisabled={!account && !readFailed}
-          onPress={() => {
-            if (login)
-              setFlow({ kind: "disconnect", generation: login.generation });
-            else if (account) setFlow({ kind: "consent" });
-            else if (lifetime.current) void sync(lifetime.current.signal);
-          }}
-        >
-          {login ? t.disconnect : readFailed ? t.retry : t.connect}
-        </Button>
+        <div className="s-val">
+          <ControlButton
+            size="row"
+            variant={login ? "secondary" : "primary"}
+            data-testid="local-github-action"
+            isDisabled={!account && !readFailed}
+            onPress={() => {
+              if (login)
+                setFlow({ kind: "disconnect", generation: login.generation });
+              else if (account) setFlow({ kind: "consent" });
+              else void sync(begin());
+            }}
+          >
+            {login ? t.disconnect : readFailed ? t.retry : t.connect}
+          </ControlButton>
+        </div>
       </div>
       {flow && (
         <ModalOverlay
@@ -275,11 +350,10 @@ export function LocalGitHubSettings({ csrf }: { csrf: string }) {
           onOpenChange={(open) => {
             if (!open) close();
           }}
-          isKeyboardDismissDisabled={busy}
-          className="ah-modal-overlay"
+          className="ah-overlay"
         >
           <Modal className="ah-modal ig-dlg">
-            <Dialog className="ig-dialog" data-testid="local-github-dialog">
+            <Dialog className="ah-dialog" data-testid="local-github-dialog">
               <div className="ig-dh">
                 <Heading slot="title">
                   {disconnectFlow ? t.disconnectTitle : t.connect}
@@ -305,11 +379,11 @@ export function LocalGitHubSettings({ csrf }: { csrf: string }) {
                       >
                         {code}
                       </code>
-                      <Button
-                        className="ah-btn s-btn"
+                      <ControlButton
+                        size="row"
                         data-testid="local-github-copy"
                         onPress={() => {
-                          const signal = lifetime.current?.signal;
+                          const signal = action.current?.signal;
                           void Promise.resolve()
                             .then(() => navigator.clipboard.writeText(code))
                             .then(
@@ -323,10 +397,10 @@ export function LocalGitHubSettings({ csrf }: { csrf: string }) {
                         }}
                       >
                         {t.copy}
-                      </Button>
+                      </ControlButton>
                     </div>
                     <a
-                      className="ah-btn s-btn"
+                      className={`ig-open ${controlClassName({ size: "row", text: true })}`}
                       href={deviceURL}
                       target="_blank"
                       rel="noreferrer"
@@ -346,46 +420,50 @@ export function LocalGitHubSettings({ csrf }: { csrf: string }) {
                     className="ig-err"
                     data-testid="local-github-error"
                   >
-                    {t.error}
+                    {flow.kind === "error" && flow.reason === "timeout"
+                      ? t.noCode
+                      : t.error}
                   </p>
                 )}
-                {(busy || attempt) && (
+                {progress && (
                   <p role="status" className="ig-wait">
-                    {flow.kind === "disconnecting"
-                      ? t.disconnecting
-                      : code || flow.kind === "cancelling"
-                        ? t.waiting
-                        : t.preparing}
+                    {progress}
                   </p>
                 )}
-              </div>
-              <div className="ig-row">
-                <Button
-                  className="ah-btn s-btn"
-                  isDisabled={busy}
-                  data-testid="local-github-cancel"
-                  onPress={close}
-                >
-                  {flow.kind === "error" ? t.close : t.cancel}
-                </Button>
-                {flow.kind === "consent" && (
-                  <Button
-                    className="ah-btn s-btn primary"
-                    data-testid="local-github-continue"
-                    onPress={() => void start()}
+                <div className="ig-row">
+                  <ControlButton
+                    size="row"
+                    data-testid="local-github-cancel"
+                    onPress={close}
                   >
-                    {t.proceed}
-                  </Button>
-                )}
-                {flow.kind === "disconnect" && (
-                  <Button
-                    className="ah-btn s-btn primary"
-                    data-testid="local-github-confirm"
-                    onPress={() => void disconnect(flow.generation)}
-                  >
-                    {t.confirm}
-                  </Button>
-                )}
+                    {flow.kind === "error" ||
+                    flow.kind === "cancelling" ||
+                    flow.kind === "disconnecting" ||
+                    attempt?.state === "completed"
+                      ? t.close
+                      : t.cancel}
+                  </ControlButton>
+                  {(flow.kind === "consent" || mayRetry) && (
+                    <ControlButton
+                      size="row"
+                      variant="primary"
+                      data-testid="local-github-continue"
+                      onPress={() => void start(mayRetry)}
+                    >
+                      {mayRetry ? t.retry : t.proceed}
+                    </ControlButton>
+                  )}
+                  {flow.kind === "disconnect" && (
+                    <ControlButton
+                      size="row"
+                      variant="danger"
+                      data-testid="local-github-confirm"
+                      onPress={() => void disconnect(flow.generation)}
+                    >
+                      {t.confirm}
+                    </ControlButton>
+                  )}
+                </div>
               </div>
             </Dialog>
           </Modal>

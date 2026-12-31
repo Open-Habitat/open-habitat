@@ -514,8 +514,8 @@ const fi = {
       lead: "Avaa yhdistämis- tai katkaisuikkunan. Painallus ei vielä muuta yhteyttä.",
     },
     GH15: {
-      name: "Jatka",
-      lead: "Hakee GitHubista koodin, jolla annat luvan palvelimen gh:lle.",
+      name: "Jatka tai yritä uudelleen",
+      lead: "Hakee koodin, jolla annat luvan GitHubissa, tai jatkaa aiempaa yritystä, jos se on vielä kesken.",
     },
     GH16: {
       name: "Kopioi koodi",
@@ -527,7 +527,7 @@ const fi = {
     },
     GH18: {
       name: "Peruuta tai sulje",
-      lead: "Sulkee ikkunan ja keskeyttää odottavan yhdistämisen.",
+      lead: "Pääset takaisin asetuksiin myös silloin, kun koodia tai vastausta vielä odotetaan.",
     },
     GH19: {
       name: "Vahvista ja katkaise",
@@ -4237,8 +4237,8 @@ export const explainModeText = catalog(
         lead: "Opens the connect or disconnect dialog. Pressing it doesn't change your connection yet.",
       },
       GH15: {
-        name: "Continue",
-        lead: "Gets a code from GitHub so you can authorize gh on this server.",
+        name: "Continue or try again",
+        lead: "Gets a code to approve the connection on GitHub, or resumes a sign-in that's still in progress.",
       },
       GH16: {
         name: "Copy code",
@@ -4250,7 +4250,7 @@ export const explainModeText = catalog(
       },
       GH18: {
         name: "Cancel or close",
-        lead: "Closes the dialog and cancels a pending connection.",
+        lead: "Lets you return to Settings even while waiting for a code or a reply.",
       },
       GH19: {
         name: "Confirm and disconnect",

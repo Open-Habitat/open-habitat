@@ -365,9 +365,11 @@ function write(
   method: "POST" | "PUT" | "DELETE",
   csrf: string,
   body: unknown,
+  signal?: AbortSignal,
 ) {
   return mutationFetch(command, url, {
     method,
+    signal,
     credentials: "same-origin",
     cache: "no-store",
     headers: {
@@ -569,13 +571,18 @@ export async function controlLogin(
   );
 }
 
-export function controlGitHubLogin(csrf: string, attempt?: string) {
+export function controlGitHubLogin(
+  csrf: string,
+  attempt?: string,
+  signal?: AbortSignal,
+) {
   return sendLogin(
     csrf,
     attempt
       ? { action: "cancel", attempt_id: attempt }
       : { action: "start", provider: "github" },
     "github",
+    signal,
   );
 }
 
@@ -583,6 +590,7 @@ async function sendLogin<P extends ProviderId | "github">(
   csrf: string,
   control: LoginControl | { action: "start"; provider: "github" },
   provider?: P,
+  signal?: AbortSignal,
 ): Promise<LoginView<P>> {
   const method =
     control.action === "start"
@@ -596,6 +604,7 @@ async function sendLogin<P extends ProviderId | "github">(
     method,
     csrf,
     control,
+    signal,
   );
   return readLoginReply(response, provider);
 }

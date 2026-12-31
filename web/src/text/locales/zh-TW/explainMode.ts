@@ -472,8 +472,8 @@ export default locale("zh-TW", explainModeText, {
       lead: "開啟連線或中斷連線的對話方塊。按下後還不會變更連線。",
     },
     GH15: {
-      name: "繼續",
-      lead: "從GitHub取得代碼，讓你授權這台伺服器上的gh。",
+      name: "繼續或重試",
+      lead: "取得在GitHub上核准連線的驗證碼，或繼續尚未完成的登入。",
     },
     GH16: {
       name: "複製驗證碼",
@@ -485,7 +485,7 @@ export default locale("zh-TW", explainModeText, {
     },
     GH18: {
       name: "取消或關閉",
-      lead: "關閉對話方塊，並取消等待中的連線。",
+      lead: "即使還在等待驗證碼或回覆，也可以返回設定。",
     },
     GH19: {
       name: "確認並中斷連線",

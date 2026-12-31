@@ -16,7 +16,10 @@ export default locale("zh-TW", localGitHubText, {
   retry: "重試",
   loading: "正在檢查GitHub連線…",
   preparing: "正在取得驗證碼…",
+  noCode: "未能及時收到驗證碼。請重試或關閉此視窗。",
   waiting: "正在等待你在GitHub上核准…",
+  checking: "正在確認是否已連線至GitHub…",
+  cancelling: "正在取消連線…",
   instructions:
     "開啟GitHub，輸入驗證碼並核准GitHub CLI。如果你的組織使用SSO，也請在該頁面選擇組織的Authorize。",
   open: "開啟github.com/login/device",

@@ -484,8 +484,8 @@ export default locale("ja", explainModeText, {
       lead: "接続または接続解除のダイアログを開きます。押しただけでは接続は変わりません。",
     },
     GH15: {
-      name: "続ける",
-      lead: "このサーバーのghを許可するためのコードをGitHubから取得します。",
+      name: "続ける、または再試行",
+      lead: "GitHubで接続を承認するためのコードを取得します。接続がまだ進行中なら、その続きから再開します。",
     },
     GH16: {
       name: "コードをコピー",
@@ -497,7 +497,7 @@ export default locale("ja", explainModeText, {
     },
     GH18: {
       name: "キャンセルまたは閉じる",
-      lead: "ダイアログを閉じ、待機中の接続を取りやめます。",
+      lead: "コードや応答を待っている間でも設定に戻れます。",
     },
     GH19: {
       name: "確認して接続を解除",

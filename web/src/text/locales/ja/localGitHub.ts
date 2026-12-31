@@ -16,7 +16,11 @@ export default locale("ja", localGitHubText, {
   retry: "再試行",
   loading: "GitHubとの接続を確認しています…",
   preparing: "コードを取得しています…",
+  noCode:
+    "コードが時間内に届きませんでした。もう一度試すか、この画面を閉じてください。",
   waiting: "GitHubでの承認を待っています…",
+  checking: "GitHubに接続できたか確認しています…",
+  cancelling: "接続をキャンセルしています…",
   instructions:
     "GitHubを開き、コードを入力してGitHub CLIを承認してください。組織がSSOを使っている場合は、そのページで組織のAuthorizeも選んでください。",
   open: "github.com/login/deviceを開く",
