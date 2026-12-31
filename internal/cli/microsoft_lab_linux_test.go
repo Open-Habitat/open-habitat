@@ -167,6 +167,7 @@ type entra struct {
 	byRenewed int
 	withdrawn bool
 	noMail    bool // the application has no mail permission
+	calendar  bool // the administrator granted calendar reading
 }
 
 func (e *entra) approve(q url.Values) string {
@@ -257,6 +258,18 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, `{"value":[{"id":%q,"subject":"Offer","bodyPreview":"synthetic mail"}]}`, labMail)
 		case "/v1.0/me/messages/" + labMail:
 			fmt.Fprint(w, `{"subject":"Offer","isDraft":true,"changeKey":"k1","body":{"contentType":"text","content":"synthetic mail"}}`)
+		case "/v1.0/me/calendarView", "/v1.0/me/calendar/events/AAkSynthetic_lab_event=":
+			if !e.calendar {
+				e.t.Error("calendar reached Graph without its grant")
+				w.WriteHeader(403)
+				return
+			}
+			const event = `{"id":"AAkSynthetic_lab_event=","subject":"Synthetic private event","sensitivity":"private","type":"occurrence","isAllDay":false,"isCancelled":false,"showAs":"workingElsewhere","start":{"dateTime":"2027-03-26T07:00:00","timeZone":"UTC"},"end":{"dateTime":"2027-03-26T07:30:00","timeZone":"UTC"}}`
+			if r.URL.Path == "/v1.0/me/calendarView" {
+				fmt.Fprint(w, `{"value":[`+event+`]}`)
+			} else {
+				fmt.Fprint(w, event)
+			}
 		default:
 			w.WriteHeader(404)
 		}
@@ -327,8 +340,12 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if e.noMail {
 		mail = ""
 	}
+	calendar := ""
+	if e.calendar {
+		calendar = "https://graph.microsoft.com/Calendars.Read "
+	}
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"token_type": "Bearer", "scope": "openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Files.Read.All " + mail + "https://graph.microsoft.com/Sites.Read.All",
+		"token_type": "Bearer", "scope": "openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Files.Read.All " + mail + calendar + "https://graph.microsoft.com/Sites.Read.All",
 		"expires_in": e.lifetime, "ext_expires_in": e.lifetime, "access_token": e.bearer, "refresh_token": e.refresh, "client_info": b64(map[string]string{"uid": uid, "utid": utid}),
 		"id_token": b64(map[string]string{"alg": "none"}) + "." + b64(map[string]any{"aud": labClient, "iss": "https://login.microsoftonline.com/" + labTenant + "/v2.0", "iat": now, "nbf": now, "exp": now + 3600,
 			"tid": labTenant, "oid": labObject, "sub": "s", "preferred_username": "aino@example.test", "nonce": nonce}) + ".c2ln",
@@ -781,6 +798,57 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 		t.Fatal("draft:", got)
 	}
 
+	// An existing files-and-mail connection is usable without calendar consent.
+	calendarArg := fmt.Sprintf(`{"connection":%q,"time_zone":"Europe/Helsinki","start":"2027-03-26T00:00:00+02:00","end":"2027-03-27T00:00:00+02:00"}`, id)
+	rawCalendar := strings.Replace(calendarArg, "{", `{"operation":"list_events",`, 1)
+	calendarRefused := func(want string) {
+		t.Helper()
+		before := e.dials.Load()
+		for who, got := range map[string]string{"conversation": relay(labAlice, "list_events", calendarArg), "worker": worker("list_events", calendarArg), "direct client": raw(labAlice, rawCalendar)} {
+			if !strings.Contains(got, want) || strings.Contains(got, "Synthetic private event") {
+				t.Errorf("calendar %s (%s): %s", who, want, got)
+			}
+		}
+		if e.dials.Load() != before {
+			t.Fatal("calendar refusal caused a dial")
+		}
+	}
+	calendarRefused("not_granted")
+	e.set(func() { e.calendar = true })
+	if out := b.connect(e); out != "connected" {
+		t.Fatalf("sign-in after calendar consent: %s", out)
+	}
+	calendarRefused("not_allowed")
+	b.allow(`"calendar_read","files_read","files_content","mail_read","mail_drafts"`)
+	gotCalendar := relay(labAlice, "list_events", calendarArg)
+	if !strings.Contains(gotCalendar, "Synthetic private event") || !strings.Contains(gotCalendar, "2027-03-26T09:00:00+02:00") || strings.Contains(gotCalendar, "AAkSynthetic_lab_event") {
+		t.Fatal("calendar list:", gotCalendar)
+	}
+	var calendarReply struct {
+		Calendar struct{ Events []struct{ Reference string } }
+	}
+	if json.Unmarshal([]byte(gotCalendar), &calendarReply) != nil || len(calendarReply.Calendar.Events) != 1 || calendarReply.Calendar.Events[0].Reference == "" {
+		t.Fatal("no event reference:", gotCalendar)
+	}
+	if got := relay(labAlice, "read_event", fmt.Sprintf(`{"connection":%q,"event":%q,"time_zone":"Europe/Helsinki"}`, id, calendarReply.Calendar.Events[0].Reference)); !strings.Contains(got, "Synthetic private event") {
+		t.Fatal("calendar detail:", got)
+	}
+	if got := relay(labAlice, "calendar_availability", calendarArg); !strings.Contains(got, "workingElsewhere") || strings.Contains(got, "Synthetic private event") {
+		t.Fatal("calendar availability:", got)
+	}
+	dials = e.dials.Load()
+	if got := raw(labBob, rawCalendar); !strings.Contains(got, "unreachable") {
+		t.Fatal("another person reached the calendar:", got)
+	}
+	if got := raw(labAlice, strings.Replace(rawCalendar, "Europe/Helsinki", "not-a-zone", 1)); !strings.Contains(got, "invalid request") {
+		t.Fatal("malformed calendar request:", got)
+	}
+	if e.dials.Load() != dials {
+		t.Fatal("malformed or cross-UID calendar call caused a dial")
+	}
+	b.allow(`"files_read","files_content","mail_read","mail_drafts"`)
+	calendarRefused("not_allowed")
+
 	// A download that is under way when opening files is turned off.
 	file = field(relay(labAlice, "search_files", fmt.Sprintf(`{"connection":%q,"search":"Plan"}`, id)), "files", "reference")
 	streaming := make(chan struct{})
@@ -802,6 +870,7 @@ func TestMicrosoftProtectedDistinctUIDs(t *testing.T) {
 	stop(syscall.SIGTERM)
 	startCompanion()
 	each("all off, after a restart", "not_allowed", "search_files", "recent_mail", "search_mail", "create_draft")
+	calendarRefused("not_allowed")
 	if err := os.Remove("/home/alice/Plan.docx"); err != nil {
 		t.Fatal(err)
 	}

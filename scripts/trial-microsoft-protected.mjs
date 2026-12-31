@@ -26,7 +26,9 @@ import { parseArgs } from 'node:util';
 
 const EXIT = { ok: 0, failed: 1, refused: 2, incomplete: 3 };
 const TOOLS = ['list_connections', 'find_sites', 'list_libraries', 'list_library', 'search_files', 'fetch_file', 'recent_mail', 'search_mail',
-  'read_mail', 'list_attachments', 'fetch_attachment', 'create_draft', 'edit_draft'];
+  'read_mail', 'list_attachments', 'fetch_attachment', 'create_draft', 'edit_draft', 'list_events', 'read_event', 'calendar_availability'];
+// This driver works only on its reserved library and synthetic mail. The
+// calendar has a separate manual trial on a dedicated primary calendar.
 const SWITCHES = ['files_read', 'files_content', 'mail_read', 'mail_drafts'];
 // The relay's closed words. Anything else is not repeated.
 const WORDS = ['not_allowed', 'not_granted', 'sign_in_required', 'outcome_unknown', 'unknown_reference', 'paused_by_site_rule', 'unavailable', 'no_mailbox',
@@ -46,8 +48,8 @@ const CHOICES = [
   { key: 'names', allowed: ['files_read'], text: 'file names only' },
   { key: 'files', allowed: ['files_read', 'files_content'], text: 'file names and contents' },
   { key: 'mail', allowed: ['mail_read'], mail: true, text: 'mail reading only' },
-  { key: 'no-drafts', allowed: ['files_read', 'files_content', 'mail_read'], mail: true, text: 'everything but drafts' },
-  { key: 'all', allowed: SWITCHES, mail: true, text: 'everything' },
+  { key: 'no-drafts', allowed: ['files_read', 'files_content', 'mail_read'], mail: true, text: 'files and mail without drafts' },
+  { key: 'all', allowed: SWITCHES, mail: true, text: 'all file and mail switches' },
   { key: 'off-again', allowed: [], text: 'nothing allowed, after everything has been' },
 ];
 
@@ -528,6 +530,7 @@ async function check() {
     if (options.stopped) { trial.usedAt = Date.now(); save(); await checkStopped(); }
     else {
       const c = await connection();
+      if (c.allowed.includes('calendar_read')) refuse('Leave calendar reading off for this file and mail trial.');
       allowed = SWITCHES.filter((s) => c.allowed.includes(s));
       if (c.state !== 'ready') refuse('The connection needs a new sign-in. If that is what you are testing, use --stopped consent.');
       if (allowed.length && !trial.covered.includes('off')) refuse('The trial starts with every switch off. Turn them off and run check.');

@@ -48,7 +48,14 @@ type microsoftUseRequest struct {
 	Reference  string `json:"reference,omitempty"`
 	Search     string `json:"search,omitempty"`
 	// Draft is what create_draft and edit_draft write.
-	Draft *MicrosoftDraft `json:"draft,omitempty"`
+	Draft    *MicrosoftDraft `json:"draft,omitempty"`
+	TimeZone string          `json:"time_zone,omitempty"`
+	Start    string          `json:"start,omitempty"`
+	End      string          `json:"end,omitempty"`
+}
+
+func (r microsoftUseRequest) hasCalendarFields() bool {
+	return r.TimeZone != "" || r.Start != "" || r.End != ""
 }
 
 // MicrosoftUseConnection is what the person's agent sees of a connection.
@@ -58,6 +65,7 @@ type MicrosoftUseConnection struct {
 	Tenant  string   `json:"tenant_id"`
 	State   string   `json:"state"`
 	Allowed []string `json:"allowed"`
+	Granted []string `json:"granted"`
 }
 
 type MicrosoftPlace struct {
@@ -75,6 +83,9 @@ type microsoftUseReply struct {
 	Message     *microsoftMail             `json:"message,omitempty"`
 	Attachments *[]microsoftMailAttachment `json:"attachments,omitempty"`
 	Draft       string                     `json:"draft,omitempty"` // the draft's reference
+	Calendar    *microsoftCalendarPage     `json:"calendar,omitempty"`
+	Event       *microsoftCalendarEvent    `json:"event,omitempty"`
+	TimeZone    string                     `json:"time_zone,omitempty"`
 	More        bool                       `json:"more,omitempty"`
 	Omitted     bool                       `json:"omitted,omitempty"`
 	Error       string                     `json:"error,omitempty"`
@@ -195,7 +206,7 @@ func (h *MicrosoftHost) serveContent(w http.ResponseWriter, r *http.Request, req
 	if req.Operation == "fetch_attachment" {
 		op, open = microsoftAttachmentContent, h.graph.openAttachment
 	}
-	if !hexID(req.Connection) || !hexID(req.Reference) || req.Search != "" || req.Draft != nil {
+	if !hexID(req.Connection) || !hexID(req.Reference) || req.Search != "" || req.Draft != nil || req.hasCalendarFields() {
 		answerMicrosoft(w, microsoftUseReply{}, ErrRefused)
 		return
 	}
@@ -307,7 +318,7 @@ func fill(body io.Reader, buf []byte) (n int, err error) {
 func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microsoftUseReply, *microsoftLease, error) {
 	none := microsoftUseReply{}
 	if r.Operation == "list_connections" {
-		if r.Connection != "" || r.Reference != "" || r.Search != "" {
+		if r.Connection != "" || r.Reference != "" || r.Search != "" || r.Draft != nil || r.hasCalendarFields() {
 			return none, nil, ErrRefused
 		}
 		limit := h.microsoftLimit()
@@ -315,7 +326,7 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 		for _, c := range h.views() {
 			if c.Tenant != "" {
 				allowed := slices.DeleteFunc(slices.Clone(c.Allowed), func(need string) bool { return !microsoftSwitchAllowed(limit, need) })
-				out = append(out, MicrosoftUseConnection{ID: c.ID, Address: c.Address, Tenant: c.Tenant, State: c.State, Allowed: allowed})
+				out = append(out, MicrosoftUseConnection{ID: c.ID, Address: c.Address, Tenant: c.Tenant, State: c.State, Allowed: allowed, Granted: c.Granted})
 			}
 		}
 		if err := h.ruleFor(""); err != nil {
@@ -350,6 +361,12 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 		op, draft = microsoftCreateDraft, true
 	case "edit_draft":
 		op, draft = microsoftEditDraft, true
+	case "list_events":
+		op = microsoftListEvents
+	case "read_event":
+		op = microsoftReadEvent
+	case "calendar_availability":
+		op = microsoftCalendarAvailability
 	default:
 		return none, nil, ErrRefused
 	}
@@ -361,6 +378,16 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 		if _, ok := r.Draft.fields(); !ok {
 			return none, nil, ErrRefused
 		}
+	}
+	var window microsoftCalendarWindow
+	if op.need == MicrosoftCalendarRead {
+		var ok bool
+		window, ok = parseMicrosoftCalendarWindow(r.TimeZone, r.Start, r.End, op != microsoftReadEvent)
+		if !ok {
+			return none, nil, ErrRefused
+		}
+	} else if r.hasCalendarFields() {
+		return none, nil, ErrRefused
 	}
 	admission, err := h.admit(r.Connection, op)
 	if err != nil {
@@ -375,7 +402,7 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 	var reply microsoftUseReply
 	lease, err := h.dispatch(ctx, admission, op, func(ctx context.Context, a microsoftAuthority, t microsoftToken) error {
 		var err error
-		reply, err = h.perform(ctx, admission, a, t, op, target, r)
+		reply, err = h.perform(ctx, admission, a, t, op, target, r, window)
 		return err
 	})
 	if err != nil {
@@ -386,7 +413,7 @@ func (h *MicrosoftHost) use(ctx context.Context, r microsoftUseRequest) (microso
 
 // perform makes the requests of one operation and puts references where
 // provider identifiers were.
-func (h *MicrosoftHost) perform(ctx context.Context, admission microsoftAdmission, a microsoftAuthority, t microsoftToken, op *microsoftOperation, target microsoftTarget, r microsoftUseRequest) (microsoftUseReply, error) {
+func (h *MicrosoftHost) perform(ctx context.Context, admission microsoftAdmission, a microsoftAuthority, t microsoftToken, op *microsoftOperation, target microsoftTarget, r microsoftUseRequest, window microsoftCalendarWindow) (microsoftUseReply, error) {
 	var out microsoftUseReply
 	places := func(p microsoftPlaces) *[]MicrosoftPlace {
 		out.More, out.Omitted = p.more, p.omitted
@@ -474,6 +501,25 @@ func (h *MicrosoftHost) perform(ctx context.Context, admission microsoftAdmissio
 			return out, err
 		}
 		out.Draft = h.give(admission, made)
+	case microsoftListEvents, microsoftCalendarAvailability:
+		page, err := h.graph.calendarView(ctx, a, t, op, window)
+		if err != nil {
+			return out, err
+		}
+		if page.Events != nil {
+			for i := range *page.Events {
+				event := &(*page.Events)[i]
+				event.Reference = h.give(admission, event.target)
+			}
+		}
+		out.Calendar = &page
+	case microsoftReadEvent:
+		event, err := h.graph.readEvent(ctx, a, t, target, window.zone)
+		if err != nil {
+			return out, err
+		}
+		event.Reference = r.Reference
+		out.Event, out.TimeZone = &event, window.zone.String()
 	default:
 		return out, ErrRefused
 	}

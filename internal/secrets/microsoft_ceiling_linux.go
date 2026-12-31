@@ -19,7 +19,7 @@ func (h *MicrosoftHost) microsoftLimit() siterules.MicrosoftLevel {
 // of a mediated request, not the token's scope set or the person's choices.
 func microsoftSwitchAllowed(limit siterules.MicrosoftLevel, need string) bool {
 	switch need {
-	case "", MicrosoftFilesRead, MicrosoftFilesContent, MicrosoftMailRead:
+	case "", MicrosoftFilesRead, MicrosoftFilesContent, MicrosoftMailRead, MicrosoftCalendarRead:
 		return limit.Allows(siterules.MicrosoftRead)
 	case MicrosoftMailDrafts:
 		return limit.Allows(siterules.MicrosoftDrafts)

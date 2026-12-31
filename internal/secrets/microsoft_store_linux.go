@@ -40,6 +40,7 @@ const (
 	MicrosoftFilesContent = "files_content" // search in files and open them
 	MicrosoftMailRead     = "mail_read"     // read and search mail, attachments
 	MicrosoftMailDrafts   = "mail_drafts"   // write drafts and change its own
+	MicrosoftCalendarRead = "calendar_read" // read events and availability on the primary calendar
 )
 
 // microsoftSwitches is every switch this release can enforce, the Graph
@@ -50,6 +51,7 @@ var microsoftSwitches = []microsoftSwitch{
 	{MicrosoftFilesContent, [][]string{{"Files.Read.All", "Sites.Read.All"}}, MicrosoftFilesRead},
 	{MicrosoftMailRead, [][]string{{"Mail.Read"}, {"Mail.ReadWrite"}}, ""},
 	{MicrosoftMailDrafts, [][]string{{"Mail.ReadWrite"}}, MicrosoftMailRead},
+	{MicrosoftCalendarRead, microsoftCalendarScopes, ""},
 }
 
 type microsoftSwitch struct {

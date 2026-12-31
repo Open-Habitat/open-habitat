@@ -63,8 +63,12 @@ func (c *contentWorld) seen() []string {
 }
 
 func newContentWorld(t *testing.T, storage http.HandlerFunc, switches ...string) *contentWorld {
+	return newContentWorldWithScopes(t, storage, mailScopes, switches...)
+}
+
+func newContentWorldWithScopes(t *testing.T, storage http.HandlerFunc, scopes []string, switches ...string) *contentWorld {
 	w := newMSWorld(t)
-	w.scopes = mailScopes
+	w.scopes = scopes
 	c := &contentWorld{msWorld: w, answers: map[string]func(http.ResponseWriter, *http.Request){}}
 	c.id = w.connect(switches...)
 	w.h.graph.transport = c.serve(func(rw http.ResponseWriter, r *http.Request) {
@@ -759,11 +763,11 @@ func TestMicrosoftLaterSwitchesArriveOffAndNew(t *testing.T) {
 	}
 	w.start()
 	v := w.view()
-	if !slices.Equal(v.Allowed, []string{MicrosoftFilesRead}) || !slices.Equal(v.New, []string{MicrosoftFilesContent, MicrosoftMailRead, MicrosoftMailDrafts}) {
+	if !slices.Equal(v.Allowed, []string{MicrosoftFilesRead}) || !slices.Equal(v.New, []string{MicrosoftFilesContent, MicrosoftMailRead, MicrosoftMailDrafts, MicrosoftCalendarRead}) {
 		t.Fatalf("after an upgrade: %+v", v)
 	}
 	// A fresh sign-in is not a look at the new choices.
-	if err := w.signIn(); err != nil || len(w.view().New) != 3 || !slices.Equal(w.view().Allowed, []string{MicrosoftFilesRead}) {
+	if err := w.signIn(); err != nil || len(w.view().New) != 4 || !slices.Equal(w.view().Allowed, []string{MicrosoftFilesRead}) {
 		t.Fatalf("after a sign-in: %v %+v", err, w.view())
 	}
 	w.allow(MicrosoftFilesRead)

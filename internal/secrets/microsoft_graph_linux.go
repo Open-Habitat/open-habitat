@@ -77,6 +77,7 @@ const (
 	microsoftFile       // library and item
 	microsoftMessage    // a message; version is what its reader saw
 	microsoftAttachment // message and attachment, a file's own bytes only
+	microsoftEvent      // an event from the primary calendar view
 )
 
 // microsoftTarget is a provider identifier, or the two that name one thing.
@@ -100,6 +101,8 @@ func (t microsoftTarget) valid() bool {
 		return validMicrosoftMailID(t.id) && t.within == ""
 	case microsoftAttachment:
 		return validMicrosoftMailID(t.within) && validMicrosoftMailID(t.id)
+	case microsoftEvent:
+		return validMicrosoftMailID(t.id) && t.within == ""
 	}
 	return false
 }
@@ -343,7 +346,7 @@ func (g microsoftGraph) send(req *http.Request, op *microsoftOperation) (*http.R
 		return nil, errMicrosoftOutcome
 	}
 	// Only a closed set of codes leaves here, never a provider's own text.
-	if op.need == MicrosoftMailRead || op.need == MicrosoftMailDrafts {
+	if op.need == MicrosoftMailRead || op.need == MicrosoftMailDrafts || op.need == MicrosoftCalendarRead {
 		var wire struct {
 			Error struct {
 				Code string `json:"code"`
@@ -365,6 +368,10 @@ func (g microsoftGraph) do(ctx context.Context, a microsoftAuthority, token micr
 	if err != nil {
 		return err
 	}
+	return g.decode(req, op, wire)
+}
+
+func (g microsoftGraph) decode(req *http.Request, op *microsoftOperation, wire any) error {
 	res, err := g.send(req, op)
 	if err != nil {
 		return err
