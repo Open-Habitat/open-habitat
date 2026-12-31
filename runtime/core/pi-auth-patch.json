@@ -47,7 +47,7 @@
   {
     "path": "@earendil-works/pi-coding-agent/dist/core/auth-storage.js",
     "old": "await lockfile.lock(this.authPath, {\n                    retries: 0,",
-    "new": "await lockfile.lock(file, {\n                    realpath: false,\n                    retries: 0,"
+    "new": "lockfile.lockSync(file, {\n                    // Do not yield between creating the directory and registering exit cleanup,\n                    // or between unregistering and removing it. Retry waits and refresh stay async.\n                    realpath: false,\n                    retries: 0,"
   },
   {
     "path": "@earendil-works/pi-coding-agent/dist/core/auth-storage.js",
@@ -102,7 +102,7 @@
   {
     "path": "@earendil-works/pi-coding-agent/dist/bundle/chunks/chunk-HUTWQTHQ.js",
     "old": "lock(this.authPath,{retries:0,stale:3e4,onCompromised})",
-    "new": "lock(file,{realpath:false,retries:0,stale:habitatAuthStaleMs,onCompromised})"
+    "new": "lockSync(file,{realpath:false,retries:0,stale:habitatAuthStaleMs,onCompromised})"
   },
   {
     "path": "@earendil-works/pi-coding-agent/dist/bundle/chunks/chunk-HUTWQTHQ.js",

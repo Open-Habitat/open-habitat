@@ -6,6 +6,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { AuthStorage, FileAuthStorageBackend } from './node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js';
 import { refreshStoredOAuthCredential } from './node_modules/@earendil-works/pi-ai/dist/auth/resolve.js';
 
@@ -110,6 +111,57 @@ test('one-use refresh survives side cancellation and is shared by the main Pi an
   for (const worker of workers) assert.deepEqual(await worker.complete, [0,null], worker.role);
   assert.equal(provider.calls(),1);
   assert.equal(JSON.parse(await readFile(file,'utf8')).fixture.refresh,'fictional-refresh-2');
+});
+
+test('the lock heartbeats during sign-in I/O while another writer waits asynchronously', { timeout: 25_000 }, async t => {
+  const { file, alias } = await setup(t);
+  const provider = await oneUseProvider(t);
+  const storage = AuthStorage.create(file);
+  // Exercise the real network wait inside the store without the OAuth
+  // resolver's own 15s request timeout (the first heartbeat is also 15s).
+  const refresh = storage.modify('fixture', current => oauthStub(provider.url).refresh(current));
+  await provider.arrived;
+  const lock = `${file}.lock`;
+  const initialMtime = (await lstat(lock)).mtimeMs;
+  let entered = false;
+  const competitor = new FileAuthStorageBackend(alias).withLockAsync(async current => {
+    entered = true;
+    return { result: JSON.parse(current).fixture.refresh };
+  });
+  const deadline = performance.now() + 20_000;
+  try {
+    const cancel = new AbortController();
+    const cancelled = new FileAuthStorageBackend(alias).withLockAsync(() => assert.fail('cancelled contender entered'), { signal: cancel.signal });
+    const rejected = assert.rejects(cancelled, { name: 'AbortError' });
+    await sleep(50);
+    cancel.abort();
+    await rejected;
+    while ((await lstat(lock)).mtimeMs === initialMtime) {
+      assert.ok(performance.now() < deadline, 'lock did not get its 15s heartbeat');
+      await sleep(100);
+    }
+    assert.equal(entered, false, 'contender entered before the rotation was saved');
+  } finally {
+    provider.reply();
+  }
+  assert.equal((await refresh).refresh, 'fictional-refresh-2');
+  assert.equal(await competitor, 'fictional-refresh-2');
+  assert.equal(provider.calls(), 1);
+});
+
+test('a compromised lock fences the pending write', async t => {
+  const { file } = await setup(t);
+  // Fire the actual lockfile heartbeat deterministically while the body
+  // is awaiting I/O. Altering the mtime simulates lost lock ownership.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const writer = new FileAuthStorageBackend(file).withLockAsync(async () => {
+    const changed = new Date(Date.now() - 1_000);
+    await utimes(`${file}.lock`, changed, changed);
+    t.mock.timers.tick(15_000);
+    return { next: credential(2) };
+  });
+  await assert.rejects(writer, { code: 'ECOMPROMISED' });
+  assert.equal(await readFile(file, 'utf8'), credential(1));
 });
 
 test('refusing an unsafe credential file does not spend its refresh token', async t => {
