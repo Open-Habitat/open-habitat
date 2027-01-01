@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- If an upgrade interrupts your agent, its next reply also addresses messages that were queued and saved before the restart, without sending them again.
 - Your agent can save a new file to SharePoint or OneDrive again. In 0.7.0 Microsoft refused every file the new way of saving tried to send.
 - When you connect Microsoft 365, Google or Dropbox, the warning under the access levels is a warning box again, with its shield beside the text.
 - When your agent lists calendars, events come in time order with all-day events first on their day, and a calendar you deleted no longer appears.

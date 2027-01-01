@@ -562,7 +562,7 @@ const versionPattern = /^[0-9A-Za-z][0-9A-Za-z.+~-]{0,63}$/;
 // finish. Its news is the cut turn itself, so it is never empty.
 function turnCutMessage(processes, spinoffs, stopped, version) {
   const lines = [
-    `[Open Habitat] This conversation's Pi stopped at ${stopped.at} when Habitat's server restarted${versionPattern.test(version ?? '') ? ` (Habitat now runs ${version})` : ''}. The turn you were working on was cut off: its last step above never finished. Habitat started you again on its own, without a message from the person, so that you can finish it. Habitat re-ran nothing.`,
+    `[Open Habitat] This conversation's Pi stopped at ${stopped.at} when Habitat's server restarted${versionPattern.test(version ?? '') ? ` (Habitat now runs ${version})` : ''}. The turn you were working on was cut off: its last step above never finished. Habitat started you again to finish it; no new message triggered this wake. Habitat re-ran nothing.`,
     '',
     'What the restart did:',
     '- Every process you had started from your own tools ended, including anything started with `&`, `nohup`, `setsid` or `tmux`. The process tool\'s list is now empty.',
@@ -589,7 +589,8 @@ function turnCutMessage(processes, spinoffs, stopped, version) {
   if (spinoffs.available === false) lines.push('  Habitat could not read every Taskfleet record just now; check `taskfleet run list` before relying on this.');
   lines.push(
     '',
-    'Before you continue, check what the cut-off step left behind: a command may have stopped half-way, and a file may be half-written. Do not repeat a step with outside effects (a push, a message, a deploy) before checking whether it already happened. Then finish the work, or tell the person what is left. If the work was already done, say so in one line and stop.',
+    'Check what the cut-off step left behind: a command may have stopped half-way, and a file may be half-written. Do not repeat a step with outside effects (a push, a message, a deploy) before checking whether it already happened.',
+    'Address any unanswered messages from the person that arrived during the interrupted turn: a queued message may already be in the history above. Finish the earlier work or tell the person what is left. If it was already done and no message needs a reply, say so in one line and stop.',
     '',
     'The person sees this same report in the conversation.',
   );

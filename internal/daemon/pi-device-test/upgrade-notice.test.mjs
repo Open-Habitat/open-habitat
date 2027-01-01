@@ -158,7 +158,8 @@ test('a turn the restart cut is woken with its own catch-up, and only then', () 
   const none = { settled: [], rearm: [], available: true };
   const m = catchUpMessage([], none, stopped, true, 'turn_cut', '0.9.0');
   assert.match(m.content, /^\[Open Habitat\] This conversation's Pi stopped at 2026-11-23T12:03:10Z when Habitat's server restarted \(Habitat now runs 0\.9\.0\)\. The turn you were working on was cut off/);
-  assert.match(m.content, /If the work was already done, say so in one line and stop\./);
+  assert.match(m.content, /Address any unanswered messages from the person that arrived during the interrupted turn/);
+  assert.match(m.content, /If it was already done and no message needs a reply, say so in one line and stop\./);
   assert.match(m.content, /The process tool's list is\s+now empty|The process tool's list is now empty/);
   assert.deepEqual([m.details.woke, m.details.interrupted_turn, m.details.version], ['turn_cut', true, '0.9.0']);
   const withProcess = catchUpMessage([{ id: 'proc_aaaa', name: 'tests', command: 'go test ./...', startTime: 1 }], none, stopped, true, 'turn_cut', 'bad version!');
