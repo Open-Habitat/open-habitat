@@ -1,9 +1,9 @@
 ---
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: low
 preparation: ready
 lane: unlaned
