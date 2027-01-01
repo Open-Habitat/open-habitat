@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UNSAFE_PortalProvider } from "react-aria";
 import { createPortal } from "react-dom";
 import { ControlButton } from "../../../../web/src/components/ControlElements";
@@ -232,15 +232,29 @@ function Line({ s, set }: Props) {
 /** Direction 3: the message follows the level as it is chosen. */
 function Before(p: Props) {
 	const { s, set } = p;
+	const box = useRef<HTMLDivElement>(null);
+	// The message opens below the edge of the dialog: bring it into view.
+	const reveal = () =>
+		requestAnimationFrame(() =>
+			box.current?.scrollIntoView({
+				block: "start",
+				behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+					? "auto"
+					: "smooth",
+			}),
+		);
 	return (
-		<div className="aa-before" data-open={s.message || undefined}>
+		<div ref={box} className="aa-before" data-open={s.message || undefined}>
 			<button
 				type="button"
 				className="aa-fold"
 				data-testid="ask-open"
 				aria-expanded={s.message}
 				aria-controls="aa-before"
-				onClick={() => set({ message: !s.message })}
+				onClick={() => {
+					set({ message: !s.message });
+					if (!s.message) reveal();
+				}}
 			>
 				<Icon name="down" />
 				Tarvitseeko organisaatiosi pääkäyttäjän hyväksynnän?

@@ -15,9 +15,10 @@ const browser = await requireWeb("playwright").chromium.launch();
 const test = (id) => `[data-testid="${id}"]`;
 const connect = `${test("integration-tile-microsoft")} ${test("integration-connect-open")}`;
 
-async function open(theme) {
+async function open(theme, v, width = 900) {
+	const file = `${self}offline.html${v ? `?v=${v}` : ""}`;
 	const page = await browser.newPage({
-		viewport: { width: 900, height: 900 },
+		viewport: { width, height: width < 800 ? 844 : 900 },
 		colorScheme: theme === "dark" ? "light" : "dark",
 	});
 	page.setDefaultTimeout(5000);
@@ -29,9 +30,9 @@ async function open(theme) {
 		if (url === "https://host.test/")
 			return route.fulfill({
 				contentType: "text/html",
-				body: `<!doctype html><style>body{margin:0}iframe{display:block;width:100vw;height:100dvh;border:0}</style><iframe sandbox="allow-scripts" src="${self}offline.html#ah-theme=${theme}"></iframe>`,
+				body: `<!doctype html><style>body{margin:0}iframe{display:block;width:100vw;height:100dvh;border:0}</style><iframe sandbox="allow-scripts" src="${file}#ah-theme=${theme}"></iframe>`,
 			});
-		if (url === `${self}offline.html`)
+		if (url === file)
 			return route.fulfill({
 				contentType: "text/html",
 				body: html,
@@ -51,6 +52,21 @@ async function open(theme) {
 		show: (o) => f.evaluate((x) => window.askAdmin.show(x), { theme, ...o }),
 		state: () => f.evaluate(() => window.askAdmin.state()),
 	};
+}
+
+/** What a person sees first: a direction opened by its address, nothing drawn
+ * again. */
+async function first(theme, v, width) {
+	const { page, errors, l, state } = await open(theme, v, width);
+	const name = `first-${theme}-${width}-${v}`;
+	await l("integration-device-code").waitFor();
+	const s = await state();
+	assert.deepEqual([s.v, s.stage], [v, "code"], name);
+	assert.equal(await l(".product [role=dialog]").count(), 1, name);
+	assert.equal(await l("ask-line").count(), v === 1 ? 1 : 0, name);
+	await page.screenshot({ path: join(out, `${name}.png`) });
+	assert.deepEqual(errors, [], name);
+	await page.close();
 }
 
 async function ways(o, theme, width) {
@@ -169,6 +185,21 @@ async function ways(o, theme, width) {
 	assert.equal(await l("ask-open").count(), 0);
 	await l("cancel").click();
 	await l("ask-card").waitFor();
+	// The cross shares its row with something, never alone under the others.
+	assert.ok(
+		await l("ask-card").evaluate((card) => {
+			const mid = (e) => {
+				const b = e.getBoundingClientRect();
+				return [b.top, b.bottom, (b.top + b.bottom) / 2];
+			};
+			const cross = card.querySelector("[data-testid=ask-remove]");
+			const y = mid(cross)[2];
+			return [...cross.parentElement.children].some(
+				(e) => e !== cross && mid(e)[0] < y && y < mid(e)[1],
+			);
+		}),
+		`${tag}: the cross stands alone`,
+	);
 	await l("ask-open").click();
 	await l("ask-copy").click();
 	await l("ask-done").click();
@@ -191,6 +222,12 @@ async function ways(o, theme, width) {
 	await show({ v: 3, at: "page" });
 	await l(connect).click();
 	await l("ask-open").click();
+	// The message comes into view by itself.
+	await f.waitForFunction(() => {
+		const d = document.querySelector(".product .ah-modal").getBoundingClientRect();
+		const t = document.querySelector("[data-testid=ask-text]").getBoundingClientRect();
+		return t.top > d.top && t.top < d.top + d.height / 2;
+	});
 	const first = await l("ask-text").evaluate((e) => e.textContent);
 	await l(test("integration-level-read")).click();
 	await f.waitForFunction(() => window.askAdmin.state().level === "read");
@@ -282,6 +319,13 @@ const parts = Array.from({ length: 6 }, (_, i) => async () => {
 	await o.page.close();
 });
 try {
+	await Promise.all(
+		[1, 2, 3].flatMap((v) => [
+			first("light", v, 900),
+			first("dark", v, 390),
+		]),
+	);
+	console.log("first openings ok");
 	await Promise.all(parts.map((run) => run()));
 } finally {
 	await browser.close();

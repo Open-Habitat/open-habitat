@@ -221,9 +221,22 @@ body {
 .aa-card {
 	flex: none;
 }
+/* The cross stays in the card's corner when the other controls wrap. */
+@media (max-width: 800px) {
+	.aa-card .ig-acc > div {
+		flex-basis: calc(100% - 36px - 44px - 2 * var(--ah-s3));
+	}
+	.aa-card [data-testid="ask-remove"] {
+		order: 1;
+	}
+	.aa-card :is([data-testid="ask-open"], [data-testid="ask-continue"]) {
+		order: 2;
+	}
+}
 
 /* ---------- 3. In the level choice ---------- */
 .aa-before {
+	scroll-margin-top: 12px;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 10px;

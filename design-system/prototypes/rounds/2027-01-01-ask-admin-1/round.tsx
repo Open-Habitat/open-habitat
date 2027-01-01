@@ -1,5 +1,5 @@
 import "./offline";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "../../lib/picker.css";
@@ -143,8 +143,11 @@ async function restart(opts: Partial<Options>) {
 function Round({ s }: { s: Scene }) {
 	const width = s.w || innerWidth;
 	const scale = Math.min(1, innerWidth / width);
+	// The shell's dialogs and slots look the product up while they render, so it
+	// is drawn only once the product is in the document, also the first time.
+	const [product, setProduct] = useState<HTMLElement | null>(null);
 	useLayoutEffect(() => {
-		const product = document.querySelector<HTMLElement>(".product")!;
+		if (!product) return;
 		const stage = product.parentElement!;
 		const resize = () => {
 			product.style.height = `${stage.clientHeight / scale}px`;
@@ -154,7 +157,7 @@ function Round({ s }: { s: Scene }) {
 		const watch = new ResizeObserver(resize);
 		watch.observe(stage);
 		return () => watch.disconnect();
-	}, [scale]);
+	}, [product, scale]);
 	useLayoutEffect(() => {
 		if (!s.hint) return;
 		const timer = setTimeout(() => draw({ hint: "" }), 4000);
@@ -249,6 +252,7 @@ function Round({ s }: { s: Scene }) {
 			</header>
 			<div className="stage">
 				<div
+					ref={setProduct}
 					className="product"
 					style={{ width, zoom: scale }}
 					data-dir={s.now ? 0 : s.v}
@@ -257,13 +261,15 @@ function Round({ s }: { s: Scene }) {
 					}
 					data-left={(s.left && !s.connected) || undefined}
 				>
-					<Shell
-						key={revision}
-						s={s}
-						set={draw}
-						width={width}
-						later={later}
-					/>
+					{product ? (
+						<Shell
+							key={revision}
+							s={s}
+							set={draw}
+							width={width}
+							later={later}
+						/>
+					) : null}
 				</div>
 				{s.outside ? <Outside s={s} set={draw} /> : null}
 			</div>
