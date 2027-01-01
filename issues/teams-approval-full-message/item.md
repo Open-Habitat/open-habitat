@@ -2,13 +2,15 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: untriaged
-priority: normal
+status: open
+priority: high
 provenance: other
 provenance_detail: Reproduced with synthetic message bodies while preparing the Teams approval prototype
 source_ref: taskfleet:01mb7rtyxz8qw9v3tfp9eybed9/teams-approval-full-message
 originating_run: 01mb7rtyxz8qw9v3tfp9eybed9
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Teams approval hides the end of long messages and removes paragraph breaks
