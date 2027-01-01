@@ -174,6 +174,25 @@ func TestAgentConversationTitleRequest(t *testing.T) {
 	}
 }
 
+func TestAgentArchiveAfterTurnRequest(t *testing.T) {
+	t.Setenv("TASKFLEET_RUN_ID", "")
+	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "pi:00000000-0000-4000-8000-000000000001")
+	t.Setenv("OPEN_HABITAT_WORKSPACE_ID", "ws_example123")
+	t.Setenv("OPEN_HABITAT_LAUNCH_GENERATION", "00000000-0000-4000-8000-000000000002")
+	args := strings.Fields("conversation update --current --archived true --after-turn")
+	req, err := parseConversationRequest(args)
+	if err != nil || !strings.Contains(req.path, "/00000000-0000-4000-8000-000000000001/archive?current=true&") || string(req.body) != `{"archived":true}` {
+		t.Fatalf("after-turn request: %+v %v", req, err)
+	}
+	if _, err := parseConversationRequest(append(args, "--skip-workers")); err == nil {
+		t.Fatal("accepted an agreement override")
+	}
+	t.Setenv("TASKFLEET_RUN_ID", "worker-fixture")
+	if _, err := parseConversationRequest(args); err == nil {
+		t.Fatal("accepted a worker's inherited conductor context")
+	}
+}
+
 func TestAgentArchiveStopProcessRequest(t *testing.T) {
 	const id = "00000000-0000-4000-8000-000000000001"
 	const workspace = "ws_example123"

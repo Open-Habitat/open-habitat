@@ -2,6 +2,21 @@ import { locale } from "../../../i18n";
 import { browserConversationText } from "../../browserConversation";
 
 export default locale("zh-TW", browserConversationText, {
+  archiveAfterTurnFailed: "對話未封存",
+  archiveAfterTurnReason: (reason) => {
+    const reasons: Record<string, string> = {
+      interrupted: "封存前 Habitat 已重新啟動，或對話已停止。",
+      question: "對話中還有未回答的問題。",
+      agreement: "停止工作或結束分享需要你的同意。",
+      wake: "對話還有尚未觸發的排程喚醒。",
+      unverified: "Habitat 無法確認對話的狀態。",
+      stop: "Habitat 無法確認對話已停止。",
+      commit: "Habitat 無法儲存封存。",
+      busy: "對話仍在處理，無法封存。",
+      reply: "Habitat 無法確認已儲存完整的回覆。",
+    };
+    return reasons[reason] ?? "Habitat 未能完成封存。";
+  },
   dismissNotice: "關閉",
   storageFull: "儲存空間已滿",
   storageFullDetail:

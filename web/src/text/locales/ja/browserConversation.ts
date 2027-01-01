@@ -2,6 +2,22 @@ import { locale } from "../../../i18n";
 import { browserConversationText } from "../../browserConversation";
 
 export default locale("ja", browserConversationText, {
+  archiveAfterTurnFailed: "会話はアーカイブされませんでした",
+  archiveAfterTurnReason: (reason) => {
+    const reasons: Record<string, string> = {
+      interrupted:
+        "アーカイブの前にHabitatが再起動したか、会話が停止しました。",
+      question: "会話に未回答の質問が残っています。",
+      agreement: "作業の停止や共有の終了には同意が必要です。",
+      wake: "この会話には予定された再開があります。",
+      unverified: "会話の状態を確認できませんでした。",
+      stop: "会話が停止したことを確認できませんでした。",
+      commit: "アーカイブを保存できませんでした。",
+      busy: "会話は処理中で、アーカイブできませんでした。",
+      reply: "回答が最後まで保存されたことを確認できませんでした。",
+    };
+    return reasons[reason] ?? "Habitatはアーカイブを完了できませんでした。";
+  },
   dismissNotice: "閉じる",
   storageFull: "ストレージがいっぱいです",
   storageFullDetail:

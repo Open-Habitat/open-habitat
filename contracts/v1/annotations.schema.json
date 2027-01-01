@@ -119,6 +119,15 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "archive_after_turn": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key"],
+                "properties": {
+                  "key": { "type": "string", "format": "uuid" },
+                  "problem": { "enum": ["question", "agreement", "wake", "unverified", "stop", "commit", "busy", "reply", "failed"] }
+                }
+              },
               "archived_at": {
                 "$ref": "common.schema.json#/$defs/timestamp"
               },

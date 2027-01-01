@@ -276,7 +276,9 @@ type conversation struct {
 	aborting                             bool
 	abortDialogs                         chan struct{}     // pending dialog changes while this abort owns the turn
 	receipts                             map[string]string // bounded to spent send IDs; no durable acceptance claim
-	turnGeneration                       uint64            // increments on each new prompt, fences slow native settlement reads
+	turnArchive                          *turnArchive
+	archiveActivity                      uint64 // admits new input while an archive request checks consent
+	turnGeneration                       uint64 // increments on each new prompt, fences slow native settlement reads
 	acceptedMessages                     uint64
 	recapping                            bool
 	rewinding                            bool // a Palaa tähän is in flight (rewind_linux.go)
@@ -1925,6 +1927,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 // beginPrompt marks a native message write as pending. Caller holds c.mu and
 // has spent the command IDs. A send starts a new turn; steer/follow_up do not.
 func (c *ConversationController) beginPrompt(s *conversation, kind string, ids []string) {
+	s.cancelTurnArchive()
 	s.recapOnly, s.autoWake = false, false
 	s.state = "pending"
 	s.pendingKind = kind

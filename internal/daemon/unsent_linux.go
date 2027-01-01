@@ -331,6 +331,7 @@ func (c *ConversationController) keepAdmittedUnsentLocked(s *conversation, m uns
 		s.unsent = &before
 		return err
 	}
+	s.cancelTurnArchive()
 	for _, id := range replaces {
 		if s.receipts[id] == "kept" {
 			s.receipts[id] = "cancelled"

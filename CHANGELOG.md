@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Your agent can change or delete a CalDAV event, just one occurrence or the whole series, without overwriting a newer edit. It can preview the change without saving and must explicitly opt in to an invitation or change that could notify guests.
 - Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them.
 - If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you.
+- Ask your agent to archive this conversation when it’s done. Habitat waits until the reply is saved; if you send another message first, the conversation stays open.
 
 ### Changed
 

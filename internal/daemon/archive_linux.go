@@ -45,6 +45,8 @@ type archiveRequest struct {
 	SkipWorkers    bool         `json:"skip_workers,omitempty"`
 	handoff        *handoffLink // internal only, commits the link and archive together
 	recoverHandoff bool         // internal recovery of an opening proven before a crash
+	afterTurn      *turnArchive // no consent to end work, sharing or wakes
+	replyKey       string
 }
 
 // Archive changes presentation, not history content. A completed turn or stop
@@ -222,6 +224,17 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
+	if in.afterTurn != nil {
+		branch, ok := scanBranchFile(native.path, c.cfg.UID)
+		if !ok || branch.reply == "" || branch.reply != in.replyKey {
+			snapshotError(w, 409, "archive_reply_unsaved")
+			return
+		}
+		if hasOpenQuestion(branch.questions) {
+			snapshotError(w, 409, "archive_question_open")
+			return
+		}
+	}
 	if in.handoff != nil {
 		// A click on Continue is not consent to put unanswered questions
 		// away. Leave the source available if any remain on its branch.
@@ -358,6 +371,20 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			}()
 			c.mu.Lock()
 			session = c.sessions[id]
+			if in.afterTurn != nil && (session == nil || session.turnArchive != in.afterTurn || in.afterTurn.cancelled || session.turnGeneration != in.afterTurn.turn || !liveChild(session)) {
+				c.mu.Unlock()
+				snapshotError(w, 409, "archive_new_work")
+				return
+			}
+			if in.afterTurn != nil {
+				wakesLock.Lock()
+				ok := c.checkTurnArchiveWakes(w, id)
+				wakesLock.Unlock()
+				if !ok {
+					c.mu.Unlock()
+					return
+				}
+			}
 			if session != nil {
 				if session.workspace != in.WorkspaceID || session.cwd != cwd {
 					c.mu.Unlock()
@@ -406,7 +433,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			}
 			var liveWorkers []archiveWorkerWire
 			if !in.SkipWorkers {
-				workers := c.readArchiveWorkers(ctx, id)
+				workers := c.readArchiveWorkerInventory(ctx, id, in.afterTurn == nil)
 				if !workers.known {
 					details := map[string]any{}
 					// Name agreed processes in the same unreadable-worker question
@@ -687,6 +714,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			}
 		}
 	}
+	if in.afterTurn != nil && in.afterTurn.cancelled {
+		snapshotError(w, 409, "archive_new_work")
+		return
+	}
 	visibilityWriter.Lock()
 	defer visibilityWriter.Unlock()
 	state, err := loadVisibility(c.home)
@@ -773,6 +804,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		archivedAt = time.Now().UTC().Format(time.RFC3339Nano)
 		stamp, _ := json.Marshal(archivedAt)
 		annotation["archived_at"] = stamp
+		delete(annotation, archiveAfterTurnField)
 	} else {
 		// The wakes this very archive cancelled carry its stamp.
 		_ = json.Unmarshal(annotation["archived_at"], &archivedAt)
@@ -793,6 +825,13 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 	// membership write itself failed after renaming, put the record back
 	// before refusing. Ending sharing rechecks the agreement under memberMu,
 	// so a person added after the question was shown is asked about again.
+	if in.afterTurn != nil {
+		wakesLock.Lock()
+		defer wakesLock.Unlock()
+		if !c.checkTurnArchiveWakes(w, id) {
+			return
+		}
+	}
 	if in.handoff == nil && in.Archived {
 		ended, snapshot, agreed, err := c.endConversationSharing(key, in.EndSharing)
 		if err != nil {
@@ -818,14 +857,14 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 			snapshotError(w, 503, "native_source_unavailable")
 			return
 		}
-	} else if in.Archived {
+	} else if in.Archived && in.afterTurn == nil {
 		if err := c.archiveCancelsWakes(key, archivedAt); err != nil && !errors.Is(err, errWakesUnreadable) {
 			_ = c.restoreConversationSharing(key, endedSharing)
 			failCommit()
 			return
 		}
 		undoWakes = func() { _, _ = c.restoreWakes(key, archivedAt, true) }
-	} else {
+	} else if !in.Archived {
 		undo, err := c.restoreWakes(key, archivedAt, in.RestoreWakes)
 		if err != nil && !errors.Is(err, errWakesUnreadable) {
 			snapshotError(w, 503, "native_source_unavailable")

@@ -6991,6 +6991,13 @@ function BrowserConversationContent({
             {view === "opened" ? (
               <SearchJumpBand jump={searchJump} state={jumpState} />
             ) : null}
+            {view === "opened" &&
+            archive?.archive === "active" &&
+            archive.archive_after_turn_problem ? (
+              <WarningBanner tone="warning" title={txt.archiveAfterTurnFailed}>
+                {txt.archiveAfterTurnReason(archive.archive_after_turn_problem)}
+              </WarningBanner>
+            ) : null}
             {view === "opened" && archive?.archive === "archived" ? (
               // Archived: read-only, and the composer's place says so.
               <ArchivedFoot

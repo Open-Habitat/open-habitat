@@ -16,6 +16,8 @@ func (a *Auth) piStatus(w http.ResponseWriter, r *http.Request) {
 	a.snapshotOrPiStatus(w, r, "/api/v1/onboarding/pi/status")
 }
 
+const archiveAfterTurnHeader = "X-Open-Habitat-Archive-After-Turn"
+
 const replyLineHeader = "X-Open-Habitat-Reply-Line"
 const questionBeforeTurnHeader = "X-Open-Habitat-Question-Before-Turn"
 const questionAnswerPendingHeader = "X-Open-Habitat-Question-Answer-Pending"
@@ -29,6 +31,7 @@ func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path s
 	}
 	if path == "/api/v1/snapshot" {
 		w.Header().Add("Vary", replyLineHeader)
+		w.Header().Add("Vary", archiveAfterTurnHeader)
 		w.Header().Add("Vary", questionBeforeTurnHeader)
 		w.Header().Add("Vary", questionAnswerPendingHeader)
 		w.Header().Add("Vary", workerAttentionHeader)

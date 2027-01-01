@@ -340,7 +340,19 @@ failure: the daemon keeps the message and delivers it once the receiver's Pi
 has started, so it is not sent again. After no reply, the same command with the printed
 key and the same text answers what happened and sends nothing twice.
 
-**Stopping and archiving.** Archiving (`conversation update --archived`) stops
+**Stopping and archiving.** Only if the person asks you to archive this
+conversation when done, run this during your reply:
+
+```sh
+open-habitat agent conversation update --current --archived true --after-turn --json
+```
+
+`archive: after_turn` means Habitat will try once the reply is saved. Finish
+the reply without starting more work. A new message, question or permission
+can keep it open. Running work or a pending wake that needs agreement is
+named and nothing is scheduled. Do not retry on a timer.
+
+Archiving (`conversation update --archived`) stops
 the conversation's background work with the person's agreement; unfinished
 workers are stopped the same way or left running. Wait for this conversation's
 runs with plain `taskfleet run wait <run-id> --ignore-context-notices` so the

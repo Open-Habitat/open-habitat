@@ -197,6 +197,7 @@ export interface Agent {
   /** The size of its Pi session file, read with changed_at. */
   native_bytes?: number;
   archive?: "active" | "archived" | "unknown";
+  archive_after_turn_problem?: string;
   observation_token?: string;
   history: "readable" | "missing" | "corrupt" | "unavailable";
   process: string;

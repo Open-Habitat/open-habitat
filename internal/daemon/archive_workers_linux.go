@@ -226,6 +226,10 @@ func archiveWorkerRunsBelow(runs []nativeSpinoff, id string) bool {
 // current and names none of them. The takeover record is read explicitly so a
 // run is never stopped on creator fallback after that record failed to read.
 func (c *ConversationController) readArchiveWorkers(ctx context.Context, id string) archiveWorkersRead {
+	return c.readArchiveWorkerInventory(ctx, id, true)
+}
+
+func (c *ConversationController) readArchiveWorkerInventory(ctx context.Context, id string, useCache bool) archiveWorkersRead {
 	home := c.home
 	if taskfleetAbsent(home) {
 		return archiveWorkersRead{known: true}
@@ -236,7 +240,7 @@ func (c *ConversationController) readArchiveWorkers(ctx context.Context, id stri
 	}
 	var runs []nativeSpinoff
 	ok := false
-	if c.facts != nil && c.facts.taskfleet != nil {
+	if useCache && c.facts != nil && c.facts.taskfleet != nil {
 		runs, ok = c.facts.taskfleet.cached(home)
 	}
 	if !ok {

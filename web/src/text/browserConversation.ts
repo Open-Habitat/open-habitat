@@ -4,6 +4,22 @@ import { catalog } from "../i18n";
 // new-conversation start, the header and its details, live progress, the
 // recovery banners and why sending or a recap is not available now.
 const fi = {
+  archiveAfterTurnFailed: "Keskustelua ei arkistoitu",
+  archiveAfterTurnReason: (reason: string) => {
+    const reasons: Record<string, string> = {
+      interrupted:
+        "Habitat käynnistyi uudelleen tai keskustelu pysähtyi ennen arkistointia.",
+      question: "Keskusteluun jäi avoin kysymys.",
+      agreement: "Työn tai jaon päättäminen vaati suostumuksesi.",
+      wake: "Keskustelulla oli odottava herätys.",
+      unverified: "Keskustelun tilaa ei voitu varmistaa.",
+      stop: "Keskustelun pysähtymistä ei voitu varmistaa.",
+      commit: "Arkistointia ei saatu tallennettua.",
+      busy: "Keskustelu ei ollut vapaa arkistoitavaksi.",
+      reply: "Valmiin vastauksen tallentumista ei voitu varmistaa.",
+    };
+    return reasons[reason] ?? "Habitat ei saanut arkistointia valmiiksi.";
+  },
   dismissNotice: "Sulje",
   storageFull: "Tallennustila on täynnä",
   storageFullDetail:
@@ -154,6 +170,22 @@ const fi = {
 };
 
 export const browserConversationText = catalog(fi, {
+  archiveAfterTurnFailed: "Conversation was not archived",
+  archiveAfterTurnReason: (reason: string) => {
+    const reasons: Record<string, string> = {
+      interrupted:
+        "Habitat restarted or the conversation stopped before it could be archived.",
+      question: "An open question was left in the conversation.",
+      agreement: "Stopping work or ending sharing needed your agreement.",
+      wake: "The conversation had a pending wake.",
+      unverified: "Habitat could not verify the conversation’s state.",
+      stop: "Habitat could not confirm the conversation had stopped.",
+      commit: "Habitat could not save the archive.",
+      busy: "The conversation was not idle and ready to archive.",
+      reply: "Habitat could not verify that a finished reply was saved.",
+    };
+    return reasons[reason] ?? "Habitat could not complete the archive.";
+  },
   dismissNotice: "Close",
   storageFull: "Storage is full",
   storageFullDetail:

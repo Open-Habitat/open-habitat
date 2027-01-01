@@ -497,6 +497,7 @@ func (c *ConversationController) drain(s *conversation) {
 								}
 							}
 							if !duplicate {
+								s.cancelTurnArchive()
 								view := map[string]any{"request_id": q.ID, "question_kind": kind, "prompt": prompt, "choices": choices}
 								if kind == "editor" {
 									const prefillBytes = 8192
@@ -551,6 +552,7 @@ func (c *ConversationController) drain(s *conversation) {
 			s.runAborted, s.running = frame.Aborted, nil
 		}
 		if frame.Type == "agent_start" {
+			s.cancelTurnArchive()
 			// A new turn's reply is judged afresh: the agent's section choice
 			// belonged to the turn before it.
 			c.supersedeAgentSection(s.id, time.Now())
@@ -593,6 +595,11 @@ func (c *ConversationController) drain(s *conversation) {
 		settled := frame.Type == "agent_settled"
 		queueChanged := frame.Type == "queue_update"
 		turn := s.turnGeneration
+		var archive *turnArchive
+		if settled && s.turnArchive != nil && !s.turnArchive.finishing {
+			archive = s.turnArchive
+			archive.finishing = true
+		}
 		if settled {
 			s.scheduleTurn = nil
 			// Settlement retires the Stop target even if a queue write is
@@ -662,6 +669,9 @@ func (c *ConversationController) drain(s *conversation) {
 			}
 			continued := s.scheduleLease != nil
 			c.mu.Unlock()
+			if archive != nil {
+				go c.finishTurnArchive(s, archive, key, silent || frame.Aborted)
+			}
 			if continued {
 				// The settled span can now be checked without blocking Pi's
 				// event reader; held prompts still wait for route restoration.

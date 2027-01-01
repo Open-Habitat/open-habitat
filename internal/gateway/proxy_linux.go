@@ -228,6 +228,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	if r.Header.Get(scheduleContinuationHeader) == "1" {
 		req.Header.Set(scheduleContinuationHeader, "1")
 	}
+	if r.URL.Path == "/api/v1/snapshot" && r.Method == http.MethodGet && r.Header.Get(archiveAfterTurnHeader) == "1" {
+		req.Header.Set(archiveAfterTurnHeader, "1")
+	}
 	if r.URL.Path == "/api/v1/snapshot" && r.Method == http.MethodGet && r.Header.Get(replyLineHeader) == "1" {
 		req.Header.Set(replyLineHeader, "1")
 	}

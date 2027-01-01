@@ -2,6 +2,21 @@ import { locale } from "../../../i18n";
 import { browserConversationText } from "../../browserConversation";
 
 export default locale("zh-CN", browserConversationText, {
+  archiveAfterTurnFailed: "对话未归档",
+  archiveAfterTurnReason: (reason) => {
+    const reasons: Record<string, string> = {
+      interrupted: "归档前 Habitat 已重启，或对话已停止。",
+      question: "对话中还有未回答的问题。",
+      agreement: "停止工作或结束共享需要你的同意。",
+      wake: "对话还有尚未触发的定时唤醒。",
+      unverified: "Habitat 无法确认对话的状态。",
+      stop: "Habitat 无法确认对话已停止。",
+      commit: "Habitat 无法保存归档。",
+      busy: "对话仍在处理，无法归档。",
+      reply: "Habitat 无法确认已保存完整的回复。",
+    };
+    return reasons[reason] ?? "Habitat 未能完成归档。";
+  },
   dismissNotice: "关闭",
   storageFull: "存储空间已满",
   storageFullDetail:

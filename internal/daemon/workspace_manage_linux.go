@@ -621,7 +621,7 @@ func archiveFact(state workspaceVisibility, readErr error, id string) string {
 	}
 	for field := range fields {
 		switch field {
-		case "archived_at", "title", "parent", handoffOfferKey:
+		case "archived_at", "title", "parent", handoffOfferKey, archiveAfterTurnField:
 		case handoffRecordKey:
 			if handoffAnnotation(state, strings.TrimPrefix(id, "pi:")).To == "" {
 				return "unknown"

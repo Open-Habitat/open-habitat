@@ -275,6 +275,13 @@ func agentJSONReply(method, path string, status int, retryAfter string, body []b
 				return nil, &cliError{code: wire.Error.Code, message: message + "; inspect with agent handoff show --current --json", details: wire.Error.Details, exit: 1}
 			}
 		}
+		if method == "POST" && strings.HasPrefix(route, daemon.AgentConversationsPath+"/") && strings.HasSuffix(route, "/archive") && route != path && wire.Error.Message != "" {
+			exit := 1
+			if status >= 500 {
+				exit = 2
+			}
+			return nil, &cliError{code: wire.Error.Code, message: wire.Error.Message, details: wire.Error.Details, exit: exit}
+		}
 		err := agentResponseError(method, path, status, wire.Error.Code)
 		if e, ok := err.(*cliError); ok {
 			switch wire.Error.Code {

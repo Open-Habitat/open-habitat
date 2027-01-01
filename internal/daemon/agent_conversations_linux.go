@@ -32,6 +32,10 @@ func (c *ConversationController) agentConversations(w http.ResponseWriter, r *ht
 		c.readReceipt(w, r, parts[0])
 		return
 	}
+	if r.Method == "POST" && len(parts) == 2 && sessionIDPattern.MatchString(parts[0]) && parts[1] == "archive" && r.URL.RawQuery != "" {
+		c.agentArchiveAfterTurn(w, r, parts[0])
+		return
+	}
 	if r.URL.RawQuery != "" {
 		snapshotError(w, 400, "invalid_arguments")
 		return

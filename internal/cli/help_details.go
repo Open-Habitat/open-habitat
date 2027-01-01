@@ -565,6 +565,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent conversation update": {
 		Input: []string{
+			"If the person asks you to archive this conversation when done, use --current --archived true --after-turn alone. Archive follows the saved reply; a new message or question cancels it. Running work or a pending wake that needs agreement is named and nothing is scheduled.",
 			"Provide --conversation pi:UUID. For a title, provide --workspace ws_ID and --title 'New title' (for the current conversation the two IDs are in $OPEN_HABITAT_CONVERSATION_ID and $OPEN_HABITAT_WORKSPACE_ID); title set cannot override a title given this way, and a rename and an archive change are separate commands. For an archive change, provide --workspace ws_ID, --archived true|false, --previous-archive active|archived and a fresh --observation-token from archive show. --stop-process, --stop-worker and --skip-workers are only for archiving.",
 		},
 		Reply: []string{

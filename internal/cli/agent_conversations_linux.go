@@ -69,6 +69,8 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 		result["warnings"] = []string{"If the reply is lost, retry the same title with the same key in this launch. On title_given, leave the title alone."}
 	} else if req.method == "POST" && (strings.HasSuffix(req.path, "/send") || strings.HasSuffix(req.path, "/steer") || strings.HasSuffix(req.path, "/follow_up")) {
 		result["warnings"] = []string{"After a missing reply, run the same command with the same key and text: it answers with the message's outcome and never sends it twice; a new key sends a second message."}
+	} else if req.method == "POST" && strings.Contains(req.path, "/archive?") {
+		result["warnings"] = []string{"Finish the reply; a new turn, question or permission can keep the conversation open. Do not retry on a timer."}
 	} else if req.method == "POST" {
 		result["warnings"] = []string{"Do not automatically replay writes after a missing reply or 503; inspect conversation state. A missing receipt is not rejection."}
 	}
@@ -134,7 +136,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		allowed = "--conversation --empty-only --dry-run"
 	case "conversation update":
 		action = "archive"
-		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --stop-process --stop-worker --end-sharing --skip-workers --dry-run"
+		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --stop-process --stop-worker --end-sharing --skip-workers --dry-run --current --after-turn"
 	case "archive show":
 		req.method = "GET"
 		action = "archive"
@@ -186,7 +188,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			}
 		}
 		switch flag {
-		case "--dry-run", "--empty-only", "--held", "--current", "--skip-workers":
+		case "--dry-run", "--empty-only", "--held", "--current", "--skip-workers", "--after-turn":
 			values[flag] = "true"
 			continue
 		}
@@ -210,6 +212,21 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			continue
 		}
 		values[flag] = args[i]
+	}
+	if key == "conversation update" && (values["--current"] != "" || values["--after-turn"] != "") {
+		if len(values) != 3 || values["--current"] == "" || values["--after-turn"] == "" || values["--archived"] != "true" || len(stopProcesses)+len(stopWorkers)+len(endSharing) != 0 {
+			return req, usage("archiving after the reply requires --current --archived true --after-turn, without other update options")
+		}
+		if os.Getenv("TASKFLEET_RUN_ID") != "" {
+			return req, usage("a Taskfleet worker cannot archive its conductor's conversation")
+		}
+		query, err := currentQuery()
+		if err != nil {
+			return req, err
+		}
+		req.path = daemon.AgentConversationsPath + "/" + strings.TrimPrefix(os.Getenv("OPEN_HABITAT_CONVERSATION_ID"), "pi:") + "/archive?" + query
+		req.body = []byte(`{"archived":true}`)
+		return req, nil
 	}
 	body := map[string]any{}
 	if title, ok := values["--title"]; ok {

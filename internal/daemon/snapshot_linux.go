@@ -679,6 +679,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			if list := people[id]; len(list) > 0 && agent["archive"] == "active" {
 				agent["people"] = list
 			}
+			if agent["archive"] == "active" && r.Header.Get(archiveAfterTurnHeader) == "1" {
+				if reason := controller.afterTurnArchiveProblem(id, readAfterTurnArchive(visibility, id)); reason != "" {
+					agent["archive_after_turn_problem"] = reason
+				}
+			}
 			if agent["archive"] == "archived" {
 				if at := archivedAt(visibility, id); at != "" {
 					agent["archived_at"] = at
@@ -964,6 +969,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", replyLineHeader)
+		w.Header().Add("Vary", archiveAfterTurnHeader)
 		w.Header().Add("Vary", questionBeforeTurnHeader)
 		w.Header().Add("Vary", questionAnswerPendingHeader)
 		w.Header().Add("Vary", workerAttentionHeader)
