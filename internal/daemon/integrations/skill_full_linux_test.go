@@ -143,6 +143,7 @@ func TestFullPersonalDataSkill(t *testing.T) {
 		t.Fatal(skill)
 	}
 	for _, want := range []string{
+		"open-habitat agent mail inboxes --json", "open-habitat agent mail folders --json", "subjects and sender names are mail too",
 		// What reaches each account.
 		"open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json", "`provider` is `imap`", draftKeySkill,
 		"open-habitat agent calendar list --from YYYY-MM-DD --to YYYY-MM-DD --timezone IANA_ZONE --json",

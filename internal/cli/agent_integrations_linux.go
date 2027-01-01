@@ -65,7 +65,7 @@ func agentIntegrationCommand(args []string) (any, error) {
 // account writes; the parser and the help tests both read it.
 var integrationAccountJSONFields = map[string][]string{
 	"integration-account create": {"provider", "address", "password", "server", "port", "security", "username", "smtp_server", "smtp_port", "smtp_security", "smtp_username", "smtp_password", "url"},
-	"integration-account update": {"provider", "address", "password", "smtp_server", "smtp_port", "smtp_security", "smtp_username", "smtp_password"},
+	"integration-account update": {"provider", "address", "password", "smtp_server", "smtp_port", "smtp_security", "smtp_username", "smtp_password", "mailbox_role", "mailbox"},
 	"integration-account delete": {"provider", "address", "tenant_id", "delete_directories"},
 }
 
@@ -185,12 +185,19 @@ func parseIntegrationRequest(args []string, stdin io.Reader) (conversationReques
 		}
 	}
 	if key == "integration-account update" {
+		_, reading := fields["password"]
 		for field := range fields {
+			next := ""
 			if strings.HasPrefix(field, "smtp_") {
-				if _, reading := fields["password"]; reading {
+				next = "smtp"
+			} else if field == "mailbox" || field == "mailbox_role" {
+				next = "mailbox"
+			}
+			if next != "" {
+				if reading || action != "password" && action != next {
 					return invalid()
 				}
-				action = "smtp"
+				action = next
 			}
 		}
 	}

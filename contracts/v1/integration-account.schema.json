@@ -43,6 +43,17 @@
     },
     {
       "type": "object", "additionalProperties": false,
+      "required": ["action", "provider", "address", "mailbox_role", "mailbox"],
+      "properties": {
+        "action": {"const": "mailbox"},
+        "provider": {"const": "imap"},
+        "address": {"$ref": "integrations.schema.json#/$defs/address"},
+        "mailbox_role": {"enum": ["drafts", "archive", "sent", "trash"]},
+        "mailbox": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^[^\\u0000-\\u001f\\u007f]+$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false,
       "required": ["action", "provider", "address", "url", "username", "password"],
       "properties": {
         "action": {"const": "connect"},

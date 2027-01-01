@@ -75,7 +75,7 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 		}
 		return raw
 	}
-	for _, path := range []string{AgentIntegrationLoginPath, AgentPiLoginPath, AgentClaudeLoginPath, AgentIntegrationsPath, AgentIntegrationAccountsPath, AgentGiteaPath, AgentGitLabPath, AgentCredentialsPath, AgentCredentialsPath + "/openai", AgentCredentialsPath + "/anthropic", AgentCredentialsPath + "/deepseek"} {
+	for _, path := range []string{AgentIntegrationLoginPath, AgentPiLoginPath, AgentClaudeLoginPath, AgentIntegrationsPath, AgentIntegrationAccountsPath, AgentGiteaPath, AgentGitLabPath, integrations.AgentMailInboxesPath, integrations.AgentMailFoldersPath, AgentCredentialsPath, AgentCredentialsPath + "/openai", AgentCredentialsPath + "/anthropic", AgentCredentialsPath + "/deepseek"} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != 403 {
@@ -83,6 +83,11 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 		}
 	}
 	call("GET", AgentIntegrationsPath, "", 200)
+	for _, path := range []string{integrations.AgentMailInboxesPath, integrations.AgentMailFoldersPath} {
+		call("GET", path, "", 200)
+		call("GET", path+"?address=other@example.test", "", 400)
+		call("GET", path, "{}", 400)
+	}
 	call("POST", AgentIntegrationAccountsPath, `{"action":"password","provider":"unknown","address":"a@example.test","password":"secret"}`, 400)
 	call("GET", AgentIntegrationsPath+"?uid=0", "", 400)
 	call("GET", AgentIntegrationsPath, `{}`, 400)

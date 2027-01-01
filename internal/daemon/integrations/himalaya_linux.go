@@ -134,8 +134,10 @@ func himalayaConfig(a PasswordAccount) []byte {
 	if a.DisplayName != "" {
 		fmt.Fprintf(&b, "display-name = %s\n", tomlString(a.DisplayName))
 	}
-	if a.DraftsMailbox != "" {
-		fmt.Fprintf(&b, "mailbox.alias.drafts = %s\n", tomlString(a.DraftsMailbox))
+	for _, role := range mailRoles[1:] {
+		if name := a.Mailboxes[role]; name != "" {
+			fmt.Fprintf(&b, "mailbox.alias.%s = %s\n", role, tomlString(name))
+		}
 	}
 	fmt.Fprintf(&b, "imap.server = %s\n", tomlString(server))
 	if a.Security == "starttls" {
@@ -215,7 +217,15 @@ func parseHimalayaConfig(address string, data []byte) (PasswordAccount, bool) {
 	}
 	a.Server, a.Port = host, n
 	a.Username, a.Password = values["imap.sasl.plain.username"], values["imap.sasl.plain.password.raw"]
-	a.DisplayName, a.DraftsMailbox = values["display-name"], values["mailbox.alias.drafts"]
+	a.DisplayName = values["display-name"]
+	for _, role := range mailRoles[1:] {
+		if name := values["mailbox.alias."+role]; name != "" {
+			if a.Mailboxes == nil {
+				a.Mailboxes = map[string]string{}
+			}
+			a.Mailboxes[role] = name
+		}
+	}
 	if smtp := values["smtp.server"]; smtp != "" {
 		scheme := "smtps://"
 		if a.SMTPSecurity == "starttls" {
@@ -512,13 +522,12 @@ func (h *himalaya) Skill(env Env, address string) SkillAccount {
 	return SkillAccount{
 		Label: "mail (IMAP / SMTP)",
 		Kinds: []string{"mail"},
-		Body: fmt.Sprintf(`Mail over IMAP with himalaya. Every command names the account's own
-configuration file, which also holds its password:
+		Body: fmt.Sprintf(`For this mailbox use himalaya with its own configuration:
 
     %[1]s envelope list            # newest first; -m <mailbox>, -p <page>
     %[1]s envelope search …        # see envelope search --help
     %[1]s message read <id>
-    %[1]s mailbox list             # names the Drafts and Archive mailboxes
+    %[1]s mailbox list             # folder names; see agent mail folders for roles
 
 Save new mail and replies with `+"`open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json`"+`
 (JSON on stdin: `+"`provider`"+` is `+"`imap`"+`, `+"`address`"+` is `+"`%[2]s`"+`;

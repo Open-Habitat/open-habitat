@@ -12,6 +12,29 @@ import (
 	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 )
 
+func agentMailCommand(args []string) (any, error) {
+	if len(args) > 0 && args[0] == "draft" {
+		return agentMailDraft(args)
+	}
+	if len(args) != 1 {
+		return nil, usage("expected agent mail inboxes, folders or draft; see agent mail --help")
+	}
+	var path string
+	switch args[0] {
+	case "inboxes":
+		path = integrations.AgentMailInboxesPath
+	case "folders":
+		path = integrations.AgentMailFoldersPath
+	default:
+		return nil, usage("expected agent mail inboxes, folders or draft; see agent mail --help")
+	}
+	data, err := exchangeAgent(path)
+	if err != nil {
+		return nil, err
+	}
+	return envelope(map[string]any{"cli_version": version, "result": data}), nil
+}
+
 func agentMailDraft(args []string) (any, error) {
 	body, key, err := parseMailDraft(args, os.Stdin)
 	if err != nil {

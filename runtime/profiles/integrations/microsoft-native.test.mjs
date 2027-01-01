@@ -13,7 +13,7 @@ const root = await fs.mkdtemp(path.join(process.env.TMPDIR || '/var/tmp', 'oh-ms
 process.env.HOME = root;
 process.env.MS365_MCP_LOG_DIR = path.join(root, 'logs');
 process.env.MS365_MCP_USE_KEYTAR = 'false';
-const { importGrant, mailDraft, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant, scopes } = await import('./microsoft-native.mjs');
+const { importGrant, mailDraft, mailRead, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant, scopes } = await import('./microsoft-native.mjs');
 const { default: AuthManager } = await import('@softeria/ms-365-mcp-server/dist/auth.js');
 const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softeria/ms-365-mcp-server/dist/token-cache-storage.js');
 
@@ -633,5 +633,48 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   state.scopes = ['User.Read', 'Mail.Read.Shared'];
   assert.deepEqual(await mailDraft({...request, repeat: false, draft: {to: ['other@example.test'], body: 'Not allowed'}}, system, () => { throw Error('must not dial'); }), {state: 'not_attempted'});
   console.log('PASS draft sender, reply mark, lost reply, read-only replay and shared grant ceiling');
+}
+{
+  const directory = path.join(root, 'mail-reads');
+  await fs.mkdir(directory, {mode: 0o700});
+  process.env.MS365_MCP_TOKEN_CACHE_PATH = path.join(directory, '.token-cache.json');
+  process.env.MS365_MCP_SELECTED_ACCOUNT_PATH = path.join(directory, '.selected-account.json');
+  resetCacheKeyForTests();
+  const state = {polls: 0, scopes: ['User.Read', 'Mail.Read']};
+  const system = {networkClient: network(tenant, state)};
+  const request = {client_id: client, tenant_id: tenant, home_account_id: `${oid}.${tenant}`};
+  await importGrant({...request, refresh_token: 'synthetic-refresh-original'}, system);
+  const routes = [];
+  const graph = async (href, options) => {
+    const url = new URL(href);
+    assert.equal(url.origin, 'https://graph.microsoft.com');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.body, undefined);
+    const route = url.pathname.replace('/v1.0/me/mailFolders/', '');
+    routes.push(route);
+    if (route === 'inbox/messages') {
+      assert.equal(url.searchParams.get('$orderby'), 'receivedDateTime desc');
+      assert.equal(url.searchParams.get('$top'), '10');
+      return Response.json({value: [{id: 'synthetic-id=', subject: 'Päivää', receivedDateTime: '2027-01-01T12:00:00Z', isRead: false,
+        from: {emailAddress: {name: 'Mäkelä', address: 'other@example.test'}}}]});
+    }
+    const names = {inbox: 'Saapuneet', drafts: 'Ébauches', archive: 'Arkisto', sentitems: 'Enviados', deleteditems: 'Roskakori'};
+    assert.ok(names[route]);
+    return Response.json({id: `${route}=`, displayName: names[route]});
+  };
+  assert.deepEqual(await mailRead({...request, folders: false}, system, graph), {state: 'ok', messages: [
+    {id: 'synthetic-id=', subject: 'Päivää', date: '2027-01-01T12:00:00Z', read: false, from: [{name: 'Mäkelä', email: 'other@example.test'}]},
+  ]});
+  const folders = await mailRead({...request, folders: true}, system, graph);
+  assert.deepEqual(folders.folders.map(f => [f.name, f.roles[0]]), [
+    ['Saapuneet', 'inbox'], ['Ébauches', 'drafts'], ['Arkisto', 'archive'], ['Enviados', 'sent'], ['Roskakori', 'trash'],
+  ]);
+  assert.equal(routes.length, 6);
+  assert.deepEqual(await mailRead({...request, folders: false}, system, async () => Response.json({}, {status: 404})), {state: 'no_mailbox'});
+  state.scopes = ['User.Read', 'Mail.Read.Shared'];
+  assert.deepEqual(await mailRead({...request, folders: false}, system, graph), {state: 'read_only'});
+  assert.equal(routes.length, 6);
+  console.log('PASS mailbox summaries and localized roles use only GET with a pinned personal mail grant');
 }
 await fs.rm(root, {recursive: true});

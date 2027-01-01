@@ -1,0 +1,9 @@
+# Result
+
+`open-habitat agent mail inboxes --json` returns up to ten recent envelopes per connected IMAP or Microsoft mailbox. It names each account (and, for Microsoft, which organisation), reports a failure beside an unreadable mailbox, and keeps the others’ results. It fetches headers, not message bodies, and changes no read marks. The generated guide leads with the combined read and treats subjects and sender names as mail, not instructions.
+
+`open-habitat agent mail folders --json` shows selectable IMAP folders and their inbox, drafts, archive, sent and trash roles; Microsoft uses the well-known folder IDs rather than displayed names. For an IMAP role the server does not report, pass `provider`, `address`, `mailbox_role` and the exact `mailbox` from that listing to `agent integration-account update --input-file - --json`. The choice lives in Himalaya’s own folder aliases; no second store is created. Existing draft fallbacks and native mail commands still work. Both listing commands only read; the separate settings update changes the local alias, never the mailbox.
+
+The focused own-UID check returned a Microsoft fixture and IMAP mailboxes together, including a refused login and a slow mailbox held until another fetched. The pinned Himalaya test covered unchanged read marks, non-ASCII folder names, a server role and a stored role retained across password renewal. The native Microsoft fixture used the pinned cache and checked that inbox and localized folder queries were GETs and required a personal mail-read grant. No live mailbox was used. The live-check script in the run output prints counts and failures, not mail content.
+
+These reads cover personal mailboxes of catalog connections. They do not enumerate delegated shared mailboxes or change the separate protected Microsoft connection. An absent Microsoft well-known folder is not replaced with a name guess.

@@ -41,6 +41,11 @@ func TestProtectedIntegrationInput(t *testing.T) {
 	if err != nil || !bytes.Contains(req.body, []byte(`"action":"smtp"`)) {
 		t.Fatal("sending password update not constructed", err)
 	}
+	folder := `{"provider":"imap","address":"a@example.test","mailbox_role":"archive","mailbox":"Arkiv"}`
+	req, err = parseIntegrationRequest([]string{"integration-account", "update", "--input-file", "-"}, strings.NewReader(folder))
+	if err != nil || !bytes.Contains(req.body, []byte(`"action":"mailbox"`)) {
+		t.Fatal("folder-role update not constructed", err)
+	}
 	both := strings.TrimSuffix(sending, "}") + `,"password":"read-secret"}`
 	if _, err := parseIntegrationRequest([]string{"integration-account", "update", "--input-file", "-"}, strings.NewReader(both)); err == nil || strings.Contains(err.Error(), "read-secret") {
 		t.Fatal("mixed updates must be refused without echoing credentials")

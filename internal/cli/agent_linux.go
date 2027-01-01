@@ -55,7 +55,7 @@ func agentCommand(args []string) (any, error) {
 		case "slack":
 			return agentSlackRead(args[1:])
 		case "mail":
-			return agentMailDraft(args[1:])
+			return agentMailCommand(args[1:])
 		}
 	}
 	if len(args) > 0 && strings.Contains(" question integration-login pi-login claude-login google-login ", " "+args[0]+" ") {
@@ -326,6 +326,9 @@ func agentRequestTimeout(path string) time.Duration {
 	}
 	if path == integrations.AgentMailDraftPath {
 		timeout = 38 * time.Second
+	}
+	if path == integrations.AgentMailInboxesPath || path == integrations.AgentMailFoldersPath {
+		timeout = 20 * time.Second
 	}
 	if path == daemon.AgentPiLoginPath {
 		timeout = 25 * time.Second // Pi terminal refresh (15s) plus optional Claude presence (5s).

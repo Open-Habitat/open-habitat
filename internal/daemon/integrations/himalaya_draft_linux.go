@@ -38,7 +38,7 @@ func (h *himalaya) saveDraft(ctx context.Context, env Env, d mailDraft) (savedDr
 			notReady = draftUnknown
 		}
 		out, err := run(nil, 128<<10, "imap", "list", "--all", "--json")
-		folder := imapDraftFolder(out, a.DraftsMailbox)
+		folder := imapDraftFolder(out, a.Mailboxes["drafts"])
 		if err != nil || folder == "" {
 			return savedDraft{}, notReady
 		}

@@ -361,6 +361,46 @@ export async function mailDraft(request, system = {}, graph = fetch) {
   }
 }
 
+// Graph reads on the same tenant-pinned mail grant as the managed relay.
+// Explicit well-known paths identify folders without translating names.
+const mailReadScopes = new Set(['mail.read', 'mail.readwrite']);
+export async function mailRead(request, system = {}, graph = fetch) {
+  validate(request);
+  if (typeof request.folders !== 'boolean') throw Error('invalid_input');
+  const access = await nativeAccess(request, system, mailReadScopes);
+  if (access.state !== 'ok') return {state: access.state};
+  const get = pinGraphReader(graph, access.token, AbortSignal.timeout(12000));
+  const mail = `${graphRoot}/mailFolders`;
+  try {
+    if (request.folders) {
+      const pairs = Object.entries({inbox: 'inbox', drafts: 'drafts', archive: 'archive', sent: 'sentitems', trash: 'deleteditems'});
+      const folders = await Promise.all(pairs.map(async ([role, wellKnown]) => {
+        try {
+          const item = await get(`${mail}/${wellKnown}?$select=id,displayName`);
+          if (typeof item?.id !== 'string' || typeof item.displayName !== 'string') throw Error('invalid_item');
+          return {id: item.id, name: item.displayName, roles: [role]};
+        } catch (error) {
+          if (error?.message === 'incomplete') return undefined;
+          throw error;
+        }
+      }));
+      if (!folders[0]) return {state: 'no_mailbox'};
+      return {state: 'ok', folders: folders.filter(Boolean)};
+    }
+    const query = new URLSearchParams({$top: '10', $orderby: 'receivedDateTime desc',
+      $select: 'id,subject,receivedDateTime,from,isRead'});
+    const answer = await get(`${mail}/inbox/messages?${query}`);
+    if (!Array.isArray(answer.value) || answer.value.length > 10) return {state: 'unreachable'};
+    return {state: 'ok', messages: answer.value.map(item => ({
+      id: item.id, subject: item.subject, date: item.receivedDateTime, read: item.isRead,
+      from: item.from?.emailAddress ? [{name: item.from.emailAddress.name, email: item.from.emailAddress.address}] : [],
+    }))};
+  } catch (error) {
+    return {state: error instanceof PinThrottled ? 'throttled' : error?.message === 'incomplete' ? 'no_mailbox' :
+      error?.message === 'refused' ? 'access_refused' : 'unreachable'};
+  }
+}
+
 function draftAnswer(item) {
   return item?.isDraft === true && typeof item.id === 'string' && messageID.test(item.id)
     ? {state: 'ok', id: item.id} : {state: 'unknown'};

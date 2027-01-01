@@ -24,6 +24,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Ask your agent to archive this conversation when it’s done. Habitat waits until the reply is saved; if you send another message first, the conversation stays open.
 - Ask your agent to take back a message it sent to another conversation. If Habitat is still holding it, it won’t be delivered and the sent message is marked **Withdrawn**.
 - If you send and receive mail through different services, give each its own login in Settings. You can add or change the sending login without reconnecting the mailbox, and checking it doesn’t send a message.
+- Your agent can check what’s new in your connected inboxes in one go without marking messages as read. It tells you which mailbox it couldn’t read and can find special folders even when their names are in another language.
 
 ### Changed
 

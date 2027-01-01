@@ -2,7 +2,7 @@
 // on argv and no native exceptions on stdout/stderr. `verify` answers a fixed
 // state, and with ok the granted scopes, for the stored grant; without arguments a grant is imported
 // and the account MSAL recorded for it is answered by its immutable identifiers.
-import { MicrosoftImportError, PinCreateCollision, PinThrottled, importGrant, mailDraft, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant } from './microsoft-native.mjs';
+import { MicrosoftImportError, PinCreateCollision, PinThrottled, importGrant, mailDraft, mailRead, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant } from './microsoft-native.mjs';
 
 // Request line, READY, then GO and EOF from the daemon. Only then may the
 // child do Graph I/O. DATA precedes exactly the requested number of bytes;
@@ -75,6 +75,7 @@ const inventory = process.argv.length === 3 && process.argv[2] === 'pin-inventor
 const browse = process.argv.length === 3 && process.argv[2] === 'pin-browse';
 const libraries = process.argv.length === 3 && process.argv[2] === 'pin-libraries';
 const draft = process.argv.length === 3 && process.argv[2] === 'mail-draft';
+const readMail = process.argv.length === 3 && process.argv[2] === 'mail-read';
 let input = '';
 process.stdin.setEncoding('utf8');
 try {
@@ -82,11 +83,11 @@ try {
     input += chunk;
     if (Buffer.byteLength(input) > (draft ? 128 << 10 : 64 << 10)) throw Error('invalid_input');
   }
-  if (process.argv.length > 2 && !verify && !inventory && !browse && !libraries && !draft) throw Error('invalid_input');
+  if (process.argv.length > 2 && !verify && !inventory && !browse && !libraries && !draft && !readMail) throw Error('invalid_input');
   const request = JSON.parse(input);
   if (!request || typeof request !== 'object' || Array.isArray(request)) throw Error('invalid_input');
-  if (draft) {
-    const answer = await mailDraft(request);
+  if (draft || readMail) {
+    const answer = draft ? await mailDraft(request) : await mailRead(request);
     process.stdout.write(JSON.stringify(answer) + '\n', () => process.exit(0));
     await new Promise(() => {});
   }

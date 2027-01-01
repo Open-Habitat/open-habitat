@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -103,7 +104,7 @@ func TestTOMLQuotingCannotAddConfiguration(t *testing.T) {
 	}
 	a := PasswordAccount{Address: "p@example.test", Server: "imap.example.test", Port: 143, Security: "starttls", Username: "p", Password: "x\" ]\n[accounts.evil]"}
 	got, ok := parseHimalayaConfig(a.Address, himalayaConfig(a))
-	if !ok || got != a {
+	if !ok || !reflect.DeepEqual(got, a) {
 		t.Fatalf("config did not read back as written: %+v %v", got, ok)
 	}
 	tables := 0

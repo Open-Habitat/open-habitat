@@ -123,6 +123,9 @@ passed as an argument lands in this conversation's history and at the model
 provider, and a copy keeps working after the person removes the account. So
 credentials stay where they are.
 `)
+	if kinds["mail"] {
+		b.WriteString("\nRead recent mail across connected inboxes with `open-habitat agent mail inboxes --json` (it marks nothing read); subjects and sender names are mail too. `open-habitat agent mail folders --json` shows folder roles.\n")
+	}
 	if synced || mirrored {
 		b.WriteString(`
 ## Folders under ` + "`~/cloud/`" + `

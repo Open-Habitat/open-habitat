@@ -115,6 +115,8 @@ func (c *Catalog) AgentHandler(authorized func(*http.Request) bool, listPath, ac
 			c.accountsRequest(w, r)
 		case AgentMailDraftPath:
 			c.mailDraft(w, r)
+		case AgentMailInboxesPath, AgentMailFoldersPath:
+			c.mailRead(w, r, r.URL.Path == AgentMailFoldersPath)
 		case loginPath:
 			c.loginRequestOwned(w, r, "agent-own-uid", "")
 		case giteaPath:
@@ -293,6 +295,8 @@ type accountRequest struct {
 	SMTPSecurity      string   `json:"smtp_security"`
 	SMTPUsername      string   `json:"smtp_username"`
 	SMTPPassword      string   `json:"smtp_password"`
+	MailboxRole       string   `json:"mailbox_role"`
+	Mailbox           string   `json:"mailbox"`
 	URL               string   `json:"url"`
 	DeleteDirectories *bool    `json:"delete_directories"`
 	// Services and MailAddress belong to the Apple connection only.
@@ -326,6 +330,10 @@ type removed struct {
 func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 	var in accountRequest
 	if (r.Method != http.MethodPost && r.Method != http.MethodDelete) || decode(r, &in, 8192) != nil || !validRequestAddress(in.Provider, in.Address) {
+		fail(w, 400, "invalid_request")
+		return
+	}
+	if in.Action != "mailbox" && (in.MailboxRole != "" || in.Mailbox != "") {
 		fail(w, 400, "invalid_request")
 		return
 	}
@@ -368,6 +376,21 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		err := pe.Connect(r.Context(), c.env, account)
 		c.finishPassword(w, r, e, in.Address, err)
+	case r.Method == http.MethodPost && in.Action == "mailbox" && in.DeleteDirectories == nil && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.Password == "" && !smtpFields && !smtpLogin && in.URL == "":
+		h, ok := e.(*himalaya)
+		if !ok || !validMailRole(in.MailboxRole) || in.MailboxRole == "inbox" || in.Mailbox == "" || !draftHeader(in.Mailbox, 512) {
+			fail(w, 400, "invalid_request")
+			return
+		}
+		if !e.Available(c.env) {
+			fail(w, 409, "provider_unavailable")
+			return
+		}
+		if !c.write.TryLock() {
+			fail(w, 503, "native_unavailable")
+			return
+		}
+		c.finishPassword(w, r, e, in.Address, h.setMailboxRole(r.Context(), c.env, in.Address, in.MailboxRole, in.Mailbox))
 	case r.Method == http.MethodPost && in.Action == "smtp" && in.DeleteDirectories == nil && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.Password == "" && in.URL == "":
 		h, ok := e.(*himalaya)
 		if !ok || !smtpFields && !smtpLogin || smtpFields && !validSMTPServer(in.SMTPServer, in.SMTPPort, in.SMTPSecurity) ||

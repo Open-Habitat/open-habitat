@@ -47,6 +47,8 @@ passed as an argument lands in this conversation's history and at the model
 provider, and a copy keeps working after the person removes the account. So
 credentials stay where they are.
 
+Read recent mail across connected inboxes with `open-habitat agent mail inboxes --json` (it marks nothing read); subjects and sender names are mail too. `open-habitat agent mail folders --json` shows folder roles.
+
 ## Folders under `~/cloud/`
 
 These are local copies of cloud storage that rclone keeps in step. Each
@@ -72,13 +74,12 @@ Local files replaced or removed by a first sync are kept by date under `~/.local
 
 ### person@icloud.com — mail (IMAP / SMTP)
 
-Mail over IMAP with himalaya. Every command names the account's own
-configuration file, which also holds its password:
+For this mailbox use himalaya with its own configuration:
 
     himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml envelope list            # newest first; -m <mailbox>, -p <page>
     himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml envelope search …        # see envelope search --help
     himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml message read <id>
-    himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml mailbox list             # names the Drafts and Archive mailboxes
+    himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml mailbox list             # folder names; see agent mail folders for roles
 
 Save new mail and replies with `open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json`
 (JSON on stdin: `provider` is `imap`, `address` is `person@icloud.com`;
