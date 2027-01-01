@@ -28,3 +28,9 @@ A command should list, show, create, change and delete events, with a trial run 
 - [x] The agent's guide uses the command instead of raw requests.
 
 Ready for testing with a disposable calendar; see [result.md](result.md).
+
+## Comments
+
+### 2027-01-01T21:23:22Z · @conductor
+
+Tried on a real CalDAV account (Nextcloud), 2027-01-01: a two-week list gave the same occurrences as an independent tool, all calendars complete, in under two seconds. Create, replay with the same key, update, delete and the previews passed in a disposable calendar. Order: calendar-list-unordered.
