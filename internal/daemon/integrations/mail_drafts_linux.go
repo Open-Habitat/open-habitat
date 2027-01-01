@@ -134,7 +134,10 @@ func (c *Catalog) mailDraft(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, string(f))
 		return
 	}
-	reply(w, saved)
+	reply(w, struct {
+		Version int `json:"schema_version"`
+		savedDraft
+	}{1, saved})
 }
 
 // Only the digests and one status byte live here. The mailbox is the only

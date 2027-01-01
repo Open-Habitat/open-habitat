@@ -18,3 +18,7 @@ The tests use the pinned Himalaya against a local TLS IMAP stand-in: an APPEND a
 
 - Keep receipts until disconnect. This keeps retries safe even after permanent deletion without choosing an expiry after which an old key could create again. A receipt contains a key-derived filename, a digest of the request and a status byte, not mail content. This guarantee is for the same managed connection, not other clients or separate installations.
 - Prefer the server’s Drafts role or an existing native Drafts alias; fall back to a selectable mailbox literally named Drafts. If none can be identified, don't append. The name is optional account data; no new connect field was added.
+
+## Found on an installed server, 2027-01-02
+
+The daemon's reply lacked `schema_version`, so the command reported an invalid daemon response after saving the draft. An agent took that for a failure and made the draft again with new keys. The tests had read the reply without the command line's own check. The reply now carries the version, and the handler test requires it.
