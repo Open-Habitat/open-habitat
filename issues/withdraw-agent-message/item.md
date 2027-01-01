@@ -5,13 +5,12 @@ type: feature
 reporter: jari
 status: untriaged
 priority: normal
+related: ['@agent-agent-message']
 provenance: agent
 source_ref: withdraw-agent-message-20270101
 ---
 
 # Withdraw a held or queued agent message
-
-## Description
 
 ## Description
 
