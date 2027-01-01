@@ -72,3 +72,14 @@ The generated `personal-data` advice now stops on the first `401 invalidToken`, 
 - What differs: the check normally replaces its own existing file, addressed by **item ID** with `conflictBehavior: replace`. The report created a **new file** by `<parentId>:/<filename>:`, a form the pinned tool sends with the delimiters percent-encoded. The check keeps the URL in memory, while the reporting agent copied it from a tool result. The site and perhaps the account differ too.
 - The check's passing row therefore does not prove the route for new files. The deciding test is a new name and an existing item side by side on one site, with the URL kept in memory.
 - Until 2026-12-10 the same check made a **new** file by the same path form and `fail` on each of several upgrades, from 2026-11-24 on, and every one passed. The new-file form therefore worked there then. What remains: something changed after that date (the tool, Microsoft or a policy), the site or account of the report differs, or the URL changed on its way through the agent.
+
+### Side-by-side check, 2027-01-01, 0.6.0
+
+In the reporting organisation, through the same relay and tool, with the URL kept in memory by a script and another person's account on a test site:
+
+| Target | Session | PUT of 13 bytes, no bearer |
+| --- | --- | --- |
+| New file, `<parentId>:/<name>:`, `fail` | opened, 1,328-character URL with `tempauth` | 201, listed in the folder |
+| Existing file by item ID, `replace` | opened, 1,299-character URL with `tempauth` | 200 |
+
+The percent-encoded path form, the tool, the application and a missing bearer are therefore ruled out as causes on their own. Two explanations remain: the URL was altered when the reporting agent copied more than a thousand opaque characters from the tool result into its own request, or the reporter's account or site is treated differently. The same script with the reporter's account decides between them. In either case a managed upload that never shows the URL to the model is the right repair for the first and harmless for the second.
