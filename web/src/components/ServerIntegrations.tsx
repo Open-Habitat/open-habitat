@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode, useState, useTransition } from "react";
 import type { Provider, ProviderId } from "../app/integrations";
 import { adminOrganisations } from "../app/microsoftOrganisations";
-import { zoomText } from "../text/zoom";
 import { providerOrder } from "../app/onboardingConfig";
 import {
   type AnySection,
@@ -21,6 +20,7 @@ import {
   sectionProvider,
   shortClientID,
 } from "../app/serverIntegrations";
+import { zoomText } from "../text/zoom";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import {
   type Audience,

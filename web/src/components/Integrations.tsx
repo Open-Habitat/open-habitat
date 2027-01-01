@@ -70,11 +70,11 @@ import {
 } from "../i18n/facts";
 import { atlassianText } from "../text/atlassian";
 import { integrationsText } from "../text/integrations";
-import { zoomText } from "../text/zoom";
 import { iprallyText } from "../text/iprally";
 import { microsoftLevelsText } from "../text/microsoftLevels";
 import { siteRulesText } from "../text/siteRules";
 import { trelloText } from "../text/trello";
+import { zoomText } from "../text/zoom";
 import { ControlButton, controlClassName, Segmented } from "./ControlElements";
 import { GiteaCard } from "./GiteaConnection";
 import { GitLabCard, type GitLabTokenView } from "./GitLabConnection";

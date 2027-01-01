@@ -1,8 +1,8 @@
 import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/server-integrations.schema.json";
-import { zoomText } from "../text/zoom";
 import { liveText } from "../i18n";
 import { serverIntegrationsText } from "../text/serverIntegrations";
+import { zoomText } from "../text/zoom";
 import type { Level, ProviderId } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
 import {
