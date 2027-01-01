@@ -6,7 +6,8 @@ import { startTransition, useEffect, useState } from "react";
 // conversation's reads, composer and action checks keep their own state.
 // Call from a view keyed to the conversation, so leaving discards this work.
 export function useTranscriptOpening(hasRetainedEntries: boolean) {
-  const [present, setPresent] = useState(!hasRetainedEntries);
+  const [retainedOnMount] = useState(hasRetainedEntries);
+  const [present, setPresent] = useState(!retainedOnMount);
   useEffect(() => {
     if (present) return;
     let next: number | undefined;
@@ -20,5 +21,5 @@ export function useTranscriptOpening(hasRetainedEntries: boolean) {
       if (next !== undefined) cancelAnimationFrame(next);
     };
   }, [present]);
-  return present;
+  return { presentTranscript: present, retainedOnMount };
 }

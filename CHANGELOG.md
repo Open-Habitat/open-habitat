@@ -31,6 +31,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When you clone, move, or remove a repository in the terminal, Workspaces and the new-conversation workspace picker update without reloading the page.
 - Starting a conversation from a workspace’s plus no longer calls it your most-used workspace when it isn’t.
 - The Microsoft 365 connection card shows which permissions agents can use. After approval, **Check** brings in new permissions if Microsoft returns them; if access is still missing, the card offers **Sign in again**.
+- When you return to a conversation, the loading message waits briefly, and the space above the message box no longer jumps for workers that aren’t there.
 
 <!-- oss-changelog:unreleased-end -->
 

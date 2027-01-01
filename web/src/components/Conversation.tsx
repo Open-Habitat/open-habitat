@@ -75,6 +75,7 @@ const TimelineRow = memo(function TimelineRow({
 export function ConversationTimeline({
   state,
   items,
+  quietOpening = false,
   newContentCount = 0,
   showJumpToLatest = false,
   latestWorking,
@@ -89,6 +90,7 @@ export function ConversationTimeline({
   recap,
 }: {
   state: "loading" | "ready" | "empty" | "error" | "stale" | "unavailable";
+  quietOpening?: boolean;
   items: (TimelineItem & {
     kind?: string;
     awayEntry?: string;
@@ -154,8 +156,8 @@ export function ConversationTimeline({
       data-testid="conversation-timeline"
       aria-label={txt.history}
       className="ah-timeline"
+      data-quiet-opening={quietOpening || undefined}
     >
-      {state === "loading" ? <p>{txt.loading}</p> : null}
       {state === "empty" ? (
         <div data-testid="conversation-empty">{emptyLabel}</div>
       ) : null}
@@ -175,7 +177,11 @@ export function ConversationTimeline({
           tone="warning"
         />
       ) : null}
-      <p className="ah-position-status" role="status">
+      <p
+        className="ah-position-status"
+        data-loading={state === "loading" || undefined}
+        role="status"
+      >
         {txt.loading}
       </p>
       <ol className="ah-feed">

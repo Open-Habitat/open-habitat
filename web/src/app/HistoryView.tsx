@@ -31,7 +31,10 @@ import { AgentTurn, ThinkingRow, type TurnStep } from "../components/AgentTurn";
 import { archiveAction } from "../components/ArchiveControls";
 import { attachmentsIn, messageText } from "../components/AttachmentChips";
 import { agentPresentation } from "../components/agentPresentation";
-import { BackgroundStrip } from "../components/BackgroundStrip";
+import {
+  BackgroundStrip,
+  hasKnownWorkers,
+} from "../components/BackgroundStrip";
 import { BashToolCard } from "../components/BashToolCard";
 import { ControlButton, LinkRow } from "../components/ControlElements";
 import { ArchivedFoot } from "../components/ConversationArchive";
@@ -2483,7 +2486,9 @@ function HistoryViewContent({
     ? currentRecap(recap.recap, recap.latest_message)
     : null;
   const retained = window?.entries ?? [];
-  const presentTranscript = useTranscriptOpening(retained.length > 0);
+  const { presentTranscript, retainedOnMount } = useTranscriptOpening(
+    retained.length > 0,
+  );
   const recapAfter =
     presentTranscript && !recapDismissed ? recap?.latest_message : undefined;
   const entries = presentTranscript ? retained : [];
@@ -2940,6 +2945,7 @@ function HistoryViewContent({
         <TurnChangesRoot.Provider value={turnChangesScope}>
           <AgentMessageContext.Provider value={agentMessageControls}>
             <ConversationTimeline
+              quietOpening={retainedOnMount}
               state={
                 !presentTranscript
                   ? "loading"
@@ -3032,7 +3038,11 @@ function HistoryViewContent({
           </LinkRow>
         </div>
       )}
-      <BackgroundStrip ask={workerAsk} assets={assets} />
+      <BackgroundStrip
+        ask={workerAsk}
+        assets={assets}
+        reserveWorkerRow={hasKnownWorkers(agent)}
+      />
       {shell.panel}
     </ConversationFrame>
   );

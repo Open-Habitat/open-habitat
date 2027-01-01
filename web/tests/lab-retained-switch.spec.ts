@@ -244,6 +244,14 @@ test("@retained-switch a rapid rail return keeps the draft, focus and reading pl
               const text =
                 document.querySelector(".ah-feed")?.textContent ?? "";
               const draft = editor.value;
+              if (
+                Array.from(document.querySelectorAll(".ah-timeline > p")).some(
+                  (p) => p.checkVisibility({ checkVisibilityCSS: true }),
+                )
+              )
+                return reject(
+                  new Error("Loading line shown in first retained shell frame"),
+                );
               editor.focus();
               if (shortHref) {
                 // Use the native setter so React observes the input event as typing.
@@ -286,12 +294,36 @@ test("@retained-switch a rapid rail return keeps the draft, focus and reading pl
   await expect(feed(page)).toContainText(shortPrompt);
   await expect(feed(page)).not.toContainText(writableTail);
 
-  expect(await openHeavy(false)).toEqual({
-    draft: "Heavy draft edited",
-    tail: false,
-    old: false,
+  // An empty worker read must not take space away from a retained chat
+  // while it waits, then move the field and the reading area on arrival.
+  const workerList = `**/api/v1/agents/${heavyId}/spinoffs**`;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  await expect(feed(page)).toContainText(writableTail);
+  const workerRequest = page.waitForRequest(workerList);
+  await page.route(workerList, async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    expect(await openHeavy(false)).toEqual({
+      draft: "Heavy draft edited",
+      tail: false,
+      old: false,
+    });
+    await workerRequest;
+    await expect(feed(page)).toContainText(writableTail);
+    const before = await stream.boundingBox();
+    const reply = page.waitForResponse(workerList);
+    release();
+    await (await reply).finished();
+    await expect(page.locator(".ah-bg-strip")).toHaveCount(0);
+    expect(await stream.boundingBox()).toEqual(before);
+  } finally {
+    release();
+    await page.unroute(workerList);
+  }
   await expect(feed(page)).not.toContainText(shortPrompt);
   await expect(input).toBeFocused();
   expect(

@@ -1430,6 +1430,20 @@ details[open] > summary:not([class])::before {
 .ah-position-status {
   display: none;
 }
+.ah-position-status[data-loading] {
+  display: block;
+}
+/* A retained transcript gets a chance to paint before we show a wait. This
+   changes the label only, not when the shell, rows or reading place appear. */
+[data-quiet-opening] > .ah-position-status {
+  visibility: hidden;
+  animation: ah-show-opening-status 0s 250ms forwards;
+}
+@keyframes ah-show-opening-status {
+  to {
+    visibility: visible;
+  }
+}
 [data-positioning-history] .ah-timeline:has(.ah-feed > li) {
   position: relative;
 }

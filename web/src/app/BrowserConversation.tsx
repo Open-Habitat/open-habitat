@@ -49,7 +49,11 @@ import {
   agentPresentation,
   waitSinceCaption,
 } from "../components/agentPresentation";
-import { BackgroundStrip, type WorkerAsk } from "../components/BackgroundStrip";
+import {
+  BackgroundStrip,
+  hasKnownWorkers,
+  type WorkerAsk,
+} from "../components/BackgroundStrip";
 import { BashToolCard } from "../components/BashToolCard";
 import { CompactionNotice } from "../components/CompactionNotice";
 import { ContextPage } from "../components/ContextPage";
@@ -757,7 +761,9 @@ function BrowserConversationContent({
     onLogin,
   });
   const coldHistory = useRef(entries.length === 0);
-  const presentTranscript = useTranscriptOpening(entries.length > 0);
+  const { presentTranscript, retainedOnMount } = useTranscriptOpening(
+    entries.length > 0,
+  );
   const storagePressure = useStoragePressure();
   const serverResources = useServerResources();
   const openServerPlace = usePlaceNavigation();
@@ -6127,6 +6133,7 @@ function BrowserConversationContent({
                 <ReplyContext.Provider value={replyControls}>
                   <AgentMessageContext.Provider value={agentMessageControls}>
                     <ConversationTimeline
+                      quietOpening={retainedOnMount}
                       recap={presentTranscript ? recapCard : undefined}
                       suppressProblem
                       problem={{
@@ -7151,10 +7158,13 @@ function BrowserConversationContent({
                             />
                           ) : null}
                           <BackgroundStrip
-                            // Don't insert an empty row that the first worker
-                            // read would remove while the first answer arrives.
+                            // Keep the cold-open reservation but don't shrink
+                            // a retained chat just because a worker read starts.
                             reserveWorkerRow={
-                              !createdInView.current && !startedEmpty.current
+                              hasKnownWorkers(archive) ||
+                              (!retainedOnMount &&
+                                !createdInView.current &&
+                                !startedEmpty.current)
                             }
                             agentIdle={
                               presentation.activity === "waiting_background" ||

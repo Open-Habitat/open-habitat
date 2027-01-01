@@ -177,6 +177,54 @@ for (const viewport of [
   });
 }
 
+test("@conversation-return a known worker's late details do not move read-only history", async ({
+  page,
+}) => {
+  expect(
+    (
+      await page.request.get(
+        `/fixture/taskfleet?parent=${other.slice(3)}&workspace=ordinary-dir&status=running`,
+      )
+    ).status(),
+  ).toBe(204);
+  await signIn(page);
+  const workers = `**/api/v1/agents/${other}/spinoffs`;
+  const processes = `**/api/v1/conversations/${other.slice(3)}/processes`;
+  let releaseWorkers!: () => void;
+  let releaseProcesses!: () => void;
+  const workerGate = new Promise<void>((resolve) => {
+    releaseWorkers = resolve;
+  });
+  const processGate = new Promise<void>((resolve) => {
+    releaseProcesses = resolve;
+  });
+  await page.route(workers, async (route) => {
+    await workerGate;
+    await route.continue();
+  });
+  // The process chip would otherwise reserve the same row independently.
+  await page.route(processes, async (route) => {
+    await processGate;
+    await route.continue();
+  });
+  try {
+    await page.getByTestId(`agent-item-${other}`).getByRole("link").click();
+    await expect(stream(page).locator(".ah-feed")).toContainText(
+      "Arkistoitava 2",
+    );
+    const worker = page.getByTestId("background-spinoffs");
+    await expect(worker).toHaveCount(0);
+    const before = await stream(page).boundingBox();
+    expect(before).not.toBeNull();
+    releaseWorkers();
+    await expect(worker).toBeVisible();
+    expect(await stream(page).boundingBox()).toEqual(before);
+  } finally {
+    releaseWorkers();
+    releaseProcesses();
+  }
+});
+
 async function openReturnBatch(page: Page, readOlder = false) {
   await signIn(page);
   await setPosition(page, long, {

@@ -1,8 +1,8 @@
 ---
 created: 2026-12-15
-updated: 2026-12-24
+updated: 2027-01-01
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: chat
 lane: conversation-switch-visible-flash

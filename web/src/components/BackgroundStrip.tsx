@@ -6,6 +6,7 @@ import {
   processLive,
   recordExit,
 } from "../app/processes";
+import type { Agent } from "../app/snapshot";
 import { liveHelper, type Spinoff } from "../app/spinoffs";
 import { workerChains } from "../app/workerChain";
 import { blockedHelperRefusal } from "../app/workerRefusals";
@@ -282,6 +283,15 @@ export function backgroundFacts({
   };
 }
 
+/** Enough to reserve space, not to draw a badge before the detailed read. */
+export function hasKnownWorkers(agent?: Agent) {
+  return !!(
+    agent?.spinoffs_working ||
+    agent?.spinoffs_idle ||
+    agent?.worker_attention
+  );
+}
+
 export function BackgroundStrip({
   agentIdle,
   piNotRunning,
@@ -289,7 +299,7 @@ export function BackgroundStrip({
   assets,
   reserveWorkerRow = false,
 }: {
-  /** Keep the composer's badge row steady while the first worker read runs. */
+  /** Keep the badge row steady while the first worker read runs. */
   reserveWorkerRow?: boolean;
   /** The conversation's views and files chip, beside the workers; the strip
    * stays for it when nothing runs in the background. */
