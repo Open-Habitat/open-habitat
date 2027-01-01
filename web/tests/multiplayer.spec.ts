@@ -186,7 +186,9 @@ test("@browser-wait a shared conversation does not show the owner's browser requ
         )
       ).ok(),
     ).toBe(true);
-    await alice.bringToFront();
+    // The page reads an idle browser every eight seconds and has no reason to
+    // look sooner, because the fixture started it outside the page.
+    await alice.reload();
     await expect(alice.getByTestId("browser-wait-header")).toBeVisible();
     await bob.reload();
     await expect(bob.getByTestId("shared-conversation")).toBeVisible();
