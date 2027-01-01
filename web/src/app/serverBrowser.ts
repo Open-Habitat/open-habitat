@@ -45,7 +45,10 @@ export type BrowserStatus = {
   request?: BrowserRequest;
 };
 
-const valid = new LazyAjv({ strict: false }).compile<BrowserStatus>({
+const valid = new LazyAjv({
+  strict: false,
+  addFormats: true,
+}).compile<BrowserStatus>({
   ...schema,
   $ref: `${schema.$id}#/$defs/status`,
 });

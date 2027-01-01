@@ -62,10 +62,8 @@ test.describe("desktop rail", () => {
       .and(page.getByTestId("place-browser"));
     await expect(collapsed).toBeVisible();
     await expect(collapsed.locator("svg").first()).toBeVisible();
-    await expect(collapsed.locator(".ah-nsp-dot")).toHaveAttribute(
-      "data-state",
-      "ask",
-    );
+    await expect(collapsed).toHaveAttribute("data-state", "ask");
+    await expect(collapsed.getByTestId("browser-wait-flag")).toBeVisible();
   });
 
   test("@server-browser-rail the strip and collapsed rail give the browser the same surface as its neighbours", async ({

@@ -320,6 +320,7 @@ export function ServerBrowserPanel({
           csrf={csrf}
           titleRef={titleRef}
           status={browser.status}
+          statusFailed={browser.failed}
           busy={!!browser.busy}
           preview={browser.sheet === "preview"}
           waitingTarget={browser.waitingTarget}

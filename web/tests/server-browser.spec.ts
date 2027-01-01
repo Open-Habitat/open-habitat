@@ -628,6 +628,20 @@ test("@server-browser control goes back after three idle minutes, never while th
   await page.clock.runFor("05:00");
   await expect(page.getByTestId("browser-idle")).toHaveCount(0);
   await expect(view).toHaveAttribute("data-mode", "control");
+
+  // Missing readback must not turn a live request into permission to
+  // give back control. The control route still answers.
+  await page.route("**/api/v1/browser", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  const failed = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/browser") && r.status() === 503,
+  );
+  await page.clock.runFor("00:05");
+  await failed;
+  await page.clock.runFor("03:05");
+  await expect(page.getByTestId("browser-idle")).toHaveCount(0);
+  await expect(view).toHaveAttribute("data-mode", "control");
 });
 
 test("@server-browser ⋯: the turn, cut, copy and paste with their shortcuts, a popup's close only while one is in front, Sulje selain", async ({
@@ -1067,15 +1081,23 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   await expect(card.getByTestId("browser-card-meta")).toContainText(
     "app.example.invalid",
   );
-  // The card keeps the feed's gap from the reply above it, not the turn's
-  // tight row gap.
-  expect(
-    await card.evaluate(
-      (el) =>
-        el.getBoundingClientRect().top -
-        (el.previousElementSibling?.getBoundingClientRect().bottom ?? NaN),
-    ),
-  ).toBeCloseTo(8, 0);
+  // The output text can be visible before the turn settles. Measure the
+  // gap from the final reply, not from a still-changing work row.
+  const turn = page.getByTestId("agent-turn").filter({ has: card });
+  await expect(
+    turn
+      .getByTestId("stage-reply")
+      .and(page.locator('[data-reply-role="final"]')),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      card.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          (el.previousElementSibling?.getBoundingClientRect().bottom ?? NaN),
+      ),
+    )
+    .toBeCloseTo(8, 0);
 
   // The host marks the request the turn made: the same card asks in place.
   const words = "Vahvista kirjautuminen";

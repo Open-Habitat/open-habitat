@@ -120,6 +120,10 @@ var finnishInterfaceNames = []string{
 func TestEnglishGuidesUseNoFinnishInterfaceNames(t *testing.T) {
 	for _, path := range guideFiles {
 		text := readGuide(t, path)
+		if path == "../daemon/browser-skill/SKILL.md" {
+			// A translation in the glossary is not an interface name used in English prose.
+			text = strings.Replace(text, "\n- Finnish: **Selain** (menu: **Oma selain**)\n", "\n", 1)
+		}
 		for _, name := range finnishInterfaceNames {
 			if (path == "../daemon/handoff-context.md" || path == "agent/SKILL.md") && name == "Jatkumo" {
 				continue

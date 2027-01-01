@@ -9,9 +9,14 @@ schema_version: 1
 
 This is the person's own Chrome on the server, signed in to their accounts.
 They watch it in Habitat and can take control at any time. When pointing
-someone there, use the button's name in their interface language: **Selain**
-(**Oma selain** in the menu), **Browser** (**Your browser**), **ブラウザ**
-(**自分のブラウザ**), **浏览器** (**你的浏览器**), or **瀏覽器** (**你的瀏覽器**).
+someone there, use the button's name in their interface language:
+
+- English: **Browser** (menu: **Your browser**)
+- Finnish: **Selain** (menu: **Oma selain**)
+- Japanese: **ブラウザ** (menu: **自分のブラウザ**)
+- Simplified Chinese: **浏览器** (menu: **你的浏览器**)
+- Traditional Chinese: **瀏覽器** (menu: **你的瀏覽器**)
+
 What you do here happens in their name. Reading what the task needs is yours
 to decide. A purchase, cancellation, booking, message to someone else, account
 setting or anything else they could not take back is theirs: go ahead when

@@ -60,6 +60,7 @@ afterEach(() => {
 });
 
 const handlers = {
+  statusFailed: false,
   onDone: () => {},
   onClose: () => {},
   onClosePopup: async () => true,

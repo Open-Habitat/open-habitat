@@ -8,7 +8,11 @@ import "./BrowserWaitFlag.css";
 export function BrowserWaitFlag({ words = false }: { words?: boolean }) {
   const txt = useText(serverBrowserText);
   return (
-    <span className="sb-wait-flag" aria-hidden="true">
+    <span
+      className="sb-wait-flag"
+      data-testid="browser-wait-flag"
+      aria-hidden="true"
+    >
       <svg
         viewBox="0 0 16 16"
         width="16"

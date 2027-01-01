@@ -44,6 +44,8 @@ Kierros ei muuta tuotetta. Nykyinen palvelin kertoo yhden pyynnön ja sen ikkuna
 
 ## Tarkistus
 
+Chromiumissa selainpyyntö ei enää palauta ohjausta agentille, vaikka tilan luku epäonnistuu. Kutistetun sivupalkin lippu näkyy, aloitussivun konsoli pysyy puhtaana ja kortin väli mitataan vasta lopullisen vastauksen jälkeen. Selain- ja aloitussivutestit sekä koko CLI-paketti läpäisivät tarkistukset.
+
 `node design-system/prototypes/build-round.mjs rounds/2027-01-01-browser-wait-1` rakentaa yhden tiedoston. `check-round.mjs` tarkistaa valitsimen ja ohjauksen palautuksen. Kierroksen `check-view.mjs` kokeilee myös Habitatin eristettyä kehystä sisältöpolitiikkoineen, molempia teemoja, leveyksiä 390, 760, 900, 1280 ja 1920 px, keskeneräistä viestiä, näppäimistöä, vähennettyä liikettä ja kahden pyynnön kulkua. Esimerkkikuvat ja vastaava HTML: `/var/tmp/agent-keep/browser-button-shows-wait/round-1/`.
 
 UI-viite sekä seitsemän kohdennettua Vitest-tiedostoa (314 testiä, mukana kielikatalogit) läpäisivät tarkistukset. `scripts/test-web-fast.sh`: tyylit ja tyypit kunnossa, 3254/3257 testiä läpi. Kolme vuodenvaihteen päivämääräoletusta on kirjattu erikseen: @web-tests-calendar-year.

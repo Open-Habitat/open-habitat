@@ -92,6 +92,7 @@ export default function BrowserViewer({
   ref,
   csrf,
   status,
+  statusFailed,
   busy,
   preview = false,
   waitingTarget,
@@ -106,6 +107,7 @@ export default function BrowserViewer({
   ref?: Ref<{ focus: () => void }>;
   csrf: string;
   status: BrowserStatus;
+  statusFailed: boolean;
   busy: boolean;
   /** Opened by Show, not by a person taking control in this tab. */
   preview?: boolean;
@@ -156,8 +158,8 @@ export default function BrowserViewer({
 
   // The listeners read the latest state through refs; they are bound once
   // per connection.
-  const live = useRef({ control, mid, waiting, asked });
-  live.current = { control, mid, waiting, asked };
+  const live = useRef({ control, mid, waiting, asked, statusFailed });
+  live.current = { control, mid, waiting, asked, statusFailed };
   const taking = useRef(false);
   const connection = useRef(0);
   const connected = useRef(false);
@@ -639,7 +641,11 @@ export default function BrowserViewer({
     // A reconnected view starts its three minutes again.
     lastInput.current = Date.now();
     const id = setInterval(() => {
-      const left = idleLeft(Date.now() - lastInput.current, live.current.asked);
+      // Hiding an unconfirmed flag is not evidence that the agent stopped asking.
+      const left = idleLeft(
+        Date.now() - lastInput.current,
+        live.current.asked || live.current.statusFailed,
+      );
       setIdle(left);
       if (left === 0 && !returning.current) {
         returning.current = true;
