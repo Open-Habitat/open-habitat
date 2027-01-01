@@ -8,6 +8,7 @@ The parent chose to ship create-only. `create-upload-session` remains callable w
 
 ## Proof
 
+- The full integration package now checks that the generated skill recommends the managed create-only tool, rules out overwrite fallback, and requires checking the destination before retrying an uncertain upload. This was a stale assertion, not a transfer failure.
 - A stand-in using the pinned Microsoft tool handlers and the real files socket created a file, read it back, then tested the same name again: 409, `already_exists`, and no second PUT. The separate TLS transfer fixture checked byte-for-byte ranges and the unchanged request target, a lost final reply, 401, 409, 412, expiry, redirect refusal, cleanup, source changes, cancellation and connection withdrawal.
 - Focused Go tests passed with `-race` for the Microsoft mux, integration and permission-hook cases, including the generated skill checks. One Astra review found no concrete blocker in the inspected source; the pinned stand-in closes the gap it noted between the separate mux and transfer tests.
 - No Microsoft account was used. Run `output/check-upload.py` from the worker's run output against the landed build and a disposable destination. It prints only statuses, checks that a duplicate is refused and reads the first item back again. For a live multi-range check, use a local file larger than 10 MiB. The disposable file remains for inspection and normal cleanup.

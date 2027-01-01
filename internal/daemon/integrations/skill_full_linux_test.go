@@ -170,7 +170,10 @@ func TestFullPersonalDataSkill(t *testing.T) {
 		"`name.habitat-<date>-1.ext`",
 		"Forcing it with `--force` or\n`--resync`, or removing and reconnecting the account, approves nothing",
 		"the `reply-…` and `forward-…` tools send at once",
-		"Never silently overwrite a file or retry an uncertain write",
+		"Use `upload-file-from-path` for a new file",
+		"This never replaces a file. If the name exists, ask the person what to do.",
+		"If the outcome is unknown or cancellation is unconfirmed, check the exact destination before trying again",
+		"Never use it to create a file or as a fallback for a name conflict.",
 		"ask the person in the browser first; do not bypass that confirmation with a direct request",
 		"when a tool answers with a request for a new sign-in or wider consent, pass that decision to the person",
 	} {
