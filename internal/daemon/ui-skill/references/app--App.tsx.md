@@ -179,6 +179,7 @@ import {
 import { pendingFirstRoute } from "./firstRoute";
 import { GitHubConnectionNotice } from "./GitHubConnectionNotice";
 import { GitHubOnboarding } from "./GitHubOnboarding";
+import { GitHubRenewal } from "./GitHubRenewal";
 import { GuestArrival } from "./GuestArrival";
 import {
   concerns,
@@ -186,6 +187,7 @@ import {
   githubOrgFault,
   githubProgress,
   markReconnect,
+  returnedRepository,
   takeReturnRoute,
   useGitHubRecovery,
 } from "./githubConnection";
@@ -2027,10 +2029,14 @@ export function App() {
   // the person allowed it, or gh's token has it now. Read at call time.
   const keepWorkflow = useRef(false);
   const reconnectGitHub = useCallback(
-    (workflow?: unknown) => {
+    (workflow?: unknown, repository?: string) => {
       if (syntheticDemo) return;
       const returnTo = safeRoute(route.pathname);
-      markReconnect(`${route.pathname}${route.search}`, returnTo);
+      markReconnect(
+        `${route.pathname}${route.search}`,
+        returnTo,
+        repository && identity ? { repository, identity } : undefined,
+      );
       // Callers that are press handlers pass an event: only a boolean
       // chooses; anything else keeps what the person has.
       const scope =
@@ -2039,12 +2045,12 @@ export function App() {
         `/auth/github/start?return_to=${encodeURIComponent(returnTo)}&reconnect=1${scope ? "&scope=workflow" : ""}`,
       );
     },
-    [route.pathname, route.search],
+    [identity, route.pathname, route.search],
   );
   useEffect(() => {
-    const back = takeReturnRoute(route.pathname, route.search);
+    const back = takeReturnRoute(route.pathname, route.search, identity);
     if (back) navigate(back, { replace: true });
-  }, [route.pathname, route.search, navigate]);
+  }, [identity, route.pathname, route.search, navigate]);
   const selectedAgentId = /^\/agents\/(pi:[0-9a-fA-F-]{36})$/.exec(
     location.pathname,
   )?.[1];
@@ -4729,6 +4735,10 @@ export function App() {
       />
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
+        initialQuery={returnedRepository(
+          `${route.pathname}${route.search}`,
+          identity,
+        )}
         localSignIn={signInProvider !== "github"}
         github={githubWarning}
         onReconnect={
@@ -5288,7 +5298,7 @@ export function App() {
     const w = snapshot?.workspaces.find((x) => x.workspace_id === id);
     return w ? (w.display_name ?? w.name) : undefined;
   };
-  return (
+  const content = (
     <AccountWithSharingProvider identity={identity} csrf={csrf}>
       <ServerResourcesProvider
         enabled={
@@ -5848,6 +5858,21 @@ export function App() {
         </WorkspaceNames.Provider>
       </ServerResourcesProvider>
     </AccountWithSharingProvider>
+  );
+  return (
+    <GitHubRenewal
+      key={identity}
+      identity={identity}
+      route={`${route.pathname}${route.search}`}
+      restrictions={nativeGitHub?.restricted_orgs}
+      reconnect={
+        !syntheticDemo && signInProvider === "github" && identity
+          ? (repository) => reconnectGitHub(undefined, repository)
+          : undefined
+      }
+    >
+      {content}
+    </GitHubRenewal>
   );
 }
 

@@ -76,6 +76,7 @@ export type Lookup =
       full_name: string;
       state: "restricted";
       restriction: "oauth_app" | "saml";
+      site_reconnect?: true;
     };
 export type Observation = {
   schema_version: 1;

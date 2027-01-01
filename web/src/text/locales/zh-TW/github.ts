@@ -33,5 +33,14 @@ export default locale("zh-TW", githubText, {
   samlTitle: (owner) => `組織${owner}要求單一登入`,
   samlShort: (owner) => `請重新授權存取組織${owner}的GitHub資源。`,
   samlSteps: (owner) =>
-    `請先在GitHub完成組織${owner}的單一登入。如果連線時授權的是GitHub CLI，或錯誤訊息提到它，請在Habitat終端機執行 gh auth refresh --hostname github.com，並在瀏覽器中授權。如果錯誤訊息提到Habitat站台的應用程式，請在設定 › 程式碼託管服務中重新登入。然後再試一次。`,
+    `請先在GitHub登入組織${owner}。Habitat無法在瀏覽器中更新這項連線。如果GitHub顯示使用的是GitHub CLI，請在終端機執行 gh auth refresh --hostname github.com。否則，請回到原本連結GitHub的地方更新存取權。`,
+  renew: "更新GitHub存取權",
+  renewIntro: "請先登入組織，再更新Habitat的GitHub連線。",
+  renewFirst: (owner) => `1. 登入${owner}`,
+  renewReturn: "GitHub會在新分頁開啟。登入後請回到這裡。",
+  renewSecond: "2. 繼續前往GitHub",
+  renewChecking: "正在檢查Habitat能否讀取儲存庫…",
+  renewReadable: (repo) => `Habitat現在可以讀取${repo}了。`,
+  renewUnreadable: (repo) => `Habitat仍無法讀取${repo}。請在GitHub確認存取權。`,
+  renewUnavailable: "無法檢查GitHub存取權，請再試一次。",
 });

@@ -37,5 +37,18 @@ export default locale("ja", githubText, {
   samlTitle: (owner) => `組織${owner}はシングルサインオンを必須にしています`,
   samlShort: (owner) => `組織${owner}へのGitHubアクセスを再承認してください。`,
   samlSteps: (owner) =>
-    `まずGitHubで組織${owner}のシングルサインオンを済ませてください。接続時にGitHub CLIを承認した場合や、エラーにその名前が出ている場合は、Habitatのターミナルで「gh auth refresh --hostname github.com」を実行し、ブラウザで承認してください。エラーにHabitatサイトのアプリ名が出ている場合は、設定 › コードホストからもう一度サインインしてください。その後、操作をやり直してください。`,
+    `まずGitHubで組織${owner}にサインインしてください。この接続はHabitatのブラウザ画面で更新できません。GitHubがGitHub CLIを示している場合は、ターミナルで「gh auth refresh --hostname github.com」を実行してください。それ以外は、GitHubを接続した場所でアクセスを更新してください。`,
+  renew: "GitHubアクセスを更新",
+  renewIntro:
+    "最初に組織にサインインし、次にHabitatのGitHub接続を更新してください。",
+  renewFirst: (owner) => `1. ${owner}にサインイン`,
+  renewReturn:
+    "GitHubが新しいタブで開きます。サインインしたら、ここに戻ってください。",
+  renewSecond: "2. GitHubに進む",
+  renewChecking: "Habitatからリポジトリを読み取れるか確認しています…",
+  renewReadable: (repo) => `Habitatから${repo}を再び読み取れます。`,
+  renewUnreadable: (repo) =>
+    `Habitatはまだ${repo}を読み取れません。GitHubでアクセス権を確認してください。`,
+  renewUnavailable:
+    "GitHubへのアクセスを確認できませんでした。もう一度お試しください。",
 });

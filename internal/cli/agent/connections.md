@@ -42,15 +42,22 @@ gh api --include repos/OWNER/REPO 2>/dev/null |
   awk '/^[[:space:]]*$/ { exit } tolower($0) ~ /^x-github-sso:[[:space:]]*required([;[:space:]]|$)/ { print "X-GitHub-SSO: required"; exit }'
 ```
 
-Ask the person to start the organisation's SSO session on GitHub in their
-browser. If the refused app is GitHub CLI, have them run
-`gh auth refresh --hostname github.com` in the Habitat terminal and approve
-it in the browser. The GitHub sign-in button in Settings › Code hosts on a
-GitHub sign-in site authorizes the site's OAuth app, not GitHub CLI. A classic
-personal access token has its own Configure SSO action on GitHub; an SSH key
-has its own authorization too. Do not start a sign-in or swap credentials for
-them. After they finish, retry a read of the affected private repo before
-assuming access is back. `agent code-host check` is not a GitHub check.
+Point the person to **Renew GitHub access** in their conversation warning,
+in the refused exact repository lookup, or in [Settings › Code hosts](/settings/code-hosts).
+For the Settings link, prepend `site.origin` from `open-habitat agent environment
+show --json`. The button is offered only when GitHub's response identifies
+this Habitat site's own app. It opens the organisation's sign-in first, then
+renews access and checks the same repository. Do not start a sign-in or swap
+credentials for them.
+
+If Habitat cannot renew the connection, start with the organisation's sign-in
+at `https://github.com/orgs/OWNER/sso`. For a refusal that names GitHub CLI,
+run `gh auth refresh --hostname github.com` in the Habitat terminal and approve
+it in the browser. A separately managed credential must be renewed where it
+was set up; a classic personal access token has Configure SSO in GitHub settings.
+Only if their remote uses SSH, tell them to use Configure SSO beside their key
+in GitHub's SSH key settings. Retry the affected repository before assuming
+access is back. `agent code-host check` is not a GitHub check.
 
 ## A refused push to Gitea or GitLab
 

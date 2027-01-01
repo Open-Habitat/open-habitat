@@ -211,6 +211,13 @@ export const parts: Record<CardId, Part> = {
   GH17: { kind: "once", sel: '[data-testid="local-github-device"]' },
   GH18: { kind: "once", sel: '[data-testid="local-github-cancel"]' },
   GH19: { kind: "once", sel: '[data-testid="local-github-confirm"]' },
+  GH20: { kind: "once", sel: '[data-testid="github-renew"]', opens: true },
+  GH21: {
+    kind: "once",
+    sel: '[data-testid="github-renew-sign-in"]',
+    opens: true,
+  },
+  GH22: { kind: "once", sel: '[data-testid="github-renew-continue"]' },
   J01: {
     kind: "nav",
     sel: '[data-testid="place-shares"], [data-testid="rail-shares"], [data-testid="shares-back"]',
@@ -1622,6 +1629,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "GH10",
   "GH15",
   "GH19",
+  "GH22",
   "J08",
   "J09",
   "J19",

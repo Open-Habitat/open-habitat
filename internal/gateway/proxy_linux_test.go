@@ -369,6 +369,33 @@ func TestProxySchedulesThinkingHeaderForwarded(t *testing.T) {
 	}
 }
 
+func TestProxyGitHubAppEvidenceUsesSiteConfiguration(t *testing.T) {
+	const header = "X-Agent-Host-GitHub-Client-Id"
+	var got atomic.Value
+	got.Store("")
+	h, auth := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Header.Get(header))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"schema_version":1}`)
+	}))
+	auth.cfg.ClientID = "synthetic-site"
+	for _, tc := range []struct{ path, want string }{
+		{"/api/v1/snapshot", "synthetic-site"},
+		{githubLookupPath + "?full_name=example-org%2Fprivate", "synthetic-site"},
+		{"/api/v1/schedules", ""},
+	} {
+		r := httptest.NewRequest("GET", "https://host.test"+tc.path, nil)
+		r.RequestURI = r.URL.RequestURI()
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
+		r.Header.Set(header, "browser-chosen-client")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 200 || got.Load() != tc.want || w.Header().Get(header) != "" {
+			t.Fatalf("%s: %d, daemon got %q; browser got %q", tc.path, w.Code, got.Load(), w.Header().Get(header))
+		}
+	}
+}
+
 func TestProxyEventsAdditionOptInQuery(t *testing.T) {
 	var gotQuery string
 	h, _ := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

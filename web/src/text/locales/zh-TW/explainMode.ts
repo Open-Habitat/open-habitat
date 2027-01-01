@@ -492,6 +492,19 @@ export default locale("zh-TW", explainModeText, {
       name: "確認並中斷連線",
       lead: "要求你使用通行金鑰，然後在這台伺服器上登出GitHub。你在Habitat仍會保持登入。",
     },
+    GH20: {
+      name: "更新GitHub存取權",
+      lead: "開啟更新步驟，讓Habitat再次讀取儲存庫。",
+    },
+    GH21: {
+      name: "登入組織",
+      lead: "在新分頁開啟組織的GitHub登入頁面。登入後請回到這裡。",
+    },
+    GH22: {
+      name: "繼續前往GitHub",
+      lead: "更新Habitat的GitHub連線。回來後，Habitat會檢查能否讀取儲存庫。",
+      grey: "請先開啟組織的登入頁面。",
+    },
     J10: {
       name: "關閉",
       lead: "「×」會關閉這個畫面，回到你原本的位置。",

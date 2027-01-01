@@ -33,5 +33,15 @@ export default locale("zh-CN", githubText, {
   samlTitle: (owner) => `组织${owner}要求单点登录`,
   samlShort: (owner) => `请重新授权访问组织${owner}的GitHub资源。`,
   samlSteps: (owner) =>
-    `请先在GitHub上完成组织${owner}的单点登录。如果连接时授权的是GitHub CLI，或错误消息提到它，请在Habitat终端运行 gh auth refresh --hostname github.com，并在浏览器中授权。如果错误消息提到Habitat站点的应用，请在设置 › 代码托管服务中重新登录。然后重试。`,
+    `请先在GitHub上登录组织${owner}。Habitat无法在浏览器中续期此连接。如果GitHub提示使用的是GitHub CLI，请在终端运行 gh auth refresh --hostname github.com。否则，请在原来连接GitHub的地方续期。`,
+  renew: "续期GitHub访问权限",
+  renewIntro: "请先登录组织，然后续期Habitat的GitHub连接。",
+  renewFirst: (owner) => `1. 登录${owner}`,
+  renewReturn: "GitHub会在新标签页中打开。登录后请返回此处。",
+  renewSecond: "2. 继续前往GitHub",
+  renewChecking: "正在检查Habitat能否读取仓库…",
+  renewReadable: (repo) => `Habitat现在可以读取${repo}了。`,
+  renewUnreadable: (repo) =>
+    `Habitat仍无法读取${repo}。请在GitHub中检查访问权限。`,
+  renewUnavailable: "无法检查GitHub访问权限，请重试。",
 });

@@ -41,7 +41,12 @@ export type LookupView =
   | { state: "not_found"; name: string }
   /** GitHub answered, refusing it for its organisation; reason says why
    * and what lifts it. */
-  | { state: "restricted"; name: string; reason: string }
+  | {
+      state: "restricted";
+      name: string;
+      reason: string;
+      renewRepository?: string;
+    }
   /** GitHub could not be asked; reason says why, when the app knows. */
   | { state: "failed"; name: string; reason?: string }
   /** GitHub could not be asked, yet the name can be chosen as it is: a
@@ -160,6 +165,7 @@ export function RepoFinder({
   onSince,
   now,
   lookup,
+  lookupAction,
   incomplete,
   state,
   failure,
@@ -174,6 +180,7 @@ export function RepoFinder({
   now: number;
   /** The exact owner/repo typed in the search, looked up on GitHub. */
   lookup?: LookupView;
+  lookupAction?: ReactNode;
   /** The daemon's page bound was reached: some repositories are not listed. */
   incomplete?: boolean;
   /** The catalog itself: loading, failed or read. */
@@ -303,12 +310,14 @@ export function RepoFinder({
                 </LinkRow>
               </li>
             </ul>
-          ) : lookup.state === "failed" ? (
+          ) : lookup.state === "failed" ||
+            (lookup.state === "restricted" && lookupAction) ? (
             <ServiceFailureRow
               status="info"
               data-testid="repo-lookup"
               data-state={lookup.state}
               message={lookup.reason ?? txt.lookupFailed}
+              action={lookupAction}
             />
           ) : (
             <p

@@ -14,7 +14,10 @@ import { liveText } from "../i18n";
 import { gapAfter, listComma, sentences } from "../i18n/facts";
 import { codeHostsText } from "../text/codeHosts";
 import { setGitHubWorkflow, useAccountPreferences } from "./accountPreferences";
+import { GitHubConnectionNotice } from "./GitHubConnectionNotice";
+import { useGitHubRestrictions } from "./GitHubRenewal";
 import { type GiteaConnection, host, usable } from "./gitea";
+import { orgWarning } from "./githubConnection";
 import { type GitLabConnection, usableGitLab } from "./gitlab";
 import { IntegrationsSettings } from "./IntegrationsSettings";
 import type { IntegrationList, ProviderId } from "./integrations";
@@ -372,6 +375,7 @@ export function CodeHostSettings({
     (nativeState ?? "unknown") === "unknown" && nativeReason
       ? (unknownReasons()[nativeReason] ?? states().unknown)
       : states()[nativeState ?? "unknown"];
+  const restrictions = useGitHubRestrictions();
   const [disconnectNotice, setDisconnectNotice] = useState(false);
   const [localAccount, setLocalAccount] = useState<{
     identity: typeof identity;
@@ -492,6 +496,14 @@ export function CodeHostSettings({
   return (
     <div className="s-stack">
       <p className="s-intro">{txt.intro}</p>
+      {restrictions
+        ?.filter((r) => r.restriction === "saml")
+        .map((r) => (
+          <GitHubConnectionNotice
+            key={r.owner}
+            warning={orgWarning(r.owner, r.restriction, r.reconnect_repository)}
+          />
+        ))}
       {!githubSignIn && csrf && (
         <LocalGitHubSettings
           key={`${identity}:${csrf}`}

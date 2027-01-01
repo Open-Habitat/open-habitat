@@ -44,7 +44,21 @@ const fi = {
   samlShort: (owner: string) =>
     `Organisaatio ${owner} vaatii GitHub-valtuutuksen uusimista.`,
   samlSteps: (owner: string) =>
-    `Kirjaudu ensin GitHubissa organisaation ${owner} kertakirjautumisella. Jos hyväksyit yhdistäessäsi GitHub CLI:n tai se lukee virheessä, aja Habitatin päätteessä gh auth refresh --hostname github.com ja hyväksy pyyntö selaimessa. Jos virhe nimeää Habitat-sivuston sovelluksen, käytä Asetukset › Koodipalvelut -sivun uudelleenkirjautumista. Yritä sitten uudelleen.`,
+    `Kirjaudu ensin GitHubissa organisaation ${owner} kertakirjautumisella. Habitat ei voi uusia tätä yhteyttä selaimessa. Jos GitHub ilmoittaa, että kyseessä on GitHub CLI, aja päätteessä gh auth refresh --hostname github.com. Muussa tapauksessa uusi käyttöoikeus siellä, missä yhdistit GitHubin.`,
+  renew: "Uusi GitHub-käyttöoikeus",
+  renewIntro:
+    "Kirjaudu ensin organisaatioon ja uusi sitten Habitatin GitHub-yhteys.",
+  renewFirst: (owner: string) => `1. Kirjaudu organisaatioon ${owner}`,
+  renewReturn:
+    "GitHub avautuu uuteen välilehteen. Palaa tänne, kun olet kirjautunut.",
+  renewSecond: "2. Jatka GitHubiin",
+  renewChecking: "Tarkistetaan, pääseekö Habitat lukemaan repositoriota…",
+  renewReadable: (repo: string) =>
+    `Habitat voi taas lukea repositoriota ${repo}.`,
+  renewUnreadable: (repo: string) =>
+    `Habitat ei vieläkään pääse lukemaan repositoriota ${repo}. Tarkista käyttöoikeutesi GitHubissa.`,
+  renewUnavailable:
+    "GitHub-käyttöoikeutta ei voitu tarkistaa. Yritä uudelleen.",
 };
 
 export const githubText = catalog(
@@ -86,7 +100,19 @@ export const githubText = catalog(
     samlTitle: (owner) => `The organization ${owner} requires single sign-on`,
     samlShort: (owner) => `Renew GitHub access for the organization ${owner}.`,
     samlSteps: (owner) =>
-      `First, use single sign-on for ${owner} on GitHub. If you approved GitHub CLI when connecting or GitHub names it in the error, run gh auth refresh --hostname github.com in Habitat's terminal and approve the request in your browser. If the error names your Habitat site's app, sign in again from Settings › Code hosts. Then try again.`,
+      `First, sign in to ${owner} on GitHub. Habitat cannot renew this connection in the browser. If GitHub names GitHub CLI, run gh auth refresh --hostname github.com in the terminal. Otherwise, renew access where you connected to GitHub.`,
+    renew: "Renew GitHub access",
+    renewIntro:
+      "Sign in to your organization first, then renew Habitat's GitHub connection.",
+    renewFirst: (owner) => `1. Sign in to ${owner}`,
+    renewReturn:
+      "GitHub opens in a new tab. Come back here once you've signed in.",
+    renewSecond: "2. Continue to GitHub",
+    renewChecking: "Checking whether Habitat can read the repository…",
+    renewReadable: (repo) => `Habitat can read ${repo} again.`,
+    renewUnreadable: (repo) =>
+      `Habitat still cannot read ${repo}. Check your access on GitHub.`,
+    renewUnavailable: "Habitat couldn't check GitHub access. Try again.",
   },
   {
     expired: {
@@ -109,6 +135,8 @@ export const githubText = catalog(
       `The organisation ${owner} restricts third-party apps' access, so the server does not see its repositories. Request approval in GitHub's settings; an owner of the organisation is notified of the request.`,
     samlTitle: (owner) => `The organisation ${owner} requires single sign-on`,
     samlShort: (owner) => `Renew GitHub access for the organisation ${owner}.`,
+    renewIntro:
+      "Sign in to your organisation first, then renew Habitat's GitHub connection.",
   },
 );
 

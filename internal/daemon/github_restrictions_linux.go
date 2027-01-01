@@ -45,6 +45,28 @@ func orgRestriction(head, body []byte) string {
 	return ""
 }
 
+const githubSiteClientHeader = "X-Agent-Host-GitHub-Client-Id"
+
+var githubClientID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
+// A refusal's message may name any app. Only the single client ID header
+// from the request that was refused identifies the app; do not expose it.
+func oauthClientID(head []byte) string {
+	var id string
+	for _, line := range strings.Split(string(head), "\n") {
+		name, value, ok := strings.Cut(line, ":")
+		if !ok || !strings.EqualFold(name, "X-OAuth-Client-Id") {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if id != "" || !githubClientID.MatchString(value) {
+			return ""
+		}
+		id = value
+	}
+	return id
+}
+
 // rateLimited is GitHub's documented 403 for a primary or secondary rate
 // limit: no requests left in the window, a Retry-After, or its message.
 func rateLimited(head, body []byte) bool {
@@ -83,6 +105,7 @@ type githubOrgs struct {
 
 type restrictedOrg struct {
 	Owner, Repo, Kind string
+	clientID          string
 	recheck           *time.Timer
 }
 
@@ -101,7 +124,7 @@ func newGitHubOrgs(run func(context.Context, ...string) ([]byte, error)) *github
 // repository that showed it: a restricted organisation's public
 // repositories stay readable, so another one being found says nothing. An
 // unavailable answer says nothing either.
-func (g *githubOrgs) noteLookup(name, state string) {
+func (g *githubOrgs) noteLookup(name, state, clientID string) {
 	if g == nil {
 		return
 	}
@@ -122,12 +145,12 @@ func (g *githubOrgs) noteLookup(name, state string) {
 		if had && before.recheck != nil {
 			before.recheck.Stop()
 		}
-		entry := restrictedOrg{Owner: owner, Repo: name, Kind: kind}
+		entry := restrictedOrg{Owner: owner, Repo: name, Kind: kind, clientID: clientID}
 		if g.run != nil {
 			entry.recheck = time.AfterFunc(g.every, func() { g.probe(name) })
 		}
 		g.orgs[key] = entry
-		had = had && before.Kind == kind
+		had = had && before.Kind == kind && before.clientID == entry.clientID && before.Repo == entry.Repo
 		g.mu.Unlock()
 		if !had {
 			g.tell()
@@ -171,8 +194,8 @@ func (g *githubOrgs) probe(name string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), orgProbeBudget)
 		defer cancel()
-		_, state := lookupRepo(ctx, g.run, name)
-		g.noteLookup(name, state)
+		_, state, clientID := lookupRepo(ctx, g.run, name)
+		g.noteLookup(name, state, clientID)
 		g.mu.Lock()
 		delete(g.probing, key)
 		// An answer that said nothing keeps the entry: ask again later.

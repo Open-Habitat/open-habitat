@@ -385,8 +385,8 @@ test("@github-connection an organisation's restriction is said in its own reposi
   await page.reload();
   await expect(warning).toHaveAttribute("data-state", "org_saml");
   const conversation = page.url();
-  await expect(warning).toContainText("gh auth refresh --hostname github.com");
   await expect(warning.getByTestId("github-connection-fix")).toHaveCount(0);
+  await expect(warning.getByTestId("github-renew")).toHaveCount(0);
 
   // Another organisation's repository is not told about it.
   await nativeGitHub(
@@ -400,6 +400,117 @@ test("@github-connection an organisation's restriction is said in its own reposi
   await expect(page.getByTestId("message-input")).toBeVisible();
   await expect(page.getByTestId("github-connection-warning")).toHaveCount(0);
 });
+
+for (const outcome of ["restricted", "found"] as const)
+  test(`@github-connection site reconnect checks the exact repository (${outcome})`, async ({
+    page,
+    context,
+  }) => {
+    const repository = "example-org/handbook";
+    const asked: (string | null)[] = [];
+    let afterReconnect = false;
+    await nativeGitHub(
+      page,
+      "connected",
+      "fixture-user",
+      {
+        restricted_orgs: [
+          {
+            owner: "example-org",
+            restriction: "saml",
+            reconnect_repository: repository,
+          },
+        ],
+      },
+      { workspace: "ordinary-dir", github_repo: repository },
+    );
+    await page.route("**/api/v1/onboarding/github/repository?*", (route) => {
+      asked.push(new URL(route.request().url()).searchParams.get("full_name"));
+      return route.fulfill({
+        json: {
+          schema_version: 1,
+          full_name: repository,
+          ...(afterReconnect && outcome === "found"
+            ? {
+                state: "found",
+                repository: {
+                  full_name: repository,
+                  private: true,
+                  description: "Synthetic handbook",
+                  html_url: `https://github.com/${repository}`,
+                  pushed_at: "2026-10-01T10:00:00Z",
+                  size_kib: 8,
+                  default_branch: "main",
+                  owner_type: "Organization",
+                },
+              }
+            : {
+                state: "restricted",
+                restriction: "saml",
+                site_reconnect: true,
+              }),
+        },
+      });
+    });
+    await context.route("https://github.com/**", (route) =>
+      route.fulfill({ body: "Synthetic organisation sign-in" }),
+    );
+    await signIn(page);
+    await openConversation(page);
+    const conversation = page.getByTestId("notice-stack");
+    await expect(conversation.getByTestId("github-renew")).toBeVisible();
+    await page.goto("/settings/code-hosts");
+    await expect(page.getByTestId("github-renew")).toBeVisible();
+    await page.goto("/workspaces/new?source=github");
+    await page.getByTestId("repository-search").fill(repository);
+    const lookup = page.getByTestId("repository-lookup");
+    const renew = lookup.getByTestId("github-renew");
+    await expect(renew).toBeVisible();
+    await renew.click();
+    const dialog = page
+      .getByRole("dialog")
+      .and(page.getByTestId("github-renew-dialog"));
+    const signInLink = dialog.getByTestId("github-renew-sign-in");
+    const next = dialog.getByTestId("github-renew-continue");
+    await expect(next).toBeDisabled();
+    await expect(signInLink).toHaveAttribute(
+      "href",
+      "https://github.com/orgs/example-org/sso",
+    );
+    for (const width of [390, 900]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(signInLink).toBeInViewport();
+      await expect(next).toBeInViewport();
+      if (process.env.OH_VISUAL_CAPTURE === "1" && outcome === "restricted") {
+        await page.screenshot({
+          path: `test-results/evidence/github-sso-${width}.png`,
+        });
+      }
+    }
+    const popup = context.waitForEvent("page");
+    await signInLink.click();
+    await (await popup).close();
+    await expect(next).toBeEnabled();
+    await holdGitHubStart(page);
+    const started = page.waitForRequest(/\/auth\/github\/start\?/);
+    await next.click();
+    const request = new URL((await started).url());
+    expect(request.searchParams.get("reconnect")).toBe("1");
+    expect(request.searchParams.get("return_to")).toBe("/workspaces");
+    afterReconnect = true;
+    const before = asked.length;
+    await page.goto("/workspaces");
+    await expect(page).toHaveURL(/\/workspaces\/new\?source=github$/);
+    await expect(dialog.getByTestId("github-renew-result")).toHaveAttribute(
+      "data-state",
+      outcome,
+    );
+    expect(
+      asked.length > before && asked.every((name) => name === repository),
+    ).toBe(true);
+    await expect(page.getByTestId("repository-search")).toHaveValue(repository);
+    await expect(page.getByTestId("github-connection-ok")).toHaveCount(0);
+  });
 
 test("@github-connection a repository its organisation keeps out says why instead of not found", async ({
   page,

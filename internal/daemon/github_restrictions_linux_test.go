@@ -48,29 +48,29 @@ func TestRestrictedOrgsFollowGitHubsAnswers(t *testing.T) {
 	g := newGitHubOrgs(nil)
 	var told int
 	g.changed = func() { told++ }
-	g.noteLookup("example-org/private", "restricted_oauth_app")
-	g.noteLookup("example-org/private", "restricted_oauth_app")
-	g.noteLookup("Example-Org/public-site", "found")
-	g.noteLookup("example-org/private", "unavailable")
+	g.noteLookup("example-org/private", "restricted_oauth_app", "")
+	g.noteLookup("example-org/private", "restricted_oauth_app", "")
+	g.noteLookup("Example-Org/public-site", "found", "")
+	g.noteLookup("example-org/private", "unavailable", "")
 	if got := g.list(); len(got) != 1 || got[0].Owner != "example-org" || got[0].Kind != "oauth_app" || got[0].Repo != "example-org/private" || told != 1 {
 		t.Fatalf("remembered: %+v, told %d", got, told)
 	}
-	g.noteLookup("example-org/private", "restricted_saml")
+	g.noteLookup("example-org/private", "restricted_saml", "")
 	if got := g.list(); got[0].Kind != "saml" || told != 2 {
 		t.Fatalf("a changed restriction: %+v, told %d", got, told)
 	}
-	g.noteLookup("EXAMPLE-ORG/PRIVATE", "found")
+	g.noteLookup("EXAMPLE-ORG/PRIVATE", "found", "")
 	if got := g.list(); len(got) != 0 || told != 3 {
 		t.Fatalf("lifted: %+v, told %d", got, told)
 	}
 	for i := range maxRestrictedOrgs + 3 {
-		g.noteLookup("org"+strings.Repeat("x", i)+"/repo", "restricted_saml")
+		g.noteLookup("org"+strings.Repeat("x", i)+"/repo", "restricted_saml", "")
 	}
 	if got := g.list(); len(got) != maxRestrictedOrgs {
 		t.Fatalf("bounded: %d", len(got))
 	}
 	var none *githubOrgs
-	none.noteLookup("example-org/private", "restricted_saml")
+	none.noteLookup("example-org/private", "restricted_saml", "")
 	if none.list() != nil {
 		t.Fatal("no memory, nothing told")
 	}
@@ -107,7 +107,7 @@ func TestRestrictedOrgIsRecheckedByItself(t *testing.T) {
 			once.Do(func() { close(cleared) })
 		}
 	}
-	g.noteLookup("example-org/private", "restricted_saml")
+	g.noteLookup("example-org/private", "restricted_saml", "")
 	select {
 	case <-cleared:
 	case <-time.After(5 * time.Second):
@@ -226,6 +226,39 @@ func TestLookupNotesRestrictionAndAgentReplyKeepsItsShape(t *testing.T) {
 	}
 }
 
+func TestRepoLookupOffersSiteReconnectOnlyForExactClientID(t *testing.T) {
+	cfg := repoFixtureConfig(t)
+	for _, tc := range []struct {
+		name, headers string
+		want          bool
+	}{
+		{"site", "x-oauth-client-id: synthetic-site\r\n", true},
+		{"cli", "X-OAuth-Client-Id: 178c6fc778ccc68e1d6a\r\n", false},
+		{"no id", "", false},
+		{"ambiguous", "X-OAuth-Client-Id: synthetic-site\r\nX-OAuth-Client-Id: other\r\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run := func(_ context.Context, args ...string) ([]byte, error) {
+				if args[len(args)-1] == "/user" {
+					return []byte(`{"id":42}`), nil
+				}
+				return []byte("HTTP/2.0 403 Forbidden\r\n" + tc.headers +
+					"X-GitHub-SSO: required; url=https://example.invalid/non-public\r\n\r\n{}"), &nativeCommandExit{Code: 1}
+			}
+			request := repoGet(RepoLookupPath + "?full_name=example-org%2Fprivate")
+			request.Header.Set(githubSiteClientHeader, "synthetic-site")
+			w := httptest.NewRecorder()
+			repoLookupHandler(cfg, func(*http.Request) bool { return true }, run).ServeHTTP(w, request)
+			body := w.Body.String()
+			if w.Code != 200 || !strings.Contains(body, `"restriction":"saml"`) ||
+				strings.Contains(body, `"site_reconnect":true`) != tc.want ||
+				strings.Contains(body, "example.invalid") || strings.Contains(body, "synthetic-site") {
+				t.Fatalf("%d %s", w.Code, body)
+			}
+		})
+	}
+}
+
 // The snapshot tells an outage's retry and the restricted organisations in
 // the contract's shape, and nothing about a retry beside another state.
 func TestSnapshotTellsOutageRetryAndRestrictedOrgs(t *testing.T) {
@@ -240,7 +273,8 @@ func TestSnapshotTellsOutageRetryAndRestrictedOrgs(t *testing.T) {
 	c := newConversationController(ctx, cfg, nil, func(*http.Request) bool { return true }, func(context.Context) string { return "usable" })
 	defer c.shutdown()
 	orgs := newGitHubOrgs(nil)
-	orgs.noteLookup("example-org/private", "restricted_oauth_app")
+	orgs.noteLookup("example-org/private", "restricted_oauth_app", "")
+	orgs.noteLookup("sso-org/private", "restricted_saml", "synthetic-site")
 	c.github = &githubWatch{orgs: orgs}
 	since := time.Date(2026, 10, 28, 10, 0, 0, 0, time.UTC)
 	obs := nativegh.Observation{State: "unreachable", Login: "alice", Since: since, Attempt: 2, NextAt: since.Add(time.Minute)}
@@ -250,6 +284,7 @@ func TestSnapshotTellsOutageRetryAndRestrictedOrgs(t *testing.T) {
 		r.RequestURI = SnapshotPath
 		r.Header.Set("X-Agent-Host-Identity", opaque("wid_", "github:42"))
 		r.Header.Set("X-Agent-Host-Display-Name", "GitHub user 42")
+		r.Header.Set(githubSiteClientHeader, "synthetic-site")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		if w.Code != 200 {
@@ -272,15 +307,19 @@ func TestSnapshotTellsOutageRetryAndRestrictedOrgs(t *testing.T) {
 		return doc.Auth.NativeGitHub
 	}
 	want := map[string]any{
-		"state":           "unreachable",
-		"retry":           map[string]any{"attempt": 2.0, "attempts": 4.0, "since": "2026-10-28T10:00:00Z", "next_at": "2026-10-28T10:01:00Z"},
-		"restricted_orgs": []any{map[string]any{"owner": "example-org", "restriction": "oauth_app"}},
+		"state": "unreachable",
+		"retry": map[string]any{"attempt": 2.0, "attempts": 4.0, "since": "2026-10-28T10:00:00Z", "next_at": "2026-10-28T10:01:00Z"},
+		"restricted_orgs": []any{
+			map[string]any{"owner": "example-org", "restriction": "oauth_app"},
+			map[string]any{"owner": "sso-org", "restriction": "saml", "reconnect_repository": "sso-org/private"},
+		},
 	}
 	if got := read(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v", got)
 	}
 	obs = nativegh.Observation{State: "verifying", Since: since, Attempt: 2, NextAt: since}
-	orgs.noteLookup("example-org/private", "found")
+	orgs.noteLookup("example-org/private", "found", "")
+	orgs.noteLookup("sso-org/private", "found", "")
 	if got := read(); !reflect.DeepEqual(got, map[string]any{"state": "verifying"}) {
 		t.Fatalf("%v", got)
 	}

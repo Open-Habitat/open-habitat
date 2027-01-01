@@ -39,6 +39,7 @@ export type GitHubWarning = {
    * the host repairs it by itself. */
   fix?: string;
   href?: string;
+  renewRepository?: string;
 };
 
 export type GitHubRetry = {
@@ -51,6 +52,7 @@ export type GitHubRetry = {
 export type GitHubRestriction = {
   owner: string;
   restriction: "oauth_app" | "saml";
+  reconnect_repository?: string;
 };
 
 /** What the host is doing about the connection right now. */
@@ -110,18 +112,33 @@ export function githubOrgFault(
   const found = owner
     ? restricted?.find((r) => r.owner.toLowerCase() === owner)
     : undefined;
-  return found ? orgWarning(found.owner, found.restriction) : undefined;
+  return found
+    ? orgWarning(found.owner, found.restriction, found.reconnect_repository)
+    : undefined;
 }
 
 /** A lookup's answer as the finders show it: GitHub's refusal for the
  * repository's organisation says why and what lifts it. */
-export function lookupView(name: string, r: Lookup): LookupView {
-  if (r.state === "restricted")
+export function lookupView(
+  name: string,
+  r: Lookup,
+  canRenew = false,
+): LookupView {
+  if (r.state === "restricted") {
+    const warning = orgWarning(
+      name.split("/")[0],
+      r.restriction,
+      canRenew && r.site_reconnect ? name : undefined,
+    );
     return {
       state: "restricted",
       name,
-      reason: orgWarning(name.split("/")[0], r.restriction).place,
+      reason: warning.place,
+      ...(warning.renewRepository && {
+        renewRepository: warning.renewRepository,
+      }),
     };
+  }
   return { state: "not_found", name };
 }
 
@@ -129,6 +146,7 @@ export function lookupView(name: string, r: Lookup): LookupView {
 export function orgWarning(
   owner: string,
   restriction: GitHubRestriction["restriction"],
+  renewRepository?: string,
 ): GitHubWarning {
   return restriction === "oauth_app"
     ? {
@@ -145,9 +163,10 @@ export function orgWarning(
         fault: "org_saml",
         tone: "neutral",
         title: txt.samlTitle(owner),
-        text: txt.samlSteps(owner),
+        text: renewRepository ? txt.renewIntro : txt.samlSteps(owner),
         short: txt.samlShort(owner),
-        place: txt.samlSteps(owner),
+        place: renewRepository ? txt.renewIntro : txt.samlSteps(owner),
+        renewRepository,
       };
 }
 
@@ -180,7 +199,13 @@ export function concerns(
 const reconnectKey = "oh.github-reconnect";
 // A round trip that took longer than this is not the one just made.
 const roundTrip = 10 * 60_000;
-type Mark = { at: number; route: string; returnTo: string; restored?: true };
+type Mark = {
+  at: number;
+  route: string;
+  returnTo: string;
+  restored?: true;
+  target?: { repository: string; identity: string };
+};
 function readMark(): Mark | undefined {
   try {
     const value = JSON.parse(sessionStorage.getItem(reconnectKey) ?? "null");
@@ -204,8 +229,30 @@ function writeMark(mark: Mark | undefined) {
 }
 /** route is the whole route the person is on; returnTo is the path the
  * gateway is asked to come back to. */
-export function markReconnect(route: string, returnTo: string) {
-  writeMark({ at: Date.now(), route, returnTo });
+export function markReconnect(
+  route: string,
+  returnTo: string,
+  target?: Mark["target"],
+) {
+  writeMark({ at: Date.now(), route, returnTo, target });
+}
+
+export function returnedRepository(route: string, identity?: string) {
+  const mark = readMark();
+  return identity && mark?.target?.identity === identity && mark.route === route
+    ? mark.target.repository
+    : undefined;
+}
+
+export function takeReturnedRepository(route: string, identity: string) {
+  const repository = returnedRepository(route, identity);
+  if (repository) writeMark(undefined);
+  else if (
+    readMark()?.target?.identity &&
+    readMark()?.target?.identity !== identity
+  )
+    writeMark(undefined);
+  return repository;
 }
 function takeReconnect(): boolean {
   const mark = readMark();
@@ -214,9 +261,18 @@ function takeReconnect(): boolean {
 }
 /** The route to restore after the round trip, once: only on the path the
  * gateway returned to, before the person has gone anywhere else. */
-export function takeReturnRoute(pathname: string, search: string) {
+export function takeReturnRoute(
+  pathname: string,
+  search: string,
+  identity?: string,
+) {
   const mark = readMark();
-  if (!mark || mark.restored) return undefined;
+  if (
+    !mark ||
+    mark.restored ||
+    (mark.target && mark.target.identity !== identity)
+  )
+    return undefined;
   // Back on the very route it left (the browser's back button from
   // GitHub): nothing is left to restore.
   if (`${pathname}${search}` === mark.route)
@@ -246,6 +302,7 @@ export function useGitHubRecovery(
   const last = useRef<{ identity?: string; state?: NativeState }>({});
   useEffect(() => {
     if (last.current.identity !== identity) last.current = { identity };
+    if (readMark()?.target) return; // A repository read, not account status, decides this result.
     // An unknown or pending moment between two settled states is not news,
     // nor is the host's second look at a rejection.
     if (

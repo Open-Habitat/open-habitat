@@ -324,6 +324,7 @@ export interface Snapshot {
       restricted_orgs?: {
         owner: string;
         restriction: "oauth_app" | "saml";
+        reconnect_repository?: string;
       }[];
     };
   };

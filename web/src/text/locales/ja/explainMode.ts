@@ -504,6 +504,19 @@ export default locale("ja", explainModeText, {
       name: "確認して接続を解除",
       lead: "パスキーを確認し、このサーバーでGitHubからサインアウトします。Habitatにはサインインしたままです。",
     },
+    GH20: {
+      name: "GitHubアクセスを更新",
+      lead: "Habitatがリポジトリを再び読み取れるようにする手順を開きます。",
+    },
+    GH21: {
+      name: "組織にサインイン",
+      lead: "組織のGitHubサインインを新しいタブで開きます。サインインしたら、ここに戻ってください。",
+    },
+    GH22: {
+      name: "GitHubに進む",
+      lead: "HabitatのGitHub接続を更新します。戻ると、リポジトリを読み取れるか確認します。",
+      grey: "先に組織のサインインを開いてください。",
+    },
     J10: {
       name: "閉じる",
       lead: "×でこの画面を閉じ、元の場所に戻ります。",

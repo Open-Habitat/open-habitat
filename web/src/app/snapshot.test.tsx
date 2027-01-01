@@ -1,5 +1,27 @@
 import { expect, it } from "vitest";
-import { readSnapshot } from "./snapshot";
+import snapshot from "../../../contracts/v1/examples/snapshot.json";
+import { parseSnapshot, readSnapshot } from "./snapshot";
+
+it("accepts the exact refused repository in a snapshot's reconnect offer", () => {
+  const native_github = {
+    state: "connected",
+    restricted_orgs: [
+      {
+        owner: "example-org",
+        restriction: "saml",
+        reconnect_repository: "example-org/private",
+      },
+    ],
+  };
+  const value = {
+    ...snapshot,
+    auth: { provider: "github", provider_account_id: "42", native_github },
+  };
+  expect(parseSnapshot(value).auth?.native_github).toEqual(native_github);
+  native_github.restricted_orgs[0].reconnect_repository =
+    "https://example.invalid";
+  expect(() => parseSnapshot(value)).toThrow("invalid snapshot");
+});
 
 it("accepts a valid native snapshot beyond the old 1 MiB body limit", async () => {
   const uuid = "11111111-1111-4111-8111-111111111111";

@@ -25,6 +25,7 @@ import { liveText } from "../i18n";
 import { newWorkspacePageText } from "../text/newWorkspacePage";
 import { type CloneJobs, cloneLabel, useCloneView } from "./cloneJobs";
 import { GitHubPlaceNotice } from "./GitHubConnectionNotice";
+import { GitHubRenewButton } from "./GitHubRenewal";
 import { type GiteaSource, giteaRepos, host } from "./gitea";
 import {
   type CloneJob,
@@ -104,6 +105,7 @@ function pushOf(t?: GitLabTokenState): PushState | undefined {
 }
 
 export function NewWorkspacePage({
+  initialQuery = "",
   csrf,
   token,
   writeReason,
@@ -116,6 +118,7 @@ export function NewWorkspacePage({
   localSignIn,
   onReconnect,
 }: {
+  initialQuery?: string;
   /** A settled fault in the person's GitHub connection, said where the
    * list would be. */
   github?: GitHubWarning;
@@ -177,7 +180,7 @@ export function NewWorkspacePage({
       !selectedGitea)
       ? "directory"
       : "github";
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [since, setSince] = useState<Since>("0");
   const [looked, setLooked] = useState<Record<string, LookupView>>({});
   const [modes, setModes] = useState<Record<string, CloneMode>>({});
@@ -282,7 +285,7 @@ export function NewWorkspacePage({
                         github_connection: r.github_connection,
                       }),
                     }
-                  : lookupView(name, r),
+                  : lookupView(name, r, !localSignIn),
             })),
           )
           .catch((e) => {
@@ -940,6 +943,12 @@ export function NewWorkspacePage({
               onSince={setSince}
               now={now}
               lookup={typedLookup}
+              lookupAction={
+                typedLookup?.state === "restricted" &&
+                typedLookup.renewRepository ? (
+                  <GitHubRenewButton repository={typedLookup.renewRepository} />
+                ) : undefined
+              }
               incomplete={!repos.complete}
               state={githubDisconnected ? "failed" : repos.state}
               failure={

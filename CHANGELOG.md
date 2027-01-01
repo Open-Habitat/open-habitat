@@ -32,7 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 - In **Server › Programs on the server**, accounts stay put while you read or open them. Small memory readings show in megabytes, and the table explains why a dash is not zero.
 - When you open Microsoft 365, the button shows that it is opening. The setup guide tells you where to find each Entra setting and what to expect after approving access.
 - Ask your agent to save a new local file to SharePoint or OneDrive. It checks that Microsoft saved the file and tells you if the name is already taken, without replacing anything.
-- When your organisation's single sign-on blocks a GitHub repository, Habitat tells you how to renew GitHub CLI access instead of just saying it couldn't look up the repository.
+- When your organisation requires single sign-on for Habitat's GitHub connection, you can renew access in the browser and see whether the blocked repository opens again.
 - If you run the web checks after New Year, last year’s test dates no longer cause false failures in the schedule, wake history and server access checks.
 - When you look back at a schedule’s runs, dates from earlier years show the year in both the summary and the run list.
 <!-- oss-changelog:unreleased-end -->

@@ -31,7 +31,8 @@
         "schema_version": {"const": 1},
         "full_name": {"$ref": "#/$defs/fullName"},
         "state": {"const": "restricted"},
-        "restriction": {"enum": ["oauth_app", "saml"]}
+        "restriction": {"enum": ["oauth_app", "saml"]},
+        "site_reconnect": {"const": true, "description": "The site’s own sign-in app was refused and its existing reconnect can renew access."}
       }
     }
   ],

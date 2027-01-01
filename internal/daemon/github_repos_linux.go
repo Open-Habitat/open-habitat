@@ -151,7 +151,7 @@ func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, h
 		raw, err := u.RepositoryAPI(ctx, "/repos/"+name, true)
 		var exit *exec.ExitError
 		if err == nil || errors.As(err, &exit) && exit.ExitCode() == 1 {
-			item, state := repoLookupReply(raw, err != nil)
+			item, state, _ := repoLookupReply(raw, err != nil)
 			switch state {
 			case "restricted_saml", "restricted_oauth_app":
 				historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")})
@@ -316,7 +316,7 @@ func repoCatalogHandlerAt(cfg transport.Config, trusted func(*http.Request) bool
 				}
 			}
 			if !found && ctx.Err() == nil {
-				if item, state := lookupRepo(ctx, run, name); state == "found" && !seen[strings.ToLower(item.FullName)] {
+				if item, state, _ := lookupRepo(ctx, run, name); state == "found" && !seen[strings.ToLower(item.FullName)] {
 					seen[strings.ToLower(item.FullName)] = true
 					item.Default = mark
 					result.Repositories = append(result.Repositories, item)
@@ -376,8 +376,8 @@ func repoLookupHandlerAt(cfg transport.Config, trusted func(*http.Request) bool,
 			snapshotError(w, 409, "github_auth_unavailable")
 			return
 		}
-		item, state := lookupRepo(ctx, run, name)
-		orgs.noteLookup(name, state)
+		item, state, clientID := lookupRepo(ctx, run, name)
+		orgs.noteLookup(name, state, clientID)
 		switch state {
 		case "restricted_oauth_app", "restricted_saml":
 			// An agent's reply keeps its two answers; GitHub refused it either way.
@@ -385,7 +385,11 @@ func repoLookupHandlerAt(cfg transport.Config, trusted func(*http.Request) bool,
 				historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "not_found"})
 				break
 			}
-			historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")})
+			reply := map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")}
+			if state == "restricted_saml" && clientID != "" && clientID == r.Header.Get(githubSiteClientHeader) {
+				reply["site_reconnect"] = true
+			}
+			historyJSON(w, reply)
 		case "not_found":
 			historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "not_found"})
 		case "found":
@@ -398,18 +402,22 @@ func repoLookupHandlerAt(cfg transport.Config, trusted func(*http.Request) bool,
 
 // lookupRepo reads one exact owner/repo with the person's gh: found,
 // not_found (GitHub says this user cannot reach it) or unavailable.
-func lookupRepo(ctx context.Context, run func(context.Context, ...string) ([]byte, error), name string) (repoItem, string) {
+func lookupRepo(ctx context.Context, run func(context.Context, ...string) ([]byte, error), name string) (repoItem, string, string) {
 	// --include keeps GitHub's status: gh exits 1 on any HTTP error, but
 	// only a 404 (or a 403/451 refusal) says this user cannot reach it.
 	raw, err := run(ctx, "api", "--include", "--method", "GET", "/repos/"+name)
 	var exit *nativeCommandExit
 	if err != nil && !(errors.As(err, &exit) && exit.Code == 1) {
-		return repoItem{}, "unavailable"
+		return repoItem{}, "unavailable", ""
 	}
-	return repoLookupReply(raw, err != nil)
+	item, state, clientID := repoLookupReply(raw, err != nil)
+	if state == "found" && !strings.EqualFold(name, item.FullName) {
+		return repoItem{}, "unavailable", ""
+	}
+	return item, state, clientID
 }
 
-func repoLookupReply(raw []byte, failed bool) (repoItem, string) {
+func repoLookupReply(raw []byte, failed bool) (repoItem, string, string) {
 	status := ghStatusLine.FindSubmatch(raw)
 	body := raw
 	if i := bytes.Index(raw, []byte("\r\n\r\n")); i >= 0 {
@@ -421,31 +429,31 @@ func repoLookupReply(raw []byte, failed bool) (repoItem, string) {
 	}
 	switch {
 	case status == nil:
-		return repoItem{}, "unavailable"
+		return repoItem{}, "unavailable", ""
 	case failed && string(status[1]) == "403":
 		head := raw[:len(raw)-len(body)]
 		// An organisation that keeps this OAuth app out answers 403 for
 		// every repository it owns; the person can have it lifted. Its
 		// signals come first: that answer may also have spent the window.
 		if kind := orgRestriction(head, body); kind != "" {
-			return repoItem{}, "restricted_" + kind
+			return repoItem{}, "restricted_" + kind, oauthClientID(head)
 		}
 		// A rate limit says nothing about the repository.
 		if rateLimited(head, body) {
-			return repoItem{}, "unavailable"
+			return repoItem{}, "unavailable", ""
 		}
-		return repoItem{}, "not_found"
+		return repoItem{}, "not_found", ""
 	case failed && (string(status[1]) == "404" || string(status[1]) == "451"):
-		return repoItem{}, "not_found"
+		return repoItem{}, "not_found", ""
 	case !failed && string(status[1]) == "200":
 		var v nativeRepo
 		if strictRepoJSON(body, &v) == nil {
 			if item, ok, skip := v.project(); ok && !skip {
-				return item, "found"
+				return item, "found", ""
 			}
 		}
 	}
-	return repoItem{}, "unavailable"
+	return repoItem{}, "unavailable", ""
 }
 func strictRepoJSON(b []byte, v any) error {
 	if len(b) > repoOutputLimit || !jsoncheck.NoDuplicates(b) {

@@ -900,7 +900,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		if orgs := controller.githubOrgs().list(); len(orgs) > 0 {
 			restricted := make([]map[string]string, 0, len(orgs))
 			for _, o := range orgs {
-				restricted = append(restricted, map[string]string{"owner": o.Owner, "restriction": o.Kind})
+				row := map[string]string{"owner": o.Owner, "restriction": o.Kind}
+				if cfg.Provider == subject.ProviderGitHub && o.Kind == "saml" && o.clientID != "" && o.clientID == r.Header.Get(githubSiteClientHeader) {
+					row["reconnect_repository"] = o.Repo
+				}
+				restricted = append(restricted, row)
 			}
 			nativeGitHub["restricted_orgs"] = restricted
 		}

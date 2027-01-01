@@ -5,6 +5,7 @@ import { WarningBanner } from "../components/WarningBanner";
 import { liveText } from "../i18n";
 import { sentences } from "../i18n/facts";
 import { githubConnectionNoticeText } from "../text/githubConnectionNotice";
+import { GitHubRenewButton } from "./GitHubRenewal";
 import type {
   GitHubProgress,
   GitHubRecovery,
@@ -119,7 +120,9 @@ export function GitHubConnectionNotice({
       title={warning.title}
       short={warning.short}
       actions={
-        repairable(warning, onReconnect) ? (
+        warning.renewRepository ? (
+          <GitHubRenewButton repository={warning.renewRepository} />
+        ) : repairable(warning, onReconnect) ? (
           <Repair
             warning={warning}
             onReconnect={onReconnect}

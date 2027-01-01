@@ -406,9 +406,10 @@ The link to the card is `site.origin` followed by the card path that
 agent integration list --json` has the account and its `--help` says how the
 path is built; a link to Settings alone leaves the person searching.
 
-For a refused push, read `open-habitat skill print connections`. GitHub's
-organisation single sign-on and a read-only Gitea or GitLab token need
-different repairs.
+For a refused push, read `open-habitat skill print connections`. For GitHub
+organisation sign-in, link the person to the **Renew GitHub access** button
+in [Code hosts](/settings/code-hosts) when Habitat offers it; terminal
+instructions are for connections Habitat cannot renew in the browser.
 
 Many settings have an agent command that writes the same native file as the
 browser does: code-host tokens, model-provider keys, the dictation key,

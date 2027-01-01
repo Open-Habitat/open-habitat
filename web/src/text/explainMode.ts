@@ -529,6 +529,19 @@ const fi = {
       name: "Vahvista ja katkaise",
       lead: "Pyytää pääsyavaimen ja kirjaa GitHubin ulos tältä palvelimelta. Et kirjaudu ulos Habitatista.",
     },
+    GH20: {
+      name: "Uusi GitHub-käyttöoikeus",
+      lead: "Avaa kaksi vaihetta, joilla Habitat saa organisaation repositorion taas käyttöönsä.",
+    },
+    GH21: {
+      name: "Kirjaudu organisaatioon",
+      lead: "Avaa organisaation kirjautumisen GitHubissa uuteen välilehteen. Palaa tänne, kun olet kirjautunut.",
+    },
+    GH22: {
+      name: "Jatka GitHubiin",
+      lead: "Uusii Habitatin GitHub-yhteyden. Palatessasi Habitat tarkistaa, voiko se lukea repositoriota.",
+      grey: "Avaa ensin organisaation kirjautuminen.",
+    },
     J10: {
       name: "Sulje",
       lead: "× sulkee näkymän ja palaa siihen, missä olit.",
@@ -4267,6 +4280,19 @@ export const explainModeText = catalog(
         name: "Confirm and disconnect",
         lead: "Asks for your passkey and signs GitHub out on this server. You stay signed in to Habitat.",
       },
+      GH20: {
+        name: "Renew GitHub access",
+        lead: "Opens the two steps that let Habitat read the repository again.",
+      },
+      GH21: {
+        name: "Sign in to your organization",
+        lead: "Opens your organization's GitHub sign-in in a new tab. Come back here once you've signed in.",
+      },
+      GH22: {
+        name: "Continue to GitHub",
+        lead: "Renews Habitat's GitHub connection. When you return, Habitat checks whether it can read the repository.",
+        grey: "Open the organization's sign-in first.",
+      },
       J10: {
         name: "Close",
         lead: "× closes this view and returns to where you were.",
@@ -7500,6 +7526,13 @@ export const explainModeText = catalog(
   },
   {
     cards: {
+      GH21: {
+        name: "Sign in to your organisation",
+        lead: "Opens your organisation's GitHub sign-in in a new tab. Come back here once you've signed in.",
+      },
+      GH22: {
+        grey: "Open the organisation's sign-in first.",
+      },
       PK07: {
         name: "Sign in with your organisation",
         lead: "Opens your organisation’s sign-in page and then returns to Habitat.",

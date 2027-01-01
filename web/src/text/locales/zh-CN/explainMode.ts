@@ -490,6 +490,19 @@ export default locale("zh-CN", explainModeText, {
       name: "确认并断开连接",
       lead: "要求你使用通行密钥验证，然后在此服务器上退出GitHub。你在Habitat中仍保持登录。",
     },
+    GH20: {
+      name: "续期GitHub访问权限",
+      lead: "打开续期步骤，让Habitat能够再次读取仓库。",
+    },
+    GH21: {
+      name: "登录组织",
+      lead: "在新标签页中打开组织的GitHub登录页面。登录后请返回此处。",
+    },
+    GH22: {
+      name: "继续前往GitHub",
+      lead: "续期Habitat的GitHub连接。返回后，Habitat会检查能否读取仓库。",
+      grey: "请先打开组织的登录页面。",
+    },
     J10: {
       name: "关闭",
       lead: "× 会关闭此视图，并返回你之前的位置。",
