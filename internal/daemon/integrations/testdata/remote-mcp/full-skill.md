@@ -2,11 +2,11 @@
 name: personal-data
 description: "The person's own mail, calendars, contacts, cloud files, Jira issues, Confluence pages, Trello cards and IPRally patent searches across their connected accounts: person@icloud.com (mail); person@icloud.com (calendar); person@icloud.com (contacts); person@example.test (files); person@example.test (mail, calendar, contacts, files); person@example.test (mail, calendar, contacts, files); open_habitat_atlassian (jira, confluence); open_habitat_trello (trello); open_habitat_iprally (patents). Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files."
 ---
-<!-- open-habitat: generated from Asetukset › Integraatiot. Rewritten whenever an account is added or removed; edits here are lost. -->
+<!-- open-habitat: generated from Asetukset › Tiedot agenteille. Rewritten whenever an account is added or removed; edits here are lost. -->
 
 # Personal data
 
-The person connected these accounts in Settings → Integrations so that their
+The person connected these accounts in Settings → Data for agents so that their
 agents can work with their mail, calendars, contacts and files. This file says
 which account is which and which tool or directory reaches it. Syntax lives in
 each tool's own `--help` or tool descriptions, which are newer than any
@@ -178,7 +178,7 @@ Settings card: `/settings/agent-data#connection/google/person%40example.test`
 
 ### person@example.test — Microsoft
 
-Outlook mail, calendars, contacts and Microsoft 365 files are reached through five Pi MCP areas, each signed in as this account only: `ms-mail` for mail, `ms-calendar` for the calendar, `ms-contacts` for contacts, `ms-files` for OneDrive and SharePoint files, and `ms-admin` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. Pick the area first: `describeNamespace("ms-files")` lists its tools and `searchTools(query, {namespace: "ms-files"})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft` where available; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app.
+Outlook mail, calendars, contacts and Microsoft 365 files are reached through five Pi MCP areas, each signed in as this account only: `ms-mail` for mail, `ms-calendar` for the calendar, `ms-contacts` for contacts, `ms-files` for OneDrive and SharePoint files, and `ms-admin` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. Pick the area first: `describeNamespace("ms-files")` lists its tools and `searchTools(query, {namespace: "ms-files"})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft` where available; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Data for agents. Connecting an account from another organisation may first need that organisation's administrator to approve the app.
 
 The OneDrive folders and SharePoint libraries the person chose sync both ways: OneDrive under `~/cloud/onedrive/person@example.test/`, each library under `~/cloud/sharepoint/<organisation>/<site>/<library>/`. Only the directories listed at the end of this section are complete; anything else under those paths is not there yet.
 
@@ -196,7 +196,7 @@ Synced directories:
 - `~/cloud/onedrive/person@example.test/`
 - `~/cloud/sharepoint/contoso-sharepoint-com-7a1c9c0666ec--person@example.test/contoso-sharepoint-com-2c712604-1370-44e-037a5f7777a9/library-drive-documents-34e8a9984b92/`
 
-If a tool reports that the site's Microsoft 365 limit has paused it, tell the person and point them to Settings → Integrations. Do not retry through a shell, another connection or another client to get around that limit.
+If a tool reports that the site's Microsoft 365 limit has paused it, tell the person and point them to Settings → Data for agents. Do not retry through a shell, another connection or another client to get around that limit.
 
 Settings card: `/settings/agent-data#connection/microsoft/person%40example.test`
 
@@ -204,7 +204,7 @@ Settings card: `/settings/agent-data#connection/microsoft/person%40example.test`
 
 Jira issues and Confluence pages are reached through the Pi MCP server `open_habitat_atlassian`. The sign-in decided which Atlassian account and sites it reaches, and nothing here records them: ask the server's identity and accessible-resources tools before choosing a site, since a site named in the conversation may not be one this connection reaches. The organisation's policy and the person's project and page permissions apply as they do in the browser. The level the person chose is what the sign-in asked for, not a ceiling: Pi also accepts further scopes the server asks for, so the tools may be able to change more than the person meant. Go by what they asked you to do, not by what the tools allow, and when a tool answers with a request for a new sign-in or wider consent, pass that decision to the person instead of starting it.
 
-This account's access is narrower than full: Jira issues: read only; Confluence pages: read only. The provider enforces it, so a refused request is the answer and not an obstacle to get around; the person can widen the access in Settings → Integrations.
+This account's access is narrower than full: Jira issues: read only; Confluence pages: read only. The provider enforces it, so a refused request is the answer and not an obstacle to get around; the person can widen the access in Settings → Data for agents.
 
 Settings card: `/settings/agent-data#connection/atlassian/open_habitat_atlassian`
 

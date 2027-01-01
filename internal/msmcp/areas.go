@@ -95,7 +95,7 @@ var Areas = []Area{
 
 // SignIn are the pinned server's account tools. It offers them only when
 // --enabled-tools names them, which the daemon's never does; sign-in belongs
-// to Settings → Integrations, so no area offers them even if a later release
+// to Settings → Data for agents, so no area offers them even if a later release
 // lists them again, and Pi's entries also hide them.
 var SignIn = []string{"login", "logout", "verify-login", "list-accounts", "select-account", "remove-account"}
 

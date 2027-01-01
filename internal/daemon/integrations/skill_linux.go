@@ -20,7 +20,7 @@ const SkillDir = ".agents/skills/personal-data"
 
 // skillMarker identifies the file as the catalog's. A personal-data skill
 // without it is the person's own and is never overwritten or removed.
-const skillMarker = "<!-- open-habitat: generated from Asetukset › Integraatiot. Rewritten whenever an account is added or removed; edits here are lost. -->"
+const skillMarker = "<!-- open-habitat: generated from Asetukset › Tiedot agenteille. Rewritten whenever an account is added or removed; edits here are lost. -->"
 
 type SkillState string
 
@@ -82,7 +82,7 @@ func renderSkill(accounts []SkillAccount) []byte {
 	fmt.Fprintf(&b, "---\nname: personal-data\ndescription: %s\n---\n%s\n\n", description, skillMarker)
 	b.WriteString(`# Personal data
 
-The person connected these accounts in Settings → Integrations so that their
+The person connected these accounts in Settings → Data for agents so that their
 agents can work with their mail, calendars, contacts and files. This file says
 which account is which and which tool or directory reaches it. Syntax lives in
 each tool's own ` + "`--help`" + ` or tool descriptions, which are newer than any

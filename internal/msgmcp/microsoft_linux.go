@@ -144,7 +144,7 @@ var microsoftErrors = map[string]struct{ message, outcome string }{
 	"sign_in_required":     {"The person must sign in to Microsoft again in Settings, Data for agents.", tooloutcome.MicrosoftSignInRequired},
 	"outcome_unknown":      {"Microsoft did not confirm the draft. It may have been saved. Look for it with search_mail before trying again.", tooloutcome.MicrosoftWrite},
 	"unknown_reference":    {"The connection or reference is not valid any more. Get a new one from the tool that returned it.", ""},
-	"capability_off":       {"The administrator has limited Microsoft 365 access; the person can review what still works or disconnect in Settings → Integrations. Do not retry through a different connection.", ""},
+	"capability_off":       {"The administrator has limited Microsoft 365 access; the person can review what still works or disconnect in Settings → Data for agents. Do not retry through a different connection.", ""},
 	"paused_by_site_rule":  {"The server's administrator has paused protected Microsoft connections. Tell the person; only the administrator can allow them again. Do not look for another way.", ""},
 	"unavailable":          {"Microsoft or the connection is not available now. Try again later.", ""},
 	"no_mailbox":           {"This account has no mailbox in this organisation.", ""},

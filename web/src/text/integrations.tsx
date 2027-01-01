@@ -655,7 +655,7 @@ const fi = {
   titleRelogin: (name: string) => `Kirjaudu uudelleen: ${name}`,
   titleConnect: (name: string) => `Yhdistä tili: ${name}`,
   uncertain:
-    "Yhteys palvelimeen katkesi, eikä tiedetä, tallentuiko muutos. Tarkista tilanne Integraatiot-sivulta ennen kuin yrität uudelleen.",
+    "Yhteys palvelimeen katkesi, eikä tiedetä, tallentuiko muutos. Tarkista tilanne Tiedot agenteille -sivulta ennen kuin yrität uudelleen.",
   reloggedIn: (address: string) =>
     `Kirjauduttu uudelleen. ${address} toimii taas.`,
   connectedTo: (address: string): ReactNode => (
@@ -672,7 +672,7 @@ const fi = {
   finishing: "Viimeistellään kirjautumista ja haetaan valittavat pilvikansiot…",
   starting: "Käynnistetään kirjautumista…",
   closeAnytime:
-    "Voit sulkea tämän ikkunan ja jatkaa työskentelyä. Synkronointi jatkuu taustalla. Näet etenemisen ja lopputuloksen asetusten Integraatiot-sivulla.",
+    "Voit sulkea tämän ikkunan ja jatkaa työskentelyä. Synkronointi jatkuu taustalla. Näet etenemisen ja lopputuloksen asetusten Tiedot agenteille -sivulla.",
   background: "Jatka taustalla",
   foldersContinue:
     "Jos valitsit pilvikansioita, niiden synkronointi jatkuu myös tämän sivun sulkemisen jälkeen.",
@@ -1372,7 +1372,7 @@ export const integrationsText = catalog(
     titleRelogin: (name) => `Sign in again: ${name}`,
     titleConnect: (name) => `Connect an account: ${name}`,
     uncertain:
-      "The connection to the server broke, and it is not known whether the change was saved. Check the situation on the Integrations page before you try again.",
+      "The connection to the server broke, and it is not known whether the change was saved. Check the situation on the Data for agents page before you try again.",
     reloggedIn: (address) => `Signed in again. ${address} works again.`,
     connectedTo: (address) => (
       <>
@@ -1389,7 +1389,7 @@ export const integrationsText = catalog(
       "Finishing the sign-in and fetching the cloud folders to choose from…",
     starting: "Starting the sign-in…",
     closeAnytime:
-      "You can close this window and keep working. The synchronization continues in the background. You see its progress and result on the Integrations page of Settings.",
+      "You can close this window and keep working. The synchronization continues in the background. You see its progress and result on the Data for agents page of Settings.",
     background: "Continue in the background",
     foldersContinue:
       "If you chose cloud folders, their synchronization continues after you close this page too.",

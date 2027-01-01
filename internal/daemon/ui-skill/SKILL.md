@@ -50,7 +50,7 @@ wording. `app/settingsRoute.ts` defines links and aliases. Use those actual rout
 not a translated label as a URL. Administrator-only settings describe what an
 administrator can do in their browser, not authority the agent has.
 
-IPRally is in Settings › Integrations; it still needs the person's connection.
+IPRally is in Settings › Data for agents; it still needs the person's connection.
 Server state is built in and visible only to administrators. The **Server**
 page (`/server`) shows machine readings and the signed-in administrator’s own
 work, never other people’s work. **History** shows machine figures only, with

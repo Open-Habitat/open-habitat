@@ -2802,7 +2802,7 @@ file root's alone, set
 in site.json and run apply; the broker then refuses browser and CLI writes, and
 hand edits work as before. The broker's service needs `/opt/open-habitat`
 writable for this, which the shipped unit declares. Every person still connects their own accounts in Settings →
-Integrations; the operator configures no one's connection.
+Data for agents; the operator configures no one's connection.
 
 ### Own machines over Tailscale
 
@@ -3095,7 +3095,7 @@ reconnect only accounts that fail. Grants made in Testing still expire and
 need a new sign-in after publishing. Returning to Internal excludes personal
 accounts from new sign-ins.
 
-Each person connects their own accounts in Settings → Integrations. Ordinary
+Each person connects their own accounts in Settings → Data for agents. Ordinary
 **My Drive files** sync to `~/cloud/google-drive/<lowercase-email>/`; the first
 choice imports the whole My Drive file tree, subject to the home quota. Shared
 Drives are not selected. Google-native documents and shortcuts are deliberately
@@ -3317,7 +3317,7 @@ The delegated grant is attached to the app's consent, not to one mailbox;
 Exchange still decides which mailboxes and folders each signed-in person can
 open. The person must already have the appropriate Exchange access.
 
-Reconnect the Microsoft account under **Settings → Integrations** to use the
+Reconnect the Microsoft account under **Settings → Data for agents** to use the
 new grant, and start a fresh conversation if the current one still shows the
 old tool list. Ask for the mailbox by its Microsoft 365 address, for example
 `dispatch@example.test`, and name the folder if known. The mail area can list

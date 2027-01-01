@@ -323,11 +323,11 @@ func (s *Server) signal() {
 // and that it was not repeated: an automatic retry could send a mail twice.
 var (
 	errUpstream    = &rpcError{-32000, "The Microsoft server stopped before it answered. Whether this call took effect is unknown, and Habitat did not repeat it; check before trying again."}
-	errStart       = &rpcError{-32000, "The Microsoft server could not be started for this account. Settings → Integrations shows whether the account needs a new sign-in."}
+	errStart       = &rpcError{-32000, "The Microsoft server could not be started for this account. Settings → Data for agents shows whether the account needs a new sign-in."}
 	errBusyQueue   = &rpcError{-32000, "Habitat's Microsoft connection is busy with other conversations; try again shortly."}
 	errTooMany     = &rpcError{-32000, "Too many Microsoft requests are already waiting from this conversation."}
 	errShutdown    = &rpcError{-32000, "Habitat's Microsoft connection is stopping; the call was not made."}
-	errAccount     = &rpcError{-32000, "This Microsoft account is not connected in Habitat; the person can connect it in Settings → Integrations."}
+	errAccount     = &rpcError{-32000, "This Microsoft account is not connected in Habitat; the person can connect it in Settings → Data for agents."}
 	errChanged     = &rpcError{-32000, "The Microsoft account's connection changed or was removed while this call waited; the call was not made."}
 	errNotAsked    = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf, so the person must approve it in their Habitat conversation, where they are asked before each such call. It was not made, because this Pi is not that conversation (a Taskfleet worker, for example). Report back what you would do, with the details, and let the conversation make the call."}
 	errUnknownTool = &rpcError{-32602, "That tool is not in this area. describeNamespace on the area lists its tools; another area of the same account may have it."}
@@ -339,7 +339,7 @@ var ErrCapabilityOff = errors.New("capability_off")
 
 func bindingError(err error, fallback *rpcError) *rpcError {
 	if errors.Is(err, ErrCapabilityOff) {
-		return &rpcError{-32000, "capability_off: The administrator has limited Microsoft 365 access; the person can review what still works or disconnect the account in Settings → Integrations."}
+		return &rpcError{-32000, "capability_off: The administrator has limited Microsoft 365 access; the person can review what still works or disconnect the account in Settings → Data for agents."}
 	}
 	return fallback
 }

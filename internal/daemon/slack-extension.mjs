@@ -41,7 +41,7 @@ export default function (pi) {
             return error(`Slack limited reads.${Number.isSafeInteger(seconds) && seconds > 0 ? ` Retry after ${seconds}s.` : ''} Tell the person; do not poll.`);
           }
         } catch { /* No unclassified CLI output or subprocess errors leave the tool. */ }
-        return error('Slack is unavailable. Check the workspace in Integration Settings.');
+        return error('Slack is unavailable. Check the workspace in Settings → Data for agents.');
       },
     });
   }

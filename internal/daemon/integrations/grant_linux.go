@@ -129,5 +129,5 @@ func accessSummary(services []Service, names map[string]string) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return "\n\nThis account's access is narrower than full: " + strings.Join(parts, "; ") + ". The provider enforces it, so a refused request is the answer and not an obstacle to get around; the person can widen the access in Settings → Integrations."
+	return "\n\nThis account's access is narrower than full: " + strings.Join(parts, "; ") + ". The provider enforces it, so a refused request is the answer and not an obstacle to get around; the person can widen the access in Settings → Data for agents."
 }

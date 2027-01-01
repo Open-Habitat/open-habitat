@@ -591,7 +591,7 @@ locale("zh-CN", integrationsText, {
   titleRelogin: (name) => `重新登录：${name}`,
   titleConnect: (name) => `连接账号：${name}`,
   uncertain:
-    "与服务器的连接已中断，无法确认更改是否已保存。请先在“集成”页面检查情况，再重试。",
+    "与服务器的连接已中断，无法确认更改是否已保存。请先在“智能体可用数据”页面检查情况，再重试。",
   reloggedIn: (address) => `已重新登录。${address}已恢复正常。`,
   connectedTo: (address) => (
     <>
@@ -605,7 +605,7 @@ locale("zh-CN", integrationsText, {
   finishing: "正在完成登录并获取可选择的云端文件夹…",
   starting: "正在开始登录…",
   closeAnytime:
-    "你可以关闭此窗口并继续工作。同步会在后台继续。你可以在设置的“集成”页面查看进度和结果。",
+    "你可以关闭此窗口并继续工作。同步会在后台继续。你可以在设置的“智能体可用数据”页面查看进度和结果。",
   background: "在后台继续",
   foldersContinue: "如果你选择了云端文件夹，关闭此页面后，它们仍会继续同步。",
   lostTools: (services) => `智能体将无法再访问${services}。`,

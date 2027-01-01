@@ -2016,7 +2016,7 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 		services = append(services, Service{ID: "teams", Access: access})
 	}
 	body := areas + files + search + list +
-		"\n\nIf a tool reports that the site's Microsoft 365 limit has paused it, tell the person and point them to Settings → Integrations. Do not retry through a shell, another connection or another client to get around that limit." +
+		"\n\nIf a tool reports that the site's Microsoft 365 limit has paused it, tell the person and point them to Settings → Data for agents. Do not retry through a shell, another connection or another client to get around that limit." +
 		accessSummary(services, map[string]string{"mail": "Outlook mail", "calendar": "Outlook calendar", "contacts": "Outlook contacts", "onedrive": "OneDrive and SharePoint files", "teams": "Teams chats and channels"})
 	// The same address may be connected in several organisations; the
 	// allowed list's name tells the agent which one this is.
@@ -2034,7 +2034,7 @@ func microsoftFilesAreaSkill(index int) string {
 	return fmt.Sprintf("Microsoft 365 files are reached through one Pi MCP area, `%s`, signed in as this account only. The account has no mailbox in this organisation (usual for a guest account), so it has no Outlook mail, calendar or contacts here; do not look for them under this account. ", files) +
 		fmt.Sprintf("`describeNamespace(%q)` lists its tools and `searchTools(query, {namespace: %q})` searches them; their tool descriptions carry the syntax. ", files, files) +
 		"Deleting and sharing a file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
-		"A sign-in problem stops the files, and the person renews it in Settings → Integrations; if the organisation has since given the account a mailbox, that renewal also brings its mail, calendar and contacts."
+		"A sign-in problem stops the files, and the person renews it in Settings → Data for agents; if the organisation has since given the account a mailbox, that renewal also brings its mail, calendar and contacts."
 }
 
 // microsoftAreasSkill names the account's five areas and says to pick one
@@ -2065,12 +2065,12 @@ func microsoftAreasSkill(uses string, index int, kinds []string) string {
 		intro += "For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft` where available; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. "
 	}
 	return intro + "Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
-		"Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app."
+		"Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Data for agents. Connecting an account from another organisation may first need that organisation's administrator to approve the app."
 }
 
 func microsoftSharedMailSkill(index int, granted bool) string {
 	if !granted {
-		return "This connection cannot read shared mailboxes. If asked for shared mail, explain that the organisation must grant delegated `Mail.Read.Shared` and the person must reconnect in Settings → Integrations. Do not search personal mail instead."
+		return "This connection cannot read shared mailboxes. If asked for shared mail, explain that the organisation must grant delegated `Mail.Read.Shared` and the person must reconnect in Settings → Data for agents. Do not search personal mail instead."
 	}
 	return fmt.Sprintf("For shared Outlook mail, use only the shared-mailbox tools in `%s`. ", microsoftAreaEntryName(index, "mail")) +
 		"Ask for the mailbox's Microsoft 365 address if the person has not named it; pass it as `userId` on every call. " +
@@ -2150,7 +2150,7 @@ func microsoftSearchSkill(address string, syncs, writable bool) string {
 	if !syncs {
 		grep = "Grep and read within what you fetched. A recursive grep or find over `~/cloud/` as a whole is the thing to avoid: it sees only what happens to be local, so finding nothing there says nothing about the cloud."
 	}
-	write := "This account's files grant is read-only. To enable file writes, first have the administrator consent to the Full application's delegated Graph Files.ReadWrite.All and Sites.ReadWrite.All permissions in Entra if they are missing. Then the person changes the Microsoft account to Full (or Everything but sending messages, whose application also needs those permissions) in Settings → Integrations and signs in again. After consent changes, check the connection in Settings → Integrations; if access is still missing, sign in again. Do not promise that a local edit has been uploaded."
+	write := "This account's files grant is read-only. To enable file writes, first have the administrator consent to the Full application's delegated Graph Files.ReadWrite.All and Sites.ReadWrite.All permissions in Entra if they are missing. Then the person changes the Microsoft account to Full (or Everything but sending messages, whose application also needs those permissions) in Settings → Data for agents and signs in again. After consent changes, check the connection in Settings → Data for agents; if access is still missing, sign in again. Do not promise that a local edit has been uploaded."
 	if writable {
 		write = "Use `upload-file-from-path` for a new file (1 byte to 64 MiB). Pass its absolute local path, the driveId, the parent folder's item ID as parentId, the new name and confirm: true. Resolve the IDs by searching or browsing, not from a local path. This never replaces a file. If the name exists, ask the person what to do. If the outcome is unknown or cancellation is unconfirmed, check the exact destination before trying again; an unfinished session can hold a name. " +
 			"For an explicitly requested replacement under 2 MiB only, `upload-file-content` takes the existing item's driveItemId, its read ETag as If-Match, and the base64 body. Never use it to create a file or as a fallback for a name conflict. " +

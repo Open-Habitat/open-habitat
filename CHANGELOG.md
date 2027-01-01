@@ -42,6 +42,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Starting a conversation from a workspace’s plus no longer calls it your most-used workspace when it isn’t.
 - The Microsoft 365 connection card shows which permissions agents can use. After approval, **Check** brings in new permissions if Microsoft returns them; if access is still missing, the card offers **Sign in again**.
 - When you return to a conversation, the loading message waits briefly, and the space above the message box no longer jumps for workers that aren’t there.
+- Guides, agent skills, error messages and connection notices now point to **Settings › Data for agents** instead of a Settings section that does not exist.
 
 <!-- oss-changelog:unreleased-end -->
 

@@ -590,7 +590,7 @@ locale("zh-TW", integrationsText, {
   titleRelogin: (name) => `重新登入：${name}`,
   titleConnect: (name) => `連接帳號：${name}`,
   uncertain:
-    "與伺服器的連線中斷，無法確定變更是否已儲存。請先在「整合」頁面確認狀況，再重試。",
+    "與伺服器的連線中斷，無法確定變更是否已儲存。請先在「代理可用的資料」頁面確認狀況，再重試。",
   reloggedIn: (address) => `已重新登入。${address}已恢復運作。`,
   connectedTo: (address) => (
     <>
@@ -604,7 +604,7 @@ locale("zh-TW", integrationsText, {
   finishing: "正在完成登入，並取得可選擇的雲端資料夾…",
   starting: "正在開始登入…",
   closeAnytime:
-    "你可以關閉這個視窗並繼續工作。同步會在背景繼續。進度和結果會顯示在設定的「整合」頁面。",
+    "你可以關閉這個視窗並繼續工作。同步會在背景繼續。進度和結果會顯示在設定的「代理可用的資料」頁面。",
   background: "在背景繼續",
   foldersContinue: "如果你選擇了雲端資料夾，關閉這個頁面後仍會繼續同步。",
   lostTools: (services) => `代理將無法再存取${services}。`,

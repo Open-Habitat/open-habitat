@@ -2,11 +2,11 @@
 name: personal-data
 description: "The person's own Trello cards across their connected accounts: open_habitat_trello (trello). Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files."
 ---
-<!-- open-habitat: generated from Asetukset › Integraatiot. Rewritten whenever an account is added or removed; edits here are lost. -->
+<!-- open-habitat: generated from Asetukset › Tiedot agenteille. Rewritten whenever an account is added or removed; edits here are lost. -->
 
 # Personal data
 
-The person connected these accounts in Settings → Integrations so that their
+The person connected these accounts in Settings → Data for agents so that their
 agents can work with their mail, calendars, contacts and files. This file says
 which account is which and which tool or directory reaches it. Syntax lives in
 each tool's own `--help` or tool descriptions, which are newer than any

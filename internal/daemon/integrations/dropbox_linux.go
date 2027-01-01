@@ -295,7 +295,7 @@ func (d *dropbox) Skill(env Env, address string) SkillAccount {
 		dir = n.directory
 	}
 	if !ready {
-		return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Body: fmt.Sprintf("Dropbox is signed in, but its initial sync is not ready, so files under `~/%s/` may be missing or partial. The person finishes it in Settings → Integrations by signing in again and making the sync choice.", dir)}
+		return SkillAccount{Label: "Dropbox", Kinds: []string{"files"}, Body: fmt.Sprintf("Dropbox is signed in, but its initial sync is not ready, so files under `~/%s/` may be missing or partial. The person finishes it in Settings → Data for agents by signing in again and making the sync choice.", dir)}
 	}
 	scope := ""
 	if n.appFolder() {

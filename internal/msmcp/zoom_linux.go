@@ -28,7 +28,7 @@ type ZoomTools struct {
 func (c *client) zoomRequest(id json.RawMessage, method string, params json.RawMessage) {
 	z := c.s.opt.Zoom
 	if z == nil || !z.Available() || c.hello.Account != zoomHello.Account || c.hello.Area != zoomHello.Area {
-		c.errorReply(id, &rpcError{-32000, "Zoom is not connected. Check Settings → Integrations."})
+		c.errorReply(id, &rpcError{-32000, "Zoom is not connected. Check Settings → Data for agents."})
 		return
 	}
 	switch method {

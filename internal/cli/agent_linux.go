@@ -394,7 +394,7 @@ func agentResponseError(method, path string, status int, code string) error {
 		case "invalid_request":
 			return usage("invalid Slack read arguments")
 		default:
-			return system("slack_unavailable", "Slack read unavailable; check the workspace in Integration Settings and that iron is running")
+			return system("slack_unavailable", "Slack read unavailable; check the workspace in Settings → Data for agents and that iron is running")
 		}
 	}
 	path, _, _ = strings.Cut(path, "?")

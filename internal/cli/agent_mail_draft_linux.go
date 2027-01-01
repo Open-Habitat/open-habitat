@@ -119,7 +119,7 @@ func draftReplyError(code string) error {
 	case "draft_busy", "draft_not_written":
 		return system(code, "this call did not write a draft; try again with the same key and content")
 	case "draft_unavailable":
-		return &cliError{code: code, message: "drafting is unavailable for that connection; check Integrations, use the matching tenant_id if needed, and confirm the account allows drafts", exit: 1}
+		return &cliError{code: code, message: "drafting is unavailable for that connection; check Settings → Data for agents, use the matching tenant_id if needed, and confirm the account allows drafts", exit: 1}
 	}
 	return nil
 }

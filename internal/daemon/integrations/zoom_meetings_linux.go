@@ -33,7 +33,7 @@ var (
 	errZoomBadRequest = errors.New("Zoom rejected the request. Check the meeting details and the account’s meeting limits. No meeting was created by this request.")
 	errZoomRate       = errors.New("Zoom is limiting requests. Wait before making another request.")
 	errZoomCall       = errors.New("Zoom did not complete the request. Check the connection in Settings and try a read again.")
-	errZoomRenew      = errors.New("Renew the Zoom sign-in in Settings → Integrations before using it again.")
+	errZoomRenew      = errors.New("Renew the Zoom sign-in in Settings → Data for agents before using it again.")
 )
 
 func zoomSchema(required []string, stringsNames ...string) map[string]any {

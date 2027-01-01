@@ -434,7 +434,7 @@ func (g *google) Skill(env Env, address string) SkillAccount {
 	} else if ready {
 		body += fmt.Sprintf("\n\nOrdinary Drive files sync both ways under `~/cloud/google-drive/%s/`.", address) + native
 	} else if driveAccess != AccessNone {
-		body += "\n\nDrive's initial sync is not ready, so local Drive files cannot be relied on yet. The person finishes the folder choice in Settings → Integrations."
+		body += "\n\nDrive's initial sync is not ready, so local Drive files cannot be relied on yet. The person finishes the folder choice in Settings → Data for agents."
 	} else {
 		body += "\n\nDrive is not granted, so no Drive files are synced."
 	}

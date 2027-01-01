@@ -124,7 +124,7 @@ func himalayaConfig(a PasswordAccount) []byte {
 		server = fmt.Sprintf("imap://%s:%d", a.Server, a.Port)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Written by open-habitat for %s. Removing the account in\n# Asetukset › Integraatiot deletes this file.\n", a.Address)
+	fmt.Fprintf(&b, "# Written by open-habitat for %s. Removing the account in\n# Asetukset › Tiedot agenteille deletes this file.\n", a.Address)
 	if a.AppleID != "" {
 		fmt.Fprintf(&b, "%s%s\n", appleIDComment, a.AppleID)
 	}
