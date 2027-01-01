@@ -15,7 +15,13 @@ import (
 func TestZoomUsesThePrivateRelayWithoutStartingMicrosoft(t *testing.T) {
 	var enabled, asked atomic.Bool
 	enabled.Store(true)
-	h := startHarness(t, Options{Asks: func(pid int) bool { return asked.Load() && pid == os.Getppid() }, Zoom: &ZoomTools{
+	h := startHarness(t, Options{Asks: func(pid int) *os.Process {
+		if !asked.Load() || pid != os.Getppid() {
+			return nil
+		}
+		p, _ := os.FindProcess(pid)
+		return p
+	}, Zoom: &ZoomTools{
 		Available: enabled.Load,
 		Tools:     []LocalTool{{Name: "delete-meeting", InputSchema: map[string]any{"type": "object"}}},
 		Call: func(_ context.Context, name string, _ json.RawMessage, browser bool) (any, error) {

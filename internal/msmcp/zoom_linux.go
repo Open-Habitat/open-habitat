@@ -51,7 +51,7 @@ func (c *client) zoomRequest(id json.RawMessage, method string, params json.RawM
 			return
 		}
 		result := c.transfer(id, func(ctx context.Context) any {
-			val, err := z.Call(ctx, name, p["arguments"], c.asked)
+			val, err := z.Call(ctx, name, p["arguments"], c.pi != nil)
 			if err != nil {
 				return localToolResult(err.Error(), true)
 			}
