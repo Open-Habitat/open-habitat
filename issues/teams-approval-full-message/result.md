@@ -18,6 +18,7 @@ A stronger guarantee would prepare the effective outbound request after relay no
 
 ## Evidence
 
+- The preview introduced an unresolved schema reference in the Taskfleet Pi trial, so even a ready conversation could not show its message box. The Chromium trial reproduced it alone and under throttling; it now opens, shows the proposed content, and completes both approval choices and the second-tab check.
 - Focused hook tests: short and long multi-paragraph text on all three Teams send paths, the 4,000-character boundary, HTML, mentions, attachments, right-to-left script, invisible controls, and Outlook/calendar/share/deletion details. Focused Go checks cover preview validation, the controller, and the pinned Pi approval path; the generated contracts and fixtures validate.
 - TypeScript, focused component/catalog tests and the `permission-question.spec.ts` browser spec cover the card. The browser cases check keyboard scrolling to the last line and reachable decision controls at 390 and 900 px in Finnish, US and UK English, Simplified and Traditional Chinese, and Japanese. New labels and warnings use the interface language; daemon-authored action summaries are still Finnish, as before.
 - Viewed paired synthetic lab captures at 390 and 900 px, at the beginning and after scrolling to the final sentence, and the preview's Explain card at 390 and 1440 px in Finnish and English. PNGs and static HTML are in `/var/tmp/agent-keep/teams-approval/`. No installation screenshots or real messages were used.

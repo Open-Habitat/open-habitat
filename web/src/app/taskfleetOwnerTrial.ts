@@ -1,3 +1,4 @@
+import eventSchema from "../../../contracts/v1/event.schema.json";
 import contract from "../../../contracts/v1/taskfleet-owner-trial.schema.json";
 import type { Permission } from "../components/PermissionQuestion";
 import { LazyAjv } from "./lazyAjv";
@@ -81,7 +82,13 @@ export type TrialOperation = {
     | "parking_supervisor_verified"
     | "bound_session_verified";
 };
-const schemas = new LazyAjv().addSchema(contract);
+// This view uses the event's preview, not the event journal's schema graph.
+const schemas = new LazyAjv()
+  .addSchema({
+    $id: eventSchema.$id,
+    $defs: { permissionPreview: eventSchema.$defs.permissionPreview },
+  })
+  .addSchema(contract);
 const statusSchema = schemas.getSchema<{ harnesses: TrialStatus }>(
   contract.$id,
 );

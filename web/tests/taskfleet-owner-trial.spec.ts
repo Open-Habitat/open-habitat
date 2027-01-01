@@ -119,6 +119,7 @@ test("qualified presentation fixture replaces history and reopens the original o
         permission: {
           action: "Use the synthetic tool",
           consequence: "Writes a fixture marker",
+          preview: { text: "Synthetic preview body", warnings: [] },
           call: { area: "fixture", tool: "write", arguments: "example.txt" },
         },
       },
@@ -198,6 +199,7 @@ test("qualified presentation fixture replaces history and reopens the original o
     await body.getByRole("button", { name: "Send" }).click();
     const question = body.getByTestId("permission-question");
     await expect(question).toContainText("Use the synthetic tool");
+    await expect(question).toContainText("Synthetic preview body");
     await question
       .getByTestId(grant ? "permission-allow" : "permission-deny")
       .click();
