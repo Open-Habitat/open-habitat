@@ -235,7 +235,7 @@ export default locale("zh-CN", microsoftLevelsText, {
   noSecret: "此应用不需要客户端密码或证书。",
   opening: "正在打开…",
   consentReturn:
-    "批准后，Microsoft 的 nativeclient 页面可能会显示网络钓鱼警告和“This is not the right page”。这是此重定向的正常表现。请关闭页面，不要分享其地址。",
+    "如果 Microsoft 尚未验证此应用的发布者身份，可能会显示“Unverified”。批准前，请将链接中的 client_id 与 Entra 中的应用程序(客户端) ID 进行核对，或通过其他渠道向站点管理员确认该 ID。如果 ID 或请求的权限与所选访问级别不符，请勿批准。批准后，Microsoft 的 nativeclient 页面可能会显示网络钓鱼警告和“This is not the right page”。这是此重定向的正常表现。请关闭页面，不要分享其地址。",
   ifNoRole: "如果你没有该角色，请将同意授权链接发送给拥有该角色的人。",
   linkFills: "粘贴凭据后，链接会自动填写完整。",
   consentLink: "同意授权链接",

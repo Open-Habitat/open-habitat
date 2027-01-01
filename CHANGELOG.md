@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Changed
+
+- The Microsoft 365 setup guide explains why you may see “Unverified” and how to check the app and its permissions before you approve it.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.7.0] - 2027-01-01

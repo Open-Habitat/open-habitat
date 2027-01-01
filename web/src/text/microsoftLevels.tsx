@@ -284,7 +284,7 @@ const fi = {
   noSecret: "Tähän sovellukseen ei tarvita salaisuutta eikä varmennetta.",
   opening: "Avataan…",
   consentReturn:
-    "Hyväksynnän jälkeen Microsoftin nativeclient-sivu voi näyttää tietojenkalasteluvaroituksen ja tekstin ”This is not the right page”. Se kuuluu tähän siirtymään. Sulje sivu jakamatta sen osoitetta.",
+    "Jos Microsoft ei ole vahvistanut sovelluksen julkaisijan tietoja, hyväksyntäsivulla voi lukea ”Unverified”. Vertaa ennen hyväksymistä linkin client_id-arvoa Entran sovellustunnukseen (Application (client) ID) tai varmista tunnus ylläpitäjältä toista kautta. Älä hyväksy, jos tunnus tai pyydetyt oikeudet eivät vastaa valittua käyttöoikeustasoa. Hyväksynnän jälkeen Microsoftin nativeclient-sivu voi näyttää tietojenkalasteluvaroituksen ja tekstin ”This is not the right page”. Se kuuluu tähän siirtymään. Sulje sivu jakamatta sen osoitetta.",
   ifNoRole: "Jos rooli puuttuu, lähetä hyväksyntälinkki sille, jolla se on.",
   linkFills: "Linkki täyttyy, kun tunnukset on liitetty.",
   consentLink: "hyväksyntälinkki",
@@ -637,7 +637,7 @@ export const microsoftLevelsText = catalog(
     noSecret: "This app does not need a secret or certificate.",
     opening: "Opening…",
     consentReturn:
-      "After approval, Microsoft's nativeclient page may show a phishing warning and say “This is not the right page.” That's expected after this redirect. Close the page without sharing its address.",
+      "Microsoft may show “Unverified” if the publisher hasn’t verified its identity with Microsoft for this app. Before approving, compare the link’s client_id with the Application (client) ID in Entra or confirm it separately with the site operator. If the ID or requested permissions don’t match the chosen access level, stop. After approval, Microsoft's nativeclient page may show a phishing warning and say “This is not the right page.” That's expected after this redirect. Close the page without sharing its address.",
     ifNoRole:
       "If you lack the role, send the consent link to someone who has it.",
     linkFills: "The link fills in once the credentials are pasted.",

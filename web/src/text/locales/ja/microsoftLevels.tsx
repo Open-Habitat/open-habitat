@@ -252,7 +252,7 @@ export default locale("ja", microsoftLevelsText, {
   noSecret: "このアプリにはシークレットも証明書も不要です。",
   opening: "開いています…",
   consentReturn:
-    "承認後、Microsoftのnativeclientページにフィッシングの警告と「This is not the right page」が表示されることがあります。このリダイレクトでは想定どおりです。アドレスを共有せず、ページを閉じてください。",
+    "Microsoftがこのアプリの発行元を確認していない場合、「Unverified」と表示されることがあります。承認前に、リンクのclient_idをEntraのアプリケーション（クライアント）IDと照合するか、別の手段でサイト管理者に確認してください。IDまたは要求されたアクセス許可が選択したアクセスレベルと一致しない場合は承認しないでください。承認後、Microsoftのnativeclientページにフィッシングの警告と「This is not the right page」が表示されることがあります。このリダイレクトでは想定どおりです。アドレスを共有せず、ページを閉じてください。",
   ifNoRole:
     "自分にこのロールがない場合は、ロールを持つ人に同意用リンクを送ってください。",
   linkFills: "認証情報を貼り付けると、リンクが完成します。",

@@ -3229,6 +3229,12 @@ If consent is missing, Habitat shows a link for the tenant administrator:
 https://login.microsoftonline.com/<TENANT_ID>/v2.0/adminconsent?client_id=<APP_CLIENT_ID>&redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient&scope=openid%20profile%20User.Read%20offline_access%20Files.ReadWrite.All%20Sites.ReadWrite.All%20Mail.ReadWrite%20Mail.Send%20Calendars.ReadWrite%20Contacts.ReadWrite%20Team.ReadBasic.All%20Channel.ReadBasic.All
 ```
 
+Microsoft may show “Unverified” if the publisher hasn’t verified its identity
+with Microsoft for this app. Before approving, compare the link’s `client_id`
+with the Application (client) ID in Entra or confirm it separately with the
+site operator. If the ID or requested permissions don’t match the chosen
+access level, stop.
+
 After approval, Microsoft's `nativeclient` page can say “This is not the right
 page” and show a phishing warning. That's expected after this redirect; close
 it without sharing its address. Check the grant in Entra's *API permissions*.

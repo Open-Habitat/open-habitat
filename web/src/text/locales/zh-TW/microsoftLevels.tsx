@@ -235,7 +235,7 @@ export default locale("zh-TW", microsoftLevelsText, {
   noSecret: "此應用程式不需要密鑰或憑證。",
   opening: "正在開啟…",
   consentReturn:
-    "核准後，Microsoft 的 nativeclient 頁面可能會顯示網路釣魚警告及「This is not the right page」。這是此重新導向的正常情況。請關閉頁面，不要分享其位址。",
+    "如果 Microsoft 尚未驗證此應用程式的發行者身分，可能會顯示「Unverified」。核准前，請將連結中的 client_id 與 Entra 中的應用程式 (用戶端) ID 核對，或透過其他管道向網站管理員確認該 ID。若 ID 或要求的權限與所選的存取層級不符，請勿核准。核准後，Microsoft 的 nativeclient 頁面可能會顯示網路釣魚警告及「This is not the right page」。這是此重新導向的正常情況。請關閉頁面，不要分享其位址。",
   ifNoRole: "如果你沒有這個角色，請將同意連結傳給有這個角色的人。",
   linkFills: "貼上憑證後，連結就會自動補齊。",
   consentLink: "同意連結",

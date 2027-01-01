@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@small-hosted-installations', '@microsoft-ask-admin-approval']
 provenance: agent
@@ -26,5 +26,5 @@ Microsoft's approval page shows Habitat's app as *unverified*. For an organisati
 
 ## Acceptance Criteria
 
-- [ ] The requirements and a recommendation are written down with their sources.
-- [ ] The setup guide says that the mark appears, why, and how to check that the app is the right one.
+- [x] The requirements and a recommendation are written down with their sources.
+- [x] The setup guide says that the mark appears, why, and how to check that the app is the right one.
