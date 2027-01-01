@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2027-01-02
 type: improvement
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: found while fixing agent-message-quote-not-found

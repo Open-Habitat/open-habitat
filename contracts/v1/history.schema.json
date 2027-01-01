@@ -77,7 +77,7 @@
       }
     },
     "sentAgentMessage": {
-      "description": "On a bash tool entry: the message this conversation's agent sent to another conversation of the person, recognised from the tool result's typed agent_message_sent output (agent-message-sent.schema.json), never from the command line. to, title and workspace_id name the receiving conversation; delivery and state are what the result reported when it was sent. text is the agent's message, cut at 16000 bytes with text_truncated. A participant's read of a shared conversation leaves out to, title and workspace_id, and the entry's blocks.",
+      "description": "On a bash tool entry: a message this conversation's agent sent to another conversation of the person, recognised from the tool result's typed agent_message_sent output (agent-message-sent.schema.json), never from the command line. The entry carries sent_agent_message when the command sent one message and sent_agent_messages when it sent more than one. to, title and workspace_id name the receiving conversation; delivery and state are what the result reported when it was sent. text is the agent's message, cut at 16000 bytes with text_truncated. A participant's read of a shared conversation leaves out to, title and workspace_id, and the entry's blocks.",
       "type": "object",
       "additionalProperties": false,
       "required": ["message_id", "delivery", "state", "text"],
@@ -92,6 +92,12 @@
         "text_truncated": { "type": "boolean" },
         "quote": { "$ref": "#/$defs/agentQuote" }
       }
+    },
+    "sentAgentMessages": {
+      "description": "On a bash tool entry: every message this conversation's agent sent to another conversation of the person in one command, in the order the command printed them, when the command sent more than one. The facts have the same shape and guest redaction as sent_agent_message.",
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/sentAgentMessage" }
     },
     "participantMessage": {
       "description": "On an oh-participant-message entry of a shared conversation: its author as the owner's daemon recorded them when it delivered the message, and text, the participant's own words without Habitat's opening lines. role is the role at delivery.",
@@ -226,6 +232,9 @@
         },
         "sent_agent_message": {
           "$ref": "#/$defs/sentAgentMessage"
+        },
+        "sent_agent_messages": {
+          "$ref": "#/$defs/sentAgentMessages"
         },
         "participant_message": {
           "$ref": "#/$defs/participantMessage"

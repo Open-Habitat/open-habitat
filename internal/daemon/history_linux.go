@@ -107,8 +107,9 @@ type historyEntry struct {
 	RunsMoved     *runsMovedFact     `json:"runs_moved,omitempty"`
 	// An agent's message from another of the person's conversations, and
 	// one this conversation's agent sent (agent_message_linux.go).
-	AgentMessage     *agentMessageFact `json:"agent_message,omitempty"`
-	SentAgentMessage *sentAgentMessage `json:"sent_agent_message,omitempty"`
+	AgentMessage      *agentMessageFact   `json:"agent_message,omitempty"`
+	SentAgentMessage  *sentAgentMessage   `json:"sent_agent_message,omitempty"`
+	SentAgentMessages []*sentAgentMessage `json:"sent_agent_messages,omitempty"`
 	// A scheduled run's first message, and a schedule an agent made or
 	// changed with its tool call (schedule_history_linux.go).
 	ScheduledRun   *scheduledRunFact   `json:"scheduled_run,omitempty"`
@@ -1141,7 +1142,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 					if entry.Key != key {
 						continue
 					}
-					if guest && (guestHidden(entry) || entry.SentAgentMessage != nil || entry.ScheduleChange != nil) {
+					if guest && (guestHidden(entry) || entry.SentAgentMessage != nil || len(entry.SentAgentMessages) > 0 || entry.ScheduleChange != nil) {
 						snapshotError(w, 404, "resource_not_found")
 						return
 					}

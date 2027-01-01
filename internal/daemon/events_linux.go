@@ -804,6 +804,9 @@ func nativeEntryPayload(entry historyEntry) map[string]any {
 	if entry.SentAgentMessage != nil {
 		payload["sent_agent_message"] = entry.SentAgentMessage
 	}
+	if len(entry.SentAgentMessages) > 0 {
+		payload["sent_agent_messages"] = entry.SentAgentMessages
+	}
 	if entry.ScheduledRun != nil {
 		payload["scheduled_run"] = entry.ScheduledRun
 	}

@@ -441,6 +441,9 @@ for change in ({"from_agent_id": "someone"}, {"message_id": "not-a-uuid"}, {"ext
     must_reject("history.schema.json", {**history_page, "entries": [{**received, "agent_message": {**received["agent_message"], **change}}]})
 for change in ({"delivery": "later"}, {"state": "accepted"}, {"text": ""}):
     must_reject("history.schema.json", {**history_page, "entries": [{**sent, "sent_agent_message": {**sent["sent_agent_message"], **change}}]})
+sent_many = next(e for e in history_page["entries"] if "sent_agent_messages" in e)
+must_reject("history.schema.json", {**history_page, "entries": [{**sent_many, "sent_agent_messages": sent_many["sent_agent_messages"][:1]}]})
+must_reject("history.schema.json", {**history_page, "entries": [{**sent_many, "sent_agent_messages": [{**sent_many["sent_agent_messages"][0], "delivery": "later"}, sent_many["sent_agent_messages"][1]]}]})
 sent_reply = json.loads((BASE / "examples/agent-message-sent.json").read_text())
 for missing in ("message_id", "to", "title", "text"):
     must_reject("agent-message-sent.schema.json", {k: v for k, v in sent_reply.items() if k != missing})

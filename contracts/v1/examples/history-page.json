@@ -155,6 +155,36 @@
         "state": "pending",
         "text": "Synthetic message to another conversation."
       }
+    },
+    {
+      "entry_key": "entry-redacted-sent-messages",
+      "kind": "tool",
+      "tool_call_id": "call-redacted-sends",
+      "content": {
+        "media_type": "text/plain",
+        "text": "{\"schema_version\": 1}",
+        "complete": true
+      },
+      "sent_agent_messages": [
+        {
+          "message_id": "00000000-0000-4000-8000-000000000006",
+          "to": "pi:00000000-0000-4000-8000-000000000001",
+          "title": "Synthetic report",
+          "workspace_id": "ws_example123",
+          "delivery": "send",
+          "state": "pending",
+          "text": "First synthetic message in one command."
+        },
+        {
+          "message_id": "00000000-0000-4000-8000-000000000007",
+          "to": "pi:00000000-0000-4000-8000-000000000002",
+          "title": "Synthetic charts",
+          "workspace_id": "ws_example123",
+          "delivery": "follow-up",
+          "state": "held",
+          "text": "Second synthetic message in one command."
+        }
+      ]
     }
   ],
   "complete": false,

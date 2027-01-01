@@ -10,7 +10,7 @@ import { useText } from "../i18n";
 import { replyQuoteText } from "../text/replyQuote";
 import { scheduleMemoryText } from "../text/scheduleMemory";
 import { switcherText } from "../text/switcher";
-import type { HistoryEntry } from "./history";
+import { type HistoryEntry, sentAgentMessages } from "./history";
 import { daysAgo } from "./switcherModel";
 import { feedRows, rowIndexOf } from "./useReadingPosition";
 
@@ -91,9 +91,9 @@ export function messageEntryKey(
   const entry = entries.find(
     (e) =>
       e.agent_message?.message_id === messageId ||
-      e.sent_agent_message?.message_id === messageId,
+      sentAgentMessages(e).some((sent) => sent.message_id === messageId),
   );
-  if (!entry?.sent_agent_message) return entry?.entry_key;
+  if (!entry || !sentAgentMessages(entry).length) return entry?.entry_key;
   const call = entry.tool_call_id;
   return entries.find(
     (e) =>

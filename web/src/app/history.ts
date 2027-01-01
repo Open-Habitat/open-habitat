@@ -83,6 +83,8 @@ export interface HistoryEntry {
    * conversation's agent sent. */
   agent_message?: import("../components/AgentMessage").AgentMessageFact;
   sent_agent_message?: import("../components/AgentMessage").SentAgentMessageFact;
+  /** Several messages sent by one command, in result order. */
+  sent_agent_messages?: import("../components/AgentMessage").SentAgentMessageFact[];
   notice?: AgentNotice;
   restart?: RestartNotice;
   wait_reminder?: WaitReminder;
@@ -173,6 +175,15 @@ export interface HistoryEntry {
     | "question_moved";
   truncated_blocks?: boolean;
   native_revision?: string;
+}
+/** Every sent agent message on a history entry: one in sent_agent_message,
+ * or all of several in sent_agent_messages. */
+export function sentAgentMessages(entry: HistoryEntry | undefined) {
+  if (!entry) return [];
+  return (
+    entry.sent_agent_messages ??
+    (entry.sent_agent_message ? [entry.sent_agent_message] : [])
+  );
 }
 export interface HistoryPage {
   cut_off?: boolean;

@@ -228,6 +228,9 @@
               "sent_agent_message": {
                 "$ref": "history.schema.json#/$defs/sentAgentMessage"
               },
+              "sent_agent_messages": {
+                "$ref": "history.schema.json#/$defs/sentAgentMessages"
+              },
               "participant_message": {
                 "$ref": "history.schema.json#/$defs/participantMessage"
               },

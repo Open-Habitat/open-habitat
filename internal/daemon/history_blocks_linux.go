@@ -216,8 +216,13 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		} else if run, ok := receivedScheduledRun(e.Message); ok {
 			out.ScheduledRun = run
 			out.full = scheduleblock.Strip(out.full)
-		} else if sent, ok := sentAgentMessageResult(e.Message); ok {
-			out.SentAgentMessage = sentAgentMessageFact(sent)
+		} else if results := sentAgentMessageResults(e.Message); len(results) == 1 {
+			out.SentAgentMessage = sentAgentMessageFact(results[0])
+		} else if len(results) > 1 {
+			out.SentAgentMessages = make([]*sentAgentMessage, len(results))
+			for i, sent := range results {
+				out.SentAgentMessages[i] = sentAgentMessageFact(sent)
+			}
 		}
 	}
 

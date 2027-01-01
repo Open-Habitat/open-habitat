@@ -44,6 +44,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When you return to a conversation, the loading message waits briefly, and the space above the message box no longer jumps for workers that aren’t there.
 - Guides, agent skills, error messages and connection notices now point to **Settings › Data for agents** instead of a Settings section that does not exist.
 - Asked how to change a schedule in the browser, your agent now names the model and fallback choices on the Schedules page as well as pause, resume, run now and delete.
+- When your agent sends several messages in one command, every message appears in the conversation history and in the browser, not only the first.
 
 <!-- oss-changelog:unreleased-end -->
 

@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 // Load the real Markdown renderer before the tests start, not during a
 // link assertion's wait for the lazy view to finish rendering.
@@ -1891,6 +1892,69 @@ it("shows a participant's picture without a press and keeps it as the conversati
   rerender(view("rev-3"));
   expect(screen.getByRole("img")).toBe(picture);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("draws every agent message one command sent", () => {
+  const content = {
+    media_type: "text/plain" as const,
+    text: "",
+    complete: true,
+  };
+  const call: HistoryEntry = {
+    ...entry,
+    entry_key: "call",
+    kind: "assistant",
+    content,
+    blocks: [{ type: "toolCall", tool_call_id: "bash1", tool_name: "bash" }],
+  };
+  const result: HistoryEntry = {
+    ...entry,
+    entry_key: "result",
+    kind: "tool",
+    tool_call_id: "bash1",
+    timestamp: "2026-11-25T07:51:00Z",
+    content,
+    blocks: [{ type: "text", text: "two sends" }],
+    sent_agent_messages: [
+      {
+        message_id: "5c1e8f20-7b3a-4d9e-a6f2-000000000001",
+        to: "pi:44444444-4444-4444-8444-444444444444",
+        title: "Charts",
+        workspace_id: "ws_example123",
+        delivery: "send",
+        state: "pending",
+        text: "First sent message.",
+      },
+      {
+        message_id: "5c1e8f20-7b3a-4d9e-a6f2-000000000002",
+        to: "pi:44444444-4444-4444-8444-444444444444",
+        title: "Charts",
+        workspace_id: "ws_example123",
+        delivery: "follow-up",
+        state: "held",
+        text: "Second sent message.",
+      },
+    ],
+  };
+  render(
+    <MemoryRouter>
+      <ol>
+        {timelineItems([call, result]).map((item) => (
+          <li key={item.id}>{item.content}</li>
+        ))}
+      </ol>
+    </MemoryRouter>,
+  );
+  const rows = screen.getAllByTestId("agent-sent-row");
+  expect(rows).toHaveLength(2);
+  expect(rows[0].getAttribute("data-agent-message")).toBe(
+    "5c1e8f20-7b3a-4d9e-a6f2-000000000001",
+  );
+  expect(rows[1].getAttribute("data-agent-message")).toBe(
+    "5c1e8f20-7b3a-4d9e-a6f2-000000000002",
+  );
+  expect(rows[0].textContent).toContain("First sent message.");
+  expect(rows[1].textContent).toContain("Second sent message.");
 });
 
 beforeAll(async () => {

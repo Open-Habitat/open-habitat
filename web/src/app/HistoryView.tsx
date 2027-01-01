@@ -104,6 +104,7 @@ import {
   type HistoryBlock,
   type HistoryEntry,
   readHistory,
+  sentAgentMessages,
 } from "./history";
 import { historyWork } from "./historyWork";
 import { collapsedImageBytes, collapsedImageCount } from "./largeContent";
@@ -1664,8 +1665,8 @@ export function prepareSavedTimeline(
         title: entry.agent_message.title,
         at: savedAt(entry),
       });
-    if (entry.sent_agent_message)
-      messages.set(entry.sent_agent_message.message_id, {
+    for (const sent of sentAgentMessages(entry))
+      messages.set(sent.message_id, {
         self: true,
         at: savedAt(entry),
       });
@@ -1727,79 +1728,88 @@ export function prepareSavedTimeline(
     const firstText = blocks.findIndex(
       (b) => b.type === "text" && (b.text?.trim() || b.readable),
     );
-    return blocks.map((block, index): TurnStep => {
+    return blocks.flatMap((block, index): TurnStep[] => {
       const key = `${entry.entry_key}:${index}`;
       const sent =
         block.type === "toolCall" && block.tool_call_id
-          ? results.get(block.tool_call_id)?.sent_agent_message
-          : undefined;
-      if (sent) {
+          ? sentAgentMessages(results.get(block.tool_call_id))
+          : [];
+      if (sent.length) {
         const result = results.get(block.tool_call_id ?? "");
-        const hideQuote = justAbove(sent.quote?.message_id);
-        lastMessage = { id: sent.message_id, item: items.length };
-        return {
-          kind: "message",
-          key,
-          at,
-          node: (
-            <SentAgentMessageRow
-              messageId={sent.message_id}
-              state={sent.state}
-              delivery={sent.delivery}
-              peerId={sent.to}
-              peerTitle={sent.title}
-              peerWorkspace={sent.workspace_id}
-              at={result ? savedAt(result) : undefined}
-              text={sent.text}
-              truncated={sent.text_truncated}
-              quote={sent.quote}
-              quoted={
-                sent.quote ? messages.get(sent.quote.message_id) : undefined
-              }
-              hideQuote={hideQuote}
-            />
-          ),
-        };
+        return sent.map((fact, sentIndex): TurnStep => {
+          const hideQuote = justAbove(fact.quote?.message_id);
+          lastMessage = { id: fact.message_id, item: items.length };
+          return {
+            kind: "message",
+            key:
+              sent.length === 1
+                ? key
+                : `${key}:${sentIndex}:${fact.message_id}`,
+            at,
+            node: (
+              <SentAgentMessageRow
+                messageId={fact.message_id}
+                state={fact.state}
+                delivery={fact.delivery}
+                peerId={fact.to}
+                peerTitle={fact.title}
+                peerWorkspace={fact.workspace_id}
+                at={result ? savedAt(result) : undefined}
+                text={fact.text}
+                truncated={fact.text_truncated}
+                quote={fact.quote}
+                quoted={
+                  fact.quote ? messages.get(fact.quote.message_id) : undefined
+                }
+                hideQuote={hideQuote}
+              />
+            ),
+          };
+        });
       }
       lastMessage = undefined;
       if (block.type === "text")
-        return {
-          kind: "text",
-          key,
-          text: block.text ?? "",
-          readable: block.readable,
-          replyEntry:
-            entry.kind === "assistant" && index === firstText
-              ? entry.entry_key
-              : undefined,
-          at,
-          node: (
-            <TurnText
-              block={block}
-              index={index}
-              entryKey={entry.entry_key}
-              agentId={agentId}
-              revision={revisionOf}
-              onLogin={onLogin}
-            />
-          ),
-        };
+        return [
+          {
+            kind: "text",
+            key,
+            text: block.text ?? "",
+            readable: block.readable,
+            replyEntry:
+              entry.kind === "assistant" && index === firstText
+                ? entry.entry_key
+                : undefined,
+            at,
+            node: (
+              <TurnText
+                block={block}
+                index={index}
+                entryKey={entry.entry_key}
+                agentId={agentId}
+                revision={revisionOf}
+                onLogin={onLogin}
+              />
+            ),
+          },
+        ];
       if (block.type === "thinking")
-        return { kind: "thinking", key, at, node: node(block, index) };
+        return [{ kind: "thinking", key, at, node: node(block, index) }];
       if (block.type === "toolCall")
-        return {
-          kind: "tool",
-          key,
-          at,
-          failed:
-            !!block.tool_call_id &&
-            toolOutcome(
-              results.get(block.tool_call_id),
-              liveTools?.get(block.tool_call_id),
-            ) === "failed",
-          node: node(block, index),
-        };
-      return { kind: "other", key, at, node: node(block, index) };
+        return [
+          {
+            kind: "tool",
+            key,
+            at,
+            failed:
+              !!block.tool_call_id &&
+              toolOutcome(
+                results.get(block.tool_call_id),
+                liveTools?.get(block.tool_call_id),
+              ) === "failed",
+            node: node(block, index),
+          },
+        ];
+      return [{ kind: "other", key, at, node: node(block, index) }];
     });
   };
   const endsTurn = (entry: HistoryEntry | undefined) =>

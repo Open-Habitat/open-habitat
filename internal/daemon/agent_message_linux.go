@@ -216,7 +216,8 @@ func (c *ConversationController) agentOutcomeLocked(s *conversation, ids []strin
 
 // sentAgentMessage is the typed result of `agent message create`
 // (agent-message-sent.schema.json): the agent route's reply and, read back
-// from the sender's tool result, the history fact sent_agent_message.
+// from the sender's tool result, the history facts sent_agent_message (one)
+// and sent_agent_messages (several).
 type sentAgentMessage struct {
 	Kind            string          `json:"kind,omitempty"`
 	MessageID       string          `json:"message_id"`
@@ -533,16 +534,6 @@ func validSentAgentMessage(sent *sentAgentMessage) bool {
 	return true
 }
 
-// sentAgentMessageResult is the first complete typed result in a bash tool
-// result, which is the one history projects for the entry.
-func sentAgentMessageResult(message json.RawMessage) (*sentAgentMessage, bool) {
-	results := sentAgentMessageResults(message)
-	if len(results) == 0 {
-		return nil, false
-	}
-	return results[0], true
-}
-
 // sentAgentMessageFact is the history fact for a sender's tool result: the
 // typed result without its routes and bookkeeping, its text bounded.
 func sentAgentMessageFact(sent *sentAgentMessage) *sentAgentMessage {
@@ -797,12 +788,24 @@ func guestAgentMessage(e *historyEntry) {
 		}
 		e.AgentMessage = redacted
 	}
-	if m := e.SentAgentMessage; m != nil {
+	redactSent := func(m *sentAgentMessage) *sentAgentMessage {
 		redacted := &sentAgentMessage{MessageID: m.MessageID, Delivery: m.Delivery, State: m.State, Text: m.Text, TextTruncated: m.TextTruncated}
 		if m.Quote != nil {
 			redacted.Quote = &agentQuoteFact{MessageID: m.Quote.MessageID, Excerpt: m.Quote.Excerpt}
 		}
-		e.SentAgentMessage = redacted
+		return redacted
+	}
+	if m := e.SentAgentMessage; m != nil {
+		e.SentAgentMessage = redactSent(m)
+	}
+	if len(e.SentAgentMessages) > 0 {
+		sent := make([]*sentAgentMessage, len(e.SentAgentMessages))
+		for i, m := range e.SentAgentMessages {
+			sent[i] = redactSent(m)
+		}
+		e.SentAgentMessages = sent
+	}
+	if e.SentAgentMessage != nil || len(e.SentAgentMessages) > 0 {
 		e.Blocks = nil
 		e.TruncatedBlocks = false
 		e.Content = historyContent{MediaType: "text/plain", Text: "", Complete: true}
@@ -822,13 +825,15 @@ func guestAgentMessagePayload(payload map[string]any) bool {
 	}
 	_, received := payload["agent_message"]
 	_, sent := payload["sent_agent_message"]
-	if !received && !sent {
+	_, sentMany := payload["sent_agent_messages"]
+	if !received && !sent && !sentMany {
 		return run || change
 	}
 	var e historyEntry
-	if raw, err := json.Marshal(map[string]any{"agent_message": payload["agent_message"], "sent_agent_message": payload["sent_agent_message"]}); err != nil || json.Unmarshal(raw, &e) != nil {
+	if raw, err := json.Marshal(map[string]any{"agent_message": payload["agent_message"], "sent_agent_message": payload["sent_agent_message"], "sent_agent_messages": payload["sent_agent_messages"]}); err != nil || json.Unmarshal(raw, &e) != nil {
 		delete(payload, "agent_message")
 		delete(payload, "sent_agent_message")
+		delete(payload, "sent_agent_messages")
 		return true
 	}
 	guestAgentMessage(&e)
@@ -837,6 +842,11 @@ func guestAgentMessagePayload(payload map[string]any) bool {
 	}
 	if e.SentAgentMessage != nil {
 		payload["sent_agent_message"] = e.SentAgentMessage
+		delete(payload, "blocks")
+		payload["content"] = e.Content
+	}
+	if len(e.SentAgentMessages) > 0 {
+		payload["sent_agent_messages"] = e.SentAgentMessages
 		delete(payload, "blocks")
 		payload["content"] = e.Content
 	}

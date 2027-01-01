@@ -366,7 +366,7 @@ func TestSentResultIsRecognisedOnlyFromTheTypedOutput(t *testing.T) {
 		return raw
 	}
 	good := sentResult(aamSent, "viesti")
-	if sent, ok := sentAgentMessageResult(message("bash", good, false)); !ok || sent.MessageID != aamSent {
+	if sent := sentAgentMessageResults(message("bash", good, false)); len(sent) != 1 || sent[0].MessageID != aamSent {
 		t.Fatal("typed result not recognised")
 	}
 	for name, raw := range map[string]json.RawMessage{
@@ -377,7 +377,7 @@ func TestSentResultIsRecognisedOnlyFromTheTypedOutput(t *testing.T) {
 		"bad delivery": message("bash", strings.Replace(good, `"delivery":"send"`, `"delivery":"later"`, 1), false),
 		"no text":      message("bash", strings.Replace(good, `"text":"viesti"`, `"text":""`, 1), false),
 	} {
-		if _, ok := sentAgentMessageResult(raw); ok {
+		if results := sentAgentMessageResults(raw); len(results) != 0 {
 			t.Fatalf("%s recognised", name)
 		}
 	}
@@ -435,7 +435,7 @@ func TestSentResultsAreFoundAmongOtherOutput(t *testing.T) {
 	}
 }
 
-func TestHistoryShowsFirstSentMessageAmongMixedOutput(t *testing.T) {
+func TestHistoryShowsEverySentMessageAmongMixedOutput(t *testing.T) {
 	home := t.TempDir()
 	path := aamSessions(t, home)
 	other := `{"schema_version":1,"data":{"cli_version":"test","result":{"kind":"other"}}}`
@@ -456,8 +456,44 @@ func TestHistoryShowsFirstSentMessageAmongMixedOutput(t *testing.T) {
 		t.Fatalf("entries: %+v", loaded.entries)
 	}
 	inline(&loaded, out)
-	if out.SentAgentMessage == nil || out.SentAgentMessage.MessageID != aamSent || out.SentAgentMessage.Text != "Eka viesti." {
-		t.Fatalf("sent_agent_message: %+v", out.SentAgentMessage)
+	if out.SentAgentMessage != nil || len(out.SentAgentMessages) != 2 {
+		t.Fatalf("sent messages: singular=%+v plural=%+v", out.SentAgentMessage, out.SentAgentMessages)
+	}
+	first, second := out.SentAgentMessages[0], out.SentAgentMessages[1]
+	if first.MessageID != aamSent || first.Text != "Eka viesti." || second.MessageID != aamSecond || second.Text != "Toka viesti." || second.Delivery != "follow-up" || second.State != "held" {
+		t.Fatalf("sent_agent_messages: %+v", out.SentAgentMessages)
+	}
+	page, _ := json.Marshal(map[string]any{"schema_version": 1, "agent_id": "pi:" + aamSender, "native_revision": "r1", "entries": []historyEntry{*out}, "complete": true})
+	validateHistoryPage(t, string(page))
+
+	// A participant sees every sent message redacted, with no receiving
+	// conversation names or tool output.
+	guestAgentMessage(out)
+	if out.SentAgentMessage != nil || len(out.SentAgentMessages) != 2 || out.Blocks != nil || out.Content.Text != "" {
+		t.Fatalf("guest sent messages: %+v %+v", out.SentAgentMessages, out.Blocks)
+	}
+	for _, sent := range out.SentAgentMessages {
+		if sent.To != "" || sent.Title != "" || sent.WorkspaceID != "" || sent.Text == "" {
+			t.Fatalf("guest sent message: %+v", sent)
+		}
+	}
+	page, _ = json.Marshal(map[string]any{"schema_version": 1, "agent_id": "pi:" + aamSender, "native_revision": "r1", "entries": []historyEntry{*out}, "complete": true})
+	if strings.Contains(string(page), "Kaaviot") || strings.Contains(string(page), aamWorkspace) {
+		t.Fatalf("guest page names the other conversation: %s", page)
+	}
+	validateHistoryPage(t, string(page))
+	payload := map[string]any{"sent_agent_messages": []any{
+		map[string]any{"message_id": aamSent, "to": "pi:" + aamTarget, "title": "Kaaviot", "workspace_id": aamWorkspace, "delivery": "send", "state": "pending", "text": "Eka viesti."},
+		map[string]any{"message_id": aamSecond, "to": "pi:" + aamTarget, "title": "Kaaviot", "workspace_id": aamWorkspace, "delivery": "follow-up", "state": "held", "text": "Toka viesti."},
+	}, "blocks": []any{map[string]any{"type": "text", "text": "output"}}, "content": map[string]any{"media_type": "text/plain", "text": "output", "complete": true}}
+	if !guestAgentMessagePayload(payload) {
+		t.Fatal("guest live entry was not redacted")
+	}
+	if strings.Contains(fmt.Sprint(payload), "Kaaviot") || strings.Contains(fmt.Sprint(payload), aamWorkspace) || payload["blocks"] != nil {
+		t.Fatalf("guest live entry names the other conversation: %v", payload)
+	}
+	if live, ok := payload["sent_agent_messages"].([]*sentAgentMessage); !ok || len(live) != 2 || live[0].To != "" || live[1].Title != "" {
+		t.Fatalf("guest live sent messages: %#v", payload["sent_agent_messages"])
 	}
 }
 
