@@ -19,6 +19,13 @@ Creation records a pending receipt before sending, then stores only the meeting 
 - The relay and permission-hook tests distinguish a browser conversation from a worker, and exercise an affirmative, negative and unavailable permission reply. The configuration, generated contracts, TypeScript and catalog checks passed. Astra reviewed the credential and write paths; its four findings were addressed and checked locally.
 - The focused Chromium test exercises the shared open, paste, check and disconnect controls with synthetic sign-in replies, including the warning when Zoom does not confirm revocation. The connected card was captured and inspected at 390 and 900 CSS pixels, in light and dark. It fit at both widths and the card’s accessibility checks passed.
 
+### Card expiry line alignment
+
+- The shared account card's sign-in line now sits in the identity column, with its left edge on the account address and the card's right padding. Zoom, IPRally, Atlassian and Trello all render this line through the same component, so they share the fix.
+- Extended `web/tests/zoom-connect.spec.ts` to measure the sign-in line's left edge against the account address at 390, 900 and 1280 px, beside the existing overflow and accessibility checks. The focused Chromium test passed, as did the web typecheck.
+- After-change captures were written outside git to the task's evidence directory as `after-card-390-{light,dark}.png`, `after-card-900-{light,dark}.png` and `after-card-1280-{light,dark}.png`.
+- Limits: the browser case uses the synthetic host and intercepted Zoom routes; it is not live-provider or distinct-UID evidence. Other providers share the component but were not separately captured. No changelog line was added, following the task brief.
+
 ### Research behind the pilot
 
 **Recommendation (1 January 2027):** pilot a private, user-managed General App. Hosts sign in separately but must belong to the same Zoom account. Guests need no Habitat connection.

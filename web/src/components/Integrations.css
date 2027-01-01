@@ -52,6 +52,12 @@
   font-size: var(--ah-size-meta);
   line-height: 1.45;
 }
+/* The account's sign-in line sits under the header, aligned with the address
+   in the identity column rather than the card's edge. */
+.ig-card > .ig-signin {
+  margin-left: calc(var(--ah-s5) + 36px + var(--ah-s3));
+  margin-right: var(--ah-s5);
+}
 .ig-foot {
   margin: var(--ah-s3) 0 0;
   color: var(--ah-muted);

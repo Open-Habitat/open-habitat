@@ -152,8 +152,15 @@ test("Zoom is hidden without a site app and uses the shared connection card and 
   await card.getByTestId("integration-recheck").click();
   await expect.poll(() => checks).toBe(1);
   await expect(card.getByTestId("integration-recheck")).toBeEnabled();
-  for (const width of [390, 900]) {
+  for (const width of [390, 900, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    const signInLeft = await card
+      .getByTestId("integration-sign-in")
+      .evaluate((el) => el.getBoundingClientRect().left);
+    const addressLeft = await card
+      .getByText(account.email, { exact: true })
+      .evaluate((el) => el.getBoundingClientRect().left);
+    expect(Math.abs(signInLeft - addressLeft)).toBeLessThanOrEqual(1);
     for (const theme of ["light", "dark"]) {
       await page
         .locator("html")
@@ -176,7 +183,7 @@ test("Zoom is hidden without a site app and uses the shared connection card and 
         await card.screenshot({
           path: join(
             process.env.OH_ZOOM_CAPTURE_DIR,
-            `card-${width}-${theme}.png`,
+            `after-card-${width}-${theme}.png`,
           ),
         });
       }

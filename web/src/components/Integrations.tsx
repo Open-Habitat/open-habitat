@@ -830,7 +830,7 @@ function SignInLine({ account }: { account: Account }) {
   if (ended && !s.renews) return null;
   return (
     <p
-      className="ig-meta"
+      className="ig-meta ig-signin"
       data-testid="integration-sign-in"
       data-renews={s.renews}
       data-ended={ended}
