@@ -89,7 +89,7 @@ const dialog = () => screen.getByTestId("si-setup-dialog");
 const type = (testId: string, value: string) =>
   fireEvent.change(screen.getByTestId(testId), { target: { value } });
 
-it("orders the catalog's seven rows and offers each state's one action", () => {
+it("orders the server providers and offers each state's one action", () => {
   setup();
   expect(
     screen
@@ -105,12 +105,15 @@ it("orders the catalog's seven rows and offers each state's one action", () => {
     ["si-row-caldav", "ready"],
     ["si-row-carddav", "ready"],
     ["si-row-dropbox", "tool_missing"],
+    // Zoom needs its app even when there is no provider catalog entry yet.
+    ["si-row-zoom", "needs_app"],
   ]);
   expect(within(row("google")).getByTestId("si-menu-google")).toBeTruthy();
   expect(
     within(row("microsoft")).getByTestId("si-setup-microsoft"),
   ).toBeTruthy();
   expect(within(row("dropbox")).getByTestId("si-fix-dropbox")).toBeTruthy();
+  expect(within(row("zoom")).getByTestId("si-setup-zoom")).toBeTruthy();
   expect(within(row("apple")).queryByRole("button")).toBeNull();
   expect(screen.getByTestId("si-connect-note")).toBeTruthy();
   // A ready DAV row has nothing to do.

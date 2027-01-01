@@ -28,6 +28,7 @@ describe("settings URL contract", () => {
       "speech",
       "speech-key",
       "storage",
+      "teams",
       "usage",
       "users",
     ]);
