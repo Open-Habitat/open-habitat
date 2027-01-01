@@ -1484,6 +1484,30 @@ describe("composer speech input", () => {
     expect(view.queryByTestId("dictation-notice")).toBeNull();
   });
 
+  it("an auxiliary field keeps its mic but ignores the page's dictation shortcut", async () => {
+    const { deps, sockets } = fakeSpeech();
+    const view = render(
+      <Composer
+        {...base}
+        csrf="csrf"
+        value="kettu"
+        onChange={noop}
+        speech={{ onOpenSettings: noop, deps }}
+        field={{ label: "Wish", testId: "workspace-icon-wish" }}
+      />,
+    );
+    fireEvent.keyDown(document, {
+      key: "§",
+      code: "Backquote",
+      ctrlKey: true,
+    });
+    await act(async () => {});
+    expect(view.queryByTestId("dictation-bar")).toBeNull();
+    expect(sockets).toHaveLength(0);
+    await dictate(view, sockets);
+    expect(view.getByTestId("dictation-bar")).toBeTruthy();
+  });
+
   it("Valmis keeps what was said in the field, even past an Esc while Soniox finishes", async () => {
     const { deps, sockets } = fakeSpeech();
     const view = render(<Stateful deps={deps} onSendNow={noop} />);

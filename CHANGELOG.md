@@ -47,6 +47,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When your agent sends several messages in one command, every message appears in the conversation history and in the browser, not only the first.
 - A handoff offer in a conversation is announced as a second-level heading under the conversation title, so screen-reader heading navigation finds it in order.
 - With the interface in Japanese or Chinese, a dropped connection no longer says the server was updated and asks you to reload; it says the connection is interrupted and offers to reconnect.
+- On a workspace page, the dictation shortcut no longer writes into the icon wish field; it waits for a conversation’s message field.
 
 <!-- oss-changelog:unreleased-end -->
 

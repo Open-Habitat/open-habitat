@@ -707,6 +707,7 @@ export function Composer({
   const ft = useText(fieldListText);
   const guideText = useText(agentShowText);
   const MODE = t.modes;
+  const auxiliary = !!purpose;
   // The draft is what the agent receives: the person's text with one
   // attachment reference per line after it. The field edits only the text;
   // the attachments show as chips (Jari 24.10.2026).
@@ -1834,7 +1835,7 @@ export function Composer({
   const fileShortcut = useRef(openFiles);
   fileShortcut.current = openFiles;
   useEffect(() => {
-    if (!sources) return;
+    if (!sources || auxiliary) return;
     const onKey = (e: KeyboardEvent) => {
       const mod = isMac ? e.metaKey : e.ctrlKey;
       if (
@@ -1861,12 +1862,14 @@ export function Composer({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [sources]);
+  }, [sources, auxiliary]);
   // The dictation shortcut from anywhere in the page that is not another
   // text input or a dialog: it starts as the mic does and ends as Valmis.
+  // An auxiliary field (the icon wish) keeps its own mic but must not take
+  // the page's shortcut words when it is the first composer on a page.
   const dictationKey = useRef<(() => void) | null>(null);
   dictationKey.current =
-    speech && csrf && !shellOn && !fieldDisabled && !fieldReason
+    speech && csrf && !shellOn && !fieldDisabled && !fieldReason && !auxiliary
       ? () => {
           if (sendingDictation) return;
           if (dictating) void dictation.stop();
@@ -1877,6 +1880,7 @@ export function Composer({
   const shortcutMatches = useRef(dictationShortcut.matches);
   shortcutMatches.current = dictationShortcut.matches;
   useEffect(() => {
+    if (auxiliary) return;
     const onKey = (e: KeyboardEvent) => {
       if (!shortcutMatches.current(e) || e.defaultPrevented) return;
       const run = dictationKey.current;
@@ -1897,7 +1901,7 @@ export function Composer({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [auxiliary]);
   // A button's list closes on a press outside the composer.
   useEffect(() => {
     if (open?.place !== "button") return;

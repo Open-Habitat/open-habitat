@@ -2,7 +2,7 @@
 created: 2026-12-25
 updated: 2027-01-02
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 source_ref: taskfleet:01map06f5tevdn4sgvagw7z477/icon-wish-looks-like-message-field
