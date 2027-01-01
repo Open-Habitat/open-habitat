@@ -660,6 +660,10 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// Unreadable wakes are left out the same way; the agent's own
 		// `wake list` says what the daemon can read.
 		wakes, wakesErr := settledRead(nativeHome, readWakes)
+		var withdrawals map[string][]withdrawnAgentMessage
+		if r.Header.Get(messageWithdrawnHeader) == "1" {
+			withdrawals = withdrawnAgentMessages(nativeHome)
+		}
 		var people map[string][]map[string]any
 		if controller != nil {
 			people = controller.railPeopleByAgent()
@@ -668,6 +672,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			agent := raw.(map[string]any)
 			id := agent["agent_id"].(string)
 			agent["archive"] = archiveFact(visibility, visibilityErr, id)
+			if list := withdrawals[id]; len(list) > 0 {
+				agent["withdrawn_agent_messages"] = list
+			}
 			if attention, ok := agent["worker_attention"].(*workerAttention); ok {
 				session := strings.TrimPrefix(id, "pi:")
 				offer, err := readHandoffOffers(visibility, session)
@@ -970,6 +977,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", replyLineHeader)
 		w.Header().Add("Vary", archiveAfterTurnHeader)
+		w.Header().Add("Vary", messageWithdrawnHeader)
 		w.Header().Add("Vary", questionBeforeTurnHeader)
 		w.Header().Add("Vary", questionAnswerPendingHeader)
 		w.Header().Add("Vary", workerAttentionHeader)

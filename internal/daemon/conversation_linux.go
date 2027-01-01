@@ -1475,7 +1475,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if agent != nil {
-		if body.From != nil && (!strings.HasPrefix(body.From.AgentID, "pi:") || !sessionIDPattern.MatchString(strings.TrimPrefix(body.From.AgentID, "pi:")) || !idPattern.MatchString(body.From.WorkspaceID) || !sessionIDPattern.MatchString(body.From.Generation)) || body.Quote != "" && !agentblock.ValidMessage(body.Quote) {
+		if !body.From.valid() || body.Quote != "" && !agentblock.ValidMessage(body.Quote) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
@@ -1578,6 +1578,28 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		return
 	}
 	s := c.sessions[id]
+	if agent != nil {
+		receipt, err := readAgentMessageReceipt(c.home, id, body.CommandID)
+		if err != nil {
+			c.mu.Unlock()
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		if receipt.Outcome == messageWithdrawn || receipt.Outcome == messageHandedOff && (s == nil || !s.commands[body.CommandID]) && !agent.inHistory {
+			c.mu.Unlock()
+			if receipt.Digest != agentDigest(agent.delivery, body.Message, body.Quote) {
+				snapshotError(w, 409, "idempotency_conflict")
+				return
+			}
+			state, outcome := "pending", "uncertain"
+			if receipt.Outcome == messageWithdrawn {
+				state, outcome = "held", "cancelled"
+			}
+			agent.replay = &agentReplay{commandID: body.CommandID, state: state, outcome: outcome, quote: agent.quote}
+			agent.text, agent.workspace = body.Message, receipt.Workspace
+			return
+		}
+	}
 	if s == nil && c.archivingLocked(id) {
 		c.mu.Unlock()
 		snapshotError(w, 409, "archive_in_progress")

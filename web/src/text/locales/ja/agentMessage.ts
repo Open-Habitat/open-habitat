@@ -9,6 +9,7 @@ export default locale("ja", agentMessageText, {
     sent: "送信済み",
     queued: "キューに追加",
     held: "配信待ちとして保留",
+    withdrawn: "取り消し済み",
   },
   quote: (who, time) =>
     who && time

@@ -518,6 +518,9 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 		taken++
 	}
 	b.text = strings.Join(texts, "\n\n")
+	if err := c.markSentLocked(s, b.ids, b.text); err != nil {
+		return heldBatch{}, false
+	}
 	if s.held[0].questionReply {
 		s.beginQuestionWrite(b.ids[0], b.text)
 	}
@@ -526,7 +529,6 @@ func (c *ConversationController) takeHeldLocked(s *conversation) (heldBatch, boo
 		s.held = nil
 	}
 	s.heldChoice, s.lazy = nil, false
-	c.markSentLocked(s, b.ids, b.text)
 	for _, id := range b.ids {
 		// A refusal now has no page to go back to: the one that sent it may
 		// be long gone.

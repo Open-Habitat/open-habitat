@@ -57,6 +57,29 @@ it.each([
   expect(screen.getByTestId("agent-sent-state").dataset.status).toBe(status);
 });
 
+it("marks only the withdrawn recipient and message, without a dead message link", () => {
+  render(
+    <MemoryRouter>
+      <AgentMessageContext.Provider
+        value={{
+          peer: () => undefined,
+          onJump: vi.fn(),
+          isWithdrawn: (to, id) =>
+            to === message.peerId && id === message.messageId,
+        }}
+      >
+        <SentAgentMessageRow {...message} state="held" />
+        <SentAgentMessageRow {...message} peerId="pi:another" state="held" />
+      </AgentMessageContext.Provider>
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getAllByTestId("agent-sent-state").map((el) => el.dataset.status),
+  ).toEqual(["withdrawn", "held"]);
+  expect(screen.getByText("Peruttu")).toBeTruthy();
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+});
+
 it("does not show the destination title or route to a shared viewer", () => {
   render(
     <MemoryRouter>

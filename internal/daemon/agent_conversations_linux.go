@@ -103,6 +103,8 @@ func (c *ConversationController) agentConversations(w http.ResponseWriter, r *ht
 	switch action {
 	case "send", "steer", "follow_up":
 		c.sendAgentMessage(w, r, id, action)
+	case "withdraw_message":
+		c.withdrawAgentMessage(w, r, id)
 	case "question":
 		c.answerQuestion(w, r, id)
 	case "clear_queue":

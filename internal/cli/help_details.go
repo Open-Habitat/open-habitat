@@ -204,6 +204,11 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Look at agent file list; an offer still listed was not removed.",
 		},
 	},
+	"agent message withdraw": {
+		Input: []string{"Use the receiving --conversation pi:UUID and the --message-id from message create. Only the sending conversation or the owner from a terminal outside a conversation can withdraw it."},
+		Reply: []string{"withdrawn means the message will not be sent. handed_off means it has already been handed to Pi and cannot be withdrawn. When known, receiver_state says queued in Pi or started."},
+		Lost:  []string{"Repeat with the same receiving conversation and message ID; the outcome does not change."},
+	},
 	"agent message create": {
 		Input: []string{
 			"Provide --conversation pi:UUID, a fresh --idempotency-key printed before the command, and --text-file FILE|- with nonempty UTF-8 text of at most 65536 bytes (the encoded request may be at most 66000 bytes). --delivery send writes to a running Pi; steer interrupts the direction the person gave there; follow-up queues behind what the receiver is doing and starts a turn when none runs. --quote MESSAGE_ID names a message this conversation sent or received on its current branch, including one still pending, queued or held; it is the message_id of a result you printed or the message of a received <agent-message> block. The receiver reads the quoted message's first sentence.",

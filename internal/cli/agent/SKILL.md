@@ -340,6 +340,17 @@ failure: the daemon keeps the message and delivers it once the receiver's Pi
 has started, so it is not sent again. After no reply, the same command with the printed
 key and the same text answers what happened and sends nothing twice.
 
+To take it back before Habitat hands it to Pi, use the receiving conversation
+and the ID from `message create`:
+
+```sh
+open-habitat agent message withdraw --conversation pi:UUID --message-id UUID --json
+```
+
+`withdrawn` means it will not be sent; `handed_off` means it cannot be taken
+back, even if it is still queued in Pi. Only the sending conversation or the
+owner can withdraw it. After a lost reply, repeat the same withdrawal.
+
 **Stopping and archiving.** Only if the person asks you to archive this
 conversation when done, run this during your reply:
 

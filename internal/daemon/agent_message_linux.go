@@ -31,6 +31,10 @@ type agentFrom struct {
 	Generation  string `json:"generation"`
 }
 
+func (f *agentFrom) valid() bool {
+	return f == nil || strings.HasPrefix(f.AgentID, "pi:") && sessionIDPattern.MatchString(strings.TrimPrefix(f.AgentID, "pi:")) && idPattern.MatchString(f.WorkspaceID) && sessionIDPattern.MatchString(f.Generation)
+}
+
 // agentMessage is what the agent route adds to one message. admitMessage
 // fills it when it writes the block; sendKind reads it for the typed reply.
 type agentMessage struct {
@@ -42,7 +46,8 @@ type agentMessage struct {
 	replay   *agentReplay // set instead of marked when the key was spent
 	// refusal names why admission refused, when the reason is one the sender
 	// can act on; the route answers with it in place of message_not_admitted.
-	refusal string
+	refusal   string
+	workspace string // retained receipt can outlive an empty receiver
 	// startRetried says this request has already tried the receiver's failed
 	// start again (admitMessage), so that it does so at most once.
 	startRetried bool
@@ -676,7 +681,7 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 		commandID, state, quote = mark.replay.commandID, mark.replay.state, mark.replay.quote
 	}
 	if commandID != "" {
-		workspace, startProblem := "", ""
+		workspace, startProblem := mark.workspace, ""
 		c.mu.Lock()
 		if s := c.sessions[id]; s != nil {
 			workspace = s.workspace

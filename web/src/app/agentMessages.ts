@@ -26,6 +26,13 @@ export function useAgentMessageControls(
           ? { title: agentTitle(agent.title), workspaceId: agent.workspace_id }
           : undefined;
       },
+      isWithdrawn: (to, messageId) =>
+        !!id &&
+        !!metadata.agents
+          .get(id)
+          ?.withdrawn_agent_messages?.some(
+            (message) => message.to === to && message.message_id === messageId,
+          ),
       onJump: (messageId) => {
         if (id) jumpToMessage(id, messageId);
       },

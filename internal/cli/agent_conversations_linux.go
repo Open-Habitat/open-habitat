@@ -69,6 +69,8 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 		result["warnings"] = []string{"If the reply is lost, retry the same title with the same key in this launch. On title_given, leave the title alone."}
 	} else if req.method == "POST" && (strings.HasSuffix(req.path, "/send") || strings.HasSuffix(req.path, "/steer") || strings.HasSuffix(req.path, "/follow_up")) {
 		result["warnings"] = []string{"After a missing reply, run the same command with the same key and text: it answers with the message's outcome and never sends it twice; a new key sends a second message."}
+	} else if req.method == "POST" && strings.HasSuffix(req.path, "/withdraw_message") {
+		result["warnings"] = []string{"If the reply is lost, repeat the same withdrawal. A handed_off message cannot be withdrawn."}
 	} else if req.method == "POST" && strings.Contains(req.path, "/archive?") {
 		result["warnings"] = []string{"Finish the reply; a new turn, question or permission can keep the conversation open. Do not retry on a timer."}
 	} else if req.method == "POST" {
@@ -153,6 +155,9 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 	case "message create":
 		action = "send"
 		allowed = "--conversation --text-file --idempotency-key --delivery --quote --dry-run"
+	case "message withdraw":
+		action = "withdraw_message"
+		allowed = "--conversation --message-id"
 	case "queue show":
 		req.method = "GET"
 		action = "status"
@@ -363,6 +368,18 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			return req, usage("--idempotency-key requires an explicit UUID; never use a new key to replay uncertain work")
 		}
 		body["command_id"] = id
+	}
+	if key == "message withdraw" {
+		id := values["--message-id"]
+		if !launchPattern.MatchString(id) {
+			return req, usage("message withdraw requires the UUID --message-id from message create")
+		}
+		body["message_id"] = id
+		if from := launchContext(); from != nil && os.Getenv("TASKFLEET_RUN_ID") == "" {
+			body["from"] = from
+		} else if os.Getenv("OPEN_HABITAT_CONVERSATION_ID") != "" || os.Getenv("OPEN_HABITAT_WORKSPACE_ID") != "" || os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") != "" || os.Getenv("TASKFLEET_RUN_ID") != "" {
+			return req, usage("only the sending conversation with live context, or the owner from a terminal outside a conversation, can withdraw a message")
+		}
 	}
 	if key == "message create" {
 		delivery := values["--delivery"]

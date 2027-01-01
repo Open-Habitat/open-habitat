@@ -22,6 +22,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them.
 - If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you.
 - Ask your agent to archive this conversation when it’s done. Habitat waits until the reply is saved; if you send another message first, the conversation stays open.
+- Ask your agent to take back a message it sent to another conversation. If Habitat is still holding it, it won’t be delivered and the sent message is marked **Withdrawn**.
 
 ### Changed
 

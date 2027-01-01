@@ -325,7 +325,12 @@ func (c *ConversationController) keepAdmittedUnsentLocked(s *conversation, m uns
 		s.unsent.Messages = kept
 	}
 	if sent != nil {
-		c.stampSentLocked(s, append(with, m.ID), *sent)
+		ids := append(with, m.ID)
+		if err := c.recordAgentHandoffsLocked(s, ids); err != nil {
+			s.unsent = &before
+			return err
+		}
+		c.stampSentLocked(s, ids, *sent)
 	}
 	if err := c.saveUnsentLocked(s); err != nil {
 		s.unsent = &before
@@ -363,8 +368,16 @@ func (c *ConversationController) markSentLocked(s *conversation, ids []string, t
 	if s.unsent.empty() {
 		return nil
 	}
+	if err := c.recordAgentHandoffsLocked(s, ids); err != nil {
+		return err
+	}
+	before := s.unsent.clone()
 	c.stampSentLocked(s, ids, text)
-	return c.saveUnsentLocked(s)
+	if err := c.saveUnsentLocked(s); err != nil {
+		s.unsent = &before
+		return err
+	}
+	return nil
 }
 
 func nativeSize(path string) int64 {
@@ -575,7 +588,8 @@ func (c *ConversationController) consumedLocked(s *conversation) map[string]bool
 // ---- History as the proof ----
 
 type unsentDeliveries struct {
-	found map[string]bool // by batch
+	found    map[string]bool // by batch
+	agentIDs []string        // exact agent-message IDs seen in complete native rows, never inferred from events
 	// unexplained are user messages no known write accounts for.
 	unexplained []struct {
 		offset int64
@@ -638,6 +652,7 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 	defer f.Close()
 	// Nothing before the oldest write can be one of them.
 	offset := unsentReadFrom(f, info.Size(), writes)
+	completeLine := true
 	visit := func(line []byte) bool {
 		start := offset
 		offset += int64(len(line)) + 1
@@ -691,6 +706,11 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 			}
 			if shown {
 				out.found[m.Sent.Batch] = true
+				if completeLine && isText && m.Delivery != "" {
+					if block, _, ok := agentblock.Parse(text); ok && block.Message == m.ID {
+						out.agentIDs = append(out.agentIDs, m.ID)
+					}
+				}
 				return true
 			}
 		}
@@ -704,9 +724,11 @@ func readUnsentDeliveries(path string, uid int, rec unsentRecord) (unsentDeliver
 	}
 	tail, err := eachNativeLine(io.LimitReader(f, info.Size()-offset), visit)
 	if err != nil {
+		out.agentIDs = nil
 		return out, false
 	}
 	if len(tail) > 0 {
+		completeLine = false
 		visit(tail)
 	}
 	return out, true
@@ -759,7 +781,7 @@ func (c *ConversationController) recheckGuestDelivery(id, subject, messageID str
 	if c.closed || m == nil || m.Sent == nil || m.Sent.Batch != batch {
 		return
 	}
-	if !c.applyDeliveriesLocked(s, seen.found) {
+	if !c.applyDeliveriesLocked(s, seen.found, seen.agentIDs...) {
 		for i := range s.unsent.Messages {
 			m := &s.unsent.Messages[i]
 			if m.Kind == "participant" && m.Guest.Undelivered && m.Sent != nil && m.Sent.Batch == batch {
@@ -821,7 +843,7 @@ func (d unsentDeliveries) absent(m unsentMessage) string {
 }
 
 // applyDeliveriesLocked moves what history shows out of the waiting list.
-func (c *ConversationController) applyDeliveriesLocked(s *conversation, found map[string]bool) bool {
+func (c *ConversationController) applyDeliveriesLocked(s *conversation, found map[string]bool, provedAgentIDs ...string) bool {
 	if s.unsent == nil || len(found) == 0 {
 		return false
 	}
@@ -840,6 +862,7 @@ func (c *ConversationController) applyDeliveriesLocked(s *conversation, found ma
 		return false
 	}
 	s.unsent.Messages = kept
+	c.forgetAgentHandoffsLocked(s.id, provedAgentIDs)
 	if over := len(s.unsent.Settled) - maxUnsentSettled; over > 0 {
 		s.unsent.Settled = s.unsent.Settled[over:]
 	}
@@ -877,7 +900,7 @@ func (c *ConversationController) settleUnsent(s *conversation, consumed map[stri
 	if c.closed || c.sessions[s.id] != s {
 		return
 	}
-	if c.applyDeliveriesLocked(s, seen.found) {
+	if c.applyDeliveriesLocked(s, seen.found, seen.agentIDs...) {
 		_ = c.saveUnsentLocked(s)
 	}
 }
@@ -918,7 +941,7 @@ func (c *ConversationController) endUnsent(id string, writes map[string]bool) {
 	if s = c.sessions[id]; c.closed || s == nil || s.unsent.empty() {
 		return
 	}
-	c.applyDeliveriesLocked(s, seen.found)
+	c.applyDeliveriesLocked(s, seen.found, seen.agentIDs...)
 	for i := range s.unsent.Messages {
 		m := &s.unsent.Messages[i]
 		if m.Sent == nil || !writes[m.Sent.Batch] {
@@ -974,7 +997,7 @@ func (c *ConversationController) stopUnsent(s *conversation, personal bool) {
 	if s.unsent.empty() {
 		return
 	}
-	c.applyDeliveriesLocked(s, seen.found)
+	c.applyDeliveriesLocked(s, seen.found, seen.agentIDs...)
 	for i := range s.unsent.Messages {
 		m := &s.unsent.Messages[i]
 		if m.Problem != "" || m.Guest != nil && m.Guest.Undelivered {
@@ -1076,6 +1099,13 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 	if c.closed || c.sessions[id] != nil {
 		return
 	}
+	rec.Messages = slices.DeleteFunc(rec.Messages, func(m unsentMessage) bool {
+		if m.Delivery == "" {
+			return false
+		}
+		receipt, _ := readAgentMessageReceipt(c.home, id, m.ID)
+		return receipt.Outcome == messageWithdrawn
+	})
 	for _, m := range rec.Messages {
 		s.commands[m.ID] = true
 		if m.Delivery != "" {
@@ -1088,7 +1118,7 @@ func (c *ConversationController) restoreConversationUnsent(id string, rec *unsen
 			}
 		}
 	}
-	c.applyDeliveriesLocked(s, seen.found)
+	c.applyDeliveriesLocked(s, seen.found, seen.agentIDs...)
 	waiting := 0
 	for i := range rec.Messages {
 		m := &rec.Messages[i]
@@ -1507,10 +1537,13 @@ func (c *ConversationController) feedQueue(s *conversation) {
 			return
 		}
 		h := s.held[0]
+		if err := c.markSentLocked(s, []string{h.id}, h.text); err != nil {
+			c.mu.Unlock()
+			return
+		}
 		if s.held = s.held[1:]; len(s.held) == 0 {
 			s.held = nil
 		}
-		c.markSentLocked(s, []string{h.id}, h.text)
 		if m := s.unsent.find(h.id); m != nil {
 			// Also one that came behind the restored: Habitat writes it now,
 			// so Habitat takes it back if the turn settles first

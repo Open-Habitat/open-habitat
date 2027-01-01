@@ -198,6 +198,7 @@ export interface Agent {
   native_bytes?: number;
   archive?: "active" | "archived" | "unknown";
   archive_after_turn_problem?: string;
+  withdrawn_agent_messages?: { to: string; message_id: string }[];
   observation_token?: string;
   history: "readable" | "missing" | "corrupt" | "unavailable";
   process: string;

@@ -511,6 +511,27 @@ func TestAgentMessageCarriesLaunchContextAndQuote(t *testing.T) {
 
 // The message examples in the agent guide and the agent skill make the key
 // first and parse as the CLI reads them, with the printed key filled in.
+func TestAgentMessageWithdrawRequest(t *testing.T) {
+	t.Setenv("TASKFLEET_RUN_ID", "")
+	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "pi:00000000-0000-4000-8000-000000000009")
+	t.Setenv("OPEN_HABITAT_WORKSPACE_ID", "ws_example123")
+	t.Setenv("OPEN_HABITAT_LAUNCH_GENERATION", "00000000-0000-4000-8000-00000000000a")
+	args := strings.Fields("message withdraw --conversation pi:00000000-0000-4000-8000-000000000001 --message-id 00000000-0000-4000-8000-000000000002")
+	req, err := parseConversationRequest(args)
+	if err != nil || !strings.HasSuffix(req.path, "/00000000-0000-4000-8000-000000000001/withdraw_message") || !strings.Contains(string(req.body), `"agent_id":"pi:00000000-0000-4000-8000-000000000009"`) {
+		t.Fatalf("withdraw request: %+v %v", req, err)
+	}
+	t.Setenv("OPEN_HABITAT_LAUNCH_GENERATION", "")
+	if _, err := parseConversationRequest(args); err == nil {
+		t.Fatal("an incomplete launch tuple fell back to owner")
+	}
+	t.Setenv("OPEN_HABITAT_CONVERSATION_ID", "")
+	t.Setenv("OPEN_HABITAT_WORKSPACE_ID", "")
+	if req, err := parseConversationRequest(args); err != nil || strings.Contains(string(req.body), `"from"`) {
+		t.Fatalf("owner request: %+v %v", req, err)
+	}
+}
+
 func TestAgentMessageGuideExamplesParse(t *testing.T) {
 	const key = "00000000-0000-4000-8000-000000000002"
 	stdin := filepath.Join(t.TempDir(), "stdin")

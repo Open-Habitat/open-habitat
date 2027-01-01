@@ -9,6 +9,7 @@ export default locale("zh-CN", agentMessageText, {
     sent: "已发送",
     queued: "已加入队列",
     held: "已暂存待送达",
+    withdrawn: "已撤回",
   },
   quote: (who, time) =>
     who && time

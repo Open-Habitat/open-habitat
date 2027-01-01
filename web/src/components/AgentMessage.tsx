@@ -51,6 +51,7 @@ export type AgentMessageControl = {
   /** The conversation's current rail row, when it still exists. */
   peer: (agentId: string) => { title: string; workspaceId: string } | undefined;
   onJump: (messageId: string) => void;
+  isWithdrawn?: (to: string, messageId: string) => boolean;
 };
 export const AgentMessageContext = createContext<
   AgentMessageControl | undefined
@@ -203,9 +204,20 @@ export function SentAgentMessageRow({
   const { name, href } = usePeer(props);
   const [open, setOpen] = useState(false);
   const bodyId = useId();
-  // The receipt describes admission, not what the recipient has since read.
-  const status =
-    state === "held" ? "held" : delivery === "follow-up" ? "queued" : "sent";
+  const controls = useContext(AgentMessageContext);
+  const shared = useContext(SharedViewer);
+  const withdrawn =
+    !shared &&
+    props.peerId &&
+    controls?.isWithdrawn?.(props.peerId, props.messageId);
+  // Otherwise the receipt describes admission, not what the recipient has since read.
+  const status = withdrawn
+    ? "withdrawn"
+    : state === "held"
+      ? "held"
+      : delivery === "follow-up"
+        ? "queued"
+        : "sent";
   const preview = quotePlain(props.text.trimStart().split(/\r?\n/, 1)[0]);
   return (
     <article
@@ -227,7 +239,7 @@ export function SentAgentMessageRow({
             {t.sentAction}
           </button>
           <Icon name="arrowUp" className="ah-agent-sent-direction" />
-          {href ? (
+          {href && !withdrawn ? (
             <Link to={href} data-testid="agent-sent-peer">
               {name}
             </Link>
@@ -247,7 +259,15 @@ export function SentAgentMessageRow({
             data-status={status}
             className="ah-agent-sent-state"
           >
-            <Icon name={status === "sent" ? "arrowUp" : "queue"} />
+            <Icon
+              name={
+                status === "withdrawn"
+                  ? "cross"
+                  : status === "sent"
+                    ? "arrowUp"
+                    : "queue"
+              }
+            />
             {t.status[status]}
           </span>
         </span>

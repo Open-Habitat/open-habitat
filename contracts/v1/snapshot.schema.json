@@ -867,6 +867,19 @@
         "started_at": {
           "$ref": "common.schema.json#/$defs/timestamp"
         },
+        "withdrawn_agent_messages": {
+          "description": "Messages this conversation withdrew before handoff. Only included on an owner snapshot with X-Open-Habitat-Withdrawn-Messages: 1.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["to", "message_id"],
+            "properties": {
+              "to": { "type": "string", "pattern": "^pi:[a-f0-9-]{36}$" },
+              "message_id": { "$ref": "common.schema.json#/$defs/uuid" }
+            }
+          }
+        },
         "archive_after_turn_problem": {
           "description": "A requested archive after a reply did not complete. Only for active conversations and when requested with X-Open-Habitat-Archive-After-Turn: 1.",
           "enum": ["interrupted", "question", "agreement", "wake", "unverified", "stop", "commit", "busy", "reply", "failed"]

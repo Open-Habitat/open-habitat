@@ -97,6 +97,7 @@ var helpSpecs = []helpSpec{
 	{"agent conversation update", "Set a title, archive from an explicit observation, or archive your own conversation after the reply", "agent conversation update --current --archived true --after-turn --json", []string{"--conversation", "--workspace", "--title", "--archived", "--previous-archive", "--observation-token", "--stop-process", "--stop-worker", "--end-sharing", "--skip-workers", "--dry-run", "--current", "--after-turn"}},
 	{"agent archive show", "Read the native archive state and freshness token", "agent archive show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent continuation show", "Read native continuation eligibility without starting Pi", "agent continuation show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
+	{"agent message withdraw", "Take back a message still held by Habitat before handoff to Pi", "agent message withdraw --conversation pi:00000000-0000-4000-8000-000000000001 --message-id 00000000-0000-4000-8000-000000000002 --json", []string{"--conversation", "--message-id"}},
 	{"agent message create", "Send, steer or follow up on an explicit own conversation", "agent message create --conversation pi:00000000-0000-4000-8000-000000000001 --idempotency-key 00000000-0000-4000-8000-000000000002 --text-file - --json", []string{"--conversation", "--idempotency-key", "--text-file", "--delivery", "--quote", "--dry-run"}},
 	{"agent queue show", "Read status including queued and held messages", "agent queue show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent queue delete", "Clear the native queue or cancel held messages with --held", "agent queue delete --conversation pi:00000000-0000-4000-8000-000000000001 --idempotency-key 00000000-0000-4000-8000-000000000002 --json", []string{"--conversation", "--idempotency-key", "--held", "--dry-run"}},
@@ -711,6 +712,8 @@ func helpFlag(name string) map[string]any {
 	case "--area":
 		v["description"] = "The account's topic area"
 		v["possible_values"] = []string{"mail", "calendar", "contacts", "files", "admin"}
+	case "--message-id":
+		v["description"] = "The UUID returned by agent message create; --conversation names its receiver"
 	case "--idempotency-key":
 		v["description"] = "Explicit UUID for notice/view-offer/file-offer/message/control intent; spent control IDs are refused, never replayed; never use a new key to retry uncertain work"
 	case "--output":

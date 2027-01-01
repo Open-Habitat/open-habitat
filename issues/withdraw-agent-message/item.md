@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@agent-agent-message']
 provenance: agent
@@ -12,7 +12,7 @@ lane: unlaned
 preparation: ready
 ---
 
-# Withdraw a held or queued agent message
+# Withdraw an agent message before Habitat hands it to Pi
 
 ## Description
 
@@ -20,18 +20,18 @@ An agent sent a follow-up to another conversation with `open-habitat agent messa
 
 ## Expected
 
-A command withdraws a message by its ID while it is held or queued, and says clearly when it has already been delivered.
+A command withdraws a message by its ID while Habitat is holding it. Once Habitat has committed the handoff to Pi, say it can no longer be withdrawn; distinguish waiting in Pi's queue from started when known.
 
 ## To settle
 
-- Withdrawal and delivery can race: exactly one wins, and the reply names which. A lost reply can be settled by asking again.
+- Withdrawal and handoff can race: exactly one wins, and the reply names which. A lost reply can be settled by asking again.
 - The sending conversation already shows the sent message. It should show that the message was withdrawn, and the receiving one should no longer list it as waiting.
 - Only the conversation that sent the message, or the owner, can withdraw it.
 - The owner may want the same in the browser; decide separately.
 
 ## Acceptance Criteria
 
-- [ ] A held or queued message can be withdrawn by its ID and never starts a turn afterwards, also across a restart.
-- [ ] Withdrawing a delivered message changes nothing and says that it was delivered.
-- [ ] Repeating the command gives the same answer.
+- [ ] A message still held by Habitat can be withdrawn by its ID and never starts a turn afterwards, also across a restart.
+- [ ] Once handed off to Pi, withdrawal changes nothing and says the message can no longer be withdrawn. Say whether it is queued or started when known.
+- [ ] Repeating the command gives the same withdrawal outcome.
 - [ ] The agent skill and the command's help mention it.

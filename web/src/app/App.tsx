@@ -1615,6 +1615,7 @@ export function App() {
                 headers: {
                   "X-Open-Habitat-Reply-Line": "1",
                   "X-Open-Habitat-Archive-After-Turn": "1",
+                  "X-Open-Habitat-Withdrawn-Messages": "1",
                   "X-Open-Habitat-Question-Before-Turn": "1",
                   "X-Open-Habitat-Question-Answer-Pending": "1",
                   "X-Open-Habitat-Worker-Attention": "1",
