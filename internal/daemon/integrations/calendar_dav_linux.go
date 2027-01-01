@@ -171,7 +171,7 @@ func (c *calendarDAV) request(ctx context.Context, method, path, depth, mime, bo
 	}
 	out, err := c.env.runBounded(ctx, Command{Path: c.tool, Args: args}, strings.NewReader(config), 8<<20)
 	if err != nil {
-		if method == "PUT" {
+		if method == "PUT" || method == "DELETE" {
 			return 0, "", nil, calendarWriteUnknown()
 		}
 		if errors.Is(err, ToolFailed) {
@@ -186,7 +186,7 @@ func (c *calendarDAV) request(ctx context.Context, method, path, depth, mime, bo
 			return status, strings.TrimSpace(etag), out[:i], nil
 		}
 	}
-	if method == "PUT" {
+	if method == "PUT" || method == "DELETE" {
 		return 0, "", nil, calendarWriteUnknown()
 	}
 	return 0, "", nil, calendarError("invalid_reply", "Calendar server did not return a usable HTTP status.")
@@ -194,6 +194,7 @@ func (c *calendarDAV) request(ctx context.Context, method, path, depth, mime, bo
 
 const calendarNS = "urn:ietf:params:xml:ns:caldav"
 const calendarDiscovery = `<d:propfind xmlns:d="DAV:" xmlns:c="` + calendarNS + `"><d:prop><d:resourcetype/><d:displayname/><c:supported-calendar-component-set/></d:prop></d:propfind>`
+const calendarOriginals = `<c:calendar-query xmlns:d="DAV:" xmlns:c="` + calendarNS + `"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter></c:calendar-query>`
 
 type calendarPropstat struct {
 	Status string `xml:"DAV: status"`
@@ -297,7 +298,7 @@ func (c *calendarDAV) collections(ctx context.Context) ([]CalendarCollection, []
 	return out, failed, nil
 }
 
-func calendarQuery(from, to time.Time, zone *time.Location) (string, *CalendarError) {
+func calendarQuery(from, to time.Time, zone *time.Location, expand bool) (string, *CalendarError) {
 	// UTC bounds alone leave DATE and floating DATE-TIME matching in the
 	// server's default zone. Supply the person's zone and its transitions
 	// around the window, using the system IANA data, not a fixed offset.
@@ -314,6 +315,10 @@ func calendarQuery(from, to time.Time, zone *time.Location) (string, *CalendarEr
 	var escaped bytes.Buffer
 	_ = xml.EscapeText(&escaped, []byte(data))
 	start, end := from.UTC().Format("20060102T150405Z"), to.UTC().Format("20060102T150405Z")
-	const query = `<c:calendar-query xmlns:d="DAV:" xmlns:c="` + calendarNS + `"><d:prop><d:getetag/><c:calendar-data><c:expand start="%[1]s" end="%[2]s"/></c:calendar-data></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="%[1]s" end="%[2]s"/></c:comp-filter></c:comp-filter></c:filter><c:timezone>%[3]s</c:timezone></c:calendar-query>`
-	return fmt.Sprintf(query, start, end, escaped.String()), nil
+	var expansion string
+	if expand {
+		expansion = fmt.Sprintf(`<c:expand start="%s" end="%s"/>`, start, end)
+	}
+	const query = `<c:calendar-query xmlns:d="DAV:" xmlns:c="` + calendarNS + `"><d:prop><d:getetag/><c:calendar-data>%[4]s</c:calendar-data></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="%[1]s" end="%[2]s"/></c:comp-filter></c:comp-filter></c:filter><c:timezone>%[3]s</c:timezone></c:calendar-query>`
+	return fmt.Sprintf(query, start, end, escaped.String(), expansion), nil
 }

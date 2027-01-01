@@ -71,7 +71,7 @@ func TestCalendarCommandDAV(t *testing.T) {
 	var mu sync.Mutex
 	var stored, storedVersion string
 	var puts, writes int
-	loseReply, raceRead, ignoreExpansion := true, false, false
+	loseReply, raceRead, ignoreExpansion, refuseExpansion, refuseOriginals, expectGuests := true, false, false, false, false, false
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -100,8 +100,13 @@ func TestCalendarCommandDAV(t *testing.T) {
 				return
 			}
 			b, _ := io.ReadAll(r.Body)
-			if !strings.Contains(string(b), `<c:expand start="20270320T220000Z" end="20270404T210000Z"`) {
-				t.Errorf("unexpected expansion window: %s", b)
+			asksForExpansion := strings.Contains(string(b), `<c:expand`)
+			if !strings.Contains(string(b), `<c:time-range start="20270320T220000Z" end="20270404T210000Z"`) {
+				t.Errorf("unexpected query window: %s", b)
+			}
+			if (asksForExpansion && refuseExpansion) || (!asksForExpansion && refuseOriginals) {
+				http.Error(w, secret, http.StatusNotImplemented)
+				return
 			}
 			// With the server's UTC default, this floating event would be after
 			// the end bound. Include it only when the REPORT supplies the zone.
@@ -118,7 +123,7 @@ func TestCalendarCommandDAV(t *testing.T) {
 				}
 			}
 			data := expanded
-			if ignoreExpansion {
+			if ignoreExpansion || !asksForExpansion {
 				data = unexpanded
 			}
 			w.WriteHeader(207)
@@ -159,8 +164,9 @@ func TestCalendarCommandDAV(t *testing.T) {
 				return
 			}
 			b, _ := io.ReadAll(r.Body)
-			if !strings.Contains(string(b), "BEGIN:VCALENDAR\r\n") || strings.Contains(string(b), "\r\nATTENDEE:") || strings.Contains(string(b), "\r\nORGANIZER:") {
-				t.Errorf("bad or scheduling calendar body: %q", b)
+			if !strings.Contains(string(b), "BEGIN:VCALENDAR\r\n") || strings.Contains(string(b), "\r\nORGANIZER:") != expectGuests ||
+				strings.Contains(string(b), "\r\nATTENDEE;RSVP=TRUE:mailto:guest@example.test") != expectGuests {
+				t.Errorf("bad calendar or guest body: %q", b)
 			}
 			stored, storedVersion = string(b), version
 			writes++
@@ -217,12 +223,35 @@ func TestCalendarCommandDAV(t *testing.T) {
 	if e != nil || len(shown) != 2 || !shown[0].Recurring || len(shown[0].Recurrence) != 2 || shown[0].Recurrence[0].Value != "FREQ=WEEKLY;COUNT=4" || shown[0].Recurrence[1].Parameters.Get("TZID") != "Europe/Helsinki" || shown[1].RecurrenceID != list.Events[1].RecurrenceID {
 		t.Fatalf("show=%+v error=%v", shown, e)
 	}
+	for _, refuses := range []bool{false, true} {
+		mu.Lock()
+		ignoreExpansion, refuseExpansion = !refuses, refuses
+		mu.Unlock()
+		list, e = ListCalendars(ctx, env, account, from, to, zone)
+		if e != nil || len(list.Events) != 4 || list.Events[0].RecurrenceID != "2027-03-21T07:00:00Z" ||
+			list.Events[1].Start != "2027-03-28T12:00:00+03:00" || list.Events[1].RecurrenceID != "2027-03-28T06:00:00Z" ||
+			!list.Events[2].AllDay || list.Events[2].End != "2027-03-29" || list.Events[3].Start != "2027-04-04T23:30:00+03:00" {
+			t.Fatalf("fallback (refused=%t): %+v, %v", refuses, list, e)
+		}
+		for _, f := range list.Failures {
+			if f.Calendar == cal {
+				t.Fatalf("recovered calendar still listed as failing: %+v", f)
+			}
+		}
+	}
 	mu.Lock()
-	ignoreExpansion = true
+	refuseOriginals = true
 	mu.Unlock()
 	list, e = ListCalendars(ctx, env, account, from, to, zone)
-	if e != nil || len(list.Events) != 2 || list.Complete {
-		t.Fatalf("unexpected result when provider ignored expand: %+v, %v", list, e)
+	if e != nil || list.Complete || len(list.Events) != 0 {
+		t.Fatalf("unrecoverable expansion: %+v, %v", list, e)
+	}
+	found := false
+	for _, f := range list.Failures {
+		found = found || (f.Calendar == cal && f.Code == "expansion_incomplete")
+	}
+	if !found {
+		t.Fatalf("unrecoverable expansion not named: %+v", list.Failures)
 	}
 	input := CalendarInput{Title: `Planner: notes; "quoted"`, Description: "Unicode ä, comma; backslash \\\nATTENDEE:mailto:example@example.test", Start: time.Date(2027, 3, 28, 0, 0, 0, 0, time.UTC), End: time.Date(2027, 3, 29, 0, 0, 0, 0, time.UTC), AllDay: true}
 	create := func(dry bool) (CalendarCreation, *CalendarError) {
@@ -282,5 +311,35 @@ func TestCalendarCommandDAV(t *testing.T) {
 	fresh, e := CreateCalendarEvent(ctx, env, account, cal, "other-intent", input, false, from)
 	if e != nil || fresh.Replayed || fresh.Event.UID == got.Event.UID || fresh.Event.Version != version || fresh.Event.Start != "2027-03-28T09:00:00Z" {
 		t.Fatalf("fresh timed creation = %+v, %v", fresh, e)
+	}
+	mu.Lock()
+	stored, expectGuests = "", true
+	mu.Unlock()
+	input.Attendees = []string{"guest@example.test"}
+	withGuest := func(dry bool) (CalendarCreation, *CalendarError) {
+		return CreateCalendarEvent(ctx, env, account, cal, "invite-intent", input, dry, from)
+	}
+	if _, e := withGuest(false); e == nil || e.Code != "notices_not_allowed" {
+		t.Fatalf("creation with a guest was not refused by default: %v", e)
+	}
+	input.AllowNotices = true
+	if preview, e := withGuest(true); e != nil || !preview.Event.Scheduling {
+		t.Fatalf("preview of authorized invite: %+v, %v", preview, e)
+	}
+	mu.Lock()
+	if puts != 3 || stored != "" {
+		t.Errorf("unapproved or previewed creation sent a PUT")
+	}
+	mu.Unlock()
+	if first, e := withGuest(false); e != nil || first.Replayed || !first.Event.Scheduling {
+		t.Fatalf("authorized invite: %+v, %v", first, e)
+	}
+	if again, e := withGuest(false); e != nil || !again.Replayed {
+		t.Fatalf("invite replay: %+v, %v", again, e)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if puts != 4 {
+		t.Errorf("invite replay wrote again: %d PUTs", puts)
 	}
 }

@@ -24,8 +24,7 @@ A command should list, show, create, change and delete events, with a trial run 
 
 - [x] An agent lists a period across the connected calendars, recurring events expanded in the person's time zone.
 - [x] Creating the same event again with its key changes nothing.
-- [ ] Changing one occurrence or a whole series is an explicit choice, and an event changed meanwhile is not overwritten.
+- [x] Changing or deleting one occurrence or a whole series is an explicit choice, and an event changed meanwhile is not overwritten.
 - [x] The agent's guide uses the command instead of raw requests.
 
-The read-and-create slice is ready for testing. Editing and deletion remain
-open; see [result.md](result.md).
+Ready for testing with a disposable calendar; see [result.md](result.md).

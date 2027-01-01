@@ -148,6 +148,8 @@ func TestFullPersonalDataSkill(t *testing.T) {
 		"open-habitat agent calendar list --from YYYY-MM-DD --to YYYY-MM-DD --timezone IANA_ZONE --json",
 		"or add --account person@icloud.com for this one",
 		"calendar create --idempotency-key KEY --dry-run",
+		"calendar update or calendar delete with --if-match",
+		"--allow-notices only when the person asked for this exact invitation or",
 		"curl --disable --config ~/.config/curl/open-habitat/carddav/person@icloud.com.conf --globoff --silent --show-error --request PROPFIND",
 		"`--request-target '/absolute/path/from/href'`",
 		"`~/cloud/dropbox/person@example.test/`, synced both ways",

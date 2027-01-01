@@ -1,90 +1,84 @@
-# CalDAV command: read and add events
+# CalDAV calendar changes and deletions
 
-`open-habitat agent calendar list` reads a period across the person's existing
-CalDAV accounts. It asks for expanded occurrences, shows timed events in the
-person's IANA time zone, keeps all-day start and exclusive end as dates, and
-names any accounts or calendars it could not read. `show` reads a standalone
-event or the stored master and exceptions, with their status, recurrence
-properties and the current strong ETag when one is available. `create` adds a single event without guests. The generated
-`personal-data` guide now points to the command rather than a curl recipe.
-Existing accounts keep their current connection files; reconnecting is not
-needed.
+`open-habitat agent calendar update` and `delete` use the strong `version`
+from `show` as `If-Match` on the actual write. They refuse a stale version;
+`--dry-run` reads and validates the plan without writing. After a lost reply
+an update checks the saved resource against the intended one, and a delete
+checks whether the resource is gone. If the read cannot settle it, the
+result is unknown. The command never blindly repeats a write. Creation
+still uses its key and `If-None-Match: *` rather than overwriting an event.
 
-Creation derives the UID and resource name from a required key and uses
-`If-None-Match: *`. After a lost reply, repeating the same account, calendar,
-key and fields reads back the event rather than making a second one. If the
-stored fields no longer match, the command refuses; it never replaces the
-existing object. `--dry-run` reads and reports the plan without writing or
-reserving anything. The command keeps curl's credentials in stdin, uses the
-existing dial-time address check at the stored HTTPS origin, does not follow
-redirects, and never forwards native error text or an HTTP error body.
+For a repeating event the agent must choose `--occurrence` with the original
+recurrence ID, or `--series`. Moving an occurrence keeps its original ID.
+Creating its override copies the master, including its alarms and extension
+properties; removing an occurrence excludes the original slot without
+removing the series. A series update changes the supplied fields, including
+on existing exceptions. The generated guide uses these commands instead of
+raw DAV requests. No connection migration is needed.
 
-## What was compared
+## Provider checks
 
-- [`radiosilence/caldav-cli`](https://github.com/radiosilence/caldav-cli) (MIT)
-  was closest: non-interactive JSON reads, server expansion with local fallback,
-  time zone support and ETag-based changes. Its CLI uses a different auth
-  store, has no creation key or dry run, and exposes attendee writes. Adopting
-  it would still require new mutation and approval controls plus integration
-  with the existing credential store, and would ship its additional Rust MCP,
-  GraphQL and HTTP server stack.
-- [`khal`](https://github.com/pimutils/khal) (MIT) plus `vdirsyncer`
-  (BSD-3-Clause) uses a local calendar store and sync. A CLI edit is not an
-  immediate, conditional CalDAV write. It adds a second copy of the person's
-  agenda and two Python programs to maintain.
-- [`plann`](https://github.com/PyCalendar/plann) (GPL-3.0) is a direct client
-  using Python's `caldav` and `icalendar`. It would add its Python dependency
-  stack and configuration, and the documented command does not offer a keyed
-  check-before-replay write contract.
-- [`emersion/go-webdav`](https://github.com/emersion/go-webdav) (MIT) has
-  CalDAV queries and conditional PUT options. It uses a Go HTTP client and
-  would replace the current pinned curl path or need a transport adapter.
-  Its `FindCalendars` also returns on the first resource-property decoding
-  failure. This slice keeps curl for a small set of DAV requests and uses
-  [`emersion/go-ical`](https://github.com/emersion/go-ical) (MIT) for calendar
-  parsing and encoding and [`tzatziki`](https://github.com/robinvdvleuten/tzatziki)
-  (MIT) to serialize the system IANA time zone into the REPORT. Both use
-  `rrule-go` (MIT). The provider expands recurrence via RFC 4791; no new
-  recurrence or time zone engine is added.
+- **iCloud:** Apple's [Calendar documentation](https://support.apple.com/en-mide/guide/calendar/icl4308d6701/mac)
+  covers the client, not hosted REPORT behavior. [Direct probes](https://github.com/python-caldav/caldav/issues/730)
+  found no usable expansion; [another client observed](https://github.com/chrischall/apple-icloud-mcp/blob/main/docs/APPLE-API.md)
+  conversion of expanded all-day dates to UTC times. A [moved-instance probe](https://github.com/python-caldav/caldav/issues/784)
+  also found the hosted time filter can omit moved events. The command reads
+  original objects without that filter and expands them locally for iCloud.
+- **Nextcloud:** Its [CalDAV backend](https://github.com/nextcloud/server/blob/master/apps/dav/lib/CalDAV/CalDavBackend.php)
+  uses [SabreDAV's `calendarQueryReport` implementation](https://github.com/sabre-io/dav/blob/master/lib/CalDAV/Plugin.php),
+  which implements `expand`. A [reported Nextcloud result](https://github.com/nextcloud/server/issues/54095)
+  returned unexpanded recurrence data. The command detects that shape and
+  retries the read without `expand`.
+- **Fastmail:** Its [service documentation](https://www.fastmail.com/help/articles/1500000278342/)
+  lists CalDAV support, and Fastmail [names Cyrus as its calendar backend](https://www.fastmail.com/company/open-source/).
+  The [Cyrus implementation](https://github.com/cyrusimap/cyrus-imapd/blob/master/imap/http_caldav.c)
+  implements CalDAV `expand`. This is implementation evidence, not a live
+  verification of the deployed version.
+- **Google:** The [developer guide](https://developers.google.com/workspace/calendar/caldav/v2/guide)
+  lists supported CalDAV REPORTs but does not specify `expand` separately.
+  A [client maintainer reports incomplete expansion behavior](https://github.com/python-caldav/caldav/issues/86).
+  Google requires OAuth, so the existing app-password CalDAV connection is
+  not a Google connection. This work does not add a Google OAuth route.
+
+Expansion uses the maintained Go `iCalendar` library, not a second store
+or a new recurrence engine. If neither server expansion nor local recovery
+can produce the calendar's events, `list` marks the agenda incomplete and
+names the affected calendar. iCloud's original-object query remains subject
+to the same response size and deadline limits. No live provider was used in
+this run.
 
 ## Proof and limits
 
-- A synthetic TLS CalDAV server, reached through curl with pre-existing
-  connection files, tests a time window spanning a daylight-saving change,
-  an overridden occurrence with an original recurrence ID, all-day dates,
-  and a floating item that would be missed in the server's UTC default. It
-  covers partial calendar/account failures and a server ignoring expansion.
-  It also checks no PUT on preview, recovery of an accepted PUT whose reply
-  was lost, a raced create that receives a 412 without replacing the event,
-  and cancellation or a later title and ETag change that refuse a replay.
-- Astra reviewed the working code. Focused regressions confirm the resulting
-  fixes for floating times, cancelled replays, recurrence details in `show`,
-  and refusal to invent a timed event's end when its day/week duration would
-  otherwise be treated as a fixed number of hours.
-- Focused CLI and generated-guide tests check strict input, JSON help, and
-  that the personal-data guide no longer names raw CalDAV requests. No live
-  provider was contacted. The live-check script is in the run output only.
-- This is the read-and-create slice, not the complete mutation surface. There
-  is no update or delete yet, for either one occurrence or the whole series.
-  Existing events and their unknown properties are never rewritten. Inviting
-  other people is out: the old direct DAV route has no enforced approval
-  prompt, and the guide does not offer a raw-request fallback.
+- A synthetic TLS CalDAV server exercises both successful and refused or
+  ignored server expansion, a moved override, a daylight-saving transition,
+  all-day and floating dates, and incomplete results when recovery fails.
+- The same curl path in a second stand-in checks preview without writes,
+  conversion of an occurrence to an exception without losing unknown data,
+  deletion by original ID, the series boundary, a stale version before and
+  during a write, and lost update and delete replies. It also checks that a
+  later competing edit is not evidence that the planned update succeeded.
+- Astra's review led to two regressions: malformed properties now block a
+  rewrite instead of being dropped, and a series edit refuses to change
+  durations when an explicit `RDATE` period would keep its old end.
+- Focused CLI and generated-guide checks cover strict inputs and help. The
+  run output contains `calendar-live-check.sh`; without arguments naming a
+  test account and calendar path it makes no writes. With them it creates,
+  replays, previews, changes and removes only its own test event.
+- Complex whole-series time changes that would change recurrence meaning or
+  detach exceptions are refused. Per-occurrence changes and local expansion
+  refuse `RANGE=THISANDFUTURE` rather than treat it as a single exception.
+  This is not a general recurrence-rule editor and `create` creates a single
+  event. Provider rewrites can make an ambiguous PUT unverifiable.
 
 ## Decisions for later review
 
-- Keep server expansion until a service we need is shown to refuse it. A
-  provider that refuses or ignores it makes the list incomplete; the command
-  does not invent an agenda. Some custom time zone definitions may also be
-  unreadable in unexpanded `show`. Timed day/week durations without an
-  explicit end are refused rather than reporting the wrong hour across a
-  clock change. Revisit a maintained local expansion and
-  time zone library only with a real interoperability case.
-- Subsequent edits need an explicit occurrence/series target, preservation of
-  unknown properties, and a strong ETag checked at the actual `PUT` or
-  `DELETE`. Prove these together, including moved exceptions, rather than
-  making an occurrence command that silently rewrites a whole series.
-  Changing or removing events with attendees also needs the existing
-  invitation decision to be respected; do not broaden the unguarded path.
-- A replay key is for one deliberate create in the same CalDAV account and
-  calendar. No durable host ledger is added. Reusing the key in another
-  calendar, or after the original is removed, is not a replay guarantee.
+- CalDAV has no enforced approval prompt. An event with guests or other
+  scheduling properties is refused by default. `--allow-notices` is explicit
+  and the guide says to use it only after the person asks for that exact
+  invitation, edit, or deletion. It is not approval infrastructure or a
+  bypass of provider permissions. Standalone creation can include guests
+  with that flag; the connected account is the organizer. Provider delivery
+  of invitations or cancellations is not asserted by command success.
+- Conditional writes rely on the provider honoring strong `If-Match`.
+  There is no local write ledger. A missing strong version, conflicting edit,
+  or ambiguous outcome is not permission to force a write.

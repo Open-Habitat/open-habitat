@@ -3,6 +3,7 @@ module github.com/open-habitat/open-habitat
 go 1.27.1
 
 require (
+	github.com/aanelson/iCalendar v0.0.0-20261224190037-82618ad259ed
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/emersion/go-ical v0.0.0-20261223184706-a50ced66ec10
 	github.com/go-webauthn/webauthn v0.18.2

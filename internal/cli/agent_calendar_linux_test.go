@@ -10,7 +10,7 @@ import (
 )
 
 func TestCalendarCommandHelp(t *testing.T) {
-	for _, suffix := range []string{"", "list", "show", "create"} {
+	for _, suffix := range []string{"", "list", "show", "create", "update", "delete"} {
 		var out, stderr bytes.Buffer
 		args := strings.Fields("agent calendar " + suffix + " --help --json")
 		if code := Run(args, &out, &stderr); code != 0 || !json.Valid(out.Bytes()) || stderr.Len() != 0 {
@@ -20,7 +20,15 @@ func TestCalendarCommandHelp(t *testing.T) {
 }
 
 func TestCalendarCommandRejectsInvalidInputBeforeNetwork(t *testing.T) {
+	const target = ` --account person@example.test --calendar /home --event /home/event.ics --timezone UTC `
 	for _, suffix := range []string{
+		"update" + target + `--if-match * --title New`,
+		"update" + target + `--if-match W/"weak" --title New`,
+		"update" + target + `--if-match "v1" --series --occurrence 2027-01-03 --title New`,
+		"update" + target + `--if-match "v1" --start 2027-01-03`,
+		"update" + target + `--if-match "v1"`,
+		"delete" + target + `--if-match "v1"`,
+		"delete" + target + `--if-match "v1" --dry-run --title invalid`,
 		"list --from 2027-01-02 --to 2027-01-01 --timezone UTC",
 		"list --from 2027-01-01 --to 2027-02-01 --timezone Local",
 		"list --from 2027-01-01 --to 2027-02-01 --timezone UTC --timezone UTC",

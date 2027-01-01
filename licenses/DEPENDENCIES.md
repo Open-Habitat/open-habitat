@@ -23,9 +23,11 @@ signing-key rotation, and `golang.org/x/oauth2` (BSD-3-Clause) for the code
 exchange. These libraries run only in the gateway's sign-in flow. Calendar
 commands use `github.com/emersion/go-ical` and `github.com/robinvdvleuten/tzatziki`
 (both MIT; both use `github.com/teambition/rrule-go`, MIT) to parse and encode
-calendar data and export the system time zone for CalDAV queries. Recurrence
-expansion runs on the provider; neither library does network or credential
-work. Browser runtime and build dependencies are exact pins in `web/package-lock.json`.
+calendar data and export the system time zone for CalDAV queries.
+`github.com/aanelson/iCalendar` (BSD-3-Clause) edits stored calendar objects
+and expands recurrence locally when server expansion is not usable. These
+libraries do no network or credential work. Browser runtime and build
+dependencies are exact pins in `web/package-lock.json`.
 `scripts/check-licenses.py` requires every direct package to declare license
 metadata and rejects AGPL/GPL dependencies. Transitive notices remain available
 from the lockfile/package artifacts; adding a dependency requires review of its

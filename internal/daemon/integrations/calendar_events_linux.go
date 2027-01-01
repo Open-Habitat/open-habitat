@@ -31,6 +31,8 @@ type CalendarEvent struct {
 	RecurrenceID string               `json:"recurrence_id,omitempty"`
 	Recurring    bool                 `json:"recurring,omitempty"`
 	Scheduling   bool                 `json:"scheduling,omitempty"`
+	Organizer    string               `json:"organizer,omitempty"`
+	Attendees    []string             `json:"attendees,omitempty"`
 	Status       ical.EventStatus     `json:"status,omitempty"`
 	Recurrence   []CalendarRecurrence `json:"recurrence,omitempty"`
 }
@@ -139,6 +141,12 @@ func calendarViews(cal *ical.Calendar, account, collection, path, etag string, z
 			continue
 		}
 		if !expanded {
+			if p := e.Props.Get("ORGANIZER"); p != nil {
+				v.Organizer = p.Value
+			}
+			for _, p := range e.Props.Values("ATTENDEE") {
+				v.Attendees = append(v.Attendees, p.Value)
+			}
 			for _, name := range recurrenceProperties {
 				for _, p := range e.Props.Values(name) {
 					v.Recurrence = append(v.Recurrence, CalendarRecurrence{name, p.Value, p.Params})
@@ -203,7 +211,11 @@ func ListCalendars(ctx context.Context, env Env, account string, from, to time.T
 	if len(accounts) == 0 {
 		return result, nil
 	}
-	query, e := calendarQuery(from, to, zone)
+	query, e := calendarQuery(from, to, zone, true)
+	if e != nil {
+		return result, e
+	}
+	plain, e := calendarQuery(from, to, zone, false)
 	if e != nil {
 		return result, e
 	}
@@ -225,43 +237,34 @@ func ListCalendars(ctx context.Context, env Env, account string, from, to time.T
 		}
 		result.Calendars = append(result.Calendars, collections...)
 		for _, collection := range collections {
-			if len(result.Events) >= 5000 {
-				fail(a, collection.ID, calendarError("result_limit", "Calendar list reached 5000 events; query a shorter period or a single account."))
-				continue
+			remaining := 5000 - len(result.Events)
+			// iCloud can turn expanded DATEs into DATE-TIMEs and filter out
+			// moved exceptions by their original date. Ask for originals
+			// without a server-side time filter so either quirk cannot hide events.
+			host := strings.ToLower(c.base.Hostname())
+			local := host == "icloud.com" || strings.HasSuffix(host, ".icloud.com")
+			q := query
+			if local {
+				q = calendarOriginals
 			}
-			responses, queryErr := c.multi(ctx, "REPORT", collection.ID, "1", query)
-			if queryErr != nil {
-				fail(a, collection.ID, queryErr)
-				continue
+			events, err := c.listCalendar(ctx, collection.ID, q, from, to, zone, remaining, local)
+			if local && err != nil && err.Code == "response_too_large" {
+				err = calendarError("response_too_large", "The original calendar is too large to expand locally; check this calendar in the provider.")
 			}
-			var first *CalendarError
-			for _, r := range responses {
-				if status := davHTTPStatus(r.Status); status >= 400 {
-					if first == nil {
-						first = calendarHTTP("REPORT", status)
-					}
-					continue
+			if !local && expansionMayHaveFailed(err) {
+				recovered, recoveryErr := c.listCalendar(ctx, collection.ID, plain, from, to, zone, remaining, true)
+				if recoveryErr == nil || len(recovered) > len(events) {
+					events = recovered
 				}
-				if len(result.Events) >= 5000 {
-					first = calendarError("result_limit", "Calendar list reached 5000 events; query a shorter period or a single account.")
-					break
+				if recoveryErr != nil {
+					err = calendarError("expansion_incomplete", "Calendar server did not return usable expanded events, and reading and expanding the originals did not complete: "+recoveryErr.Message)
+				} else {
+					err = nil
 				}
-				events, e := c.queryEvents(r, collection.ID, zone)
-				if e != nil {
-					if first == nil {
-						first = e
-					}
-					continue
-				}
-				remaining := 5000 - len(result.Events)
-				if len(events) > remaining {
-					events = events[:remaining]
-					first = calendarError("result_limit", "Calendar list reached 5000 events; query a shorter period or a single account.")
-				}
-				result.Events = append(result.Events, events...)
 			}
-			if first != nil {
-				fail(a, collection.ID, first)
+			result.Events = append(result.Events, events...)
+			if err != nil {
+				fail(a, collection.ID, err)
 			}
 		}
 	}
@@ -269,7 +272,57 @@ func ListCalendars(ctx context.Context, env Env, account string, from, to time.T
 	return result, nil
 }
 
-func (c *calendarDAV) queryEvents(r calendarResponse, collection string, zone *time.Location) ([]CalendarEvent, *CalendarError) {
+func calendarResultLimit() *CalendarError {
+	return calendarError("result_limit", "Calendar list reached 5000 events; query a shorter period or a single account.")
+}
+
+func expansionMayHaveFailed(err *CalendarError) bool {
+	if err == nil {
+		return false
+	}
+	switch err.Status {
+	case 400, 403, 405, 415, 422, 501:
+		return true
+	}
+	return err.Code == "expansion_unsupported" || err.Code == "invalid_calendar_object" || err.Code == "duration_unsupported"
+}
+
+func (c *calendarDAV) listCalendar(ctx context.Context, collection, query string, from, to time.Time, zone *time.Location, limit int, local bool) ([]CalendarEvent, *CalendarError) {
+	if limit == 0 {
+		return nil, calendarResultLimit()
+	}
+	responses, err := c.multi(ctx, "REPORT", collection, "1", query)
+	if err != nil {
+		return nil, err
+	}
+	var out []CalendarEvent
+	var first *CalendarError
+	for _, r := range responses {
+		if ctx.Err() != nil {
+			return out, calendarError("deadline", "Calendar list reached its time limit; try a shorter period.")
+		}
+		if status := davHTTPStatus(r.Status); status >= 400 {
+			if first == nil {
+				first = calendarHTTP("REPORT", status)
+			}
+			continue
+		}
+		events, err := c.queryEvents(ctx, r, collection, from, to, zone, limit-len(out), local)
+		if len(events) > limit-len(out) {
+			return append(out, events[:limit-len(out)]...), calendarResultLimit()
+		}
+		out = append(out, events...)
+		if err != nil && (first == nil || expansionMayHaveFailed(err)) {
+			first = err
+		}
+		if err != nil && err.Code == "result_limit" {
+			break
+		}
+	}
+	return out, first
+}
+
+func (c *calendarDAV) queryEvents(ctx context.Context, r calendarResponse, collection string, from, to time.Time, zone *time.Location, limit int, local bool) ([]CalendarEvent, *CalendarError) {
 	path, valid := c.href(r.Href)
 	if !valid || !calendarMember(collection, path) {
 		return nil, calendarError("invalid_event_href", "A calendar event has no usable path in its calendar.")
@@ -292,6 +345,10 @@ func (c *calendarDAV) queryEvents(r calendarResponse, collection string, zone *t
 	}
 	if data == "" && denied != 0 {
 		return nil, calendarHTTP("REPORT", denied)
+	}
+	if local {
+		base := CalendarEvent{Account: c.account.Address, Calendar: collection, ID: path, Version: etag}
+		return locallyExpanded(ctx, data, base, from, to, zone, limit)
 	}
 	cal, err := decodeCalendar(data)
 	if err != nil {
@@ -322,15 +379,23 @@ func calendarTarget(ctx context.Context, env Env, account, collection string) (*
 	return nil, calendarError("calendar_not_found", "Calendar is not in this connection's list; select an account and calendar together from calendar list.")
 }
 
-func (c *calendarDAV) readCalendarEvent(ctx context.Context, path string) (*ical.Calendar, string, *CalendarError) {
+func (c *calendarDAV) getCalendarEvent(ctx context.Context, path string) (string, string, *CalendarError) {
 	status, etag, body, err := c.request(ctx, "GET", path, "", "", "")
+	if err != nil {
+		return "", "", err
+	}
+	if status != 200 {
+		return "", "", calendarHTTP("GET", status)
+	}
+	return string(body), etag, nil
+}
+
+func (c *calendarDAV) readCalendarEvent(ctx context.Context, path string) (*ical.Calendar, string, *CalendarError) {
+	body, etag, err := c.getCalendarEvent(ctx, path)
 	if err != nil {
 		return nil, "", err
 	}
-	if status != 200 {
-		return nil, "", calendarHTTP("GET", status)
-	}
-	cal, err := decodeCalendar(string(body))
+	cal, err := decodeCalendar(body)
 	return cal, etag, err
 }
 
@@ -353,6 +418,8 @@ type CalendarInput struct {
 	Title, Description, Location string
 	Start, End                   time.Time
 	AllDay                       bool
+	Attendees                    []string
+	AllowNotices                 bool
 }
 
 func setCalendarTimes(e *ical.Event, input CalendarInput) {
@@ -364,6 +431,21 @@ func setCalendarTimes(e *ical.Event, input CalendarInput) {
 		e.Props.SetDateTime("DTEND", input.End.UTC())
 	}
 	e.Props.Del("DURATION")
+}
+
+func calendarMailto(address string) string {
+	// ValidAddress permits a literal percent in the local part.
+	return "mailto:" + strings.ReplaceAll(address, "%", "%25")
+}
+
+func sameCalendarGuests(got, intent CalendarEvent) bool {
+	if got.Scheduling != intent.Scheduling || got.Organizer != intent.Organizer || len(got.Attendees) != len(intent.Attendees) {
+		return false
+	}
+	a, b := slices.Clone(got.Attendees), slices.Clone(intent.Attendees)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }
 
 func ValidCalendarText(s string, max int, multiline bool) bool {
@@ -408,6 +490,16 @@ func CreateCalendarEvent(ctx context.Context, env Env, account, collection, key 
 		!ValidCalendarText(input.Title, 512, false) || !ValidCalendarText(input.Description, 8192, true) || !ValidCalendarText(input.Location, 1024, false) {
 		return result, calendarError("invalid_event_input", "Provide a title, an end after the start, and a creation key; text must be bounded and contain no control characters.")
 	}
+	if len(input.Attendees) > 0 && !input.AllowNotices {
+		return result, noticesRequired()
+	}
+	guests := make(map[string]bool)
+	for _, guest := range input.Attendees {
+		if !ValidAddress(guest) || guest == account || guests[guest] || len(guests) == 50 {
+			return result, calendarError("invalid_attendees", "Supply up to 50 distinct lowercase guest addresses other than the organizer's account.")
+		}
+		guests[guest] = true
+	}
 	c, err := calendarTarget(ctx, env, account, collection)
 	if err != nil {
 		return result, err
@@ -426,6 +518,12 @@ func CreateCalendarEvent(ctx context.Context, env Env, account, collection, key 
 		e.Props.SetText("LOCATION", input.Location)
 	}
 	setCalendarTimes(e, input)
+	if len(guests) != 0 {
+		e.Props.Set(&ical.Prop{Name: "ORGANIZER", Value: calendarMailto(account)})
+		for _, guest := range input.Attendees {
+			e.Props.Add(&ical.Prop{Name: "ATTENDEE", Value: calendarMailto(guest), Params: ical.Params{"RSVP": {"TRUE"}}})
+		}
+	}
 	cal.Children = append(cal.Children, e.Component)
 	body, err := encodeCalendar(cal)
 	if err != nil {
@@ -446,7 +544,7 @@ func CreateCalendarEvent(ctx context.Context, env Env, account, collection, key 
 			v := views[0]
 			intent := result.Event
 			if v.UID == intent.UID && v.Title == intent.Title && v.Description == intent.Description && v.Location == intent.Location &&
-				v.Start == intent.Start && v.End == intent.End && v.AllDay == intent.AllDay && !v.Recurring && !v.Scheduling &&
+				v.Start == intent.Start && v.End == intent.End && v.AllDay == intent.AllDay && !v.Recurring && sameCalendarGuests(v, intent) &&
 				(v.Status == "" || v.Status == ical.EventConfirmed) {
 				result.Event, result.Replayed = v, true
 				return nil

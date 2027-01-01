@@ -12,7 +12,7 @@ type helpDetail struct {
 // Group descriptions stand in for a resource path that has no helpSpec of its
 // own, so `agent code-host --help` says what the family is for.
 var helpGroupDescriptions = map[string]string{
-	"agent calendar":            "Read connected CalDAV calendars and add personal events without invitations",
+	"agent calendar":            "Read connected CalDAV calendars and create, update or delete events",
 	"agent site-api":            "Inspect the site's shared API services through the local discovery socket",
 	"agent code-host":           "Connect, check and remove Gitea and GitLab code host accounts and their Git credential helper",
 	"agent slack":               "Read the connected Slack account read-only",
@@ -52,6 +52,8 @@ var dryRunPreviewPaths = map[string]bool{
 	"maintenance leave":                 true,
 	"skill install":                     true,
 	"agent calendar create":             true,
+	"agent calendar update":             true,
+	"agent calendar delete":             true,
 	"agent notice create":               true,
 	"agent view offer":                  true,
 	"agent view remove":                 true,
@@ -80,6 +82,12 @@ var calendarFlagDescriptions = map[string]string{
 	"--description":     "Optional plain text, up to 8192 UTF-8 bytes",
 	"--location":        "Optional location, up to 1024 UTF-8 bytes, on one line",
 	"--idempotency-key": "Choose and keep a unique key before creating (e.g. a UUID); retry only with the same account, calendar, key and event fields",
+	"--if-match":        "Required strong version from calendar show, including the double quotes",
+	"--occurrence":      "Original recurrence_id from list or show, not the moved start; for the first occurrence use the master start if no ID was returned",
+	"--series":          "Target the whole recurring series, including its exceptions; incompatible with --occurrence",
+	"--attendees":       "Comma-separated lowercase guest email addresses (up to 50); the selected account is the organizer",
+	"--allow-notices":   "Allow a write that can notify others; use only if the person asked for this exact invitation or change",
+	"--yes":             "Explicitly delete the selected event or scope; not needed with --dry-run",
 }
 
 // helpDetailsByPath holds the optional details per command path. Only the
@@ -106,7 +114,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent calendar list": {
 		Reply:    []string{"Returns calendar paths and event rows; timed events use --timezone, all-day events remain dates. A recurring row's recurrence_id identifies its original slot, even if it moved.", "When data.complete is false, data.failures identifies the unavailable calendars or connections. Do not treat the results as the person's full agenda. Try a shorter period if the result limit is reached."},
-		Refusals: []string{"A calendar that refuses or ignores server-side expansion is reported as incomplete; the command does not guess the missing occurrences."},
+		Refusals: []string{"If the server does not expand repeats, the command tries to expand the original events locally. Failure to recover them is reported as an incomplete agenda."},
 	},
 	"agent calendar show": {
 		Reply: []string{"Returns the stored event or the unexpanded master and overrides, with status and recurrence properties as stored. version is the strong server ETag, when available."},
@@ -114,7 +122,17 @@ var helpDetailsByPath = map[string]helpDetail{
 	"agent calendar create": {
 		Reply:    []string{"On a repeat, replayed is true if the saved event still matches the creation intent. Cancellation or different event fields cause a conflict, not a replacement. A dry run performs read-only checks; it does not reserve anything or prove write permission."},
 		Lost:     []string{"Use the same account, calendar, key and event fields; a new key makes a second event. If the event was edited after creation, inspect it instead of creating another."},
-		Refusals: []string{"Creation accepts no attendees or recurrence rule and sends no invitations."},
+		Refusals: []string{"Guests require --allow-notices. This creates a single event, not a series."},
+	},
+	"agent calendar update": {
+		Input:    []string{"Use the version from show. For recurring events choose --occurrence ID or --series. Only supplied fields change; pass an empty description or location to clear it. To change times, supply both start and end."},
+		Refusals: []string{"Refuses stale or missing versions. Some whole-series time changes cannot preserve recurrence dates or existing exceptions; edit individual occurrences instead. Events that can notify others require --allow-notices."},
+		Lost:     []string{"Reads back after an ambiguous reply; never retries the write. If the result is still unknown, show the event before deciding what to do."},
+	},
+	"agent calendar delete": {
+		Input:    []string{"Use the version from show and --yes to apply. For recurring events choose --occurrence ID or --series. A preview never writes."},
+		Refusals: []string{"Refuses stale or missing versions. Events that can notify others require --allow-notices."},
+		Lost:     []string{"Reads back after an ambiguous reply; never retries the write. If the result is still unknown, show the event before deciding what to do."},
 	},
 	"agent notice create": {
 		Input: []string{

@@ -97,14 +97,25 @@ across all CalDAV accounts, or add --account person@icloud.com for this one:
 
 Use the person's time zone. The end is exclusive and all-day events stay dates.
 Check data.failures before treating the agenda as complete. Use the account,
-calendar and event identifiers from list with calendar show. To add an event,
-select the intended account and calendar, keep a unique key, and preview with
-calendar create --idempotency-key KEY --dry-run. For command inputs see
-open-habitat agent calendar --help. After a lost reply repeat only with the
-same key, calendar and event
-fields. This command does not edit or delete events or send invitations; do
-not fall back to raw requests. If sign-in fails, ask the person to renew it in
-Settings.
+calendar and event paths from list with calendar show. To add an event, keep
+a unique key and preview with calendar create --idempotency-key KEY --dry-run.
+After a lost create reply, repeat only with the same account, calendar, key
+and fields.
+
+Use calendar update or calendar delete with --if-match set to the version
+from show, including its double quotes. For a repeating event, choose
+--occurrence with the original recurrence_id (not a moved start), or --series
+for the whole series. If the first occurrence has no ID, use the master's
+start from show. Use --dry-run to check the plan without writing; applying a
+delete requires --yes. If the write is unconfirmed or the version changed,
+read again before deciding; never force through a conflict.
+
+An event can send invitations or change or cancellation notices. Use
+--allow-notices only when the person asked for this exact invitation or
+change, including deletion. For invites, calendar create takes --attendees
+as comma-separated email addresses. See open-habitat agent calendar --help.
+Do not fall back to raw requests. If sign-in fails, ask the person to renew
+it in Settings.
 
 Settings card: `/settings/agent-data#connection/caldav/person%40icloud.com`
 
