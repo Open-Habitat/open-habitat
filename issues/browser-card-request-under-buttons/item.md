@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: high
 preparation: ready
 lane: unlaned
@@ -19,6 +19,6 @@ The request is the one thing the person has to read before acting: which account
 
 ## Acceptance Criteria
 
-- [ ] The whole request can be read on the closed card, wrapped over as many lines as it needs, and never runs under a button or past the card.
-- [ ] The buttons stay reachable at 390, 750 and 1280 px, with a long request, a long unbroken word and the longest interface language.
-- [ ] The card's other states (in control, done, several cards) keep their layout.
+- [x] The whole request can be read on the closed card, wrapped over as many lines as it needs, and never runs under a button or past the card.
+- [x] The buttons stay reachable at 390, 750 and 1280 px, with a long request, a long unbroken word and the longest interface language.
+- [x] The card's other states (in control, done, several cards) keep their layout.

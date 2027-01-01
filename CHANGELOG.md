@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- You can read the agent’s whole browser request without opening the card. The buttons move below the request when there isn’t room beside it.
 - The area above the message box no longer jumps on your phone around the first reply in an already open conversation.
 - On a Mac, press Ctrl+Shift+Return to open the terminal or move between it and its tabs. Shift-drag to select text and press ⌘C to copy it; Ctrl+C interrupts the running command.
 - Continuing in a new conversation or archiving no longer asks before stopping a plain Taskfleet wait, even if the run belongs elsewhere. A wait inside a script still asks before stopping, and the dialog warns about lost work and logs only once.

@@ -1428,11 +1428,15 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			return string(data)
 		}
 		const signIn, app = "0A1B2C3D4E5F60718293A4B5C6D7E8F9", "F9E8D7C6B5A4938271605F4E3D2C1B0A"
+		requestText := "Vahvista kirjautuminen"
+		if _, text, ok := strings.Cut(prompt, "selaimen käynti: "); ok {
+			requestText = text
+		}
 		turn := time.Now().UnixNano()
 		for _, call := range []struct{ id, command, result string }{
 			{"browser-goto", "open-habitat agent browser goto https://app.example.invalid/kulut --json", envelope(map[string]any{"browser_action": "goto", "tab": app, "url": "https://app.example.invalid/kulut?kausi=11", "title": "Kustannuspaikat", "loaded": true})},
 			{"browser-click", "open-habitat agent browser click --tab " + app + " 'a.kirjaudu' --json", envelope(map[string]any{"browser_action": "click", "tab": app, "selector": "a.kirjaudu", "source_url": "https://app.example.invalid/kulut", "source_title": "Kustannuspaikat", "url": "https://login.example.invalid/vahvista", "title": "Vahvista uudelleen"})},
-			{"browser-request", "open-habitat agent browser request --window " + signIn + " --text 'Vahvista kirjautuminen' --json", envelope(map[string]any{"schema_version": 1, "state": "running", "skill_command": "open-habitat skill print browser", "windows": []any{}, "request": map[string]any{"window": signIn, "text": "Vahvista kirjautuminen", "age_ms": 0}})},
+			{"browser-request", "open-habitat agent browser request --window " + signIn + " --text " + strconv.Quote(requestText) + " --json", envelope(map[string]any{"schema_version": 1, "state": "running", "skill_command": "open-habitat skill print browser", "windows": []any{}, "request": map[string]any{"window": signIn, "text": requestText, "age_ms": 0}})},
 		} {
 			id := fmt.Sprintf("%s-%d", call.id, turn)
 			args := map[string]any{"command": call.command}

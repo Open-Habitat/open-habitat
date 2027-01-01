@@ -2,7 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
-import { createHostTest, expect, type Page, test } from "./worker-host";
+import {
+  createHostTest,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "./worker-host";
 import { workspaceId } from "./workspaces";
 
 // The person's server browser (experimental) through the real gateway and
@@ -718,15 +724,15 @@ test("@server-browser Sulje selain, and Chrome exiting with its last tab, close 
   await expect(row).toHaveAttribute("data-state", "stopped");
 });
 
-const explainTest = createHostTest(false, { BROWSER_HOST_LAB: "1" });
-explainTest.use({
+const browserLabTest = createHostTest(false, { BROWSER_HOST_LAB: "1" });
+browserLabTest.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
   reducedMotion: "reduce",
 });
 for (const width of [1440, 390]) {
   for (const language of ["fi", "en-US"]) {
-    explainTest(
+    browserLabTest(
       `@server-browser the bar explains itself and Valmis waits ${width} ${language}`,
       async ({ page }) => {
         const csrf = await signIn(page, true);
@@ -882,9 +888,9 @@ async function sendInConversation(page: Page, words: string) {
   );
 }
 
-/** A new conversation in the git project, with the synthetic model. */
-async function converse(page: Page, words: string) {
-  const id = await workspaceId(page, "git-project");
+/** A new conversation with the synthetic model. */
+async function converse(page: Page, words: string, workspace = "git-project") {
+  const id = await workspaceId(page, workspace);
   const workspaces = page.getByTestId("workspaces-page");
   // Stay in this document: browser request attribution belongs to the tab.
   if (!(await workspaces.isVisible()))
@@ -1136,6 +1142,164 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   await expect(mark).toHaveAttribute("data-state", "ask");
   await expect(rail).toHaveAttribute("data-state", "ask");
 });
+
+async function expectReadableBrowserCard(card: Locator, actions: string[]) {
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId("browser-card-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(card.locator(".sb-card-actions button")).toHaveCount(
+    actions.length,
+  );
+  for (const id of actions) await card.getByTestId(id).click({ trial: true });
+
+  const { bounds, text, buttons } = await card.evaluate((element) => {
+    const edges = ({ left, top, right, bottom }: DOMRectReadOnly) => ({
+      left,
+      top,
+      right,
+      bottom,
+    });
+    const text = Array.from(
+      element.querySelectorAll(".ah-tc-title, .sb-card-meta"),
+    ).flatMap((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const rects = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...Array.from(range.getClientRects(), edges));
+      }
+      return rects;
+    });
+    return {
+      bounds: edges(element.getBoundingClientRect()),
+      text,
+      buttons: Array.from(
+        element.querySelectorAll(".sb-card-actions button"),
+        (button) => edges(button.getBoundingClientRect()),
+      ),
+    };
+  });
+  expect(text.length).toBeGreaterThan(0);
+  for (const line of text) {
+    for (const button of buttons) {
+      expect(
+        line.right <= button.left ||
+          line.left >= button.right ||
+          line.bottom <= button.top ||
+          line.top >= button.bottom,
+        `Text overlaps an action: ${JSON.stringify({ line, button })}`,
+      ).toBe(true);
+    }
+  }
+  for (const box of [...text, ...buttons]) {
+    expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(box.right).toBeLessThanOrEqual(bounds.right);
+    expect(box.top).toBeGreaterThanOrEqual(bounds.top);
+    expect(box.bottom).toBeLessThanOrEqual(bounds.bottom);
+  }
+  return { textBottom: Math.max(...text.map((line) => line.bottom)), buttons };
+}
+
+for (const theme of ["dark", "light"] as const) {
+  browserLabTest(
+    `@browser-card-layout the closed browser cards fit in ${theme}`,
+    async ({ page }) => {
+      test.setTimeout(120000);
+      await page.emulateMedia({ colorScheme: theme });
+      const csrf = await signIn(page, true);
+      const headers = {
+        Origin: new URL(page.url()).origin,
+        "X-Agent-Host-CSRF": csrf,
+      };
+      // English has the widest combined request action labels.
+      expect(
+        (
+          await page.request.put("/api/v1/account/preferences", {
+            headers,
+            data: { language: "en-US" },
+          })
+        ).ok(),
+      ).toBe(true);
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await button(page, "place-browser").click();
+      await expect(page.getByTestId("browser-view")).toBeVisible();
+      await button(page, "browser-close").click();
+      const request = `Please sign in with the account you use for the example workspace, then return the browser so I can check the report settings. Reference: ${"ExampleReference".repeat(7)}.`;
+      await converse(page, `selaimen käynti: ${request}`, "aurinkokello");
+      const cards = page.getByTestId("browser-card");
+      const card = cards.first();
+      const widths = [750, 1280, 390];
+      await fixture(page, `request=${encodeURIComponent(request)}&window=0`);
+      await expect(card).toHaveAttribute("data-state", "ask");
+      await expect(card.getByTestId("browser-card-request")).toHaveText(
+        request,
+      );
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of widths) {
+        await test.step(`request at ${width}px`, async () => {
+          await page.setViewportSize({ width, height: 900 });
+          const { textBottom, buttons } = await expectReadableBrowserCard(
+            card,
+            ["browser-card-take", "browser-card-look"],
+          );
+          if (width === 390)
+            for (const button of buttons)
+              expect(textBottom).toBeLessThanOrEqual(button.top);
+          if (width === 1280)
+            for (const button of buttons)
+              expect(button.top).toBeLessThan(textBottom);
+          if (process.env.OH_BROWSER_CARD_CAPTURE) {
+            await card.scrollIntoViewIfNeeded();
+            await expect(card).toBeInViewport({ ratio: 0.99 });
+            await snapshot(
+              page,
+              `${process.env.OH_BROWSER_CARD_CAPTURE}/${width}-${theme}`,
+              {
+                labOrigin: new URL(page.url()).origin,
+                region: '[data-testid="browser-card"]',
+              },
+            );
+          }
+        });
+      }
+
+      // Change the host state without opening its panel, to measure the same
+      // conversation column with the in-control and finished headers.
+      expect(
+        (
+          await page.request.post("/api/v1/browser/control", {
+            headers,
+            data: { control: "person" },
+          })
+        ).ok(),
+      ).toBe(true);
+      await expect(card).toHaveAttribute("data-state", "control");
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectReadableBrowserCard(card, [
+          "browser-card-open",
+          "browser-card-give-back",
+        ]);
+      }
+      await button(page, "browser-card-give-back").click();
+      await expect(card).toHaveAttribute("data-state", "done");
+      await sendInConversation(page, "selaimen käynti");
+      await expect(cards).toHaveCount(2);
+      await expect(cards.last()).toHaveAttribute("data-state", "done");
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectReadableBrowserCard(card, []);
+        await expectReadableBrowserCard(cards.last(), ["browser-card-open"]);
+      }
+    },
+  );
+}
 
 test("@server-browser an unavailable browser rule gives the reason and no action", async ({
   page,

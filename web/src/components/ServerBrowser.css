@@ -102,7 +102,7 @@ button.sb-rail-item:focus-visible {
   gap: 6px;
   min-width: 0;
   max-width: 100%;
-  padding: 4px var(--ah-s3) 4px 0;
+  padding: 4px var(--ah-s3);
 }
 .sb-card-reason,
 .sb-card-visible {
@@ -116,11 +116,15 @@ button.sb-rail-item:focus-visible {
 .sb-card-visible {
   white-space: nowrap;
 }
-.sb-card-meta {
-  display: inline-flex;
+/* Unlike Changes metadata, a browser request is prose. Keep it wrapping
+   even when the shared .ah-tc-meta rule is loaded after this sheet. */
+.sb-card .sb-card-meta {
   flex-wrap: wrap;
   gap: 0 var(--ah-s2);
   white-space: normal;
+}
+.sb-card-says {
+  overflow-wrap: anywhere;
 }
 .sb-card-sites {
   display: inline-flex;
