@@ -15,12 +15,16 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.8.0] - 2027-01-02
+
 ### Added
 
 - Your agent can read connected CalDAV calendars together, see repeating events in your time zone, and add events without duplicating them after a lost reply.
 - Your agent can change or delete a CalDAV event, just one occurrence or the whole series, without overwriting a newer edit. It can preview the change without saving and must explicitly opt in to an invitation or change that could notify guests.
-- Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them.
-- If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you.
+- Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them. If you turn on explanations in Settings, the Teams row and page explain what they do.
+- If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you. Administrators can find the Zoom setup row through Settings search.
 - Ask your agent to archive this conversation when it’s done. Habitat waits until the reply is saved; if you send another message first, the conversation stays open.
 - Ask your agent to take back a message it sent to another conversation. If Habitat is still holding it, it won’t be delivered and the sent message is marked **Withdrawn**.
 - If you send and receive mail through different services, give each its own login in Settings. You can add or change the sending login without reconnecting the mailbox, and checking it doesn’t send a message.
@@ -33,17 +37,17 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - Your agent can save a new file to SharePoint or OneDrive again. In 0.7.0 Microsoft refused every file the new way of saving tried to send.
-- When you connect Microsoft 365, Google or Dropbox, the warning under the access levels is a warning box again, with its shield beside the text.
+- When you connect Microsoft 365, Google or Dropbox, the warning under the access levels is a warning box again, with its shield beside the text. Where a connection shows when its sign-in expires, that line now aligns with the account address.
 - When your agent lists calendars, events come in time order with all-day events first on their day, and a calendar you deleted no longer appears.
 - You can come back the next day and approve a Teams message that’s still waiting. Your agent sends the message you reviewed, just once.
 - When your agent starts a worker wait from a tool script, it counts just like a wait started directly. Habitat no longer tells the agent to start the same wait again.
-- When your agent retries saving an email, you get one draft, not two. It opens for editing from the right mailbox, and a retry won’t bring back a draft you sent or deleted.
-- When you clone, move, or remove a repository in the terminal, Workspaces and the new-conversation workspace picker update without reloading the page.
+- When your agent retries saving an email, you get one draft, not two. It opens for editing from the right mailbox, and a retry won’t bring back a draft you sent or deleted. A successful save is reported as saved, not as an error that could prompt another draft.
+- When you clone, move, or remove a repository in the terminal, Workspaces and the new-conversation workspace picker update without reloading the page. Repositories with a remote are visible even before the first commit or when cloned without a checkout.
 - Starting a conversation from a workspace’s plus no longer calls it your most-used workspace when it isn’t.
 - The Microsoft 365 connection card shows which permissions agents can use. After approval, **Check** brings in new permissions if Microsoft returns them; if access is still missing, the card offers **Sign in again**.
 - When you return to a conversation, the loading message waits briefly, and the space above the message box no longer jumps for workers that aren’t there.
 
-<!-- oss-changelog:unreleased-end -->
+
 
 ## [0.7.0] - 2027-01-01
 
@@ -1036,6 +1040,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.8.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.5.0
