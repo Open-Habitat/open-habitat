@@ -3,6 +3,14 @@ import { integrationsSettingsText } from "../../integrationsSettings";
 
 export default locale("zh-TW", integrationsSettingsText, {
   refusals: {
+    imap_credentials_rejected:
+      "收信伺服器（IMAP）未接受使用者名稱或密碼。未儲存任何變更。",
+    imap_server_unreachable:
+      "收信伺服器（IMAP）無法連線。請檢查伺服器名稱、連接埠和安全設定。未儲存任何變更。",
+    smtp_credentials_rejected:
+      "寄信伺服器（SMTP）未接受使用者名稱或密碼。未儲存任何變更。",
+    smtp_server_unreachable:
+      "寄信伺服器（SMTP）無法連線。請檢查伺服器名稱、連接埠和安全設定。未儲存任何變更。",
     credentials_rejected:
       "伺服器不接受這組使用者名稱或密碼。沒有儲存任何內容。",
     server_unreachable:

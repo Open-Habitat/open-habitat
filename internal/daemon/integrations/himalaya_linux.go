@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -24,6 +25,9 @@ type himalaya struct{}
 
 // himalayaDir holds the catalog's account files below the home.
 const himalayaDir = ".config/himalaya/open-habitat"
+
+// Marks separate passwords even when they happen to have the same value.
+const separateSMTPComment = "# open-habitat: separate sending password"
 
 func (*himalaya) Provider() Provider { return IMAP }
 func (*himalaya) Login() LoginKind   { return AppPassword }
@@ -152,8 +156,13 @@ func himalayaConfig(a PasswordAccount) []byte {
 		if a.SMTPUsername != "" {
 			user = a.SMTPUsername
 		}
+		password := a.Password
+		if a.SMTPPassword != "" {
+			password = a.SMTPPassword
+			b.WriteString(separateSMTPComment + "\n")
+		}
 		fmt.Fprintf(&b, "smtp.sasl.plain.username = %s\n", tomlString(user))
-		fmt.Fprintf(&b, "smtp.sasl.plain.password.raw = %s\n", tomlString(a.Password))
+		fmt.Fprintf(&b, "smtp.sasl.plain.password.raw = %s\n", tomlString(password))
 	}
 	return []byte(b.String())
 }
@@ -163,7 +172,12 @@ func himalayaConfig(a PasswordAccount) []byte {
 func parseHimalayaConfig(address string, data []byte) (PasswordAccount, bool) {
 	a := PasswordAccount{Address: address, Security: "tls"}
 	values := map[string]string{}
+	separateSMTP := false
 	for _, line := range strings.Split(string(data), "\n") {
+		if line == separateSMTPComment {
+			separateSMTP = true
+			continue
+		}
 		if id, ok := strings.CutPrefix(line, appleIDComment); ok && ValidAddress(id) {
 			a.AppleID = id
 			continue
@@ -211,11 +225,17 @@ func parseHimalayaConfig(address string, data []byte) (PasswordAccount, bool) {
 		}
 		host, port, ok := strings.Cut(strings.TrimPrefix(smtp, scheme), ":")
 		n, err := strconv.Atoi(port)
-		if !strings.HasPrefix(smtp, scheme) || !ok || err != nil || n < 1 || n > 65535 || !hostPattern.MatchString(host) || values["smtp.sasl.plain.username"] == "" || values["smtp.sasl.plain.password.raw"] != a.Password {
+		if !strings.HasPrefix(smtp, scheme) || !ok || err != nil || n < 1 || n > 65535 || !hostPattern.MatchString(host) {
 			return a, false
 		}
 		a.SMTPServer, a.SMTPPort = host, n
-		if u := values["smtp.sasl.plain.username"]; u != a.Username {
+		u, p := values["smtp.sasl.plain.username"], values["smtp.sasl.plain.password.raw"]
+		if !printableCredential(u, 254) || !printableCredential(p, 1024) {
+			return a, false
+		}
+		if separateSMTP || p != a.Password {
+			a.SMTPUsername, a.SMTPPassword = u, p
+		} else if u != a.Username {
 			a.SMTPUsername = u
 		}
 	}
@@ -234,10 +254,16 @@ func printableCredential(s string, max int) bool {
 	return true
 }
 
+func validSMTPServer(host string, port int, security string) bool {
+	return len(host) <= 253 && hostPattern.MatchString(host) && port > 0 && port <= 65535 &&
+		(security == "tls" || security == "starttls")
+}
+
 func validPasswordAccount(a PasswordAccount) bool {
-	smtpOK := a.SMTPServer == "" && a.SMTPPort == 0 && a.SMTPSecurity == "" && a.SMTPUsername == "" ||
-		len(a.SMTPServer) <= 253 && hostPattern.MatchString(a.SMTPServer) && a.SMTPPort > 0 && a.SMTPPort <= 65535 && (a.SMTPSecurity == "tls" || a.SMTPSecurity == "starttls") &&
-			(a.SMTPUsername == "" || printableCredential(a.SMTPUsername, 254))
+	smtpOK := a.SMTPServer == "" && a.SMTPPort == 0 && a.SMTPSecurity == "" && a.SMTPUsername == "" && a.SMTPPassword == "" ||
+		validSMTPServer(a.SMTPServer, a.SMTPPort, a.SMTPSecurity) &&
+			(a.SMTPUsername == "" || printableCredential(a.SMTPUsername, 254)) &&
+			(a.SMTPPassword == "" || a.SMTPUsername != "" && printableCredential(a.SMTPPassword, 1024))
 	return smtpOK && (a.AppleID == "" || ValidAddress(a.AppleID)) && a.URL == "" && ValidAddress(a.Address) && len(a.Server) <= 253 && hostPattern.MatchString(a.Server) && a.Port >= 1 && a.Port <= 65535 &&
 		(a.Security == "tls" || a.Security == "starttls") && printableCredential(a.Username, 254) && printableCredential(a.Password, 1024)
 }
@@ -257,7 +283,7 @@ func (h *himalaya) Connect(ctx context.Context, env Env, a PasswordAccount) erro
 	if unix.Fstatat(dir, a.Address+".toml", &st, unix.AT_SYMLINK_NOFOLLOW) == nil {
 		return AccountExists
 	}
-	return h.install(ctx, env, dir, a, false)
+	return h.install(ctx, env, dir, a, false, "imap", "smtp")
 }
 
 // read returns the account the catalog wrote, password included. Only the
@@ -299,30 +325,78 @@ func (h *himalaya) ChangePassword(ctx context.Context, env Env, address, passwor
 	if !validPasswordAccount(a) {
 		return errors.New("invalid account")
 	}
-	return h.install(ctx, env, dir, a, true)
+	if a.SMTPPassword != "" || a.SMTPServer == "" {
+		return h.install(ctx, env, dir, a, true, "imap")
+	}
+	return h.install(ctx, env, dir, a, true, "imap", "smtp")
+}
+
+func (h *himalaya) updateSMTP(ctx context.Context, env Env, patch PasswordAccount) error {
+	a, err := h.read(env, patch.Address)
+	if err != nil {
+		return err
+	}
+	if a.AppleID != "" {
+		return InvalidAccount
+	}
+	if patch.SMTPServer != "" {
+		a.SMTPServer, a.SMTPPort, a.SMTPSecurity = patch.SMTPServer, patch.SMTPPort, patch.SMTPSecurity
+	}
+	if patch.SMTPUsername != "" {
+		a.SMTPUsername = patch.SMTPUsername
+	}
+	if patch.SMTPPassword != "" {
+		if a.SMTPUsername == "" {
+			a.SMTPUsername = a.Username
+		}
+		a.SMTPPassword = patch.SMTPPassword
+	}
+	if a.SMTPServer == "" || !validPasswordAccount(a) {
+		return InvalidAccount
+	}
+	dir, err := openHomeDir(env.Home, false, splitPath(himalayaDir)...)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(dir)
+	return h.install(ctx, env, dir, a, true, "smtp")
 }
 
 // install writes the account beside its final name, lets himalaya sign in
 // with it, and only then puts it in place. A rejected password or an
 // unreachable server leaves nothing behind, and a new password replaces the
 // old one only once it works.
-func (h *himalaya) install(ctx context.Context, env Env, dir int, a PasswordAccount, replace bool) error {
+func (h *himalaya) install(ctx context.Context, env Env, dir int, a PasswordAccount, replace bool, backends ...string) error {
 	staged := "." + a.Address + ".toml.new"
 	_ = unix.Unlinkat(dir, staged, 0)
 	if err := writeNewFileAt(dir, staged, himalayaConfig(a), 0o600); err != nil {
 		return err
 	}
 	path := procPath(env.Home, splitPath(himalayaDir)...) + "/" + staged
-	state := h.checkFile(ctx, env, path, a.Address)
-	if state == StateOK && a.SMTPServer != "" {
-		state = h.checkBackend(ctx, env, path, a.Address, "smtp")
-	}
-	if state != StateOK {
-		_ = unix.Unlinkat(dir, staged, 0)
+	defer unix.Unlinkat(dir, staged, 0)
+	for _, backend := range backends {
+		if backend == "smtp" && a.SMTPServer == "" {
+			continue
+		}
+		probe, cancel := context.WithTimeout(ctx, 12*time.Second)
+		state := h.checkBackend(probe, env, path, a.Address, backend)
+		cancel()
+		if state == StateOK {
+			continue
+		}
+		if backend == "smtp" {
+			if state == StateCredentialsRejected {
+				return SMTPCredentialsRejected
+			}
+			return SMTPUnreachable
+		}
 		if state == StateCredentialsRejected {
 			return CredentialsRejected
 		}
 		return ServerUnreachable
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	if env.paused(IMAP) {
 		// The rule changed during the check: nothing is put in place.

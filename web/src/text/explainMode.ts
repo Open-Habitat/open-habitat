@@ -3384,6 +3384,21 @@ const fi = {
       name: "Aloita alusta tai yritä uudelleen",
       lead: "Aloittaa uuden IPRally-kirjautumisen. Aiemman sivun osoite ei käy uuteen kirjautumiseen.",
     },
+    IM01: {
+      name: "Lähetysasetukset",
+      lead: "Avaa tilin lähetyspalvelimen ja lähetykseen käytetyn tunnuksen asetukset.",
+      know: "Postin lukemiseen käytetty tunnus ja salasana eivät muutu.",
+    },
+    IM03: {
+      name: "Tallenna",
+      lead: "Tarkistaa kirjautumisen lähetyspalvelimeen ja tallentaa toimivat asetukset.",
+      know: "Tarkistus ei lähetä viestiä.",
+    },
+    IM02: {
+      name: "Eri tunnus lähettämiseen",
+      lead: "Avaa lähetyspalvelimen käyttäjätunnuksen ja salasanan kentät.",
+      know: "Valitse tämä, jos lähetyspalvelin käyttää eri tunnusta tai salasanaa.",
+    },
     IP05: {
       name: "Kirjautumisen voimassaolo",
       lead: "Kertoo, mihin asti pääsy on voimassa ja uusiutuuko se itsestään.",
@@ -7159,6 +7174,21 @@ export const explainModeText = catalog(
       IP07: {
         name: "Start over or try again",
         lead: "Starts a new IPRally sign-in. The address from the previous sign-in won't work for the new one.",
+      },
+      IM01: {
+        name: "Sending settings",
+        lead: "Opens this account’s sending server and sign-in settings.",
+        know: "The sign-in for reading mail stays the same.",
+      },
+      IM03: {
+        name: "Save",
+        lead: "Checks the sending login and saves the settings if they work.",
+        know: "The check does not send mail.",
+      },
+      IM02: {
+        name: "Use a separate sending login",
+        lead: "Shows the username and password fields for the sending server.",
+        know: "Select this if the sending server uses a different username or password.",
       },
       IP05: {
         name: "Sign-in validity",

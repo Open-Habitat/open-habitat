@@ -181,6 +181,7 @@ export type Account = {
   /** Set when the account's stored server is Apple's iCloud: the Apple ID
    * whose card shows it. */
   apple_id?: string;
+  smtp?: SMTPEndpoint;
   grant?: Grant;
   /** The level the grant amounts to, read from the grant; absent when it
    * cannot be read or is none of the levels. */
@@ -395,10 +396,46 @@ export type PasswordAccount = {
   username: string;
   password: string;
   url?: string;
-  smtp_server?: string;
-  smtp_port?: number;
-  smtp_security?: "tls" | "starttls";
+} & Partial<SMTPEndpoint> & {
+    smtp_username?: string;
+    smtp_password?: string;
+  };
+
+type SMTPEndpoint = {
+  smtp_server: string;
+  smtp_port: number;
+  smtp_security: "tls" | "starttls";
 };
+
+export async function changeSending(
+  csrf: string,
+  {
+    address,
+    smtp_server,
+    smtp_port,
+    smtp_security,
+    smtp_username,
+    smtp_password,
+  }: PasswordAccount,
+): Promise<IntegrationChange> {
+  const response = await write(
+    "integrations.account",
+    "/api/v1/integrations/accounts",
+    "POST",
+    csrf,
+    {
+      action: "smtp",
+      provider: "imap",
+      address,
+      smtp_server,
+      smtp_port,
+      smtp_security,
+      smtp_username,
+      smtp_password,
+    },
+  );
+  return readReply(response, validChange, 16 * 1024);
+}
 
 export async function connectPasswordAccount(
   csrf: string,

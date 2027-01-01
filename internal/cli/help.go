@@ -65,7 +65,7 @@ var helpSpecs = []helpSpec{
 	{"agent google-login delete", "Cancel an own-UID Google sign-in attempt; not sign-out", "agent google-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent mail draft", "Save an IMAP or Microsoft draft once, without sending", "agent mail draft --idempotency-key 00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--idempotency-key", "--input-file", "--dry-run"}},
 	{"agent integration-account create", "Connect an IMAP or CalDAV/CardDAV account with a password", "agent integration-account create --input-file - --json", []string{"--input-file", "--dry-run"}},
-	{"agent integration-account update", "Change the password of a connected password account", "agent integration-account update --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent integration-account update", "Change a connected account's password or sending settings", "agent integration-account update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-account delete", "Remove a password account from this account's native state", "agent integration-account delete --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent credential list", "Read Pi credential presence, never keys or references", "agent credential list --json", nil},
 	{"agent credential update", "Save a literal API key for a registered model provider from protected raw input", "agent credential update --provider anthropic --secret-file - --json", []string{"--provider", "--secret-file", "--dry-run"}},

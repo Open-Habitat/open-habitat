@@ -158,6 +158,16 @@
         "identity_pending": {"description": "Dropbox only: the legacy grant's account ID has not been established. The connection can be checked or removed but cannot be renewed in place.", "const": true},
         "services": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/service"}},
         "checked_at": {"type": "string", "format": "date-time"},
+        "smtp": {
+          "description": "Configured sending endpoint, without credentials.",
+          "type": "object", "additionalProperties": false,
+          "required": ["smtp_server", "smtp_port", "smtp_security"],
+          "properties": {
+            "smtp_server": {"type": "string", "minLength": 1, "maxLength": 253},
+            "smtp_port": {"type": "integer", "minimum": 1, "maximum": 65535},
+            "smtp_security": {"enum": ["tls", "starttls"]}
+          }
+        },
         "apple_id": {"description": "Present when the account's stored server is Apple's iCloud: the Apple ID whose card shows it. A mail account's address is its iCloud Mail address, which may differ.", "$ref": "#/$defs/address"},
         "grant": {"$ref": "#/$defs/grant"},
         "level": {"description": "The account level its grant amounts to, read from the grant and never from what was chosen: Microsoft's and Google's from the services' access, Dropbox's from the application and the grant. Absent when the grant cannot be read now or an organisation narrowed it to none of the levels; the services then say what it allows.", "$ref": "#/$defs/level"},

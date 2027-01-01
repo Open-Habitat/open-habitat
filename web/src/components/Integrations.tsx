@@ -849,6 +849,7 @@ export function AccountCard({
   checking,
   onCheck,
   onSignInAgain,
+  onSending,
   onChangeLevel,
   onStopSync,
   onRemove,
@@ -875,6 +876,7 @@ export function AccountCard({
   checking: boolean;
   onCheck: () => void;
   onSignInAgain?: () => void;
+  onSending?: () => void;
   onStopSync?: () => void;
   onRemove: () => void;
 }) {
@@ -920,7 +922,8 @@ export function AccountCard({
           ) : null}
         </div>
         <LevelPill account={account} />
-        {(needsSignIn(account) ||
+        {(account.provider === "imap" ||
+          needsSignIn(account) ||
           // An ended native MCP access can be renewed now instead of at the
           // next use; the sign-in refreshes it without a browser step when
           // the provider still accepts the refresh token.
@@ -934,12 +937,26 @@ export function AccountCard({
           <ControlButton
             data-testid="integration-reauth"
             size="row"
-            variant="primary"
+            variant={
+              account.provider === "imap" && !needsSignIn(account)
+                ? "quiet"
+                : "primary"
+            }
             onPress={onSignInAgain}
           >
-            {txt.signInAgain}
+            {account.provider === "imap" ? txt.changePassword : txt.signInAgain}
           </ControlButton>
         ) : null}
+        {onSending && (
+          <ControlButton
+            data-testid="integration-sending-open"
+            size="row"
+            variant="quiet"
+            onPress={onSending}
+          >
+            {txt.sendingSettings}
+          </ControlButton>
+        )}
         {onChangeLevel && !account.identity_pending ? (
           <ControlButton
             data-testid="integration-change-level"
@@ -1397,7 +1414,7 @@ export function IntegrationsOverview({
   /** tenant is the organisation chosen on the page (Microsoft with several);
    * without it a provider with several asks for one first. */
   onConnect: (provider: Provider, tenant?: string) => void;
-  onSignInAgain: (account: Account) => void;
+  onSignInAgain: (account: Account, sending?: boolean) => void;
   /** Opens the level choice for an account of a provider with levels. */
   onChangeLevel?: (account: Account) => void;
   onStopSync?: (account: Account) => void;
@@ -1695,6 +1712,11 @@ export function IntegrationsOverview({
                           ? () => onSignInAgain(a)
                           : undefined
                       }
+                      onSending={
+                        p.available && a.provider === "imap"
+                          ? () => onSignInAgain(a, true)
+                          : undefined
+                      }
                       onChangeLevel={
                         p.available &&
                         onChangeLevel &&
@@ -1835,6 +1857,7 @@ export type ConnectStage =
   | {
       stage: "password";
       relogin?: string;
+      sending?: Account;
       error?: string;
       unreachable?: boolean;
       busy?: boolean;
@@ -1846,7 +1869,12 @@ export type ConnectStage =
       iprallyPasteError?: "attempt_not_found" | "redirect_invalid";
       busy?: boolean;
     }
-  | { stage: "connected"; address: string; relogin?: boolean }
+  | {
+      stage: "connected";
+      address: string;
+      relogin?: boolean;
+      sending?: boolean;
+    }
   | { stage: "uncertain" };
 
 function Steps({ provider, view }: { provider: Provider; view: LoginView }) {
@@ -3038,6 +3066,7 @@ const emptyAccount = (address = ""): PasswordAccount => ({
 function PasswordForm({
   provider,
   relogin,
+  sending,
   error,
   unreachable,
   busy,
@@ -3046,6 +3075,7 @@ function PasswordForm({
 }: {
   provider: ProviderId;
   relogin?: string;
+  sending?: Account;
   error?: string;
   unreachable?: boolean;
   busy?: boolean;
@@ -3053,7 +3083,11 @@ function PasswordForm({
   onCancel: () => void;
 }) {
   const dav = provider === "caldav" || provider === "carddav";
-  const [a, setA] = useState(() => emptyAccount(relogin));
+  const [a, setA] = useState(() => ({
+    ...emptyAccount(relogin),
+    ...sending?.smtp,
+  }));
+  const [separate, setSeparate] = useState(false);
   const [touchedServer, setTouchedServer] = useState(false);
   const [touchedUser, setTouchedUser] = useState(false);
   const set = (patch: Partial<PasswordAccount>) =>
@@ -3062,18 +3096,25 @@ function PasswordForm({
   const validAddress =
     /^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/.test(address);
   const server = a.server.trim().toLowerCase();
-  const ready = relogin
-    ? a.password.length > 0
-    : validAddress &&
-      (dav
-        ? !!a.url && safeHttps(a.url) !== undefined
-        : /^[a-z0-9.-]{1,253}$/.test(server) && a.port > 0 && a.port < 65536) &&
-      (!a.smtp_server ||
-        (a.smtp_port !== undefined &&
-          a.smtp_port > 0 &&
-          a.smtp_port < 65536)) &&
-      a.username.trim() !== "" &&
-      a.password !== "";
+  const smtpReady =
+    !!a.smtp_server &&
+    !!a.smtp_port &&
+    a.smtp_port > 0 &&
+    a.smtp_port < 65536 &&
+    (!separate || (!!a.smtp_username?.trim() && !!a.smtp_password));
+  const ready = sending
+    ? smtpReady
+    : relogin
+      ? a.password.length > 0
+      : validAddress &&
+        (dav
+          ? !!a.url && safeHttps(a.url) !== undefined
+          : /^[a-z0-9.-]{1,253}$/.test(server) &&
+            a.port > 0 &&
+            a.port < 65536) &&
+        (!a.smtp_server || smtpReady) &&
+        a.username.trim() !== "" &&
+        a.password !== "";
   return (
     <form
       className="ig-flow-form"
@@ -3085,12 +3126,18 @@ function PasswordForm({
           address,
           server,
           username: a.username.trim(),
+          smtp_username:
+            separate && a.smtp_server ? a.smtp_username?.trim() : undefined,
+          smtp_password:
+            separate && a.smtp_server ? a.smtp_password : undefined,
           ...(dav ? { url: safeHttps(a.url) } : {}),
         });
-        set({ password: "" });
+        set({ password: "", smtp_password: undefined });
       }}
     >
-      {relogin ? (
+      {sending ? (
+        <p className="ig-p">{txt.sendingIntro(sending.address)}</p>
+      ) : relogin ? (
         <p className="ig-p">{txt.newAppPassword(relogin)}</p>
       ) : (
         <p className="ig-p">{txt.passwordIntro(dav)}</p>
@@ -3154,52 +3201,6 @@ function PasswordForm({
                   set({ security: v, port: v === "tls" ? 993 : 143 })
                 }
               />
-              <TextField
-                data-testid="integration-smtp-host"
-                label={txt.smtpServer}
-                value={a.smtp_server ?? ""}
-                onChange={(v) =>
-                  set(
-                    v
-                      ? {
-                          smtp_server: v.trim().toLowerCase(),
-                          smtp_port: a.smtp_port ?? 465,
-                          smtp_security: a.smtp_security ?? "tls",
-                        }
-                      : {
-                          smtp_server: undefined,
-                          smtp_port: undefined,
-                          smtp_security: undefined,
-                        },
-                  )
-                }
-              />
-              {a.smtp_server ? (
-                <>
-                  <TextField
-                    data-testid="integration-smtp-port"
-                    label={txt.smtpPort}
-                    value={String(a.smtp_port ?? "")}
-                    onChange={(v) =>
-                      set({ smtp_port: Number(v.replace(/\D/g, "")) || 0 })
-                    }
-                  />
-                  <Segmented
-                    label={txt.smtpSecurity}
-                    options={[
-                      { id: "tls", label: "TLS" },
-                      { id: "starttls", label: "STARTTLS" },
-                    ]}
-                    value={a.smtp_security ?? "tls"}
-                    onChange={(v) =>
-                      set({
-                        smtp_security: v,
-                        smtp_port: v === "tls" ? 465 : 587,
-                      })
-                    }
-                  />
-                </>
-              ) : null}
             </>
           )}
           <TextField
@@ -3213,10 +3214,91 @@ function PasswordForm({
           />
         </>
       )}
-      <PasswordField
-        value={a.password}
-        onChange={(v) => set({ password: v })}
-      />
+      {!sending && (
+        <PasswordField
+          value={a.password}
+          onChange={(v) => set({ password: v })}
+        />
+      )}
+      {!dav && (!relogin || sending) && (
+        <>
+          <TextField
+            data-testid="integration-smtp-host"
+            label={sending ? txt.sendingServer : txt.smtpServer}
+            value={a.smtp_server ?? ""}
+            onChange={(v) =>
+              set(
+                v
+                  ? {
+                      smtp_server: v.trim().toLowerCase(),
+                      smtp_port: a.smtp_port ?? 465,
+                      smtp_security: a.smtp_security ?? "tls",
+                    }
+                  : {
+                      smtp_server: undefined,
+                      smtp_port: undefined,
+                      smtp_security: undefined,
+                    },
+              )
+            }
+          />
+          {a.smtp_server ? (
+            <>
+              <TextField
+                data-testid="integration-smtp-port"
+                label={txt.smtpPort}
+                value={String(a.smtp_port ?? "")}
+                onChange={(v) =>
+                  set({ smtp_port: Number(v.replace(/\D/g, "")) || 0 })
+                }
+              />
+              <Segmented
+                label={txt.smtpSecurity}
+                options={[
+                  { id: "tls", label: "TLS" },
+                  { id: "starttls", label: "STARTTLS" },
+                ]}
+                value={a.smtp_security ?? "tls"}
+                onChange={(v) =>
+                  set({
+                    smtp_security: v,
+                    smtp_port: v === "tls" ? 465 : 587,
+                  })
+                }
+              />
+            </>
+          ) : null}
+          {a.smtp_server && (
+            <>
+              <Checkbox
+                data-testid="integration-smtp-separate"
+                label={txt.smtpSeparate}
+                checked={separate}
+                onChange={(v) => {
+                  setSeparate(v);
+                  if (!v)
+                    set({ smtp_username: undefined, smtp_password: undefined });
+                }}
+              />
+              {separate && (
+                <>
+                  <TextField
+                    data-testid="integration-smtp-username"
+                    label={txt.smtpUsername}
+                    value={a.smtp_username ?? ""}
+                    onChange={(v) => set({ smtp_username: v })}
+                  />
+                  <PasswordField
+                    sending
+                    value={a.smtp_password ?? ""}
+                    onChange={(v) => set({ smtp_password: v })}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
       {error && unreachable ? (
         <ServiceFailureRow status="waiting" announce="alert" message={error} />
       ) : error ? (
@@ -3236,7 +3318,11 @@ function PasswordForm({
         </ControlButton>
         <ControlButton
           data-testid={
-            relogin ? "integration-password-save" : "integration-connect"
+            sending
+              ? "integration-sending-save"
+              : relogin
+                ? "integration-password-save"
+                : "integration-connect"
           }
           size="page"
           variant="primary"
@@ -3244,7 +3330,11 @@ function PasswordForm({
           isDisabled={!ready}
           isPending={busy}
         >
-          {relogin ? txt.changePassword : txt.connectSubmit}
+          {sending
+            ? txt.sendingSave
+            : relogin
+              ? txt.changePassword
+              : txt.connectSubmit}
         </ControlButton>
       </div>
     </form>
@@ -3254,16 +3344,20 @@ function PasswordForm({
 function PasswordField({
   value,
   onChange,
+  sending,
 }: {
   value: string;
   onChange: (v: string) => void;
+  sending?: boolean;
 }) {
   return (
     <label className="s-field ig-password">
-      <span>{txt.appPassword}</span>
+      <span>{sending ? txt.smtpPassword : txt.appPassword}</span>
       <input
         type="password"
-        data-testid="integration-password"
+        data-testid={
+          sending ? "integration-smtp-password" : "integration-password"
+        }
         autoComplete="new-password"
         value={value}
         maxLength={1024}
@@ -3799,11 +3893,13 @@ export function ConnectDialog({
     (stage.stage === "login" && stage.view.relogin) ||
     (stage.stage === "connected" && stage.relogin);
   const title =
-    stage.stage === "intro" && stage.account
-      ? txt.titleLevel(copy.name)
-      : relogin
-        ? txt.titleRelogin(copy.name)
-        : txt.titleConnect(copy.name);
+    (stage.stage === "password" || stage.stage === "connected") && stage.sending
+      ? txt.sendingSettings
+      : stage.stage === "intro" && stage.account
+        ? txt.titleLevel(copy.name)
+        : relogin
+          ? txt.titleRelogin(copy.name)
+          : txt.titleConnect(copy.name);
   const orgLabel = organisation
     ? organisationLabel(organisation.tenant_id, provider)
     : undefined;
@@ -3833,6 +3929,7 @@ export function ConnectDialog({
         <PasswordForm
           provider={provider.id}
           relogin={stage.relogin}
+          sending={stage.sending}
           error={stage.error}
           unreachable={stage.unreachable}
           busy={stage.busy}
@@ -3870,9 +3967,11 @@ export function ConnectDialog({
           >
             <Icon name="check" />
             <span>
-              {stage.relogin
-                ? txt.reloggedIn(stage.address)
-                : txt.connectedTo(stage.address)}
+              {stage.sending
+                ? txt.sendingSaved
+                : stage.relogin
+                  ? txt.reloggedIn(stage.address)
+                  : txt.connectedTo(stage.address)}
             </span>
           </p>
           {granted(stage.address)}

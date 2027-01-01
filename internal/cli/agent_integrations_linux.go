@@ -64,8 +64,8 @@ func agentIntegrationCommand(args []string) (any, error) {
 // integrationAccountJSONFields is the decoder's allowlist for password
 // account writes; the parser and the help tests both read it.
 var integrationAccountJSONFields = map[string][]string{
-	"integration-account create": {"provider", "address", "password", "server", "port", "security", "username", "smtp_server", "smtp_port", "smtp_security", "url"},
-	"integration-account update": {"provider", "address", "password"},
+	"integration-account create": {"provider", "address", "password", "server", "port", "security", "username", "smtp_server", "smtp_port", "smtp_security", "smtp_username", "smtp_password", "url"},
+	"integration-account update": {"provider", "address", "password", "smtp_server", "smtp_port", "smtp_security", "smtp_username", "smtp_password"},
 	"integration-account delete": {"provider", "address", "tenant_id", "delete_directories"},
 }
 
@@ -182,6 +182,16 @@ func parseIntegrationRequest(args []string, stdin io.Reader) (conversationReques
 	for _, field := range []string{"provider", "address"} {
 		if _, ok := fields[field]; !ok {
 			return invalid()
+		}
+	}
+	if key == "integration-account update" {
+		for field := range fields {
+			if strings.HasPrefix(field, "smtp_") {
+				if _, reading := fields["password"]; reading {
+					return invalid()
+				}
+				action = "smtp"
+			}
 		}
 	}
 	fields["action"], _ = json.Marshal(action)

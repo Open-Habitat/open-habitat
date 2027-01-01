@@ -125,7 +125,8 @@ type Account struct {
 	CheckedAt       string    `json:"checked_at"`
 	// AppleID is set when the account's stored server is Apple's
 	// (apple_linux.go): the page shows it in that Apple ID's card.
-	AppleID string `json:"apple_id,omitempty"`
+	AppleID string        `json:"apple_id,omitempty"`
+	SMTP    *smtpEndpoint `json:"smtp,omitempty"`
 	// Grant is the provider's grant in its own scope names, when it can be
 	// read; the services carry what it allows.
 	Grant *Grant `json:"grant,omitempty"`
@@ -139,6 +140,13 @@ type Account struct {
 	// SignIn is a native Pi MCP connection's stored access: when it ends and
 	// whether Pi can renew it at the next use.
 	SignIn *SignIn `json:"sign_in,omitempty"`
+}
+
+// smtpEndpoint deliberately never contains the sending login.
+type smtpEndpoint struct {
+	Server   string `json:"smtp_server"`
+	Port     int    `json:"smtp_port"`
+	Security string `json:"smtp_security"`
 }
 
 // SignIn is read from the tool's own credential file, never from a record
@@ -264,10 +272,9 @@ type PasswordAccount struct {
 	Port                                          int
 	SMTPServer, SMTPSecurity, URL                 string
 	SMTPPort                                      int
-	// SMTPUsername is set only where the provider signs SMTP in under
-	// another name than IMAP: iCloud Mail takes the address's name part
-	// for IMAP and the full address for SMTP.
-	SMTPUsername string
+	// An empty SMTPPassword shares the reading password (including iCloud,
+	// which can still use a different SMTP username).
+	SMTPUsername, SMTPPassword string
 	// AppleID names the Apple account an iCloud Mail account was connected
 	// with, which may be another address than the mail address.
 	AppleID string
@@ -377,19 +384,22 @@ type Failure string
 func (f Failure) Error() string { return string(f) }
 
 const (
-	CredentialsRejected Failure = "credentials_rejected"
-	ServerUnreachable   Failure = "server_unreachable"
-	EndpointRejected    Failure = "endpoint_rejected"
-	AccountExists       Failure = "account_exists"
-	AccountMissing      Failure = "account_missing"
-	Expired             Failure = "expired"
-	PermissionRefused   Failure = "permission_refused"
-	RedirectRejected    Failure = "redirect_rejected"
-	DeviceCodeBlocked   Failure = "device_code_blocked"
-	AccountMismatch     Failure = "account_mismatch"
-	ToolFailed          Failure = "tool_failed"
-	SignInChanged       Failure = "sign_in_changed"
-	Cancelled           Failure = "cancelled"
+	CredentialsRejected     Failure = "credentials_rejected"
+	ServerUnreachable       Failure = "server_unreachable"
+	SMTPCredentialsRejected Failure = "smtp_credentials_rejected"
+	SMTPUnreachable         Failure = "smtp_server_unreachable"
+	InvalidAccount          Failure = "invalid_request"
+	EndpointRejected        Failure = "endpoint_rejected"
+	AccountExists           Failure = "account_exists"
+	AccountMissing          Failure = "account_missing"
+	Expired                 Failure = "expired"
+	PermissionRefused       Failure = "permission_refused"
+	RedirectRejected        Failure = "redirect_rejected"
+	DeviceCodeBlocked       Failure = "device_code_blocked"
+	AccountMismatch         Failure = "account_mismatch"
+	ToolFailed              Failure = "tool_failed"
+	SignInChanged           Failure = "sign_in_changed"
+	Cancelled               Failure = "cancelled"
 	// NothingGranted is a grant that reaches none of the entry's services.
 	NothingGranted Failure = "nothing_granted"
 	// FinalSyncFailed is a level change whose last two-way pass with the
@@ -1328,6 +1338,11 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 		out.Level = le.Level(c.env, address, services)
 	}
 	out.AppleID, _ = c.appleMember(e, address)
+	if h, ok := e.(*himalaya); ok && out.AppleID == "" {
+		if a, err := h.read(c.env, address); err == nil && a.SMTPServer != "" {
+			out.SMTP = &smtpEndpoint{a.SMTPServer, a.SMTPPort, a.SMTPSecurity}
+		}
+	}
 	if se, ok := e.(SignInEntry); ok && !nativeBusy {
 		out.SignIn = se.SignIn(c.env, address)
 	}

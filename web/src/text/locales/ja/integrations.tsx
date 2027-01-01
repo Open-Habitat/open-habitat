@@ -562,13 +562,22 @@ export default locale("ja", integrationsText, {
   ),
 
   passwordIntro: (dav) =>
-    `メールサービスの設定で、このサーバー用のApp用パスワードを作成し、サーバーの情報と一緒にここに入力してください。パスワードの保存先は、ホームディレクトリの${dav ? "curlの設定" : "himalayaの設定"}だけです。${dav ? "プロバイダーのCalDAVまたはCardDAVのアドレスを入力してください。iCloudの場合は、https://caldav.icloud.comまたはhttps://contacts.icloud.comです。カレンダーと連絡先は別々に接続してください。" : "SMTPでは、IMAPと同じユーザー名とApp用パスワードを使います。下書きだけを使う場合は、SMTPを空欄にしてください。"}`,
+    `メールサービスの設定で、このサーバー用のApp用パスワードを作成し、サーバーの情報と一緒にここに入力してください。パスワードの保存先は、ホームディレクトリの${dav ? "curlの設定" : "himalayaの設定"}だけです。${dav ? "プロバイダーのCalDAVまたはCardDAVのアドレスを入力してください。iCloudの場合は、https://caldav.icloud.comまたはhttps://contacts.icloud.comです。カレンダーと連絡先は別々に接続してください。" : "このアカウントから送信しない場合は、SMTPを空欄にしてください。"}`,
   email: "メールアドレス",
   davAddress: "DAVアドレス（HTTPS）",
   imapServer: "IMAPサーバー",
   port: "ポート",
   security: "セキュリティ",
   smtpServer: "SMTPサーバー（任意）",
+  sendingServer: "SMTPサーバー",
+  sendingSettings: "送信設定",
+  sendingIntro: (address) =>
+    `${address}：メールの受信に使うユーザー名とパスワードは変わりません。`,
+  sendingSave: "保存",
+  sendingSaved: "送信設定を保存しました。",
+  smtpSeparate: "送信に別のログインを使う",
+  smtpUsername: "送信用ユーザー名",
+  smtpPassword: "送信用パスワード",
   smtpPort: "SMTPポート",
   smtpSecurity: "SMTPのセキュリティ",
   username: "ユーザー名",

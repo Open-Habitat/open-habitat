@@ -395,12 +395,13 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent integration-account create": {
 		Input: []string{
-			"Protected JSON excluding action. IMAP: provider imap, address, server, port, security (tls or starttls), username, password, and optionally the SMTP fields smtp_server, smtp_port and smtp_security, all three or none. CalDAV or CardDAV: provider caldav or carddav, address, HTTPS url, username, password.",
+			"Protected JSON excluding action. IMAP: provider imap, address, server, port, security (tls or starttls), username, password, and optionally the SMTP fields smtp_server, smtp_port and smtp_security, all three or none, plus smtp_username and smtp_password together when using a separate sending login. CalDAV or CardDAV: provider caldav or carddav, address, HTTPS url, username, password.",
 		},
 	},
 	"agent integration-account update": {
 		Input: []string{
-			"Protected JSON: provider, address and the new password.",
+			"Protected JSON: provider, address and the new password for reading; or, for IMAP, provider, address and sending settings without password. Add or change the sending server with smtp_server, smtp_port and smtp_security together. Set smtp_username with smtp_password for a separate sending login, or supply smtp_password alone to keep the current sending username.",
+			"credentials_rejected and server_unreachable refer to reading; smtp_credentials_rejected and smtp_server_unreachable refer to sending. Checks do not send mail.",
 		},
 	},
 	"agent integration-account delete": {

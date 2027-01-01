@@ -28,15 +28,28 @@ test("SMTP and DAV forms remain usable at desktop and phone width", async ({
       .and(dialog.getByTestId("integration-continue"))
       .click();
     await dialog.getByTestId("integration-address").fill("person@example.test");
-    if (kind === "smtp")
+    if (kind === "smtp") {
+      await dialog.getByTestId("integration-password").fill("reading-secret");
       await dialog
         .getByTestId("integration-smtp-host")
         .fill("smtp.example.test");
-    else
+      await expect(dialog.getByTestId("integration-smtp-password")).toHaveCount(
+        0,
+      );
+      await dialog.getByRole("checkbox").check();
+      await dialog
+        .getByTestId("integration-smtp-username")
+        .fill("sending-user");
+      await expect(dialog.getByTestId("integration-connect")).toBeDisabled();
+      await dialog
+        .getByTestId("integration-smtp-password")
+        .fill("sending-secret");
+      await expect(dialog.getByTestId("integration-connect")).toBeEnabled();
+    } else
       await dialog
         .getByTestId("integration-dav-url")
         .fill("https://dav.example.test/remote.php/dav/");
-    for (const width of [1280, 390]) {
+    for (const width of [900, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await dialog
         .getByRole("button")
@@ -56,9 +69,18 @@ test("SMTP and DAV forms remain usable at desktop and phone width", async ({
           .violations,
       ).toEqual([]);
       const { snapshot } = await import("../lab/session.mjs");
-      await snapshot(page, testInfo.outputPath(`${kind}-${width}`), {
-        labOrigin,
-      });
+      for (const colorScheme of kind === "smtp"
+        ? (["light", "dark"] as const)
+        : (["light"] as const)) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await snapshot(
+          page,
+          testInfo.outputPath(`${kind}-${width}-${colorScheme}`),
+          {
+            labOrigin,
+          },
+        );
+      }
     }
     await page.keyboard.press("Escape");
   }

@@ -233,7 +233,7 @@ func TestAppleMailRealHimalaya(t *testing.T) {
 			}
 			defer smtp.Close()
 			var sent atomic.Int32
-			go serveSMTP(smtp, "person@icloud.com\x00"+secret, &sent, &tls.Config{Certificates: []tls.Certificate{cert}})
+			go serveSMTP(smtp, "person@icloud.com", secret, &sent, &tls.Config{Certificates: []tls.Certificate{cert}})
 			home := newHome(t)
 			env := Env{Home: home, Config: Config{Tools: map[string]string{"himalaya": binary, "curl": curl}}, FixtureTools: true}
 			hosts := AppleHosts{IMAP: "localhost", IMAPPort: imap.Addr().(*net.TCPAddr).Port, SMTP: "localhost", SMTPPort: smtp.Addr().(*net.TCPAddr).Port, CalDAV: "https://caldav.icloud.localhost/", CardDAV: "https://contacts.icloud.localhost/"}

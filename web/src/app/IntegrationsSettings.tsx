@@ -45,6 +45,7 @@ import {
   accountKey,
   appleServiceOf,
   changePassword,
+  changeSending,
   checkZoomConnection,
   connectApple,
   connectPasswordAccount,
@@ -566,17 +567,19 @@ export function IntegrationsSettings({
 
   const onPassword = async (account: PasswordAccount) => {
     if (!csrf || flow?.stage.stage !== "password") return;
-    const relogin = flow.stage.relogin;
-    setStage({ stage: "password", relogin, busy: true });
+    const { relogin, sending } = flow.stage;
+    setStage({ stage: "password", relogin, sending, busy: true });
     try {
-      const change = relogin
-        ? await changePassword(
-            csrf,
-            relogin,
-            account.password,
-            flow.provider.id,
-          )
-        : await connectPasswordAccount(csrf, account, flow.provider.id);
+      const change = sending
+        ? await changeSending(csrf, account)
+        : relogin
+          ? await changePassword(
+              csrf,
+              relogin,
+              account.password,
+              flow.provider.id,
+            )
+          : await connectPasswordAccount(csrf, account, flow.provider.id);
       const connected = change.account;
       if (connected)
         setList((l) =>
@@ -601,15 +604,23 @@ export function IntegrationsSettings({
         stage: "connected",
         address: connected?.address ?? relogin ?? "",
         relogin: Boolean(relogin),
+        sending: Boolean(sending),
       });
     } catch (e) {
-      const text = refusalText(e);
+      const code = e instanceof Refused ? e.code : "";
+      const text =
+        flow.provider.id === "imap" &&
+        (code === "credentials_rejected" || code === "server_unreachable")
+          ? refusals["imap_" + code]
+          : refusalText(e);
       if (text)
         setStage({
           stage: "password",
           relogin,
+          sending,
           error: text,
-          unreachable: e instanceof Refused && e.code === "server_unreachable",
+          unreachable:
+            code === "server_unreachable" || code === "smtp_server_unreachable",
         });
       else setStage({ stage: "uncertain" });
     }
@@ -1061,7 +1072,7 @@ export function IntegrationsSettings({
           else setFlow({ provider, stage: { stage: "intro" } });
         }}
         onApple={onApple}
-        onSignInAgain={(account) => {
+        onSignInAgain={(account, sending) => {
           const provider = list.providers.find(
             (p) => p.id === account.provider,
           );
@@ -1069,7 +1080,11 @@ export function IntegrationsSettings({
           if (provider.login === "app_password")
             setFlow({
               provider,
-              stage: { stage: "password", relogin: account.address },
+              stage: {
+                stage: "password",
+                relogin: account.address,
+                sending: sending ? account : undefined,
+              },
             });
           else
             void startLogin(

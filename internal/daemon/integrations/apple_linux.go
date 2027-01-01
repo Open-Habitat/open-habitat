@@ -188,7 +188,7 @@ type appleFailure struct {
 
 func appleFailureCode(err error) string {
 	var f Failure
-	if errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == EndpointRejected || f == AccountExists || f == AccountMissing || f == CapabilityOff) {
+	if errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == SMTPCredentialsRejected || f == SMTPUnreachable || f == EndpointRejected || f == AccountExists || f == AccountMissing || f == CapabilityOff) {
 		return string(f)
 	}
 	return "native_unavailable"
@@ -275,7 +275,7 @@ func (c *Catalog) renewApple(ctx context.Context, appleID, password string) ([]l
 
 // appleRequest serves the Apple card's writes. Address is the Apple ID.
 func (c *Catalog) appleRequest(w http.ResponseWriter, r *http.Request, in accountRequest) {
-	plain := in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.SMTPServer == "" && in.SMTPPort == 0 && in.SMTPSecurity == "" && in.URL == ""
+	plain := in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.SMTPServer == "" && in.SMTPPort == 0 && in.SMTPSecurity == "" && in.SMTPUsername == "" && in.SMTPPassword == "" && in.URL == ""
 	services := len(in.Services) > 0 && len(in.Services) <= len(appleServices)
 	for i, s := range in.Services {
 		services = services && slices.Contains(appleServices, s) && !slices.Contains(in.Services[:i], s)

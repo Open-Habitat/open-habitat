@@ -291,6 +291,8 @@ type accountRequest struct {
 	SMTPServer        string   `json:"smtp_server"`
 	SMTPPort          int      `json:"smtp_port"`
 	SMTPSecurity      string   `json:"smtp_security"`
+	SMTPUsername      string   `json:"smtp_username"`
+	SMTPPassword      string   `json:"smtp_password"`
 	URL               string   `json:"url"`
 	DeleteDirectories *bool    `json:"delete_directories"`
 	// Services and MailAddress belong to the Apple connection only.
@@ -342,13 +344,15 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
+	smtpFields := in.SMTPServer != "" || in.SMTPPort != 0 || in.SMTPSecurity != ""
+	smtpLogin := in.SMTPUsername != "" || in.SMTPPassword != ""
 	switch {
 	case r.Method == http.MethodPost && in.Action == "check" && in.Provider == Zoom && in.Address == zoomServer && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.Password == "" && in.SMTPServer == "" && in.SMTPPort == 0 && in.SMTPSecurity == "" && in.URL == "" && in.DeleteDirectories == nil:
 		c.checkZoom(w, r, e)
 	case r.Method == http.MethodPost && in.Action == "connect" && in.DeleteDirectories == nil:
 		pe, ok := e.(PasswordEntry)
-		account := PasswordAccount{Address: in.Address, Server: in.Server, Port: in.Port, Security: in.Security, Username: in.Username, Password: in.Password, SMTPServer: in.SMTPServer, SMTPPort: in.SMTPPort, SMTPSecurity: in.SMTPSecurity, URL: in.URL}
-		if !ok || !pe.ValidAccount(account) {
+		account := PasswordAccount{Address: in.Address, Server: in.Server, Port: in.Port, Security: in.Security, Username: in.Username, Password: in.Password, SMTPServer: in.SMTPServer, SMTPPort: in.SMTPPort, SMTPSecurity: in.SMTPSecurity, SMTPUsername: in.SMTPUsername, SMTPPassword: in.SMTPPassword, URL: in.URL}
+		if !ok || (in.SMTPUsername == "") != (in.SMTPPassword == "") || !pe.ValidAccount(account) {
 			fail(w, 400, "invalid_request")
 			return
 		}
@@ -364,7 +368,29 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		err := pe.Connect(r.Context(), c.env, account)
 		c.finishPassword(w, r, e, in.Address, err)
-	case r.Method == http.MethodPost && in.Action == "password" && in.DeleteDirectories == nil && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.SMTPServer == "" && in.SMTPPort == 0 && in.SMTPSecurity == "" && in.URL == "":
+	case r.Method == http.MethodPost && in.Action == "smtp" && in.DeleteDirectories == nil && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.Password == "" && in.URL == "":
+		h, ok := e.(*himalaya)
+		if !ok || !smtpFields && !smtpLogin || smtpFields && !validSMTPServer(in.SMTPServer, in.SMTPPort, in.SMTPSecurity) ||
+			in.SMTPUsername != "" && (!printableCredential(in.SMTPUsername, 254) || in.SMTPPassword == "") ||
+			in.SMTPPassword != "" && !printableCredential(in.SMTPPassword, 1024) {
+			fail(w, 400, "invalid_request")
+			return
+		}
+		if !e.Available(c.env) {
+			fail(w, 409, "provider_unavailable")
+			return
+		}
+		if !c.write.TryLock() {
+			fail(w, 503, "native_unavailable")
+			return
+		}
+		if apple, _ := c.appleMember(e, in.Address); apple != "" {
+			c.finishPassword(w, r, e, in.Address, InvalidAccount)
+			return
+		}
+		err := h.updateSMTP(r.Context(), c.env, PasswordAccount{Address: in.Address, SMTPServer: in.SMTPServer, SMTPPort: in.SMTPPort, SMTPSecurity: in.SMTPSecurity, SMTPUsername: in.SMTPUsername, SMTPPassword: in.SMTPPassword})
+		c.finishPassword(w, r, e, in.Address, err)
+	case r.Method == http.MethodPost && in.Action == "password" && in.DeleteDirectories == nil && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && !smtpFields && !smtpLogin && in.URL == "":
 		pe, ok := e.(PasswordEntry)
 		if !ok || !printableCredential(in.Password, 1024) {
 			fail(w, 400, "invalid_request")
@@ -382,7 +408,7 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		err := pe.ChangePassword(r.Context(), c.env, in.Address, in.Password)
 		c.finishPassword(w, r, e, in.Address, err)
-	case r.Method == http.MethodDelete && in.Action == "remove" && in.DeleteDirectories != nil && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.SMTPServer == "" && in.SMTPPort == 0 && in.SMTPSecurity == "" && in.URL == "" && in.Password == "":
+	case r.Method == http.MethodDelete && in.Action == "remove" && in.DeleteDirectories != nil && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && !smtpFields && !smtpLogin && in.URL == "" && in.Password == "":
 		key, err := c.accountKey(e, in.Address, tenant)
 		if errors.Is(err, errOrganisationRequired) {
 			fail(w, 409, "organisation_required")
@@ -417,7 +443,9 @@ func (c *Catalog) finishPassword(w http.ResponseWriter, r *http.Request, e Entry
 func (c *Catalog) refuse(w http.ResponseWriter, p Provider, err error) {
 	var f Failure
 	switch {
-	case errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == EndpointRejected):
+	case errors.Is(err, InvalidAccount):
+		fail(w, 400, "invalid_request")
+	case errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == EndpointRejected || f == SMTPCredentialsRejected || f == SMTPUnreachable):
 		fail(w, 422, string(f))
 	case errors.As(err, &f) && f == CapabilityOff:
 		failCapabilityOff(w)

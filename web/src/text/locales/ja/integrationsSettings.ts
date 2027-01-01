@@ -3,6 +3,14 @@ import { integrationsSettingsText } from "../../integrationsSettings";
 
 export default locale("ja", integrationsSettingsText, {
   refusals: {
+    imap_credentials_rejected:
+      "受信サーバー（IMAP）がユーザー名またはパスワードを受け付けませんでした。設定は保存されていません。",
+    imap_server_unreachable:
+      "受信サーバー（IMAP）に接続できませんでした。サーバー名、ポート、セキュリティを確認してください。設定は保存されていません。",
+    smtp_credentials_rejected:
+      "送信サーバー（SMTP）がユーザー名またはパスワードを受け付けませんでした。設定は保存されていません。",
+    smtp_server_unreachable:
+      "送信サーバー（SMTP）に接続できませんでした。サーバー名、ポート、セキュリティを確認してください。設定は保存されていません。",
     credentials_rejected:
       "サーバーがユーザー名またはパスワードを受け付けませんでした。何も保存していません。",
     server_unreachable:

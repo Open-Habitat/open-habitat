@@ -36,6 +36,15 @@ func TestProtectedIntegrationInput(t *testing.T) {
 	if err != nil || !bytes.Contains(req.body, []byte(`"action":"password"`)) {
 		t.Fatal("password update not constructed", err)
 	}
+	sending := `{"provider":"imap","address":"a@example.test","smtp_password":"separate"}`
+	req, err = parseIntegrationRequest([]string{"integration-account", "update", "--input-file", "-"}, strings.NewReader(sending))
+	if err != nil || !bytes.Contains(req.body, []byte(`"action":"smtp"`)) {
+		t.Fatal("sending password update not constructed", err)
+	}
+	both := strings.TrimSuffix(sending, "}") + `,"password":"read-secret"}`
+	if _, err := parseIntegrationRequest([]string{"integration-account", "update", "--input-file", "-"}, strings.NewReader(both)); err == nil || strings.Contains(err.Error(), "read-secret") {
+		t.Fatal("mixed updates must be refused without echoing credentials")
+	}
 	for _, body := range []string{`{"provider":"imap","address":"a@example.test","password":"secret","action":"remove"}`, `{"uid":0}`, `{"provider":"imap","provider":"caldav","address":"a@example.test"}`, `null`, input + `{}`} {
 		if _, err := parseIntegrationRequest([]string{"integration-account", "create", "--input-file", "-"}, strings.NewReader(body)); err == nil {
 			t.Fatal("accepted ambiguous input")

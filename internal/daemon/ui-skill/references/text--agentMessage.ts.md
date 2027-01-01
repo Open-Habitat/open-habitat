@@ -17,6 +17,7 @@ const fi = {
     sent: "Lähetetty",
     queued: "Meni jonoon",
     held: "Jäi odottamaan toimitusta",
+    withdrawn: "Peruttu",
   },
   quote: (who?: string, time?: string) =>
     who && time
@@ -40,6 +41,7 @@ export const agentMessageText = catalog(fi, {
     sent: "Sent",
     queued: "Queued",
     held: "Held for delivery",
+    withdrawn: "Withdrawn",
   },
   quote: (who, time) =>
     who && time

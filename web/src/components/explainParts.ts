@@ -1337,6 +1337,17 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-provider="iprally"] [data-testid="integration-remove-confirm"]',
   },
   IP05: { kind: "panel", sel: '[data-testid="integration-sign-in"]' },
+  IM01: {
+    kind: "menu",
+    sel: '[data-testid="integration-sending-open"]',
+    opens: true,
+  },
+  IM02: {
+    kind: "input",
+    sel: '[data-testid="integration-smtp-separate"]',
+    opens: true,
+  },
+  IM03: { kind: "once", sel: '[data-testid="integration-sending-save"]' },
   IP06: {
     kind: "panel",
     sel: '[data-testid="iprally-trouble"], [data-testid="iprally-cancelled-help"], [data-testid="iprally-access-help"], [data-testid="iprally-company-help"]',
@@ -1605,6 +1616,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "ST03",
   "ST05",
   "ST06",
+  "IM03",
   "RU04",
   "FP03",
   "FP08",

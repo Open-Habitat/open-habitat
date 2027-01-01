@@ -50,7 +50,7 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 	}
 	defer smtp.Close()
 	var sent atomic.Int32
-	go serveSMTP(smtp, "right-password", &sent, nil)
+	go serveSMTP(smtp, "sender", "sending-password", &sent, nil)
 	port := ln.Addr().(*net.TCPAddr).Port
 	extraToolEnv = []string{"SSL_CERT_FILE=" + caFile}
 	defer func() { extraToolEnv = nil }()
@@ -59,7 +59,7 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 	c := New(Env{Home: home, Config: Config{Tools: map[string]string{"himalaya": binary}}, FixtureTools: true}, Production(), nil)
 	h := c.Handler(allow)
 	account := func(password string, port int) map[string]any {
-		return map[string]any{"action": "connect", "provider": "imap", "address": "person@example.test", "server": "localhost", "port": port, "security": "tls", "username": "person", "password": password, "smtp_server": "localhost", "smtp_port": smtp.Addr().(*net.TCPAddr).Port, "smtp_security": "tls"}
+		return map[string]any{"action": "connect", "provider": "imap", "address": "person@example.test", "server": "localhost", "port": port, "security": "tls", "username": "person", "password": password, "smtp_server": "localhost", "smtp_port": smtp.Addr().(*net.TCPAddr).Port, "smtp_security": "tls", "smtp_username": "sender", "smtp_password": "sending-password"}
 	}
 	if code, out, _ := call(t, h, "POST", AccountsPath, "", account("wrong", port)); code != 422 || errorCode(out) != "credentials_rejected" {
 		t.Fatalf("wrong password: %d %v", code, out)
@@ -72,14 +72,19 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 	}
 	badSMTP := account("right-password", port)
 	badSMTP["smtp_port"] = closedPort
-	if code, out, _ := call(t, h, "POST", AccountsPath, "", badSMTP); code != 422 || errorCode(out) != "server_unreachable" {
+	if code, out, _ := call(t, h, "POST", AccountsPath, "", badSMTP); code != 422 || errorCode(out) != "smtp_server_unreachable" {
 		t.Fatalf("closed SMTP port: %d %v", code, out)
+	}
+	badSMTP = account("right-password", port)
+	badSMTP["smtp_password"] = "wrong-sending-secret"
+	if code, out, raw := call(t, h, "POST", AccountsPath, "", badSMTP); code != 422 || errorCode(out) != "smtp_credentials_rejected" || strings.Contains(raw, "wrong-sending-secret") {
+		t.Fatalf("rejected SMTP login: %d %v", code, out)
 	}
 	if entries, _ := os.ReadDir(filepath.Join(home, himalayaDir)); len(entries) != 0 {
 		t.Fatalf("refused sign-ins left %v", entries)
 	}
 	code, out, raw := call(t, h, "POST", AccountsPath, "", account("right-password", port))
-	if code != 200 || strings.Contains(raw, "right-password") {
+	if code != 200 || strings.Contains(raw, "right-password") || strings.Contains(raw, "sending-password") || strings.Contains(raw, "sender") {
 		t.Fatalf("connect: %d %s", code, raw)
 	}
 	if s := out["account"].(map[string]any)["services"].([]any)[0].(map[string]any)["state"]; s != "ok" {
@@ -121,13 +126,21 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer starttls.Close()
-	go serveSMTP(starttls, "right-password", &sent, &tls.Config{Certificates: []tls.Certificate{cert}})
+	go serveSMTP(starttls, "sender2", "renewed-sending-password", &sent, &tls.Config{Certificates: []tls.Certificate{cert}})
 	second := account("right-password", port)
 	second["address"] = "second@example.test"
-	second["smtp_port"] = starttls.Addr().(*net.TCPAddr).Port
-	second["smtp_security"] = "starttls"
+	for _, k := range []string{"smtp_server", "smtp_port", "smtp_security", "smtp_username", "smtp_password"} {
+		delete(second, k)
+	}
 	if code, out, _ := call(t, h, "POST", AccountsPath, "", second); code != 200 {
-		t.Fatalf("STARTTLS: %d %v", code, out)
+		t.Fatalf("IMAP only: %d %v", code, out)
+	}
+	sending := map[string]any{"action": "smtp", "provider": "imap", "address": second["address"], "smtp_server": "localhost", "smtp_port": starttls.Addr().(*net.TCPAddr).Port, "smtp_security": "starttls", "smtp_username": "sender2", "smtp_password": "renewed-sending-password"}
+	if code, out, _ := call(t, h, "POST", AccountsPath, "", sending); code != 200 {
+		t.Fatalf("add STARTTLS to connected mailbox: %d %v", code, out)
+	}
+	if code, out, _ := call(t, h, "POST", AccountsPath, "", map[string]any{"action": "smtp", "provider": "imap", "address": second["address"], "smtp_password": "wrong"}); code != 422 || errorCode(out) != "smtp_credentials_rejected" {
+		t.Fatalf("SMTP renewal refusal: %d %v", code, out)
 	}
 	// A password rotation must retain SMTP, not silently turn sending off.
 	if code, out, _ := call(t, h, "POST", AccountsPath, "", map[string]any{"action": "password", "provider": "imap", "address": "second@example.test", "password": "right-password"}); code != 200 {
@@ -135,8 +148,17 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 	}
 	file, err := os.ReadFile(filepath.Join(home, himalayaDir, "second@example.test.toml"))
 	parsed, ok := parseHimalayaConfig("second@example.test", file)
-	if err != nil || !ok || parsed.SMTPPort != second["smtp_port"] || parsed.SMTPSecurity != "starttls" {
-		t.Fatal("renewal lost SMTP settings")
+	if err != nil || !ok || parsed.SMTPPort != sending["smtp_port"] || parsed.SMTPSecurity != "starttls" || parsed.SMTPPassword != "renewed-sending-password" || parsed.Password != "right-password" {
+		t.Fatal("renewal did not preserve the other login")
+	}
+	if sent.Load() != 1 {
+		t.Fatal("a settings change sent mail")
+	}
+	if code, out, _ := call(t, h, "DELETE", AccountsPath, "", map[string]any{"action": "remove", "provider": "imap", "address": second["address"], "delete_directories": false}); code != 200 {
+		t.Fatalf("disconnect: %d %v", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(home, himalayaDir, "second@example.test.toml")); !os.IsNotExist(err) {
+		t.Fatalf("disconnect retained the credential file: %v", err)
 	}
 }
 
@@ -237,7 +259,7 @@ func serveIMAP(ln net.Listener, password string) {
 
 // Synthetic SMTP accepts authentication and counts DATA, distinguishing a
 // credential probe or draft from an actual send.
-func serveSMTP(ln net.Listener, password string, sent *atomic.Int32, upgrade *tls.Config) {
+func serveSMTP(ln net.Listener, username, password string, sent *atomic.Int32, upgrade *tls.Config) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -291,7 +313,7 @@ func serveSMTP(ln net.Listener, password string, sent *atomic.Int32, upgrade *tl
 					}
 					decoded, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(response))
 					fields := strings.Split(string(decoded), "\x00")
-					if len(fields) == 3 && signsIn(fields[1], fields[2], password) {
+					if len(fields) == 3 && fields[1] == username && fields[2] == password {
 						write("235 authenticated")
 					} else {
 						write("535 authentication failed")

@@ -23,6 +23,7 @@ it carries. To upgrade, deliver the successor release and change only
 - If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you.
 - Ask your agent to archive this conversation when it’s done. Habitat waits until the reply is saved; if you send another message first, the conversation stays open.
 - Ask your agent to take back a message it sent to another conversation. If Habitat is still holding it, it won’t be delivered and the sent message is marked **Withdrawn**.
+- If you send and receive mail through different services, give each its own login in Settings. You can add or change the sending login without reconnecting the mailbox, and checking it doesn’t send a message.
 
 ### Changed
 

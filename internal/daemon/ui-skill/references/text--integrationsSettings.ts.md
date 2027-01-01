@@ -12,6 +12,14 @@ const fi = {
       "Palvelin ei hyväksynyt tunnusta tai salasanaa. Mitään ei tallennettu.",
     server_unreachable:
       "Palvelimeen ei saatu yhteyttä. Tarkista palvelimen nimi, portti ja suojaus. Mitään ei tallennettu.",
+    imap_credentials_rejected:
+      "Lukupalvelin (IMAP) ei hyväksynyt tunnusta tai salasanaa. Mitään ei tallennettu.",
+    imap_server_unreachable:
+      "Lukupalvelimeen (IMAP) ei saatu yhteyttä. Tarkista nimi, portti ja suojaus. Mitään ei tallennettu.",
+    smtp_credentials_rejected:
+      "Lähetyspalvelin (SMTP) ei hyväksynyt tunnusta tai salasanaa. Mitään ei tallennettu.",
+    smtp_server_unreachable:
+      "Lähetyspalvelimeen (SMTP) ei saatu yhteyttä. Tarkista nimi, portti ja suojaus. Mitään ei tallennettu.",
     endpoint_rejected:
       "DAV-osoitteesta ei löytynyt kalentereita tai yhteystietoja, tai palvelin ohjasi toiseen verkkotunnukseen. Tarkista osoite. Mitään ei tallennettu.",
     account_exists: "Tämä tili on jo yhdistetty.",
@@ -126,6 +134,14 @@ export const integrationsSettingsText = catalog(
         "The server did not accept the username or password. Nothing was saved.",
       server_unreachable:
         "The server could not be reached. Check the server's name, port and security. Nothing was saved.",
+      imap_credentials_rejected:
+        "The reading server (IMAP) did not accept the username or password. Nothing was saved.",
+      imap_server_unreachable:
+        "Could not reach the reading server (IMAP). Check its name, port and security. Nothing was saved.",
+      smtp_credentials_rejected:
+        "The sending server (SMTP) did not accept the username or password. Nothing was saved.",
+      smtp_server_unreachable:
+        "Could not reach the sending server (SMTP). Check its name, port and security. Nothing was saved.",
       endpoint_rejected:
         "No calendars or contacts were found at the DAV address, or the server redirected to another domain. Check the address. Nothing was saved.",
       account_exists: "This account is already connected.",

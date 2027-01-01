@@ -363,6 +363,22 @@ func scheduleAgentPath(path string) bool {
 }
 
 func agentResponseError(method, path string, status int, code string) error {
+	if path == daemon.AgentIntegrationAccountsPath {
+		var message string
+		switch code {
+		case "credentials_rejected":
+			message = "the reading server rejected the login; nothing was saved"
+		case "server_unreachable":
+			message = "could not reach the reading server; nothing was saved"
+		case "smtp_credentials_rejected":
+			message = "the sending server (SMTP) rejected the login; nothing was saved"
+		case "smtp_server_unreachable":
+			message = "could not reach the sending server (SMTP); nothing was saved"
+		}
+		if message != "" {
+			return &cliError{code: code, message: message, exit: 1}
+		}
+	}
 	if path == integrations.AgentMailDraftPath {
 		if err := draftReplyError(code); err != nil {
 			return err
