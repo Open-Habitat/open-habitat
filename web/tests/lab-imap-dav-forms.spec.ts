@@ -36,7 +36,7 @@ test("SMTP and DAV forms remain usable at desktop and phone width", async ({
       await expect(dialog.getByTestId("integration-smtp-password")).toHaveCount(
         0,
       );
-      await dialog.getByRole("checkbox").check();
+      await dialog.getByTestId("integration-smtp-separate").click();
       await dialog
         .getByTestId("integration-smtp-username")
         .fill("sending-user");

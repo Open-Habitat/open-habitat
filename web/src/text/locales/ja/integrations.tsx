@@ -575,7 +575,7 @@ export default locale("ja", integrationsText, {
     `${address}：メールの受信に使うユーザー名とパスワードは変わりません。`,
   sendingSave: "保存",
   sendingSaved: "送信設定を保存しました。",
-  smtpSeparate: "送信に別のログインを使う",
+  smtpSeparate: "送信に別のサインインを使う",
   smtpUsername: "送信用ユーザー名",
   smtpPassword: "送信用パスワード",
   smtpPort: "SMTPポート",
