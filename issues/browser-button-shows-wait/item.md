@@ -38,5 +38,5 @@ Build the lasting flag, without an arrival movement. Meanwhile round 2 varies th
 ## Acceptance Criteria
 
 - [x] The maintainer has chosen a direction from a prototype.
-- [ ] While the agent waits for the person in the browser, the way there stands out in the strip and on a phone, and returns to normal when the wait ends.
-- [ ] The state is readable with reduced motion and by a screen reader.
+- [x] While the agent waits for the person in the browser, the way there stands out in the strip and on a phone, and returns to normal when the wait ends.
+- [x] The state is readable with reduced motion and by a screen reader.

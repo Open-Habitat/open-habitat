@@ -1,5 +1,17 @@
 # Miten odotus tavoittaa toista keskustelua lukevan?
 
+## Toteutettu: pysyvä lippu
+
+Selain odottaa -lippu näkyy reunassa, pyytäneen keskustelun rivillä ja luettavan keskustelun otsikossa. Puhelimessa reunan valikkoa ei tarvitse avata. Reuna ja otsikko avaavat odottavan sivun vaihtamatta keskustelua; rivi avaa myös pyytäneen keskustelun. Katsominen ei ota ohjausta, eikä pyynnön saapuminen avaa paneelia tai vie kohdistusta. Lippu ei näytä pyynnön tekstiä tai sivun otsikkoa. Ohjaus ja odotus ovat eri merkkejä.
+
+Selainpalvelu kertoo pyytäneen keskustelun tunnisteen myös uuteen välilehteen ja sivun latauksen jälkeen. Tämä korjaa @amazingly-charming-amountin saman syyn: aiemmin pyytäneen keskustelun pystyi päättelemään vain tässä välilehdessä luetuista työkaluviesteistä. Keskustelun ulkopuolelta tehty pyyntö ei saa keskusteluriviä.
+
+Ennen toinen pyyntö korvasi ensimmäisen ääneti. Nyt toinen pyyntö torjutaan ja alkuperäinen jää paikalleen. Jonoa ei ole. Odotus näkyy tuoreesta selaintilasta: ohjauksen ottaminen vie lipun, ja Valmis, pyynnön poisto tai kohteen sulkeminen päättää odotuksen. Pyytäneen agentin onnistunut selaintoiminto päättää odotuksen, kun se jatkaa työtä sivulla; pelkkä tarkastelu ei sitä päätä. Jos agentti jatkaa vain keskustelussa, sen on peruttava pyyntö. Vahvistamattomassa yhteystilassa lippua ei näytetä.
+
+**Näyttö:** Kohdennetut Go-, sopimus-, tyyppi- ja kielikatalogitarkistukset sekä 286 Vitest-testiä läpäisty. Playwright kokeili näppäimistöavausta, luonnoksen ja kohdistuksen säilymistä, uudelleenlatausta, toista välilehteä, jaetun keskustelun vierasta, ohjausta ja pyynnön poistumista. Saman pyynnön paluu yhteyskatkosta ei tee uutta tilailmoitusta. Aidon Chromen ja Xvnc:n testi varmisti, että katsominen tuo oikean välilehden eteen muuttamatta ohjausta. Tarkistin kuvat leveyksillä 390, 760, 900 ja 1280 px vaaleassa ja tummassa teemassa sekä erikseen lupapyynnön ja osoitetun paikan rinnalla. Synteettiset kuvat ovat hakemistossa `/var/tmp/agent-keep/browser-flag/`.
+
+Astra-katselmuksessa löytyneet näppäinpainalluksen välitysvirhe ja tarkastelun ennenaikainen kuittaus korjattiin. Oikealla ruudunlukijalla tai asennetussa palvelussa ei tehty koetta. Jos selain jäi käyntiin päivityksen yli, vanha selainprosessi ei tunne pyynnön uutta muotoa. Sulje ja avaa selain kerran, kun et enää tarvitse auki olevia välilehtiä. Koputus jätettiin tarkoituksella seuraavaan muutokseen.
+
 ## Kierros 2: miten valittu lippu koputtaa?
 
 [Kokeilu, tarkat liikkeet ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-2/NOTES.md). Kirjoita viestiä ja paina **Toista**. Katso sama uudelleen **Hitaasti ¼×**. Paina **Toinen pyyntö** ja vertaa samaa tilannetta puhelimessa. **Pelkkä lippu** näyttää kierroksen 1 valinnan, **Liike pois** ohittaa myös sen saapumisliikkeen.
