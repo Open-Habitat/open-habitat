@@ -61,9 +61,11 @@ const layouts = [
     suffix: " without start page",
   },
   { phase: "opened", workspace: "aurinkokello", folded: false, suffix: "" },
+  { phase: "loading", workspace: "aurinkokello", folded: false, suffix: "" },
 ] as const;
 for (const width of [1440, 390]) {
   for (const { phase, workspace, folded, suffix } of layouts) {
+    if (phase === "loading" && width !== 390) continue;
     test(`first message layout ${width} ${phase}${suffix}`, async ({
       page,
     }, info) => {
@@ -95,6 +97,19 @@ for (const width of [1440, 390]) {
           // the ready send, not a message kept while opening the view.
           await expect(
             page.locator('.ah-conversation-frame[data-view="opened"]'),
+          ).toBeVisible();
+        } else if (phase === "loading") {
+          await page.route(
+            "**/api/v1/conversations/*/status",
+            async (route) => {
+              await held;
+              await route.continue().catch(() => {});
+            },
+          );
+          await page.unroute("**/api/v1/conversations");
+          await startEmptyConversation(page);
+          await expect(
+            page.locator('.ah-conversation-frame[data-view="loading"]'),
           ).toBeVisible();
         } else {
           await page.getByTestId("conversation-start").click();
@@ -150,10 +165,16 @@ for (const width of [1440, 390]) {
           );
           shifts.observe({ type: "layout-shift" });
           const seen = new WeakSet<Element>();
+          const visibleUsers = () =>
+            [
+              ...document.querySelectorAll('[data-testid="user-content"]'),
+            ].filter(
+              (node) =>
+                getComputedStyle(node).visibility === "visible" &&
+                node.getClientRects().length > 0,
+            );
           const countMounts = () => {
-            for (const node of document.querySelectorAll(
-              '[data-testid="user-content"]',
-            )) {
+            for (const node of visibleUsers()) {
               if (!seen.has(node)) {
                 seen.add(node);
                 m.mounts++;
@@ -220,9 +241,7 @@ for (const width of [1440, 390]) {
               route: location.search,
               composer: rect(document.querySelector(".ah-cbox")),
               timeline: rect(document.querySelector(".ah-timeline")),
-              users: [
-                ...document.querySelectorAll('[data-testid="user-content"]'),
-              ].map(rect),
+              users: visibleUsers().map(rect),
               empty: !!document.querySelector(
                 '[data-testid="conversation-empty"]',
               ),
@@ -280,7 +299,20 @@ for (const width of [1440, 390]) {
           .elementHandle();
         const field = await input.elementHandle();
         await input.press("Enter");
-        if (phase === "creating") {
+        if (phase === "loading") {
+          // The history-positioning layer can hide the kept row. Record any
+          // painted frame rather than treating an invisible row as a jump.
+          await expect(page.getByTestId("waiting-message")).toBeAttached();
+          await page.evaluate(
+            () =>
+              new Promise<void>((ready) => {
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => ready()),
+                );
+              }),
+          );
+          release();
+        } else if (phase === "creating") {
           await expect(page.getByTestId("waiting-message")).toBeVisible();
           release();
         }
@@ -319,6 +351,24 @@ for (const width of [1440, 390]) {
         expect(await stream?.evaluate((e) => e.isConnected)).toBe(true);
         expect(await field?.evaluate((e) => e.isConnected)).toBe(true);
         expect(measurement.mounts).toBe(1);
+        if (phase === "loading") {
+          const firstVisible = measurement.frames.findIndex(
+            (f) => f.users.length,
+          );
+          expect(firstVisible).toBeGreaterThan(0);
+          const openingYs = measurement.frames
+            .slice(0, firstVisible + 1)
+            .map((f) => f.timeline?.[1] ?? -1);
+          expect(Math.max(...openingYs) - Math.min(...openingYs)).toBeLessThan(
+            1,
+          );
+          const userYs = measurement.frames.flatMap((f) =>
+            f.users.map((r) => r?.[1] ?? -1),
+          );
+          expect(Math.max(...userYs) - Math.min(...userYs)).toBeLessThan(1);
+          await expect(page.getByTestId("user-content")).toHaveCount(1);
+          return;
+        }
         const first = measurement.frames.findIndex((f) => f.users.length > 0);
         expect(first).toBeGreaterThanOrEqual(0);
         const sent = measurement.frames.slice(first);

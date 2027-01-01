@@ -774,11 +774,16 @@ function BrowserConversationContent({
   );
   const nativeHistory = current?.native_history;
   const emptyConversation = !next && !entries.some((e) => e.kind === "user");
-  // An already opened but empty conversation should lay out its first send
-  // just like a draft this document creates. Don't infer this from unloaded
-  // history: existing conversations must still open at their reading place.
+  // Reserve the first-send layout before a kept message can appear. An
+  // empty viewport isn't proof of an empty conversation: while status is
+  // loading, use the catalogue's observation that no native history exists.
   const startedEmpty = useRef(false);
-  if (opened && emptyConversation && current?.state === "idle")
+  if (
+    emptyConversation &&
+    (opened
+      ? current?.state === "idle"
+      : (nativeHistory ?? archive?.history) === "missing")
+  )
     startedEmpty.current = true;
   useEffect(() => {
     onNativeHistory?.(nativeHistory);
