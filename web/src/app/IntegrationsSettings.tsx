@@ -24,8 +24,8 @@ import {
 } from "../components/Integrations";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
-import { zoomText } from "../text/zoom";
 import { integrationsSettingsText } from "../text/integrationsSettings";
+import { zoomText } from "../text/zoom";
 import {
   useExperimentalFeature,
   useExperimentPaused,

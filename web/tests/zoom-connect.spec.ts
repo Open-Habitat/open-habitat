@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 

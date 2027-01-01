@@ -325,9 +325,9 @@ import { workspaceIcons } from "./workspaceIcons";
 import {
   allPlaceWorkspaces,
   guessQuickChoices,
+  type PlaceWhy,
   quickIds,
   resolvePlace,
-  type PlaceWhy,
 } from "./workspaceQuickChoicesState";
 import { choiceForWorkspace } from "./workspaceSubscriptions";
 import {
