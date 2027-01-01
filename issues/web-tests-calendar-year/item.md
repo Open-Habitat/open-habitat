@@ -2,13 +2,15 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Reproduced in focused web checks with the browser-card fix removed
 source_ref: taskfleet:01mb7rd45jaakk0nbafc5j9qq1/web-tests-calendar-year
 originating_run: 01mb7rd45jaakk0nbafc5j9qq1
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Three web tests fail after the calendar year changes
