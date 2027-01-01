@@ -1,5 +1,13 @@
 # Miten odotus tavoittaa toista keskustelua lukevan?
 
+## Kierros 2: miten valittu lippu koputtaa?
+
+[Kokeilu, tarkat liikkeet ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-2/NOTES.md). Kirjoita viestiä ja paina **Toista**. Katso sama uudelleen **Hitaasti ¼×**. Paina **Toinen pyyntö** ja vertaa samaa tilannetta puhelimessa. **Pelkkä lippu** näyttää kierroksen 1 valinnan, **Liike pois** ohittaa myös sen saapumisliikkeen.
+
+**Ikkuna** heilauttaa kuvakkeita yhdessä, **Reuna** kopauttaa koko lippua, **Viesti** kulkee reunasta rivin kautta otsikkoon ja **Lähellä** liikuttaa vain lähintä sinistä viivaa. Valitaanko **Ikkuna**? Siinä sanat eivät liiku ja myös puhelimen ainoa kuvake koputtaa kahdesti. Mikään suunta ei muistuta ajan perusteella. Kahden samanaikaisen pyynnön tiedot ovat edelleen esimerkkejä. Kierros ei muuta tuotetta.
+
+## Kierros 1: valittu Lippu
+
 [Kierros 1: kokeilu, toteutuksen ehdot ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-1/NOTES.md). Valitse **Ennen pyyntöä**, aloita viesti ja paina **Pyyntö saapuu**. Avaa sininen painike, ota ohjaus, kirjaudu ja paina **Valmis**. Kokeile seuraavaksi kahta odottajaa 390 ja 900 pikselin leveydellä. **Nykyinen** on vertailutila. Näppäimet 1–3 vaihtavat suuntaa, R aloittaa tilanteen alusta.
 
 1. **Koputus** liikuttaa vain painiketta. Sen voi ohittaa katseellaan leveällä näytöllä.
