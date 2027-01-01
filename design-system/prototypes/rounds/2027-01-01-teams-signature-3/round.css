@@ -1,0 +1,51 @@
+@import "../2027-01-01-teams-line-1/round.css";
+
+.review output:empty {
+	display: none;
+}
+.ah-shell-body > main:has(.ah-settings-layer) > .ah-state {
+	visibility: hidden;
+}
+.signature .s-editor {
+	min-width: 0;
+	align-items: flex-start;
+}
+.signature .s-lbl {
+	overflow-wrap: anywhere;
+}
+.signature textarea {
+	box-sizing: border-box;
+	width: 100%;
+	field-sizing: content;
+	min-height: 4lh;
+	max-height: 40vh;
+	resize: vertical;
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	font: inherit;
+	line-height: 1.5;
+	padding: var(--ah-s3);
+}
+.signature.example textarea {
+	min-height: 2lh;
+	padding: var(--ah-s1) 0;
+	border: none;
+	border-bottom: 1px dashed var(--ah-line-strong);
+	border-radius: 0;
+	background: transparent;
+}
+.signature textarea:focus,
+.tools :focus-visible {
+	outline: 2px solid var(--ah-accent);
+	outline-offset: 2px;
+}
+.s-main h2:focus {
+	outline: none;
+}
+@media (max-width: 600px) {
+	.signature textarea {
+		font-size: max(16px, var(--ah-size-ui));
+	}
+}
