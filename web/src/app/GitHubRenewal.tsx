@@ -11,8 +11,8 @@ import { ControlButton, controlClassName } from "../components/ControlElements";
 import { exactName } from "../components/repoCatalog";
 import { useText } from "../i18n";
 import { githubText } from "../text/github";
-import { navigationText } from "../text/navigation";
 import { localGitHubText } from "../text/localGitHub";
+import { navigationText } from "../text/navigation";
 import { GitHubDevicePrompt, githubDeviceCode } from "./GitHubDevicePrompt";
 import { type Lookup, lookup } from "./github";
 import {

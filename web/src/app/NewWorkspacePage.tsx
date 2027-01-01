@@ -83,6 +83,12 @@ type ListedRepo = CatalogRepo & {
   base_url?: string;
   github_connection?: string;
 };
+// Keep lookup results as repository data; the route and clone state are
+// used to build their display choices on each render.
+type LookedRepo =
+  | Exclude<LookupView, { state: "found" }>
+  | { state: "found"; name: string; repo: ListedRepo };
+
 const giteaKey = (g: ForgeCloneSource) =>
   `${g.connection_id}/${g.repository_id}`;
 const sameGitea = (a?: ForgeCloneSource, b?: ForgeCloneSource) =>
@@ -188,7 +194,7 @@ export function NewWorkspacePage({
     if (returnedRepository) setQuery(returnedRepository);
   }, [returnedRepository]);
   const [since, setSince] = useState<Since>("0");
-  const [looked, setLooked] = useState<Record<string, LookupView>>({});
+  const [looked, setLooked] = useState<Record<string, LookedRepo>>({});
   const readback = useGitHubRenewalReadback();
   useEffect(() => {
     if (!readback) return;
@@ -200,10 +206,10 @@ export function NewWorkspacePage({
           ? {
               state: "found",
               name,
-              repo: choice({
+              repo: {
                 ...readback.repository,
                 github_connection: readback.github_connection,
-              }),
+              },
             }
           : lookupView(name, readback, !localSignIn),
     }));
@@ -305,10 +311,10 @@ export function NewWorkspacePage({
                   ? {
                       state: "found",
                       name,
-                      repo: choice({
+                      repo: {
                         ...r.repository,
                         github_connection: r.github_connection,
-                      }),
+                      },
                     }
                   : lookupView(name, r, !localSignIn),
             })),
@@ -536,7 +542,7 @@ export function NewWorkspacePage({
         const binding =
           inCatalog(name)?.github_connection ??
           Object.values(looked).find(
-            (entry): entry is Extract<LookupView, { state: "found" }> =>
+            (entry): entry is Extract<LookedRepo, { state: "found" }> =>
               entry.state === "found" &&
               entry.repo.full_name.toLowerCase() === name.toLowerCase(),
           )?.repo.github_connection;
