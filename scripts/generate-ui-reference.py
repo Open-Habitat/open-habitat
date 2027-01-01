@@ -19,7 +19,7 @@ def render(root):
     paths = set((src / "text").glob("*.ts*"))
     paths.update(src / p for p in ("app/settingsIndex.ts", "app/settingsRoute.ts"))
     # Include card targets and the platform detection used by shortcut labels.
-    for relative in ("components/explainParts.ts", "components/altKey.ts"):
+    for relative in ("components/explainParts.ts", "components/altKey.ts", "components/conversationEndKeys.ts"):
         path = src / relative
         if path.exists():
             paths.add(path)

@@ -102,6 +102,100 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("explicit read-through", () => {
+  it("confirms only the captured tail and undoes back to the exact read fields", async () => {
+    const before: ReadPosition = {
+      rev: 1,
+      put_back: 0,
+      checkpoint: "u0",
+      seen: [["u1", "u1"]],
+      reply_seen: "a0",
+    };
+    const store = await seeded(before);
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    const waiting = store.markReadThrough(id, entries.slice(0, -1), "a1");
+    expect(store.readPosition(id)).toEqual(before);
+    expect(deferred[0].write).toEqual({
+      base_rev: 1,
+      base_put_back: 0,
+      checkpoint: "a1",
+      reply_seen: "a1",
+    });
+    deferred[0].resolve(
+      result({ rev: 2, put_back: 0, checkpoint: "a1", reply_seen: "a1" }, true),
+    );
+    const undo = await waiting;
+    const marked = store.readPosition(id);
+    if (!marked) throw new Error("missing confirmed read position");
+    expect(
+      unreadForPosition(entries, marked, timeline).map(({ key }) => key),
+    ).toEqual(["a2"]);
+    const undone = undo();
+    expect(deferred[1].write).toEqual({
+      base_rev: 2,
+      base_put_back: 0,
+      reset: true,
+      checkpoint: "u0",
+      seen: [["u1", "u1"]],
+      reply_seen: "a0",
+    });
+    const restored = { ...before, rev: 3, put_back: 1 };
+    deferred[1].resolve(result(restored, true));
+    await undone;
+    expect(store.readPosition(id)).toEqual(restored);
+    store.dispose();
+  });
+
+  it("leaves the marks unchanged and does not retry when the write fails", async () => {
+    const prior = { rev: 1, put_back: 0, checkpoint: "a0", reply_seen: "a0" };
+    const store = await seeded(prior);
+    vi.mocked(writeReadPosition).mockRejectedValue(new Error("unavailable"));
+    await expect(store.markReadThrough(id, entries)).rejects.toThrow(
+      "unavailable",
+    );
+    expect(store.readPosition(id)).toEqual(prior);
+    expect(writeReadPosition).toHaveBeenCalledTimes(1);
+    store.dispose();
+  });
+
+  it("waits for ordinary reading and never undoes a later device's read", async () => {
+    const store = await seeded({ rev: 1, put_back: 0, checkpoint: "a0" });
+    vi.mocked(writeReadPosition).mockImplementation((_id, write) =>
+      pendingWrite(write),
+    );
+    store.reportRowsRead(
+      id,
+      unreadForPosition(entries, { checkpoint: "a0" }, timeline),
+      [["u1", "u1"]],
+      entries,
+    );
+    const mark = store.markReadThrough(id, entries.slice(0, -1));
+    expect(deferred).toHaveLength(1);
+    deferred[0].resolve(
+      result({ rev: 2, put_back: 0, checkpoint: "u1" }, true),
+    );
+    await flush();
+    expect(deferred[1].write).toEqual({
+      base_rev: 2,
+      base_put_back: 0,
+      checkpoint: "a1",
+    });
+    deferred[1].resolve(
+      result({ rev: 3, put_back: 0, checkpoint: "a1" }, true),
+    );
+    const undo = await mark;
+    store.receiveReadChanged(id, {
+      read_position: { rev: 4, put_back: 0, checkpoint: "a2" },
+    });
+    await expect(undo()).rejects.toThrow("changed");
+    expect(deferred).toHaveLength(2);
+    expect(store.readPosition(id)?.checkpoint).toBe("a2");
+    store.dispose();
+  });
+});
+
 describe("read position write reconciliation", () => {
   it("keeps a put-back requested while an earlier read acknowledgement is in flight", async () => {
     const store = await seeded({

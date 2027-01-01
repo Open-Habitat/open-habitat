@@ -20,6 +20,23 @@ const fi = {
     `● Agentti työskentelee${duration ? ` ${duration}` : ""}${count > 0 ? ` (${count})` : ""}`,
   jumpReply: (count: number) => `● Uusi vastaus (${count})`,
   jumpLatest: "Viimeisimpään",
+  jumpEnd: "Loppuun",
+  jumpEndAndRead: "Loppuun ja merkitse luetuksi",
+  jumpActivityAndRead: (label: string) =>
+    `${label} · Loppuun ja merkitse luetuksi`,
+  jumpEndHint: (label: string, key: string) => `${label} (${key})`,
+  jumpNextUnread: (left: number) =>
+    `Seuraava lukematon · ${formatNumber(left)}`,
+  findingBeginning: "Haetaan keskustelun alkua…",
+  stopFindingBeginning: "Lopeta haku",
+  beginningUnavailable: "Aivan alkuun ei päästy.",
+  markingRead: "Merkitään luetuksi…",
+  markedRead: "Merkitty luetuksi. Voit vielä kumota.",
+  markReadFailed: "Luetuksi merkitsemistä ei voitu vahvistaa.",
+  undoRead: "Kumoa",
+  undoReadLabel: "Kumoa: palauta lukemattomat viestit ja aiempi paikka",
+  undoingRead: "Kumotaan…",
+  undoReadFailed: "Lukemattomia viestejä ei voitu palauttaa.",
   sinceAway: (total: number, left: number) =>
     `Uutta, kun olit poissa · ${left ? `${formatNumber(left)}/${formatNumber(total)} lukematta` : `${formatNumber(total)} ${plural("fi", total, { one: "viesti", other: "viestiä" })}, luettu`}`,
   jumpSinceAway: (seen: boolean, left: number) =>
@@ -161,6 +178,22 @@ export const conversationText = catalog(
       `● Agent working${duration ? ` ${duration}` : ""}${count > 0 ? ` (${count})` : ""}`,
     jumpReply: (count) => `● New reply (${count})`,
     jumpLatest: "To the latest",
+    jumpEnd: "To the end",
+    jumpEndAndRead: "To the end and mark as read",
+    jumpActivityAndRead: (label: string) =>
+      `${label} · To the end and mark as read`,
+    jumpEndHint: (label: string, key: string) => `${label} (${key})`,
+    jumpNextUnread: (left: number) => `Next unread · ${formatNumber(left)}`,
+    findingBeginning: "Finding the start of the conversation…",
+    stopFindingBeginning: "Stop looking",
+    beginningUnavailable: "Couldn’t reach the very beginning.",
+    markingRead: "Marking as read…",
+    markedRead: "Marked as read. Undo is available.",
+    markReadFailed: "Couldn’t confirm the messages were marked as read.",
+    undoRead: "Undo",
+    undoReadLabel: "Undo: restore unread messages and your previous place",
+    undoingRead: "Undoing…",
+    undoReadFailed: "Couldn’t restore the unread messages.",
     sinceAway: (total: number, left: number) =>
       `New while you were away · ${left ? `${formatNumber(left)}/${formatNumber(total)} unread` : `${formatNumber(total)} ${plural("en-US", total, { one: "message read", other: "messages read" })}`}`,
     jumpSinceAway: (seen: boolean, left: number) =>

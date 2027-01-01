@@ -116,6 +116,38 @@ export function rowIndexOf(entries: HistoryEntry[], key: string): number {
   return keys.indexOf(owners.get(key) ?? key);
 }
 
+export function readingPlaceAt(
+  viewport: HTMLElement,
+  entries: HistoryEntry[],
+): ReadingPlace | undefined {
+  const rows = feedRows(viewport);
+  const top = viewport.getBoundingClientRect().top;
+  const keys = visibleEntryKeys(entries);
+  for (let i = 0; i < rows.length; i++) {
+    const rect = rows[i].getBoundingClientRect();
+    if (rect.bottom > top && keys[i])
+      return {
+        key: keys[i],
+        offset: rect.top - top,
+        tail: entries.at(-1)?.entry_key,
+      };
+  }
+}
+
+/** A cancelled or cut page leaves its cursor in place. The journey stops
+ * there; that end of the readable window is not necessarily the beginning. */
+export async function pageTowardBeginning(
+  store: ConversationStore,
+  id: string,
+  before: string,
+) {
+  await store.readOlder(id);
+  const window = store.read(id);
+  if (!window || window.historyCut || window.next === before)
+    throw new Error("older history unavailable");
+  return window.next;
+}
+
 type Anchor = { key: string; offset: number; scrollTop?: number };
 export function useReadingPosition(
   entries: HistoryEntry[],
@@ -205,21 +237,10 @@ export function useReadingPosition(
   const captureAnchor = useCallback(() => {
     const viewport = feed.current;
     if (!viewport || wasAtBottom.current || overscrolled(viewport)) return;
-    const rows = feedRows(viewport);
-    const top = viewport.getBoundingClientRect().top;
-    const keys = visibleEntryKeys(latest.current.entries);
-    for (let i = 0; i < rows.length; i++) {
-      const rect = rows[i].getBoundingClientRect();
-      if (rect.bottom > top && keys[i]) {
-        const place = { key: keys[i], offset: rect.top - top };
-        readingAnchor.current = { ...place, scrollTop: viewport.scrollTop };
-        if (id)
-          store.savePosition(id, {
-            ...place,
-            tail: latest.current.entries.at(-1)?.entry_key,
-          });
-        return;
-      }
+    const place = readingPlaceAt(viewport, latest.current.entries);
+    if (place) {
+      readingAnchor.current = { ...place, scrollTop: viewport.scrollTop };
+      if (id) store.savePosition(id, place);
     }
   }, [id, store]);
   const restoreAnchor = useCallback(

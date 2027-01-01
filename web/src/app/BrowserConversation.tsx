@@ -319,7 +319,7 @@ import {
 } from "./questionPanelState";
 import { useQuickModelList } from "./quickModelList";
 import { useReadingLayoutSpace } from "./readingLayoutSpace";
-import { rowRead } from "./readState";
+import { readRowMatcher } from "./readState";
 import { useRecapHold, useRecapPresentationHold } from "./recapHold";
 import { useReload } from "./reloadView";
 import { replyExcerpt, replyText } from "./replyExcerpt";
@@ -363,11 +363,14 @@ import {
   mergeReturnedDraft,
   useDraftValue,
 } from "./useConversationDraft";
+import { moveConversation, useConversationEnds } from "./useConversationEnds";
 import { draftModelKey, useDraftModelChoice } from "./useDraftModelChoice";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
   giveOpeningToReader,
   isReadingIntro,
+  pageTowardBeginning,
+  readingPlaceAt,
   useFollowLatest,
   useOpeningPosition,
   useReadingPositionLayout,
@@ -4949,21 +4952,14 @@ function BrowserConversationContent({
   });
   const readMetadata = useConversationMetadata(store);
   const sharedRead = id ? readMetadata.readPositions.get(id) : undefined;
-  const readCorner = useMemo(
-    () =>
-      sharedRead && id
-        ? {
-            isRead: (entryKey: string) =>
-              rowRead(entries, sharedRead, {
-                key: entryKey,
-                through: entryKey,
-              }),
-            putBack: (entryKey: string) =>
-              store.putBackRead(id, entries, entryKey),
-          }
-        : undefined,
-    [sharedRead, entries, store, id],
-  );
+  const readCorner = useMemo(() => {
+    if (!sharedRead || !id) return;
+    const read = readRowMatcher(entries, sharedRead);
+    return {
+      isRead: (entryKey: string) => read({ key: entryKey, through: entryKey }),
+      putBack: (entryKey: string) => store.putBackRead(id, entries, entryKey),
+    };
+  }, [sharedRead, entries, store, id]);
   const returning = useReturnToPlace({
     id,
     store,
@@ -5004,6 +5000,51 @@ function BrowserConversationContent({
       jumpState !== "shown" &&
       jumpState !== "missing",
     sinceAway,
+  });
+  const followEnd = (viewport: HTMLElement, animate: boolean) => {
+    clearLayoutSpace();
+    wasAtBottom.current = true;
+    readingAnchor.current = undefined;
+    if (id) store.savePosition(id);
+    setAwayFromLatest(false);
+    setUnseen(0);
+    moveConversation(
+      viewport,
+      viewport.scrollHeight - viewport.clientHeight,
+      animate,
+    );
+  };
+  const ends = useConversationEnds({
+    scope: id,
+    feed,
+    enabled: presentTranscript && opened && !!id,
+    before: next,
+    cut: historyCut,
+    loadOlder: (before) =>
+      id ? pageTowardBeginning(store, id, before) : Promise.resolve(undefined),
+    atBeginning: (viewport) => {
+      clearLayoutSpace();
+      wasAtBottom.current = false;
+      moveConversation(viewport, 0, false);
+      captureAnchor();
+      setAwayFromLatest(viewport.scrollHeight > viewport.clientHeight + 1);
+    },
+    atEnd: followEnd,
+    markRead: sinceAway.markRead,
+    restorePlace: (viewport) => {
+      const wasFollowing = wasAtBottom.current;
+      const place = readingPlaceAt(viewport, entries);
+      const top = viewport.scrollTop;
+      return () => {
+        if (wasFollowing) followEnd(viewport, false);
+        else if (!place || !adoptPlace(place)) {
+          wasAtBottom.current = false;
+          moveConversation(viewport, top, false);
+          captureAnchor();
+          setAwayFromLatest(true);
+        } else if (id) store.savePosition(id, place);
+      };
+    },
   });
   const pendingEntry = (
     key: string,
@@ -5931,6 +5972,7 @@ function BrowserConversationContent({
           ) : null}
           <ConversationStream
             streamRef={feed}
+            endKeys={presentTranscript && opened && !!id}
             onPointerDown={(event) => {
               const stream = event.currentTarget;
               const field = section.current?.querySelector<HTMLTextAreaElement>(
@@ -6534,23 +6576,8 @@ function BrowserConversationContent({
                       }
                       latestDuration={duration}
                       showJumpToLatest={awayFromLatest}
-                      onJumpToLatest={() => {
-                        clearLayoutSpace();
-                        wasAtBottom.current = true;
-                        readingAnchor.current = undefined;
-                        if (id) store.savePosition(id);
-                        setAwayFromLatest(false);
-                        feed.current?.scrollTo({
-                          top: feed.current.scrollHeight,
-                          behavior: window.matchMedia(
-                            "(prefers-reduced-motion: reduce)",
-                          ).matches
-                            ? "instant"
-                            : "smooth",
-                        });
-                        feed.current?.focus({ preventScroll: true });
-                        setUnseen(0);
-                      }}
+                      ends={ends}
+                      onJumpToLatest={ends.end}
                     />
                   </AgentMessageContext.Provider>
                 </ReplyContext.Provider>

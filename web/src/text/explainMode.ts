@@ -1679,6 +1679,29 @@ const fi = {
       lead: "Tarkistaa saapuiko viesti ja yrittää lähettää sen uudelleen, jos sitä ei löydy.",
       know: "Viesti voi silti olla jo perillä. Lähetys ei käytä luonnoksen muokkauksia.",
     },
+    K41: {
+      name: "Keskustelun alku ja loppu",
+      lead: "Siirry ensimmäiseen tai viimeiseen viestiin näppäimillä. Viestikentässä näppäin siirtää ensin kohdistimen tekstin reunaan.",
+    },
+    K42: {
+      name: "Loppuun",
+      lead: "Siirtyy viimeiseen viestiin ja merkitsee siihen asti luetuksi, jos keskustelussa on lukematonta.",
+      know: "Merkinnät ja aiemman paikan voi palauttaa hetken ajan.",
+    },
+    K43: {
+      name: "Kumoa",
+      lead: "Palauttaa lukemattomat merkinnät ja paikan, jossa olit ennen loppuun siirtymistä.",
+    },
+    K44: {
+      name: "Lopeta haku",
+      lead: "Lopettaa keskustelun alun haun ja jättää sinut nykyiseen paikkaan.",
+      try: "Lopeta haku",
+    },
+    K45: {
+      name: "Loppuun",
+      lead: "Siirtyy keskustelun viimeiseen viestiin.",
+      try: "Siirry loppuun",
+    },
     K40: {
       name: "Poista lähetysyritys",
       lead: "Poistaa epävarman yrityksen, jotta voit jatkaa kirjoittamista ja lähettää uuden viestin.",
@@ -1816,9 +1839,9 @@ const fi = {
       try: "Poista",
     },
     K36: {
-      name: "Siirry uusiin",
-      lead: "Vie uuteen kohtaan keskustelussa. Painike kertoo, mihin asti luit muualla, ja montako uutta viestiä on vielä lukematta.",
-      try: "Siirry uusiin",
+      name: "Seuraava lukematon",
+      lead: "Vie seuraavaan lukemattomaan viestiin. Luku kertoo, montako lukematonta viestiä on alempana. Jos luit jo muualla loppuun, pääset suoraan sinne.",
+      try: "Seuraava lukematon",
     },
     K37: {
       name: "Uutta, kun olit poissa",
@@ -5427,6 +5450,29 @@ export const explainModeText = catalog(
         lead: "Checks whether the message arrived and tries sending it again if it isn't found.",
         know: "The message may already have arrived. This sends the original, not your edited draft.",
       },
+      K41: {
+        name: "Start and end of the conversation",
+        lead: "Use the shortcuts to jump to the first or last message. In the message field, the shortcut moves the cursor to the edge of the text first.",
+      },
+      K42: {
+        name: "To the end",
+        lead: "Goes to the last message and marks everything up to it as read if anything is unread.",
+        know: "For a few seconds you can restore the unread marks and your previous place.",
+      },
+      K43: {
+        name: "Undo",
+        lead: "Restores the unread marks and the place you were before jumping to the end.",
+      },
+      K44: {
+        name: "Stop looking",
+        lead: "Stops looking for the start and leaves you where you are.",
+        try: "Stop looking",
+      },
+      K45: {
+        name: "To the end",
+        lead: "Goes to the last message in the conversation.",
+        try: "Go to the end",
+      },
       K40: {
         name: "Remove attempt",
         lead: "Clears the uncertain attempt so you can write and send a new message.",
@@ -5564,9 +5610,9 @@ export const explainModeText = catalog(
         try: "Remove",
       },
       K36: {
-        name: "Go to new messages",
-        lead: "Go to the new part of the conversation. It says how far you read elsewhere and how many new messages are unread.",
-        try: "Go to new messages",
+        name: "Next unread",
+        lead: "Jumps to the next unread message. The number tells you how many unread messages are below. If you already read to the end elsewhere, it takes you there instead.",
+        try: "Next unread",
       },
       K37: {
         name: "New while you were away",

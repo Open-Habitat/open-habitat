@@ -8,13 +8,15 @@ import {
   useState,
 } from "react";
 import { BrowserCardOrderProvider } from "../app/browserCardOrder";
-import { formatDate, liveText } from "../i18n";
+import type { useConversationEnds } from "../app/useConversationEnds";
+import { formatDate, liveText, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { conversationText } from "../text/conversation";
 import { AttachmentChips, attachmentsIn, messageText } from "./AttachmentChips";
-import { DisclosureButton } from "./ControlElements";
+import { ControlButton, DisclosureButton } from "./ControlElements";
 import { ConversationFloatingAction } from "./ConversationFrame";
 import { MessageTime } from "./ConversationTimes";
+import { endKeyHint } from "./conversationEndKeys";
 import { messageClock } from "./conversationTimes";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
@@ -82,6 +84,7 @@ export function ConversationTimeline({
   problem,
   onJumpToLatest,
   sinceAway,
+  ends,
   readCorner,
   recap,
 }: {
@@ -93,6 +96,7 @@ export function ConversationTimeline({
     keptMessage?: string;
   })[];
   recap?: { after?: string; content: ReactNode };
+  ends?: ReturnType<typeof useConversationEnds>;
   readCorner?: ReadCornerControl;
   sinceAway?: {
     first?: string;
@@ -103,6 +107,7 @@ export function ConversationTimeline({
     belowCount: number;
     readElsewhereUntil?: number;
     readElsewhereBelow?: boolean;
+    canMarkRead?: boolean;
     jump: () => void;
   };
   newContentCount?: number;
@@ -134,6 +139,16 @@ export function ConversationTimeline({
         ...items.slice(insertAt),
       ]
     : items;
+  const latestLabel = latestWorking
+    ? txt.jumpWorking(latestDuration ?? "", newContentCount)
+    : newContentCount > 0
+      ? txt.jumpReply(newContentCount)
+      : undefined;
+  const latestAria = latestWorking
+    ? txt.jumpWorkingLabel(newContentCount)
+    : newContentCount > 0
+      ? txt.jumpReplyLabel(newContentCount)
+      : undefined;
   return (
     <section
       data-testid="conversation-timeline"
@@ -165,7 +180,9 @@ export function ConversationTimeline({
       </p>
       <ol className="ah-feed">
         <BrowserCardOrderProvider>
-          <ReadCornerContext.Provider value={readCorner}>
+          <ReadCornerContext.Provider
+            value={ends?.readPending ? undefined : readCorner}
+          >
             {rows.map((item) => (
               <TimelineRow
                 key={item.id}
@@ -187,63 +204,197 @@ export function ConversationTimeline({
           </ReadCornerContext.Provider>
         </BrowserCardOrderProvider>
       </ol>
-      {sinceAway &&
-      (sinceAway.belowCount > 0 || sinceAway.readElsewhereBelow) ? (
+      {ends ? <ConversationEndsStatus ends={ends} /> : null}
+      {ends?.replacesJump ? null : sinceAway &&
+        (sinceAway.belowCount > 0 || sinceAway.readElsewhereBelow) ? (
         <ConversationFloatingAction>
-          <Button
-            data-testid="jump-new-since-away"
-            size="row"
-            label={
-              sinceAway.belowCount === 0
-                ? txt.jumpReadElsewhereEnd
-                : sinceAway.readElsewhereBelow &&
-                    sinceAway.readElsewhereUntil !== undefined
-                  ? txt.jumpReadElsewhere(
-                      messageClock(sinceAway.readElsewhereUntil),
-                      sinceAway.belowCount,
-                    )
-                  : txt.jumpSinceAway(
-                      sinceAway.dividerSeen,
-                      sinceAway.belowCount,
-                    )
-            }
-            variant="secondary"
-            trailingIcon="down"
-            presentation="floating"
-            onPress={sinceAway.jump}
-          />
+          {ends && sinceAway.belowCount > 0 ? (
+            <div className="ah-conversation-split">
+              <ControlButton
+                data-testid="jump-new-since-away"
+                size="row"
+                variant="secondary"
+                title={
+                  sinceAway.readElsewhereBelow &&
+                  sinceAway.readElsewhereUntil !== undefined
+                    ? txt.jumpReadElsewhere(
+                        messageClock(sinceAway.readElsewhereUntil),
+                        sinceAway.belowCount,
+                      )
+                    : txt.jumpNextUnread(sinceAway.belowCount)
+                }
+                onPress={sinceAway.jump}
+              >
+                {txt.jumpNextUnread(sinceAway.belowCount)}
+              </ControlButton>
+              <ConversationEndButton
+                onPress={ends.end}
+                marksRead={!!sinceAway.canMarkRead}
+                compact
+              />
+            </div>
+          ) : ends && sinceAway.canMarkRead ? (
+            <ConversationEndButton onPress={ends.end} marksRead />
+          ) : (
+            <Button
+              data-testid="jump-new-since-away"
+              size="row"
+              label={
+                sinceAway.belowCount === 0
+                  ? txt.jumpReadElsewhereEnd
+                  : sinceAway.readElsewhereBelow &&
+                      sinceAway.readElsewhereUntil !== undefined
+                    ? txt.jumpReadElsewhere(
+                        messageClock(sinceAway.readElsewhereUntil),
+                        sinceAway.belowCount,
+                      )
+                    : txt.jumpSinceAway(
+                        sinceAway.dividerSeen,
+                        sinceAway.belowCount,
+                      )
+              }
+              variant="secondary"
+              trailingIcon="down"
+              presentation="floating"
+              onPress={ends ? ends.end : sinceAway.jump}
+            />
+          )}
         </ConversationFloatingAction>
       ) : showJumpToLatest ? (
         <ConversationFloatingAction>
-          <Button
-            data-unread-count={newContentCount}
-            data-working={latestWorking}
-            data-testid="jump-latest"
-            size="row"
-            label={
-              latestWorking
-                ? txt.jumpWorking(latestDuration ?? "", newContentCount)
-                : newContentCount > 0
-                  ? txt.jumpReply(newContentCount)
-                  : txt.jumpLatest
-            }
-            variant="secondary"
-            ariaLabel={
-              latestWorking
-                ? txt.jumpWorkingLabel(newContentCount)
-                : newContentCount > 0
-                  ? txt.jumpReplyLabel(newContentCount)
-                  : txt.jumpLatest
-            }
-            trailingIcon="down"
-            presentation="floating"
-            onPress={onJumpToLatest}
-          />
+          {ends ? (
+            <ConversationEndButton
+              onPress={ends.endFromLatest}
+              marksRead={!!sinceAway?.canMarkRead}
+              latest={{
+                label: latestLabel,
+                ariaLabel: latestAria,
+                working: latestWorking,
+                count: newContentCount,
+              }}
+            />
+          ) : (
+            <Button
+              data-unread-count={newContentCount}
+              data-working={latestWorking}
+              data-testid="jump-latest"
+              size="row"
+              label={latestLabel ?? txt.jumpLatest}
+              variant="secondary"
+              ariaLabel={latestAria ?? txt.jumpLatest}
+              trailingIcon="down"
+              presentation="floating"
+              onPress={onJumpToLatest}
+            />
+          )}
         </ConversationFloatingAction>
       ) : null}
     </section>
   );
 }
+function ConversationEndButton({
+  onPress,
+  marksRead,
+  compact,
+  latest,
+}: {
+  onPress: () => void;
+  marksRead: boolean;
+  compact?: boolean;
+  latest?: {
+    label?: string;
+    ariaLabel?: string;
+    working?: boolean;
+    count: number;
+  };
+}) {
+  const t = useText(conversationText);
+  const label = marksRead ? t.jumpEndAndRead : t.jumpEnd;
+  return (
+    <ControlButton
+      data-testid={latest ? "jump-latest" : "jump-to-end"}
+      data-unread-count={latest?.count}
+      data-working={latest?.working}
+      data-marks-read={marksRead ? "" : undefined}
+      size="row"
+      variant="secondary"
+      presentation={compact ? undefined : "floating"}
+      aria-label={
+        latest?.ariaLabel
+          ? marksRead
+            ? t.jumpActivityAndRead(latest.ariaLabel)
+            : latest.ariaLabel
+          : label
+      }
+      title={t.jumpEndHint(label, endKeyHint)}
+      onPress={onPress}
+    >
+      {latest?.label ?? t.jumpEnd}
+      {latest ? <Icon name="down" /> : null}
+    </ControlButton>
+  );
+}
+
+export function ConversationEndsStatus({
+  ends,
+}: {
+  ends: ReturnType<typeof useConversationEnds>;
+}) {
+  const t = useText(conversationText);
+  const status = ends.status;
+  const message =
+    status === "paging"
+      ? t.findingBeginning
+      : status === "oldest-unavailable"
+        ? t.beginningUnavailable
+        : status === "marking"
+          ? t.markingRead
+          : status === "undo"
+            ? t.markedRead
+            : status === "undoing"
+              ? t.undoingRead
+              : status === "mark-failed"
+                ? t.markReadFailed
+                : status === "undo-failed"
+                  ? t.undoReadFailed
+                  : undefined;
+  const visible = status && status !== "undo";
+  return (
+    <ConversationFloatingAction>
+      <div
+        className={
+          status ? "ah-conversation-jump-status" : "ah-visually-hidden"
+        }
+      >
+        <span
+          className={visible ? undefined : "ah-visually-hidden"}
+          role="status"
+        >
+          {message}
+        </span>
+        {status === "paging" ? (
+          <Button
+            data-testid="stop-finding-beginning"
+            size="row"
+            variant="secondary"
+            label={t.stopFindingBeginning}
+            onPress={ends.cancel}
+          />
+        ) : status === "undo" ? (
+          <Button
+            data-testid="undo-read-through"
+            size="row"
+            variant="secondary"
+            label={t.undoRead}
+            ariaLabel={t.undoReadLabel}
+            onPress={ends.undo}
+          />
+        ) : null}
+      </div>
+    </ConversationFloatingAction>
+  );
+}
+
 /** A message's saved time in epoch milliseconds and, on a long turn's final
  * answer, the turn's duration in words (conversation-times). */
 export type MessageAt = { ms: number; took?: string };

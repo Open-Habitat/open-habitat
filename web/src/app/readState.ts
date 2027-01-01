@@ -147,32 +147,30 @@ export function advanceProgress(
 }
 
 /** Whether a timeline row is covered by a position's read prefix or seen rows. */
-export function rowRead(
+export function readRowMatcher(
   entries: readonly Pick<HistoryEntry, "entry_key">[],
   position: Pick<ReadPosition, "checkpoint" | "seen">,
-  row: Pick<UnreadRow, "key" | "through">,
-): boolean {
+) {
+  // Build once per position, not once per row of a fully paged transcript.
   const index = new Map(entries.map(({ entry_key }, at) => [entry_key, at]));
-  const checkpointIndex = position.checkpoint
+  const checkpoint = position.checkpoint
     ? (index.get(position.checkpoint) ?? -1)
     : -1;
-  const throughIndex = index.get(row.through);
-  if (
-    checkpointIndex >= 0 &&
-    throughIndex !== undefined &&
-    throughIndex <= checkpointIndex
-  )
-    return true;
   const seen = seenKeys(position.seen ?? []);
-  if (seen.has(versionKey([row.key, row.through]))) return true;
-  if (throughIndex === undefined) return false;
-  for (const [start, through] of position.seen ?? []) {
-    const startIndex = index.get(start);
-    const endIndex = index.get(through);
-    if (startIndex === undefined || endIndex === undefined) continue;
-    if (throughIndex >= startIndex && throughIndex <= endIndex) return true;
-  }
-  return false;
+  const ranges = (position.seen ?? []).flatMap(([start, through]) => {
+    const from = index.get(start);
+    const to = index.get(through);
+    return from === undefined || to === undefined ? [] : [[from, to]];
+  });
+  return (row: Pick<UnreadRow, "key" | "through">) => {
+    const through = index.get(row.through);
+    return (
+      (through !== undefined &&
+        (through <= checkpoint ||
+          ranges.some(([from, to]) => through >= from && through <= to))) ||
+      seen.has(versionKey([row.key, row.through]))
+    );
+  };
 }
 
 /** The rows after a stored position that are still unread. A positioned

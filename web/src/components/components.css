@@ -1853,6 +1853,52 @@ details[open] > summary:not([class])::before {
 .ah-floating-controls [data-ah-primitive="button"] {
   pointer-events: auto;
 }
+.ah-conversation-split {
+  display: inline-flex;
+  max-inline-size: calc(100% - var(--ah-s4));
+  border-radius: var(--ah-r-pill);
+  box-shadow: 0 2px 8px var(--ah-scrim);
+  white-space: nowrap;
+}
+.ah-floating-controls .ah-conversation-split [data-ah-primitive="button"] {
+  min-inline-size: 44px;
+  padding-inline: var(--ah-s3);
+}
+.ah-floating-controls
+  .ah-conversation-split
+  [data-ah-primitive="button"]:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  padding-inline-start: var(--ah-s4);
+}
+.ah-floating-controls
+  .ah-conversation-split
+  [data-ah-primitive="button"]:last-child {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: 0;
+  padding-inline-end: var(--ah-s4);
+}
+.ah-conversation-split > :focus-visible {
+  z-index: 1;
+}
+.ah-conversation-jump-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  max-inline-size: calc(100% - var(--ah-s4));
+  border-radius: var(--ah-r-pill);
+  padding: var(--ah-s1) var(--ah-s3);
+  border: 1px solid var(--ah-control-line);
+  background: var(--ah-surface);
+  font-size: var(--ah-size-meta);
+  pointer-events: auto;
+}
+.ah-conversation-jump-status:has(> .ah-visually-hidden) {
+  padding: 0;
+  border: 0;
+  box-shadow: 0 2px 8px var(--ah-scrim);
+}
 /* Shared navigation v2: the same rail renders in the desktop strip and phone drawer. */
 .ah-account-presentation {
   display: inline-flex;

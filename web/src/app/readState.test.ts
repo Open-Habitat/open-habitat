@@ -6,8 +6,8 @@ import {
   boundSeen,
   lastReadReply,
   mergePositions,
+  readRowMatcher,
   resetFrom,
-  rowRead,
   unreadForPosition,
 } from "./readState";
 
@@ -44,10 +44,9 @@ describe("shared read positions", () => {
     expect(
       unreadForPosition(entries, position, timeline).map((row) => row.key),
     ).toEqual(["u1", "a1", "a2"]);
-    expect(rowRead(entries, position, { key: "a0", through: "a0" })).toBe(true);
-    expect(rowRead(entries, position, { key: "a1", through: "a1" })).toBe(
-      false,
-    );
+    const read = readRowMatcher(entries, position);
+    expect(read({ key: "a0", through: "a0" })).toBe(true);
+    expect(read({ key: "a1", through: "a1" })).toBe(false);
   });
 
   it("treats a checkpoint missing from the loaded branch as unresolved reading", () => {

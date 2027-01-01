@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: high
 related: ['@read-position-across-devices']
 provenance: user

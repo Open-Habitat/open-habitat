@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { textNow } from "../i18n";
 import { conversationFrameText } from "../text/conversationFrame";
 import { ConversationTimeFormats } from "./ConversationTimes";
+import { conversationEndsAria } from "./conversationEndKeys";
 
 const FloatingControls = createContext<HTMLElement | null>(null);
 const ConversationPane = createContext<{
@@ -28,10 +29,12 @@ export function ConversationFrame({
   children,
   className,
   view,
+  testId,
   terminalDock,
 }: {
   children: ReactNode;
   className?: string;
+  testId?: string;
   terminalDock?: "open" | "maximized";
   /** Which state of the conversation the frame shows (creation, loading,
    * opened); the frame itself stays through them. */
@@ -101,6 +104,7 @@ export function ConversationFrame({
     <section
       className={`ah-conversation-frame ah-reading-view${className ? ` ${className}` : ""}`}
       data-view={view}
+      data-testid={testId}
       data-terminal-dock={terminalDock}
       ref={setRoot}
     >
@@ -131,9 +135,11 @@ export function ConversationStream({
   onScroll,
   label,
   onPointerDown,
+  endKeys,
 }: {
   children: ReactNode;
   label?: string;
+  endKeys?: boolean;
   streamRef?: React.Ref<HTMLElement>;
   onScroll?: () => void;
   onPointerDown?: React.PointerEventHandler<HTMLElement>;
@@ -144,6 +150,7 @@ export function ConversationStream({
       className="ah-conversation-stream"
       tabIndex={-1}
       aria-label={label ?? textNow(conversationFrameText).conversation}
+      aria-keyshortcuts={endKeys ? conversationEndsAria : undefined}
       ref={streamRef}
       onScroll={onScroll}
       onPointerDown={onPointerDown}

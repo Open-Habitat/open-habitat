@@ -4,6 +4,7 @@ Generated from web/src/components/explainParts.ts; do not edit.
 
 ```tsx
 import type { explainModeText } from "../text/explainMode";
+import { endKeyHint, startKeyHint } from "./conversationEndKeys";
 import { terminalShortcutHint } from "./terminalShortcut";
 
 /** What each part the explain mode explains is, keyed by its card id in
@@ -703,6 +704,23 @@ export const parts: Record<CardId, Part> = {
   K38: { kind: "once", sel: '[data-testid="message-mark-unread"]' },
   K39: { kind: "once", sel: '[data-testid="opening-resend"]' },
   K40: { kind: "once", sel: '[data-testid="opening-remove"]' },
+  K41: {
+    kind: "info",
+    sel: ".ah-conversation-stream[aria-keyshortcuts]",
+    key: `${startKeyHint} / ${endKeyHint}`,
+  },
+  K42: {
+    kind: "once",
+    sel: ':is([data-testid="jump-to-end"], [data-testid="jump-latest"])[data-marks-read]',
+    key: endKeyHint,
+  },
+  K43: { kind: "once", sel: '[data-testid="undo-read-through"]' },
+  K44: { kind: "once", sel: '[data-testid="stop-finding-beginning"]' },
+  K45: {
+    kind: "nav",
+    sel: ':is([data-testid="jump-to-end"], [data-testid="jump-latest"]):not([data-marks-read])',
+    key: endKeyHint,
+  },
   SK01: { kind: "once", sel: '[data-testid="side-ask"]' },
   SK02: { kind: "panel", sel: '[data-testid="side-card"]' },
   SK03: { kind: "once", sel: '[data-testid="side-close"]' },
@@ -1617,6 +1635,8 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "K38",
   "K39",
   "K40",
+  "K42",
+  "K43",
   "WK04",
   "WK05",
   "RK02",

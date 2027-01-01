@@ -108,6 +108,54 @@ async function inviteAndJoin(alice: Page, bob: Page) {
   ).toContainText("Bob Example", { timeout: 20000 });
 }
 
+test("@conversation-ends guests jump to either end without writing the owner's reading marks", async ({
+  page: alice,
+  browser,
+}) => {
+  await aliceConversation(alice);
+  const bob = await bobPage(browser);
+  try {
+    await inviteAndJoin(alice, bob);
+    const stream = bob.getByTestId("shared-conversation-stream");
+    const input = bob.getByTestId("message-input");
+    const start =
+      process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
+    const end =
+      process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+    let writes = 0;
+    bob.on("request", (request) => {
+      if (
+        request.method() === "PUT" &&
+        request.url().includes("/api/v1/account/read-positions/")
+      )
+        writes++;
+    });
+    await bob.emulateMedia({ reducedMotion: "reduce" });
+    await bob.addStyleTag({
+      content:
+        "[data-testid=shared-feed] > li:has([data-testid=user-content]) { padding-bottom: 1000px }",
+    });
+    const gap = () =>
+      stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    const top = () => stream.evaluate((el) => el.scrollTop);
+    await input.focus();
+    await bob.keyboard.press(end);
+    await expect.poll(gap).toBeLessThan(2);
+    await expect.poll(top).toBeGreaterThan(200);
+    await bob.keyboard.press(start);
+    await expect.poll(top).toBeLessThan(2);
+    await expect(
+      stream.getByText("Mitä täällä on?", { exact: true }),
+    ).toBeInViewport();
+    await bob.keyboard.press(end);
+    await expect.poll(gap).toBeLessThan(2);
+    await expect(bob.getByTestId("undo-read-through")).toHaveCount(0);
+    expect(writes).toBe(0);
+  } finally {
+    await bob.context().close();
+  }
+});
+
 test("@browser-wait a shared conversation does not show the owner's browser request to a guest", async ({
   page: alice,
   browser,

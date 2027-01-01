@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Button } from "../components";
 import type { TurnStep } from "../components/AgentTurn";
+import { ConversationEndsStatus } from "../components/Conversation";
+import { ConversationFrame } from "../components/ConversationFrame";
 import { Composer } from "../components/composer/Composer";
+import { conversationEndsAria } from "../components/conversationEndKeys";
 import {
   PersonAvatar,
   QueuedParticipantMessage,
@@ -47,6 +50,7 @@ import {
 import { loadedPrompts } from "./promptRecall";
 import { useReadingLayoutSpace } from "./readingLayoutSpace";
 import { ServerBrowserWaitHeader } from "./ServerBrowser";
+import { moveConversation, useConversationEnds } from "./useConversationEnds";
 
 // A participant's view of another person's conversation (ADR 0038 section
 // 6): the invitation under Jaettu kanssasi, and once joined, the
@@ -356,6 +360,7 @@ function SharedConversationView({
     before?: string;
     pending: boolean;
   }>({ entries: [], pending: false });
+  const olderRead = useRef<Promise<string | undefined> | undefined>(undefined);
   const [problem, setProblem] = useState<"gone" | "paused" | "host">();
   // A refused stream does not reconnect: opening again after a pause does.
   const [opening, setOpening] = useState(0);
@@ -586,6 +591,59 @@ function SharedConversationView({
     setSelectedQuestion(undefined);
     requestAnimationFrame(() => feed.current?.focus({ preventScroll: true }));
   }, [showQuestions, problem, state, openGuestCount, keepGuestQuestions]);
+  const loadOlder = (before: string) => {
+    if (olderRead.current) return olderRead.current;
+    setOlder((o) => ({ ...o, pending: true }));
+    const read = readGuestHistory(share, undefined, before)
+      .then((page) => {
+        if (!alive.current || !page.boundary_found)
+          throw new Error("older history unavailable");
+        const next = page.older_complete ? undefined : page.next_before;
+        if (!page.older_complete && (!next || next === before))
+          throw new Error("older history unavailable");
+        setOlder((o) => {
+          const known = new Set(o.entries.map((e) => e.entry_key));
+          return {
+            entries: [
+              ...page.entries.filter((e) => !known.has(e.entry_key)),
+              ...o.entries,
+            ],
+            before: next,
+            pending: o.pending,
+          };
+        });
+        return next;
+      })
+      .finally(() => {
+        olderRead.current = undefined;
+        if (alive.current) setOlder((o) => ({ ...o, pending: false }));
+      });
+    olderRead.current = read;
+    return read;
+  };
+  const ends = useConversationEnds({
+    scope: share,
+    feed,
+    enabled: !!state && !problem && !showQuestions,
+    before: older.before,
+    loadOlder,
+    atBeginning: (viewport) => {
+      clearLayoutSpace();
+      atEnd.current = false;
+      moveConversation(viewport, 0, false);
+    },
+    atEnd: (viewport) => {
+      clearLayoutSpace();
+      atEnd.current = true;
+      // A guest's scroll handler derives following directly from the position.
+      // Do not let intermediate frames of an animation switch it off.
+      moveConversation(
+        viewport,
+        viewport.scrollHeight - viewport.clientHeight,
+        false,
+      );
+    },
+  });
   if (problem === "gone") return <SharedUnavailable />;
   if (problem === "paused") return <SharedPaused onRetry={reread} />;
   if (!state)
@@ -633,29 +691,6 @@ function SharedConversationView({
     ...older.entries.filter((e) => !latest.has(e.entry_key)),
     ...entries,
   ];
-  const loadOlder = () => {
-    const before = older.before;
-    if (!before || older.pending) return;
-    setOlder((o) => ({ ...o, pending: true }));
-    void readGuestHistory(share, undefined, before)
-      .then((page) => {
-        if (!alive.current) return;
-        setOlder((o) => {
-          const known = new Set(o.entries.map((e) => e.entry_key));
-          return {
-            entries: [
-              ...page.entries.filter((e) => !known.has(e.entry_key)),
-              ...o.entries,
-            ],
-            before: page.older_complete ? undefined : page.next_before,
-            pending: false,
-          };
-        });
-      })
-      .catch(() => {
-        if (alive.current) setOlder((o) => ({ ...o, pending: false }));
-      });
-  };
   const shownEntries = all.map((e) =>
     e.notice && (e.notice.view || e.notice.file_offer)
       ? {
@@ -894,10 +929,7 @@ function SharedConversationView({
         revision,
       }}
     >
-      <section
-        className="ah-conversation-frame"
-        data-testid="shared-conversation"
-      >
+      <ConversationFrame testId="shared-conversation">
         <header className="ah-mp-shared-head">
           <div className="ah-mp-shared-title">
             <h1>{state.title || t.untitled}</h1>
@@ -934,6 +966,8 @@ function SharedConversationView({
         {/* biome-ignore lint/a11y/noStaticElementInteractions: Release reserved space before a native scroll gesture. */}
         <div
           className="ah-conversation-stream"
+          data-testid="shared-conversation-stream"
+          aria-keyshortcuts={showQuestions ? undefined : conversationEndsAria}
           ref={feed}
           tabIndex={-1}
           onWheel={(event) => {
@@ -976,7 +1010,10 @@ function SharedConversationView({
                 size="row"
                 label={t.loadOlder}
                 pending={older.pending}
-                onPress={loadOlder}
+                onPress={() => {
+                  if (older.before)
+                    void loadOlder(older.before).catch(() => {});
+                }}
               />
             </div>
           ) : null}
@@ -994,6 +1031,7 @@ function SharedConversationView({
             </ol>
           )}
         </div>
+        <ConversationEndsStatus ends={ends} />
         <Composer
           readPrompt={loadedPrompts(all, state.you.subject)}
           value={draft}
@@ -1039,7 +1077,7 @@ function SharedConversationView({
           onFollowUp={send}
           onModeChange={() => {}}
         />
-      </section>
+      </ConversationFrame>
     </SharedViewer.Provider>
   );
 }

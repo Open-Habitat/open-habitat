@@ -115,7 +115,7 @@ import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
 import { providerLimitResetDescription } from "./providerLimitReset";
-import { rowRead } from "./readState";
+import { readRowMatcher } from "./readState";
 import { ChooseRewindContext, RewindEntryRow } from "./rewindView";
 import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import {
@@ -130,16 +130,18 @@ import { latestSettings } from "./sessionSettings";
 import type { Agent } from "./snapshot";
 import { TurnBrowserSource } from "./TurnBrowserSource";
 import { TurnChangesRoot, TurnChangesSource } from "./TurnChangesSource";
+import { moveConversation, useConversationEnds } from "./useConversationEnds";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
   feedRows,
   giveOpeningToReader,
   isReadingScrollKey,
+  pageTowardBeginning,
+  readingPlaceAt,
   rowIndexOf,
   scrollToEnd,
   useOpeningPosition,
   useReturnToPlace,
-  visibleEntryKeys,
 } from "./useReadingPosition";
 import { useSettledWarning } from "./useSettledWarning";
 import { useTranscriptOpening } from "./useTranscriptOpening";
@@ -2531,20 +2533,11 @@ function HistoryViewContent({
     )
       return;
     following.current = false;
-    const top = viewport.getBoundingClientRect().top;
-    const rows = feedRows(viewport);
-    const keys = visibleEntryKeys(entries);
-    for (let i = 0; i < rows.length; i++) {
-      const rect = rows[i].getBoundingClientRect();
-      if (rect.bottom > top && keys[i]) {
-        anchor.current = { key: keys[i], offset: rect.top - top };
-        anchoredAt.current = viewport.scrollTop;
-        store.savePosition(agent.agent_id, {
-          ...anchor.current,
-          tail: entries.at(-1)?.entry_key,
-        });
-        break;
-      }
+    const place = readingPlaceAt(viewport, entries);
+    if (place) {
+      anchor.current = place;
+      anchoredAt.current = viewport.scrollTop;
+      store.savePosition(agent.agent_id, place);
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: a route change or a recap inserted before the saved row can move it without changing entries.
@@ -2709,21 +2702,15 @@ function HistoryViewContent({
   });
   const readMetadata = useConversationMetadata(store);
   const sharedRead = readMetadata.readPositions.get(agent.agent_id);
-  const readCorner = useMemo(
-    () =>
-      sharedRead
-        ? {
-            isRead: (entryKey: string) =>
-              rowRead(entries, sharedRead, {
-                key: entryKey,
-                through: entryKey,
-              }),
-            putBack: (entryKey: string) =>
-              store.putBackRead(agent.agent_id, entries, entryKey),
-          }
-        : undefined,
-    [sharedRead, entries, store, agent.agent_id],
-  );
+  const readCorner = useMemo(() => {
+    if (!sharedRead) return;
+    const read = readRowMatcher(entries, sharedRead);
+    return {
+      isRead: (entryKey: string) => read({ key: entryKey, through: entryKey }),
+      putBack: (entryKey: string) =>
+        store.putBackRead(agent.agent_id, entries, entryKey),
+    };
+  }, [sharedRead, entries, store, agent.agent_id]);
   const historyReady = presentTranscript && state !== "loading";
   const returning = useReturnToPlace({
     id: agent.agent_id,
@@ -2754,6 +2741,47 @@ function HistoryViewContent({
       jumpState !== "shown" &&
       jumpState !== "missing",
     sinceAway,
+  });
+  const followEnd = (viewport: HTMLElement, animate: boolean) => {
+    following.current = true;
+    anchor.current = undefined;
+    anchoredAt.current = undefined;
+    store.savePosition(agent.agent_id);
+    moveConversation(
+      viewport,
+      viewport.scrollHeight - viewport.clientHeight,
+      animate,
+    );
+  };
+  const heldPlace = useRef({ hold, capture });
+  heldPlace.current = { hold, capture };
+  const ends = useConversationEnds({
+    scope: agent.agent_id,
+    feed: stream,
+    enabled: historyReady && entries.length > 0,
+    before: window?.next,
+    cut: window?.historyCut,
+    loadOlder: (before) => pageTowardBeginning(store, agent.agent_id, before),
+    atBeginning: (viewport) => {
+      moveConversation(viewport, 0, false);
+      capture(true);
+    },
+    atEnd: followEnd,
+    markRead: sinceAway.markRead,
+    restorePlace: (viewport) => {
+      const wasFollowing = following.current;
+      const place = readingPlaceAt(viewport, entries);
+      const top = viewport.scrollTop;
+      return () => {
+        if (wasFollowing) followEnd(viewport, false);
+        else if (place && heldPlace.current.hold(place))
+          store.savePosition(agent.agent_id, place);
+        else {
+          moveConversation(viewport, top, false);
+          heldPlace.current.capture(true);
+        }
+      };
+    },
   });
   const loadMore = async () => {
     if (!window?.next || busy) return;
@@ -2882,7 +2910,11 @@ function HistoryViewContent({
         detailsExpanded={details}
         onToggleDetails={() => setDetails(!details)}
       />
-      <ConversationStream streamRef={stream} onScroll={() => capture()}>
+      <ConversationStream
+        streamRef={stream}
+        endKeys={historyReady && entries.length > 0}
+        onScroll={() => capture()}
+      >
         <HandoffLinks
           handoff={handoff}
           workspace={workspaceId}
@@ -2946,7 +2978,8 @@ function HistoryViewContent({
               sinceAway={sinceAway}
               readCorner={readCorner}
               emptyLabel={txt.empty}
-              onJumpToLatest={() => {}}
+              ends={ends}
+              onJumpToLatest={ends.end}
               problem={{
                 title: txt.unavailable,
                 description: txt.unavailableDetail,

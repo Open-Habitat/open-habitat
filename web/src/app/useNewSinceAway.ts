@@ -12,11 +12,12 @@ import {
 import type { HistoryEntry } from "./history";
 import type { ReadPosition } from "./readPositions";
 import {
+  messageEntry,
   projectVisit,
   type RowVersion,
+  readRowMatcher,
   rowEndDwellMs,
   rowEndVisible,
-  rowRead,
   rowsSince,
   seenKeys,
   type TimelineRow,
@@ -25,6 +26,7 @@ import {
   versionKey,
   versionOf,
 } from "./readState";
+import type { ReadThrough } from "./useConversationEnds";
 import { isReadingIntro } from "./useReadingPosition";
 import { useViewOfferAvailability } from "./ViewHost";
 import {
@@ -142,6 +144,8 @@ export function useNewSinceAway({
   const committedTimeline = useRef(timeline);
   committedTimeline.current = timeline;
   const started = useRef(new Map<string, number>());
+  const explicitReading = useRef<object | undefined>(undefined);
+  const [readingResumed, resumeReading] = useState(0);
   const held = useRef(new Set<string>());
   const localRead = useRef(new Set<string>());
   const lastPutBack = useRef(0);
@@ -171,17 +175,17 @@ export function useNewSinceAway({
   const unreadCurrent =
     position && id ? unreadForPosition(entries, position, timeline) : [];
   const unreadKeys = new Set(unreadCurrent.map((row) => row.key));
-  const stretch = visit
-    ? rowsSince(entries, undefined, timeline, true).filter((row) => {
-        const version = versionKey(versionOf(row));
-        if (localRead.current.has(version)) return false;
-        return (
-          position !== undefined &&
-          rowRead(entries, position, row) &&
-          !rowRead(entries, visit.openPosition, row)
-        );
-      })
-    : [];
+  const stretch = (() => {
+    if (!visit || !position) return [];
+    const readNow = readRowMatcher(entries, position);
+    const readAtOpening = readRowMatcher(entries, visit.openPosition);
+    return rowsSince(entries, undefined, timeline, true).filter(
+      (row) =>
+        !localRead.current.has(versionKey(versionOf(row))) &&
+        readNow(row) &&
+        !readAtOpening(row),
+    );
+  })();
   const readElsewhere = stretch.length > 0;
   const effectiveBatch = new Map<string, string>();
   let total = 0;
@@ -261,6 +265,7 @@ export function useNewSinceAway({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset window state when the conversation scope changes.
   useLayoutEffect(() => {
+    explicitReading.current = undefined;
     started.current.clear();
     held.current.clear();
     localRead.current.clear();
@@ -457,6 +462,7 @@ export function useNewSinceAway({
       const current = store.readPosition(id);
       if (!current) return;
       if (
+        explicitReading.current ||
         interrupted ||
         document.hidden ||
         isReadingIntro(viewport) ||
@@ -552,8 +558,10 @@ export function useNewSinceAway({
         // window too; none of those is another window's reading.
         const after = store.readPosition(id);
         if (before && after) {
+          const readBefore = readRowMatcher(entries, before);
+          const readAfter = readRowMatcher(entries, after);
           for (const row of allRows) {
-            if (rowRead(entries, after, row) && !rowRead(entries, before, row))
+            if (readAfter(row) && !readBefore(row))
               localRead.current.add(versionKey(versionOf(row)));
           }
         }
@@ -603,9 +611,60 @@ export function useNewSinceAway({
     readReady,
     visit,
     latestReplyId,
+    readingResumed,
   ]);
 
+  const markRead = (): ReadThrough | undefined => {
+    const current = id && store.readPosition(id);
+    if (!id || !current || skip || explicitReading.current) return;
+    const unread = unreadForPosition(
+      entries,
+      current,
+      committedTimeline.current,
+    );
+    if (!unread.length) return;
+    const token = {};
+    explicitReading.current = token;
+    started.current.clear();
+    const localVersions = unread
+      .map((row) => versionKey(versionOf(row)))
+      .filter((version) => !localRead.current.has(version));
+    for (const version of localVersions) localRead.current.add(version);
+    const reply = latestReplyId
+      ? entries.find((entry) => entry.entry_key === latestReplyId)?.entry_key
+      : entries.findLast(messageEntry)?.entry_key;
+    return {
+      undo: store
+        .markReadThrough(id, entries, reply)
+        .catch((error: unknown) => {
+          if (explicitReading.current === token)
+            for (const version of localVersions)
+              localRead.current.delete(version);
+          throw error;
+        }),
+      finish: (holdUnread = false) => {
+        if (explicitReading.current !== token) return;
+        explicitReading.current = undefined;
+        const saved = store.readPosition(id);
+        if (holdUnread && saved) {
+          for (const row of unreadForPosition(
+            entries,
+            saved,
+            committedTimeline.current,
+          ))
+            held.current.add(versionKey(versionOf(row)));
+          for (const version of localVersions)
+            if (held.current.has(version)) localRead.current.delete(version);
+          putBackAt.current = Date.now();
+        }
+        resumeReading((n) => n + 1);
+      },
+    };
+  };
+
   return {
+    markRead,
+    canMarkRead: !skip && unreadCurrent.length > 0,
     ready:
       !scope ||
       (readReady &&

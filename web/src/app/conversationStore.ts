@@ -209,6 +209,7 @@ type PendingReadWrite = {
     generation?: string;
   };
   writing: boolean;
+  inFlight?: Promise<void>;
   timer?: ReturnType<typeof setTimeout>;
   retry: number;
 };
@@ -363,6 +364,7 @@ export class ConversationStore {
   private readPending = new Map<string, PendingReadWrite>();
   private readWriteLast = new Map<string, number>();
   private readPositionsLoaded = false;
+  private explicitReadWrites = new Set<string>();
   private readCsrf?: string;
   private readLoadAbort?: AbortController;
   private readLoadTimer?: ReturnType<typeof setTimeout>;
@@ -667,7 +669,13 @@ export class ConversationStore {
   }
   private scheduleReadWrite(id: string, immediate = false) {
     const pending = this.readPending.get(id);
-    if (!pending || pending.deferred || pending.writing || !this.readCsrf)
+    if (
+      !pending ||
+      pending.deferred ||
+      pending.writing ||
+      !this.readCsrf ||
+      this.explicitReadWrites.has(id)
+    )
       return;
     if (pending.timer !== undefined) clearTimeout(pending.timer);
     pending.timer = undefined;
@@ -683,7 +691,12 @@ export class ConversationStore {
       }, wait);
     } else void this.sendReadWrite(id);
   }
-  private async sendReadWrite(id: string, keepalive = false) {
+  private sendReadWrite(id: string, keepalive = false) {
+    const pending = this.readPending.get(id);
+    if (!pending || pending.writing || this.explicitReadWrites.has(id)) return;
+    pending.inFlight = this.flushReadWrite(id, keepalive);
+  }
+  private async flushReadWrite(id: string, keepalive: boolean) {
     const pending = this.readPending.get(id);
     const csrf = this.readCsrf;
     if (
@@ -878,6 +891,87 @@ export class ConversationStore {
         if (again) again.timer = undefined;
         void this.sendReadWrite(id);
       }, current.retry);
+    }
+  }
+  /** Explicit jumps and their undo wait for confirmation. Neither retries
+   * against a newer device's choice, nor publishes optimistic unread marks. */
+  async markReadThrough(
+    id: string,
+    entries: readonly HistoryEntry[],
+    reply?: string,
+  ) {
+    const checkpoint = entries.at(-1)?.entry_key;
+    if (!checkpoint) throw new Error("missing read target");
+    const { before, after } = await this.writeExplicitRead(id, (prior) => {
+      const target = { checkpoint, ...(reply ? { reply_seen: reply } : {}) };
+      return mergeForward(prior, target, entries);
+    });
+    return async () => {
+      await this.writeExplicitRead(id, () => before, after);
+    };
+  }
+  private async writeExplicitRead(
+    id: string,
+    desired: (prior: ReadPosition) => ReadFields,
+    undoOf?: ReadPosition,
+  ) {
+    if (this.disposed || !this.readCsrf || this.explicitReadWrites.has(id))
+      throw new Error("read position unavailable");
+    this.explicitReadWrites.add(id);
+    try {
+      const observed = this.confirmedReadPositions.get(id) ?? emptyReadPosition;
+      const pending = this.readPending.get(id);
+      if (pending?.writing) await pending.inFlight;
+      // Settle already-started reading before choosing an undo point. Never
+      // discard a reset or a newer read queued while the explicit PUT is out.
+      if (!undoOf && this.readPending.get(id)?.deferred === false) {
+        await this.flushReadWrite(id, false);
+        if (this.readPending.get(id)?.deferred === false)
+          throw new Error("previous reading not confirmed");
+      }
+      if (this.disposed || !this.readCsrf)
+        throw new Error("read position unavailable");
+      const base = this.confirmedReadPositions.get(id) ?? emptyReadPosition;
+      if (
+        (observed.rev && base.generation !== observed.generation) ||
+        base.put_back !== observed.put_back ||
+        (undoOf &&
+          (base.rev !== undoOf.rev ||
+            base.generation !== undoOf.generation ||
+            base.put_back !== undoOf.put_back ||
+            this.readPending.has(id)))
+      )
+        throw new Error("read position changed");
+      const prior = this.sharedReadPositions.get(id) ?? base;
+      const before = fieldsOf(prior);
+      const fields = desired(prior);
+      const result = await writeReadPosition(
+        this.readConversationId(id),
+        {
+          base_rev: base.rev,
+          base_put_back: base.put_back,
+          ...(base.generation ? { base_generation: base.generation } : {}),
+          ...(undoOf ? { reset: true as const } : {}),
+          ...fields,
+        },
+        this.readCsrf,
+      );
+      if (this.disposed) throw new Error("read position unavailable");
+      const after = normalizePosition(result.read_position);
+      // Do not let an HTTP reply from a former lifetime undo a newer event.
+      const current = this.confirmedReadPositions.get(id);
+      if (
+        !current ||
+        current.generation === base.generation ||
+        current.generation === after.generation
+      )
+        this.receiveReadChanged(id, { read_position: after });
+      if (!result.applied) throw new Error("read position changed");
+      return { before, after };
+    } finally {
+      this.explicitReadWrites.delete(id);
+      if (this.readPending.get(id)?.timer === undefined)
+        this.scheduleReadWrite(id);
     }
   }
   attachReadPositions(csrf: string) {
