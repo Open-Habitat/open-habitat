@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@small-hosted-installations', '@microsoft-ask-admin-approval']
 provenance: agent
 source_ref: connections-migration-20270101/microsoft-app-unverified
+lane: unlaned
+preparation: ready
 ---
 
 # Microsoft's approval page calls Habitat's app unverified

@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@integrations-unification']
 provenance: agent
 source_ref: connections-migration-20270101/mail-separate-smtp-login
+lane: unlaned
+preparation: ready
 ---
 
 # A mailbox can send with a different login than it reads with

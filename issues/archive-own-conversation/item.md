@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@handoff-asks-about-own-waits']
 provenance: agent
 source_ref: archive-own-conversation-20270101
+lane: unlaned
+preparation: ready
 ---
 
 # An agent can archive its own conversation when its reply ends

@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@integrations-unification']
 provenance: agent
 source_ref: connections-migration-20270101/mail-all-inboxes-and-roles
+lane: unlaned
+preparation: ready
 ---
 
 # One call reads all inboxes, and folders are known by role

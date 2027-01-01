@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@m365-agent-permissions', '@microsoft-app-unverified']
 provenance: agent
 source_ref: connections-migration-20270101/microsoft-ask-admin-approval
+lane: unlaned
+preparation: ready
 ---
 
 # A person can ask their administrator to approve the Microsoft connection

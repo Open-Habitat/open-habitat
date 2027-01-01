@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@agent-agent-message']
 provenance: agent
 source_ref: withdraw-agent-message-20270101
+lane: unlaned
+preparation: ready
 ---
 
 # Withdraw a held or queued agent message
