@@ -1,0 +1,17 @@
+# Miten odotus tavoittaa toista keskustelua lukevan?
+
+[Kierros 1: kokeilu, toteutuksen ehdot ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-1/NOTES.md). Valitse **Ennen pyyntöä**, aloita viesti ja paina **Pyyntö saapuu**. Avaa sininen painike, ota ohjaus, kirjaudu ja paina **Valmis**. Kokeile seuraavaksi kahta odottajaa 390 ja 900 pikselin leveydellä. **Nykyinen** on vertailutila. Näppäimet 1–3 vaihtavat suuntaa, R aloittaa tilanteen alusta.
+
+1. **Koputus** liikuttaa vain painiketta. Sen voi ohittaa katseellaan leveällä näytöllä.
+2. **Pyyntö** avaa tehtävän sanoiksi painikkeeseen. Se vie lisätilaa ja edellyttää turvallista lyhyttä tekstiä.
+3. **Lippu** toistaa saman merkin reunassa, keskustelurivillä ja otsikossa. Se vie otsikkotilaa, mutta löytyy myös silloin, kun käyttäjä ei nähnyt liikettä tai reuna on piilossa.
+
+**Valitaanko Lippu?** Suosittelen sitä, koska se näyttää sekä mistä pyyntö tuli että mistä siihen pääsee nykyistä keskustelua sulkematta. Liike lakkaa kaikissa suunnissa alle sekunnissa. Katsominen ei kuittaa odotusta.
+
+Kierros ei muuta tuotetta. Nykyinen palvelin kertoo yhden pyynnön ja sen ikkunan. Kahden samanaikaisen pyynnön kohdistus ja poistuminen on mallinnettu, ei toteutettu. Valinta ja tuotantotyö ovat avoinna.
+
+## Tarkistus
+
+`node design-system/prototypes/build-round.mjs rounds/2027-01-01-browser-wait-1` rakentaa yhden tiedoston. `check-round.mjs` tarkistaa valitsimen ja ohjauksen palautuksen. Kierroksen `check-view.mjs` kokeilee myös Habitatin eristettyä kehystä sisältöpolitiikkoineen, molempia teemoja, leveyksiä 390, 760, 900, 1280 ja 1920 px, keskeneräistä viestiä, näppäimistöä, vähennettyä liikettä ja kahden pyynnön kulkua. Esimerkkikuvat ja vastaava HTML: `/var/tmp/agent-keep/browser-button-shows-wait/round-1/`.
+
+UI-viite sekä seitsemän kohdennettua Vitest-tiedostoa (314 testiä, mukana kielikatalogit) läpäisivät tarkistukset. `scripts/test-web-fast.sh`: tyylit ja tyypit kunnossa, 3254/3257 testiä läpi. Kolme vuodenvaihteen päivämääräoletusta on kirjattu erikseen: @web-tests-calendar-year.
