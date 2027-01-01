@@ -105,6 +105,8 @@ test("@lab a GitLab connection is made from Koodipalvelut, its nested projects a
   page,
 }) => {
   test.setTimeout(120_000);
+  // The card compares its clock with the synthetic token's 2027-10-27 expiry.
+  await page.clock.setFixedTime(new Date("2026-10-27T12:00:00Z"));
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const fixture = await (

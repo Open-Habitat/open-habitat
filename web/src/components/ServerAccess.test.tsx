@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { AccessEntry, AccessView } from "../app/serverAccess";
 import { ServerAccess } from "./ServerAccess";
+
+afterEach(() => vi.useRealTimers());
 
 const entries: AccessEntry[] = [
   {
@@ -712,7 +714,11 @@ it("names only the defaults a sign-in did not hand over", () => {
   );
 });
 
-it("names a site key copy the site gave, and whether it is an earlier key", () => {
+it.each([
+  [new Date(2026, 9, 22, 12), "21.10."],
+  [new Date(2027, 0, 1, 12), "21.10.2026"],
+])("names the earlier key the site gave (viewed on %s)", (now, date) => {
+  vi.setSystemTime(now);
   const view: AccessView = {
     ...base,
     entries: entries.map((e) =>
@@ -740,7 +746,7 @@ it("names a site key copy the site gave, and whether it is an earlier key", () =
   );
   openRow("43");
   expect(screen.getByTestId("access-ai-given-43").textContent).toBe(
-    "AI-avain annettu 21.10. (aiempi avain)",
+    `AI-avain annettu ${date} (aiempi avain)`,
   );
   expect(screen.queryByTestId("access-ai-given-42")).toBeNull();
 });

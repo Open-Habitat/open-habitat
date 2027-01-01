@@ -193,9 +193,9 @@ it("recentConversations puts this tab's openings first, then the latest changes"
   ).toEqual(["pi:glossary", "pi:notice", "pi:tiles"]);
 });
 
-it("daysAgo counts calendar days", () => {
-  const now = new Date(2026, 10, 15, 9).getTime();
-  expect(daysAgo(new Date(2026, 10, 15, 1).getTime(), now)).toBe(0);
-  expect(daysAgo(new Date(2026, 10, 14, 23).getTime(), now)).toBe(1);
-  expect(daysAgo(new Date(2026, 10, 10, 12).getTime(), now)).toBe(5);
+it("daysAgo counts calendar days across New Year", () => {
+  const now = new Date(2027, 0, 1, 9).getTime();
+  expect(daysAgo(new Date(2027, 0, 1, 1).getTime(), now)).toBe(0);
+  expect(daysAgo(new Date(2026, 11, 31, 23).getTime(), now)).toBe(1);
+  expect(daysAgo(new Date(2026, 11, 27, 12).getTime(), now)).toBe(5);
 });

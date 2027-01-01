@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Entry } from "../app/HistoryView";
 import { PendingWakeBar } from "./ScheduledWake";
 import { wakeShort } from "./wakeTime";
@@ -19,20 +19,24 @@ describe("wake time on the row", () => {
   });
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("pending wake bar", () => {
+  const now = new Date(2026, 10, 17, 15, 20);
   const wakes = [
     {
       id: "wk_0123456789abcdef",
-      at: Date.now() + 86_400_000,
+      at: new Date(2026, 10, 18, 15, 20).getTime(),
       note: "muistuta poistamaan backup-2024",
     },
     {
       id: "wk_fedcba9876543210",
-      at: Date.now() + 2 * 86_400_000,
+      at: new Date(2026, 10, 19, 15, 20).getTime(),
       note: "toinen",
     },
   ];
   it("moves the next wake only to a future time and cancels it by id", () => {
+    vi.setSystemTime(now);
     const onMove = vi.fn();
     const onCancel = vi.fn();
     render(
@@ -44,18 +48,18 @@ describe("pending wake bar", () => {
     );
     fireEvent.click(screen.getByTestId("wake-change"));
     fireEvent.change(screen.getByTestId("wake-input"), {
-      target: { value: "2001-01-01T09:00" },
+      target: { value: "2026-11-17T09:00" },
     });
     fireEvent.click(screen.getByTestId("wake-save"));
     expect(onMove).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toBeTruthy();
     fireEvent.change(screen.getByTestId("wake-input"), {
-      target: { value: "2099-01-02T09:30" },
+      target: { value: "2026-11-20T09:30" },
     });
     fireEvent.click(screen.getByTestId("wake-save"));
     expect(onMove).toHaveBeenCalledWith(
       "wk_0123456789abcdef",
-      new Date(2099, 0, 2, 9, 30),
+      new Date(2026, 10, 20, 9, 30),
     );
     fireEvent.click(screen.getByTestId("wake-cancel"));
     expect(onCancel).toHaveBeenCalledWith("wk_0123456789abcdef");
@@ -97,7 +101,11 @@ describe("Habitat's wake line", () => {
     expect(line.textContent).toContain("muistuta poistamaan backup-2024");
     expect(line.textContent).toMatch(/^Open Habitat herätti agentin vasta /);
   });
-  it("says in words that Habitat woke the agent, and when", () => {
+  it.each([
+    [new Date(2026, 10, 25, 12), /24\.11\./],
+    [new Date(2027, 0, 1, 12), /24\.11\.2026/],
+  ])("says when Habitat woke the agent (viewed on %s)", (now, date) => {
+    vi.setSystemTime(now);
     render(
       <Entry
         entry={{
@@ -121,7 +129,9 @@ describe("Habitat's wake line", () => {
     const line = screen.getByTestId("wake-line");
     expect(line.dataset.late).toBeUndefined();
     expect(line.textContent).toMatch(
-      /^Open Habitat herätti agentin \S+ 24\.11\. klo \d+\.20\. Agentti oli asettanut herätyksen .*Tarkista, valmistuiko ajo$/,
+      new RegExp(
+        String.raw`^Open Habitat herätti agentin \S+ ${date.source} klo \d+\.20\. Agentti oli asettanut herätyksen .*Tarkista, valmistuiko ajo$`,
+      ),
     );
   });
 });

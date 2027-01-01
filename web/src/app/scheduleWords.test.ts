@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetLanguageForTests } from "../i18n";
 import {
   failedRunNeedingAttention,
@@ -38,7 +38,10 @@ const base: Schedule = {
   runs: [],
 };
 
-afterEach(() => resetLanguageForTests());
+afterEach(() => {
+  vi.useRealTimers();
+  resetLanguageForTests();
+});
 
 describe("a schedule in words", () => {
   it("says the cadence in the schedule's own wall-clock time", () => {
@@ -89,12 +92,21 @@ describe("a schedule in words", () => {
       }),
     ).toBe("pausedFailures");
     resetLanguageForTests("fi");
+    vi.setSystemTime(new Date(2026, 11, 6, 12));
     expect(runsSummary(failed)).toMatch(
       /^1 ajo · viimeisin ma 30\.11\. epäonnistui$/,
     );
+  });
+
+  it("includes the year of the first run only when it differs", () => {
+    resetLanguageForTests("fi");
+    vi.setSystemTime(new Date(2026, 11, 6, 12));
     expect(runsSummary(base)).toMatch(
       /^Ei vielä ajoja; ensimmäinen ma 7\.12\. klo/,
     );
+    expect(
+      runsSummary({ ...base, next_run_at: "2027-01-04T12:00:00Z" }),
+    ).toMatch(/^Ei vielä ajoja; ensimmäinen ma 4\.1\.2027 klo/);
   });
 
   it("keeps a legacy failure honest and distinguishes dismissal from an independent pause", () => {

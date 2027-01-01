@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Reproduced in focused web checks with the browser-card fix removed
@@ -25,4 +25,4 @@ With the system clock in 2027, run `npm test -- src/app/scheduleWords.test.ts sr
 
 ## Acceptance Criteria
 
-- [ ] The affected tests pass regardless of the run date and still check when the year should be included.
+- [x] The affected tests pass regardless of the run date and still check when the year should be included.
