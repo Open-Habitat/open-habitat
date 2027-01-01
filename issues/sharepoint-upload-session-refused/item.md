@@ -1,12 +1,13 @@
 ---
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 type: bug
 reporter: jari
 status: open
 priority: high
 related: ['@sharepoint-write-refused']
 lane: unlaned
+preparation: ready
 ---
 
 # SharePoint refuses upload sessions, so agents cannot save new files
@@ -83,3 +84,9 @@ In the reporting organisation, through the same relay and tool, with the URL kep
 | Existing file by item ID, `replace` | opened, 1,299-character URL with `tempauth` | 200 |
 
 The percent-encoded path form, the tool, the application and a missing bearer are therefore ruled out as causes on their own. Two explanations remain: the URL was altered when the reporting agent copied more than a thousand opaque characters from the tool result into its own request, or the reporter's account or site is treated differently. The same script with the reporter's account decides between them. In either case a managed upload that never shows the URL to the model is the right repair for the first and harmless for the second.
+
+**Repeated the same day with a second person's account** in the same organisation, through the same script and test site: new file 201 and listed, existing file 200. With the URL kept in memory the route works for both accounts tried. The leading explanation is therefore that the URL was altered when the agent copied it; a difference of the report's own site or folder has not been tested.
+
+## Next action
+
+Build one managed upload in the Microsoft files connection: the agent names a local file and a destination, and Habitat opens the session, sends the bytes, cancels on failure and returns the saved file. The URL never reaches the model.
