@@ -131,9 +131,13 @@ test("@server-resources the lab tells silence from 503 and keeps the last readin
   await page.clock.runFor(2000);
   await expect(server).toHaveAttribute("data-state", "ok");
   const before = await page.getByTestId("server-stamp").innerText();
+  const lastContact = await server.getAttribute("data-last-contact");
   await fixture(page, "silence");
-  await page.clock.runFor(20000);
+  // Only the browser clock jumps. Replaying all missed polls would run them
+  // against the gateway's real-time rate limit, where a 429 counts as contact.
+  await page.clock.fastForward(20000);
   await expect(server).toHaveAttribute("data-state", "silent");
+  expect(await server.getAttribute("data-last-contact")).toBe(lastContact);
   expect(await page.getByTestId("server-stamp").innerText()).not.toBe(before);
   expect(await page.getByTestId("server-notice-body").innerText()).toMatch(
     /\d{1,2}[.:]\d{2}/,
