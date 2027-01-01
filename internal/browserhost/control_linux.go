@@ -409,7 +409,7 @@ func (h *host) statusOf(windows []window) Status {
 	for _, w := range windows {
 		st.Windows = append(st.Windows, Window{ID: w.id, Title: clip(w.title, 200), Origin: clip(origin(w.url), 200), Agent: w.id == m.lastWindow, Popup: w.popup})
 	}
-	if r := m.liveRequestLocked(now); r != nil && hasWindow(windows, r.target) {
+	if r := m.request; r != nil && hasWindow(windows, r.target) {
 		st.Request = &Request{Window: r.target, Text: r.text, AgeMS: now.Sub(r.at).Milliseconds(), ID: r.id(), ConversationID: r.conversation}
 	}
 	p := m.pointer
@@ -744,7 +744,7 @@ func (h *host) controlHandler() http.Handler {
 				// page forward, and never move it under a person who took over.
 				m.dispatchMu.Lock()
 				m.mu.Lock()
-				request := m.liveRequestLocked(m.now())
+				request := m.request
 				waiting := !m.person && request != nil && request.target == body.Waiting
 				m.mu.Unlock()
 				if waiting {

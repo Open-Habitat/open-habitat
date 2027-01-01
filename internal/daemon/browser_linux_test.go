@@ -59,6 +59,15 @@ func (s *standInHost) serve(t *testing.T, dir string) {
 				w.WriteHeader(400)
 				return
 			}
+			var change browserhost.RequestChange
+			if json.Unmarshal(body, &change) == nil && change.Clear && change.IfRequest != "" {
+				s.mu.Lock()
+				if pending := s.status.Request; pending != nil && pending.ID == change.IfRequest && pending.ConversationID == change.ConversationID {
+					s.status.Request = nil
+				}
+				st = s.status
+				s.mu.Unlock()
+			}
 		}
 		if s.legacy && r.Method == http.MethodPost {
 			dec := json.NewDecoder(bytes.NewReader(body))
@@ -476,6 +485,55 @@ func TestBrowserRequestWorksThroughUpgrade(t *testing.T) {
 	}
 	if got := host.requests(); !slices.Equal(got, want) {
 		t.Fatalf("host calls %q, want %q", got, want)
+	}
+}
+
+func TestArchiveClearsOnlyItsBrowserRequest(t *testing.T) {
+	const owner = "00000000-0000-4000-8000-000000000001"
+	const other = "00000000-0000-4000-8000-000000000002"
+	c, archive := archiveQueueFixture(t, []string{owner, other})
+	h, _, dir := browserTestHost(t, true)
+	c.browser = h
+	pending := &browserhost.Request{ID: "2027-01-01T10:00:00Z", ConversationID: "pi:" + owner, AgeMS: (8 * time.Hour).Milliseconds()}
+	host := &standInHost{status: browserhost.Status{Request: pending}}
+	host.serve(t, dir)
+
+	if code, reason := archive(other, true); code != 200 {
+		t.Fatalf("archiving other conversation: %d %s", code, reason)
+	}
+	if st, err := h.hostStatus(context.Background()); err != nil || st.Request == nil || st.Request.ID != pending.ID {
+		t.Fatalf("archiving another conversation lost the wait: %+v (%v)", st.Request, err)
+	}
+	if code, reason := archive(owner, true); code != 200 {
+		t.Fatalf("archiving waiting conversation: %d %s", code, reason)
+	}
+	if st, err := h.hostStatus(context.Background()); err != nil || st.Request != nil {
+		t.Fatalf("archived conversation still has a wait: %+v (%v)", st.Request, err)
+	}
+}
+
+func TestWorkspaceDeleteClearsItsConversationBrowserRequest(t *testing.T) {
+	const owner = "00000000-0000-4000-8000-000000000001"
+	f := newTrashFixture(t)
+	root := filepath.Join(f.cfg.Home, historyRoot)
+	for _, dir := range []string{root, f.src("project")} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	history := fmt.Sprintf("{\"type\":\"session\",\"version\":3,\"id\":%q,\"cwd\":%q}\n", owner, f.src("project"))
+	if err := os.WriteFile(filepath.Join(root, "history.jsonl"), []byte(history), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h, _, dir := browserTestHost(t, true)
+	f.c.browser = h
+	host := &standInHost{status: browserhost.Status{Request: &browserhost.Request{ID: "2027-01-01T10:00:00Z", ConversationID: "pi:" + owner}}}
+	host.serve(t, dir)
+	if code, body := f.remove("project", "trash"); code != 200 || body["state"] != "trashed" {
+		t.Fatalf("workspace not removed: %d %v", code, body)
+	}
+	if st, err := h.hostStatus(context.Background()); err != nil || st.Request != nil {
+		t.Fatalf("deleted conversation still has a wait: %+v (%v)", st.Request, err)
 	}
 }
 

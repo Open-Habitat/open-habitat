@@ -222,9 +222,8 @@ open-habitat agent browser request --window <id> --text "The service asks for a 
 Tell them in the conversation too. Pressing the waiting flag opens the page;
 they take control there, do their part and press Done to return control and
 clear the request. Use `request --clear` as soon as you no longer need them.
-If `browser_request_pending` is returned, the first request is still in place:
-do not say the browser is waiting for your request. They paste a secret with ⌘V or
-Ctrl+V, which types it into the page as keystrokes without the remote
+If you get `browser_request_pending`, leave the other request alone and, if you still need the person, try again once it clears or is at least 30 minutes old.
+They paste a secret with ⌘V or Ctrl+V, which types it into the page as keystrokes without the remote
 clipboard; only text keystrokes cannot carry goes through the remote clipboard,
 and only when they press for it. The clipboard is theirs, not something to
 read or use, and it is cleared when control returns. Their password manager

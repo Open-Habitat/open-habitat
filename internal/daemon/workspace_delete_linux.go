@@ -328,6 +328,19 @@ func deleteWorkspace(w http.ResponseWriter, cfg transport.Config, c *Conversatio
 	// admits nobody while the directory is away, and a restore from the
 	// Trash before the owner removes the people is the accepted gap.
 	deleted := filepath.Join(c.home, "src", target.Name)
+	defer func() {
+		if deleted == "" {
+			return
+		}
+		c.browser.clearEndedRequest(func(conversation string) bool {
+			id, ok := strings.CutPrefix(conversation, "pi:")
+			if !ok {
+				return false
+			}
+			session, err := c.noticeSource(id)
+			return err == nil && session != nil && insidePath(filepath.Clean(session.cwd), deleted)
+		})
+	}()
 	_ = c.endMemberships(func(_ string, conv *membershipSettings) bool {
 		return conv.Cwd == deleted || strings.HasPrefix(conv.Cwd, deleted+"/")
 	})
@@ -366,6 +379,7 @@ func deleteWorkspace(w http.ResponseWriter, cfg transport.Config, c *Conversatio
 			// Without an info file the Trash could not restore it: put it
 			// back where it was and say the storage is full.
 			if putBackUnlabelled(src, target.Name, entry, t) {
+				deleted = ""
 				snapshotError(w, 507, full)
 				return
 			}

@@ -871,7 +871,7 @@ type usage struct {
 func (m *cdpMux) usage() usage {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return usage{person: m.person, agent: m.agent != nil, request: m.liveRequestLocked(m.now()) != nil, agentLeft: m.agentLeft, looked: m.looked}
+	return usage{person: m.person, agent: m.agent != nil, request: m.request != nil, agentLeft: m.agentLeft, looked: m.looked}
 }
 
 // carry takes over a relaunched browser's use, so idle stop and the next
@@ -897,17 +897,9 @@ func (m *cdpMux) idleSince() time.Time {
 	return m.activity
 }
 
-const browserRequestLifetime = 30 * time.Minute
-
-// A turn may finish while leaving a real question for the person, and the
-// browser host may outlive the daemon that knew its conversation. Bound the
-// wait by when it was made, not by whether that turn or process is still alive.
-func (m *cdpMux) liveRequestLocked(now time.Time) *windowRequest {
-	if m.request != nil && now.Sub(m.request.at) >= browserRequestLifetime {
-		m.request = nil
-	}
-	return m.request
-}
+// Give the person time to answer without letting an abandoned request
+// hold the browser when another conversation needs it.
+const browserRequestTakeoverAfter = 30 * time.Minute
 
 // setRequest records that a window needs the person. Text is the agent's
 // own words and stays data: the browser shows it as text.
@@ -918,8 +910,13 @@ func (m *cdpMux) setRequest(target, text, conversation string) bool {
 		target = m.lastWindow
 	}
 	now := m.now()
-	if r := m.liveRequestLocked(now); r != nil {
-		return r.target == target && r.text == text && r.conversation == conversation
+	if r := m.request; r != nil {
+		if r.conversation == conversation {
+			return r.target == target && r.text == text
+		}
+		if conversation == "" || now.Sub(r.at) < browserRequestTakeoverAfter {
+			return false
+		}
 	}
 	m.request = &windowRequest{target: target, text: text, conversation: conversation, at: now}
 	return true
@@ -928,7 +925,7 @@ func (m *cdpMux) setRequest(target, text, conversation string) bool {
 func (m *cdpMux) clearRequest(conversation, ifRequest string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	r := m.liveRequestLocked(m.now())
+	r := m.request
 	if ifRequest != "" && (r == nil || r.id() != ifRequest) {
 		return true
 	}

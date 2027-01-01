@@ -283,6 +283,26 @@ func (h *browserHost) hostRequest(ctx context.Context, change browserhost.Reques
 	return code, err
 }
 
+// clearEndedRequest is best effort. Match both the conversation and the
+// observed request ID so a replacement is never cleared, including on an old
+// host that cannot attribute requests. Do not start a browser or retry.
+func (h *browserHost) clearEndedRequest(matches func(string) bool) {
+	if h == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	dir := h.dir()
+	st, err := browserStatusAt(ctx, dir)
+	r := st.Request
+	if err != nil || r == nil || r.ID == "" || r.ConversationID == "" || !matches(r.ConversationID) || dir != h.dir() {
+		return
+	}
+	_, _, _ = browserPostStatus(postBrowserControl(ctx, browserControl(dir), browserhost.RequestPath, browserhost.RequestChange{
+		Clear: true, ConversationID: r.ConversationID, IfRequest: r.ID,
+	}))
+}
+
 func (h *browserHost) running(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()

@@ -50,7 +50,7 @@ func TestBrowserRequestKeepsFirstConversation(t *testing.T) {
 	}
 }
 
-func TestBrowserRequestExpiresWithoutItsConversation(t *testing.T) {
+func TestBrowserRequestPersistsUntilAnotherConversationTakesOver(t *testing.T) {
 	const target = "0A1B2C3D4E5F60718293A4B5C6D7E8F9"
 	const first, second = "pi:first", "pi:second"
 	for _, poll := range []bool{false, true} {
@@ -72,16 +72,23 @@ func TestBrowserRequestExpiresWithoutItsConversation(t *testing.T) {
 				t.Fatal("a competing request preempted the live wait")
 			}
 			now = now.Add(time.Millisecond)
-			if poll && h.statusOf(windows).Request != nil {
-				t.Fatal("the abandoned wait still shows a flag")
+			if poll {
+				now = now.Add(8*time.Hour - 30*time.Minute)
+				got := h.statusOf(windows).Request
+				if got == nil || got.ID != original.ID || got.AgeMS != (8*time.Hour).Milliseconds() || !c.mux.usage().request {
+					t.Fatalf("the wait did not survive eight hours: %+v", got)
+				}
+			}
+			if c.mux.setRequest(target, "Confirm", first) || c.mux.setRequest(target, "Confirm", "") {
+				t.Fatal("a request from the same conversation or no conversation replaced the wait")
 			}
 			if !c.mux.setRequest(target, "Confirm", second) {
-				t.Fatal("the abandoned wait still blocks other conversations")
+				t.Fatal("the old wait still blocks another conversation")
 			}
 			if !c.mux.clearRequest(first, original.ID) {
 				t.Fatal("a stale conditional clear should be a no-op")
 			}
-			if got := h.statusOf(windows).Request; got == nil || got.ConversationID != second {
+			if got := h.statusOf(windows).Request; got == nil || got.ConversationID != second || got.ID == original.ID {
 				t.Fatalf("the new request was lost: %+v", got)
 			}
 		})

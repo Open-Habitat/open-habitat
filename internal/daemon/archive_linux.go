@@ -869,6 +869,7 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		// An archived conversation is put away: it neither waits raised nor
 		// comes back raised when restored.
 		c.clearTurnMark(id, time.Time{})
+		c.browser.clearEndedRequest(func(conversation string) bool { return conversation == key })
 		if c.home != "" {
 			clearAgentSection(c.home, "pi:"+id, time.Now().Add(time.Second))
 		}
