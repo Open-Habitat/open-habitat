@@ -15,15 +15,16 @@ export type BundleState = {
 const CHECK_INTERVAL_MS = 2 * 60 * 1000;
 const MAX_INDEX_BYTES = 256 * 1024;
 
-/** Entry asset references of a parsed index document, as one comparable key. */
+/** Entry script and stylesheet references of a parsed index document, as
+ * one comparable key. Module preloads are hints, not the loaded bundle: a
+ * lazily loaded language or route adds one before this module may run, and a
+ * changed module hash changes its importer's hash up to the entry script. */
 export function bundleKey(doc: Document): string {
   const refs: string[] = [];
   for (const node of doc.querySelectorAll("script[type=module][src]"))
     refs.push(`script ${node.getAttribute("src")}`);
-  for (const node of doc.querySelectorAll(
-    "link[rel=stylesheet][href], link[rel=modulepreload][href]",
-  ))
-    refs.push(`${node.getAttribute("rel")} ${node.getAttribute("href")}`);
+  for (const node of doc.querySelectorAll("link[rel=stylesheet][href]"))
+    refs.push(`stylesheet ${node.getAttribute("href")}`);
   return refs.sort().join("\n");
 }
 

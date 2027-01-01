@@ -2,7 +2,7 @@
 created: 2026-12-29
 updated: 2027-01-02
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Observed while writing a synthetic lab browser regression

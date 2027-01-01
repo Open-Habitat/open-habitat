@@ -47,6 +47,19 @@ it("treats the same entry assets in another order as the same bundle", async () 
   expect((await stateOf(m)).status).toBe("current");
 });
 
+it("ignores a language chunk preload that lands before the module runs", async () => {
+  // In a lazily loaded language the language chunk starts loading while the
+  // i18n module evaluates, before this module records its own bundle.
+  document.head.insertAdjacentHTML(
+    "beforeend",
+    '<link rel="modulepreload" crossorigin href="/assets/ja-LLLL.js">',
+  );
+  const m = await fresh();
+  serve(page(loaded));
+  await m.checkBundle();
+  expect((await stateOf(m)).status).toBe("current");
+});
+
 it("reports a newer bundle when only the stylesheet hash changed", async () => {
   const m = await fresh();
   serve(page(loaded.replace("index-CCCC.css", "index-EEEE.css")));

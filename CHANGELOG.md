@@ -46,6 +46,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Asked how to change a schedule in the browser, your agent now names the model and fallback choices on the Schedules page as well as pause, resume, run now and delete.
 - When your agent sends several messages in one command, every message appears in the conversation history and in the browser, not only the first.
 - A handoff offer in a conversation is announced as a second-level heading under the conversation title, so screen-reader heading navigation finds it in order.
+- With the interface in Japanese or Chinese, a dropped connection no longer says the server was updated and asks you to reload; it says the connection is interrupted and offers to reconnect.
 
 <!-- oss-changelog:unreleased-end -->
 
