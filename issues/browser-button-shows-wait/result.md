@@ -1,5 +1,17 @@
 # Miten odotus tavoittaa toista keskustelua lukevan?
 
+## Kierros 4: miten selaimen oma kuvake kutsuu?
+
+[Kokeilu, tarkka muoto, liikkeet ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-4/NOTES.md). Paina **Kuvake** ja **Hitaasti ¼×**, sitten **Agentti jatkaa**. Katso lopuksi **Kaikki** ja puhelin 390 px:n levyisenä.
+
+Lippua ei ole missään. Reunassa selaimen ikkuna muuttuu paikallaan, riville ja otsikkoon kutsuva ikkuna saapuu Siirrolla. Neljä muotoa: **Pudotus** tekee yläpalkin pisteistä huutomerkin, **Kaihdin** täyttää ikkunan palkista alas, **Piste** kasvattaa käynnissä olevan selaimen vihreästä pisteestä merkin ja **Käsi** painaa ikkunaa kerran.
+
+**Valitaanko Kaihdin?** Se on ohuiden ääriviivojen joukossa ainoa täysi muoto, joten sen erottaa 16 pikselissä ilman väriäkin, ja palkki pisteineen pitää sen selaimena. Hinta: pitkä odotus näkyy painavana koko ajan. Kevyempi vaihtoehto on Pudotus.
+
+Kierros ei muuta tuotetta. Toteutus suurentaa rivin merkin 14 pikselistä 16:een.
+
+**Tarkistus:** `build-round.mjs` ja `check-round.mjs` läpi (108 kuvaa). `check-view.mjs` kokeili neljää suuntaa Habitatin eristetyssä kehyksessä sen sisältöpolitiikalla, vaaleana ja tummana, leveyksillä 390, 760, 900, 1280 ja 1920 px: liikkeet, paluu, hidastus, toinen pyyntö, ohjaus, näppäimistö, vähennetty liike ja luonnoksen sekä kohdistuksen pysyminen. Katsoin muodot pikseleinä 16 ja 20 px:n koossa kolmessa teemassa ja liikkeet kuvasarjoina. Synteettiset kuvat ja HTML: `/var/tmp/agent-keep/browser-button-shows-wait/round-4/`. UI-viite, tyylit, tyypit ja kaikki 365 Vitest-tiedostoa läpi; niistä `AttachmentPreview` ajettiin erikseen, koska ensimmäisessä ajossa työpuun linkitetty `node_modules` esti sen latauksen.
+
 ## Kierros 3: miten kolme merkkiä syntyvät?
 
 [Kokeilu, tarkat liikkeet ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-3/NOTES.md). Kirjoita viestiä ja paina **Toista**. Katso **Hitaasti ¼×**, sitten **Agentti jatkaa**. Painike, rivi ja otsikko saa kukin erikseen suurena. **Nykyinen** näyttää tuotteen äkillisen vaihdon.

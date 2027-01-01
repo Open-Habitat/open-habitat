@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@amazingly-charming-amount', '@server-browser-hard-to-find', '@browser-card-loses-its-button', '@shown-place-goes-unnoticed']
 preparation: ready
@@ -30,7 +30,7 @@ After round 3 (1.1.2027) the maintainer chose *Siirto* for a mark that comes int
 
 ## Next action
 
-Round 4: riffs on the attention form of the browser's icon and on the transformation into it, with *Siirto* kept for the arrivals. The flag of the released version stays until one is chosen.
+The maintainer chooses the attention form of the browser's icon from round 4 (Pudotus, Kaihdin, Piste or Käsi). The flag of the released version stays until one is chosen.
 
 ## Constraints
 
