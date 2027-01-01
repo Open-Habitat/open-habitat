@@ -519,6 +519,8 @@ locale("zh-TW", integrationsText, {
   sendingSave: "儲存",
   sendingSaved: "已儲存寄信設定。",
   smtpSeparate: "使用不同的寄信帳號",
+  smtpReplace: "輸入新的寄信帳號",
+  smtpKeep: "未勾選時，保留現有的寄信帳號和密碼。",
   smtpUsername: "寄信使用者名稱",
   smtpPassword: "寄信密碼",
   smtpPort: "SMTP連接埠",

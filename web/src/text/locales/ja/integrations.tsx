@@ -576,6 +576,8 @@ export default locale("ja", integrationsText, {
   sendingSave: "保存",
   sendingSaved: "送信設定を保存しました。",
   smtpSeparate: "送信に別のサインインを使う",
+  smtpReplace: "送信用の新しいサインインを入力する",
+  smtpKeep: "選ばない場合は、現在の送信用サインインがそのまま使われます。",
   smtpUsername: "送信用ユーザー名",
   smtpPassword: "送信用パスワード",
   smtpPort: "SMTPポート",

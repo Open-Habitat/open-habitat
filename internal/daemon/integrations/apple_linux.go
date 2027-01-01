@@ -188,8 +188,17 @@ type appleFailure struct {
 
 func appleFailureCode(err error) string {
 	var f Failure
-	if errors.As(err, &f) && (f == CredentialsRejected || f == ServerUnreachable || f == SMTPCredentialsRejected || f == SMTPUnreachable || f == EndpointRejected || f == AccountExists || f == AccountMissing || f == CapabilityOff) {
-		return string(f)
+	if errors.As(err, &f) {
+		// Apple uses one app password, and its partial result describes
+		// failure by Apple service rather than by native backend.
+		switch f {
+		case SMTPCredentialsRejected:
+			return string(CredentialsRejected)
+		case SMTPUnreachable:
+			return string(ServerUnreachable)
+		case CredentialsRejected, ServerUnreachable, EndpointRejected, AccountExists, AccountMissing, CapabilityOff:
+			return string(f)
+		}
 	}
 	return "native_unavailable"
 }

@@ -520,6 +520,8 @@ locale("zh-CN", integrationsText, {
   sendingSave: "保存",
   sendingSaved: "已保存发送设置。",
   smtpSeparate: "使用单独的发送账号",
+  smtpReplace: "输入新的发送账号",
+  smtpKeep: "不勾选时，保留当前的发送账号和密码。",
   smtpUsername: "发送用户名",
   smtpPassword: "发送密码",
   smtpPort: "SMTP端口",

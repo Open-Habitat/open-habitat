@@ -3272,7 +3272,8 @@ function PasswordForm({
             <>
               <Checkbox
                 data-testid="integration-smtp-separate"
-                label={txt.smtpSeparate}
+                label={sending ? txt.smtpReplace : txt.smtpSeparate}
+                hint={sending?.smtp ? txt.smtpKeep : undefined}
                 checked={separate}
                 onChange={(v) => {
                   setSeparate(v);
