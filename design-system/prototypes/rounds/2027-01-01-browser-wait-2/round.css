@@ -1,0 +1,327 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 72px;
+	box-sizing: border-box;
+	container: review / inline-size;
+}
+.review {
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+}
+.tools,
+.events {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	font-size: var(--ah-size-meta);
+}
+.review :is(button, select),
+.handoff button,
+.paper button,
+.another {
+	cursor: pointer;
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: 5px 9px;
+	font: inherit;
+	min-height: 30px;
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review [aria-pressed="true"],
+.handoff button,
+.paper button {
+	background: var(--ah-accent);
+	color: var(--ah-on-accent);
+	border-color: transparent;
+}
+.review :is(button, select):hover:not(:disabled),
+.paper button:hover,
+.handoff button:hover,
+.another:hover,
+.door:hover {
+	filter: brightness(0.92);
+}
+.review :focus-visible,
+.product :is(button, a, select, textarea):focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+.events span {
+	margin-inline-start: 5px;
+	flex: 1;
+	min-width: 220px;
+	min-height: 2.9em;
+	align-content: center;
+	color: var(--ah-ink-2);
+}
+@container review (max-width: 570px) {
+	.review {
+		padding: 6px 8px;
+	}
+	.events span {
+		min-width: 100%;
+		margin: 0;
+	}
+	.tools,
+	.events {
+		gap: 4px;
+	}
+	.review :is(button, select) {
+		padding: 4px 6px;
+	}
+}
+.stage {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+}
+.product {
+	isolation: isolate;
+	contain: layout paint;
+	position: relative;
+	flex: none;
+	background: var(--ah-bg);
+	height: 100%;
+}
+.product .ah-shell-body:has(.ah-rail-new-shell.ah-rail-adaptive) {
+	--ah-rail-width: clamp(
+		calc(var(--ah-rail-fixed-width) + 76px),
+		calc(100% - var(--ah-rail-adaptive-leaves)),
+		calc(var(--ah-rail-adaptive-width) + 76px)
+	);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-view-page > .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus),
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.product:has(.ah-view-expanded) #main > .ah-mobile-toolbar,
+.product[data-phone] .ah-view-open > .ah-editor-strip {
+	display: none;
+}
+.hint {
+	position: fixed;
+	bottom: 73px;
+	left: 50%;
+	transform: translateX(-50%);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	width: max-content;
+	max-width: 85vw;
+	z-index: 40;
+	font-size: var(--ah-size-ui);
+}
+/* Waiting uses the turn colour. The edge, outer shadow and corners stay
+   available for focus and the independent shown-place ring. */
+.product .ah-nsp-place:has(.knock) {
+	color: var(--ah-turn);
+	font-weight: 650;
+	background: var(--ah-turn-soft);
+}
+.ah-nsp-pic:has(.knock) > .ah-nsp-dot {
+	display: none;
+}
+.knock,
+.door span,
+.here,
+.another,
+.door,
+.address {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+.knock {
+	position: relative;
+}
+.knock svg {
+	width: 21px;
+	height: 21px;
+}
+.knock b {
+	position: absolute;
+	left: 100%;
+	font-size: var(--ah-size-meta);
+}
+.door,
+.here {
+	font: 600 var(--ah-size-ui) / 1.15 var(--ah-font);
+	background: var(--ah-turn-soft);
+	color: var(--ah-turn);
+	min-height: 34px;
+	padding: 4px 10px;
+	border-radius: var(--ah-r-md);
+	border: 0;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.here {
+	cursor: default;
+}
+.product[data-phone] .door {
+	min-height: 40px;
+	padding: 4px 7px;
+	font-size: var(--ah-size-meta);
+}
+.product .ah-nsp-place:focus-visible {
+	outline-offset: -3px;
+}
+.product
+	:is(.ah-nsp-place:has(.knock), .door, .here, .sb-rowmark[data-state="ask"]) {
+	border: 0;
+	border-inline-start: 4px solid var(--ah-turn);
+	border-radius: 0 var(--ah-r-pill) var(--ah-r-pill) 0;
+	color: var(--ah-turn);
+	background: var(--ah-turn-soft);
+}
+.product .sb-rowmark[data-state="ask"] {
+	cursor: pointer;
+	padding: 3px 7px;
+}
+.product .door {
+	max-width: 35%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	display: block;
+}
+.product .door span {
+	vertical-align: middle;
+	margin-right: 5px;
+}
+.product :is(.knock, .door, .here, .sb-rowmark) svg {
+	transform-origin: bottom center;
+}
+#start,
+#slow {
+	font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+	.product * {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+.product[data-still] *,
+.product[data-still] *::before,
+.product[data-still] *::after {
+	animation: none !important;
+	transition: none !important;
+}
+.sample-ring {
+	position: absolute;
+	pointer-events: none;
+	z-index: 5;
+}
+.product:not([data-phone]) .ah-agent-topline .ah-title-row {
+	min-height: 34px;
+}
+/* Use the shell's two-line title reservation even before the request. */
+.product[data-phone]
+	.ah-agent-header
+	.ah-title-row
+	h1:not(:has(> .ah-title-rename)) {
+	min-height: max(32px, 2lh);
+}
+.product[data-phone] .ah-agent-topline:has(.door) .ah-title-row {
+	padding-inline-end: 4px;
+}
+.handoff {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 12px;
+	background: var(--ah-surface);
+	font-size: var(--ah-size-ui);
+}
+.another {
+	border: 0;
+	color: var(--ah-turn);
+	background: var(--ah-turn-soft);
+	font-size: var(--ah-size-ui);
+}
+.site {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	overflow: auto;
+	padding: 8px 14px 54px;
+}
+.address {
+	align-self: stretch;
+	background: var(--ah-bg);
+	font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+	padding: 6px;
+	border-radius: var(--ah-r-pill);
+	color: var(--ah-ink-2);
+}
+.paper {
+	width: min(100%, 340px);
+	box-sizing: border-box;
+	margin: auto 0;
+	padding: 24px;
+	border-radius: var(--ah-r-lg);
+	background: var(--ah-surface);
+	border: 1px solid var(--ah-line);
+}
+.paper strong {
+	color: var(--ah-accent-ink);
+	font-size: 1.5em;
+	letter-spacing: -0.04em;
+}
+.paper h2 {
+	margin: 16px 0 0;
+	font-size: 1.1em;
+}
+.paper p {
+	margin: 4px 0 18px;
+	font-size: var(--ah-size-ui);
+}
+.paper button {
+	width: 100%;
+	min-height: 42px;
+}
