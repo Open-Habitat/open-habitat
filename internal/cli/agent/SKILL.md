@@ -277,8 +277,9 @@ A scheduled run (`schedule create`) is recurring work for the person: "check
 the README and screenshots every Monday morning". Daily is the finest step,
 and the time is a wall-clock time in the person's zone. The zone is the
 person's, not guessed from their language; when you do not know it, say which
-zone you used. On the Schedules page the person can pause, resume, run now or
-delete a schedule; asked how, tell them that, not a command.
+zone you used. On the Schedules page the person can pause, resume, run now,
+choose the model and fallback, or delete a schedule; asked how, tell them that,
+not a command.
 
 **Where it runs.** Each run starts a new conversation by default. If the person
 asks for runs to stay together, check `agent experimental list --json`. Only

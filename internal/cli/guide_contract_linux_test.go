@@ -429,6 +429,8 @@ func TestScheduleGuideTellsBrowserControlsAndPersonZone(t *testing.T) {
 	for _, want := range []string{
 		"Schedules page",
 		"pause",
+		"model",
+		"fallback",
 		"delete",
 		"not guessed from their language",
 		"say which zone you used",
@@ -438,6 +440,16 @@ func TestScheduleGuideTellsBrowserControlsAndPersonZone(t *testing.T) {
 	} {
 		if !strings.Contains(section, want) {
 			t.Errorf("schedule guide lacks %q", want)
+		}
+	}
+	out, err := commandHelp([]string{"agent", "schedule", "update"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	help := collapsed(helpText(out))
+	for _, want := range []string{"schedule's page", "run now", "pause", "resume", "model and fallback", "delete"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("schedule update help lacks %q", want)
 		}
 	}
 }

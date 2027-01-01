@@ -2,7 +2,7 @@
 created: 2026-12-26
 updated: 2027-01-02
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: found while auditing the v0.1.27 changelog

@@ -725,7 +725,7 @@ var helpDetailsByPath = map[string]helpDetail{
 	},
 	"agent schedule update": {
 		Input: []string{
-			"Change any of the person's schedules when they ask, from any conversation: name, prompt, cadence, zone, workspace, model, fallback model, notify, or --state paused|active; the change records this conversation. With Continuing schedules enabled, --conversation-mode fresh|continue changes where the next run opens. The person can also choose this on the schedule's page. Leaving --model out keeps the choice and --model '' returns to the default; changing a schedule never changes past runs or the account's default.",
+			"Change any of the person's schedules when they ask, from any conversation: name, prompt, cadence, zone, workspace, model, fallback model, notify, or --state paused|active; the change records this conversation. With Continuing schedules enabled, --conversation-mode fresh|continue changes where the next run opens. On the schedule's page the person can also run now, pause, resume, choose the model and fallback, and delete it. Leaving --model out keeps the choice and --model '' returns to the default; changing a schedule never changes past runs or the account's default.",
 		},
 		Reply: []string{
 			"If history_recorded is false the schedule changed but Habitat could not verify its line in this conversation, and repeating the mutation does not repair history. Three failed runs in a row, or a missing workspace, pause the schedule (state paused_after_failures).",

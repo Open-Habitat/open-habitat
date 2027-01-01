@@ -43,6 +43,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The Microsoft 365 connection card shows which permissions agents can use. After approval, **Check** brings in new permissions if Microsoft returns them; if access is still missing, the card offers **Sign in again**.
 - When you return to a conversation, the loading message waits briefly, and the space above the message box no longer jumps for workers that aren’t there.
 - Guides, agent skills, error messages and connection notices now point to **Settings › Data for agents** instead of a Settings section that does not exist.
+- Asked how to change a schedule in the browser, your agent now names the model and fallback choices on the Schedules page as well as pause, resume, run now and delete.
 
 <!-- oss-changelog:unreleased-end -->
 
