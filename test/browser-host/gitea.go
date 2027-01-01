@@ -134,7 +134,7 @@ func giteaFixtureControl(srv *giteafake.Server, w http.ResponseWriter, r *http.R
 
 // giteaInterruptedFixture leaves in ~/src/<name> what a Gitea clone job of
 // fixture/<name> leaves when the daemon stops mid-transfer: the new
-// repository's origin and account, and nothing else.
+// repository's origin, account and Habitat clone marker.
 func giteaInterruptedFixture(srv *giteafake.Server, home, name string, w http.ResponseWriter) {
 	if srv == nil || (name != "notes" && name != "first") {
 		http.Error(w, "invalid fixture", 400)
@@ -146,7 +146,7 @@ func giteaInterruptedFixture(srv *giteafake.Server, home, name string, w http.Re
 		return
 	}
 	origin := srv.URL + "/fixture/" + name + ".git"
-	for _, args := range [][]string{{"init", "-q", destination}, {"-C", destination, "config", "credential." + origin + ".username", "fixture"}, {"-C", destination, "remote", "add", "origin", origin}} {
+	for _, args := range [][]string{{"init", "-q", destination}, {"-C", destination, "config", "credential." + origin + ".username", "fixture"}, {"-C", destination, "remote", "add", "origin", origin}, {"-C", destination, "config", "openhabitat.managedClone", "true"}} {
 		if out, err := exec.Command("/usr/bin/git", args...).CombinedOutput(); err != nil {
 			http.Error(w, "fixture failed: "+string(out), 500)
 			return

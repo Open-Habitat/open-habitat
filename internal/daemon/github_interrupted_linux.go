@@ -19,12 +19,10 @@ import (
 
 // An interrupted clone is recognised from the filesystem alone, so that it
 // survives a daemon restart without a store: ~/src/<name> holds nothing but a
-// .git directory whose origin is https://github.com/<owner>/<name>.git, which
-// has no index and no ref at all, and whose HEAD names a branch. This is what
-// `git clone` leaves before it writes its first ref and checks files out, so
-// removing it can lose only an unfinished download. Anything the reader cannot
-// establish (reftable, a detached HEAD, an unreadable file, a file beside
-// .git) is not an interrupted clone: such a directory stays a workspace.
+// .git directory marked by a Habitat clone job, with a matching origin,
+// no index or refs, and a HEAD naming a branch. An ordinary git init with a
+// remote can otherwise look identical before its first commit, so do not
+// treat an unmarked repository as an interrupted download.
 //
 // A Gitea or GitLab clone job writes its origin,
 // https://<base>/<owner or group path>/<name>.git, and the account,
@@ -86,8 +84,8 @@ func interruptedCloneOwner(op openFunction, child int, name string) (cloneOrigin
 	if state != "valid" {
 		return cloneOrigin{}, false
 	}
-	if _, upstream := cloneConfig(config, head); upstream {
-		return cloneOrigin{}, false // a successful clone of an empty remote
+	if _, upstream, managed := cloneConfig(config, head); !managed || upstream {
+		return cloneOrigin{}, false
 	}
 	return originOf(config, name)
 }

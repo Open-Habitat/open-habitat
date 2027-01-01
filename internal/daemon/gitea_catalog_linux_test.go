@@ -105,8 +105,9 @@ func TestGiteaCommonCatalogKeepsSourcesApart(t *testing.T) {
 	}
 	checkout := filepath.Join(w.home, "src", "shared")
 	remote := w.git(checkout, "remote", "get-url", "origin")
-	// A directory of another name with the same origin is the same
-	// repository; one named like B's ada/notes but cloned from A is not B's.
+	// A completed clone --no-checkout has an origin even under a different
+	// name. An unborn local repository named like B's ada/notes still belongs
+	// to A by its configured origin.
 	w.git(w.home, "clone", "-q", "--no-checkout", checkout, filepath.Join(w.home, "src", "elsewhere"))
 	w.git(filepath.Join(w.home, "src", "elsewhere"), "remote", "set-url", "origin", remote)
 	if err := os.Mkdir(filepath.Join(w.home, "src", "notes"), 0o700); err != nil {
@@ -151,7 +152,11 @@ func TestGiteaCommonCatalogKeepsSourcesApart(t *testing.T) {
 	origins, raw := snapshot()
 	want := map[string]any{"base_url": w.srv.URL, "full_name": "ada/shared"}
 	for name, expected := range map[string]any{"shared": want, "elsewhere": want, "notes": map[string]any{"base_url": w.srv.URL, "full_name": "ada/notes"}, "ssh": nil, "userinfo": nil} {
-		if got, _ := json.Marshal(origins[name]); string(got) != mustJSON(expected) {
+		origin, exists := origins[name]
+		if !exists {
+			t.Fatalf("workspace %s is missing from the snapshot", name)
+		}
+		if got, _ := json.Marshal(origin); string(got) != mustJSON(expected) {
 			t.Fatalf("%s: %s, want %s", name, got, mustJSON(expected))
 		}
 	}

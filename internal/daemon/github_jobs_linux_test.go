@@ -210,7 +210,7 @@ func gitWrapper(t *testing.T, home, bare string, fail bool) string {
 	}
 	script := filepath.Join(home, "git")
 	code := "#!/bin/sh\nif [ \"$1\" = clone ]; then\n printf '%s\\n' \"$*\" > '" + filepath.Join(home, "args") + "'\n" +
-		" /usr/bin/git init -q . || exit 1\n /usr/bin/git remote add origin https://github.com/org/repo.git || exit 1\n" +
+		" /usr/bin/git init -q . || exit 1\n /usr/bin/git remote add origin https://github.com/org/repo.git || exit 1\n /usr/bin/git config openhabitat.managedClone true || exit 1\n" +
 		" printf 'Receiving objects: 14%% (1/7), 1.00 MiB\\r' >&2\n printf ready > '" + filepath.Join(home, "ready") + "'\n" +
 		" while [ -e '" + filepath.Join(home, "gate") + "' ]; do /bin/sleep 0.02; done\n " + finish + " exit 0\nfi\nexec /usr/bin/git \"$@\"\n"
 	if err := os.WriteFile(script, []byte(code), 0700); err != nil {
@@ -462,6 +462,9 @@ func TestCloneRemoveRefusesAnythingButAnInterruptedClone(t *testing.T) {
 			t.Fatalf("git: %v %s", e, b)
 		}
 	}
+	if code, reply := f.action(`{"action":"remove","full_name":"org/repo"}`); code != 409 || reply["error"].(map[string]any)["code"] != "not_interrupted" {
+		t.Fatalf("ordinary unborn repository: %d %v", code, reply)
+	}
 	if err := os.WriteFile(filepath.Join(repo, "draft.txt"), []byte("unsaved work"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -538,6 +541,9 @@ func TestCloneListInconclusiveProcessScan(t *testing.T) {
 			t.Fatalf("git: %s: %v", out, err)
 		}
 	}
+	if out, err := exec.Command("/usr/bin/git", "-C", path, "config", "openhabitat.managedClone", "true").CombinedOutput(); err != nil {
+		t.Fatalf("git: %s: %v", out, err)
+	}
 	f := newCloneJobsFixture(t, home, "/usr/bin/git")
 	for _, tc := range []struct {
 		name                  string
@@ -599,6 +605,9 @@ func TestInterruptedCloneReadsHoldTheInspectionLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer unix.Close(child)
+	if out, err := exec.Command("/usr/bin/git", "-C", path, "config", "openhabitat.managedClone", "true").CombinedOutput(); err != nil {
+		t.Fatalf("git: %s: %v", out, err)
+	}
 	commands, unguarded := 0, 0
 	run := func(ctx context.Context, program, cwd, fd string, args ...string) ([]byte, error) {
 		commands++

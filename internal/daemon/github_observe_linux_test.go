@@ -110,7 +110,7 @@ func TestObserveWithNativeGit(t *testing.T) {
 	if err := os.MkdirAll(path, 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"init", "-q", path}, {"-C", path, "remote", "add", "origin", "https://github.com/alice/repo.git"}} {
+	for _, args := range [][]string{{"init", "-q", path}, {"-C", path, "remote", "add", "origin", "https://github.com/alice/repo.git"}, {"-C", path, "config", "openhabitat.managedClone", "true"}} {
 		if out, err := exec.Command(git, args...).CombinedOutput(); err != nil {
 			t.Fatalf("git: %v %s", err, out)
 		}

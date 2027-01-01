@@ -70,7 +70,7 @@ esac
 		gitScript := `#!/bin/sh
 if [ "$1" = -c ]; then shift 2; fi
 case "$1" in
-clone) [ "$2" = --progress ] && [ "$3" = -- ] && [ "$4" = "https://github.com/fixture/repo$(cat "$HOME/fixture-id").git" ] && [ "$5" = . ] || exit 9
+clone) [ "$2" = --progress ] && [ "$3" = --config ] && [ "$4" = openhabitat.managedClone=true ] && [ "$5" = -- ] && [ "$6" = "https://github.com/fixture/repo$(cat "$HOME/fixture-id").git" ] && [ "$7" = . ] || exit 9
  mkdir .git || exit 9 ;;
 rev-parse) if [ "$2" = --verify ]; then printf '0123456789abcdef0123456789abcdef01234567\n'; else printf 'true\n'; fi ;;
 remote|config) printf 'https://github.com/fixture/repo%s.git\n' "$(cat "$HOME/fixture-id")" ;;

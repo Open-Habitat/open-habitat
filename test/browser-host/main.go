@@ -404,11 +404,12 @@ if [ -n "${HABITAT_GH_PROGRAM:-}" ]; then
   shift 10
 fi
 if [ "$1" = clone ]; then
-  # clone --progress [--filter=blob:none] -- <url> .
+  # clone --progress --config openhabitat.managedClone=true [--filter=blob:none] -- <url> .
   n=0
   for a; do n=$((n+1)); [ "$n" -eq $(($#-1)) ] && url=$a; done
   /usr/bin/git init -q . || exit 1
   /usr/bin/git remote add origin "$url" || exit 1
+  /usr/bin/git config openhabitat.managedClone true || exit 1
   printf 'remote: https://host:secret@invalid.example/private\rReceiving objects: 22%% (1/4), 1.25 MiB\r' >&2
   # /fixture/clone: fail-once ends this clone as GitHub cutting the
   # connection; hold keeps it receiving until the marker is removed.
@@ -1444,7 +1445,7 @@ esac
 				if mode == "interrupted" {
 					// What git clone leaves when the daemon stops mid-receive.
 					origin := "https://github.com/fixture/" + name + ".git"
-					for _, args := range [][]string{{"init", "-q", destination}, {"-C", destination, "remote", "add", "origin", origin}} {
+					for _, args := range [][]string{{"init", "-q", destination}, {"-C", destination, "remote", "add", "origin", origin}, {"-C", destination, "config", "openhabitat.managedClone", "true"}} {
 						if out, e := exec.Command("/usr/bin/git", args...).CombinedOutput(); e != nil {
 							http.Error(w, "fixture failed: "+string(out), 500)
 							return
