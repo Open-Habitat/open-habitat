@@ -127,6 +127,12 @@ func himalayaConfig(a PasswordAccount) []byte {
 	fmt.Fprintf(&b, "[accounts.%s]\n", tomlString(a.Address))
 	b.WriteString("default = true\n")
 	fmt.Fprintf(&b, "email = %s\n", tomlString(a.Address))
+	if a.DisplayName != "" {
+		fmt.Fprintf(&b, "display-name = %s\n", tomlString(a.DisplayName))
+	}
+	if a.DraftsMailbox != "" {
+		fmt.Fprintf(&b, "mailbox.alias.drafts = %s\n", tomlString(a.DraftsMailbox))
+	}
 	fmt.Fprintf(&b, "imap.server = %s\n", tomlString(server))
 	if a.Security == "starttls" {
 		b.WriteString("imap.starttls = true\n")
@@ -195,6 +201,7 @@ func parseHimalayaConfig(address string, data []byte) (PasswordAccount, bool) {
 	}
 	a.Server, a.Port = host, n
 	a.Username, a.Password = values["imap.sasl.plain.username"], values["imap.sasl.plain.password.raw"]
+	a.DisplayName, a.DraftsMailbox = values["display-name"], values["mailbox.alias.drafts"]
 	if smtp := values["smtp.server"]; smtp != "" {
 		scheme := "smtps://"
 		if a.SMTPSecurity == "starttls" {
@@ -212,7 +219,7 @@ func parseHimalayaConfig(address string, data []byte) (PasswordAccount, bool) {
 			a.SMTPUsername = u
 		}
 	}
-	return a, a.Username != "" && a.Password != ""
+	return a, values["email"] == address && a.Username != "" && a.Password != ""
 }
 
 func printableCredential(s string, max int) bool {
@@ -416,7 +423,10 @@ func (h *himalaya) Remove(ctx context.Context, env Env, address string) error {
 		}
 		return err
 	}
-	return unix.Fsync(dir)
+	if err := unix.Fsync(dir); err != nil {
+		return err
+	}
+	return removeDraftReceipts(env.Home, himalayaDir, address)
 }
 
 func (h *himalaya) Skill(env Env, address string) SkillAccount {
@@ -436,12 +446,10 @@ configuration file, which also holds its password:
     %[1]s message read <id>
     %[1]s mailbox list             # names the Drafts and Archive mailboxes
 
-A reply or a new message is saved as a draft with
-`+"`%[1]s message compose --to … --subject … --body … --save <Drafts mailbox>`"+`.
-The same command with `+"`--send`"+` in place of `+"`--save <Drafts mailbox>`"+` sends
-it, which works only when the account has SMTP configured; without SMTP the person sends
-drafts from their own mail client. `+"`account check --backend smtp --json`"+`
-tells whether SMTP works without sending anything, so a test message is never
-needed.`, cmd),
+Save new mail and replies with `+"`open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json`"+`
+(JSON on stdin: `+"`provider`"+` is `+"`imap`"+`, `+"`address`"+` is `+"`%[2]s`"+`;
+see `+"`--help`"+` for the draft and reply fields). This never sends. %[3]s
+For explicit sending, use himalaya with `+"`--send`"+` only if SMTP is configured;
+`+"`account check --backend smtp --json`"+` checks it without sending test mail.`, cmd, address, draftKeySkill),
 	}
 }

@@ -21,6 +21,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/chromeruntime"
 	"github.com/open-habitat/open-habitat/internal/daemon"
+	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/siterules"
 	"github.com/open-habitat/open-habitat/internal/slackread"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
@@ -53,6 +54,8 @@ func agentCommand(args []string) (any, error) {
 			return agentSlackKeyCommand(args[1:])
 		case "slack":
 			return agentSlackRead(args[1:])
+		case "mail":
+			return agentMailDraft(args[1:])
 		}
 	}
 	if len(args) > 0 && strings.Contains(" question integration-login pi-login claude-login google-login ", " "+args[0]+" ") {
@@ -314,6 +317,9 @@ func agentRequestTimeout(path string) time.Duration {
 	if path == slackread.AgentPath {
 		timeout = 20 * time.Second
 	}
+	if path == integrations.AgentMailDraftPath {
+		timeout = 38 * time.Second
+	}
 	if path == daemon.AgentPiLoginPath {
 		timeout = 25 * time.Second // Pi terminal refresh (15s) plus optional Claude presence (5s).
 	}
@@ -350,6 +356,11 @@ func scheduleAgentPath(path string) bool {
 }
 
 func agentResponseError(method, path string, status int, code string) error {
+	if path == integrations.AgentMailDraftPath {
+		if err := draftReplyError(code); err != nil {
+			return err
+		}
+	}
 	if path == slackread.AgentPath {
 		switch code {
 		case "slack_missing_scope":

@@ -270,6 +270,9 @@ type PasswordAccount struct {
 	// AppleID names the Apple account an iCloud Mail account was connected
 	// with, which may be another address than the mail address.
 	AppleID string
+	// DisplayName belongs to the native mail configuration, not the connect form.
+	DisplayName   string
+	DraftsMailbox string
 }
 
 // PasswordEntry connects an account from an app password the person types;

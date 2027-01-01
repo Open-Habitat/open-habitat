@@ -61,6 +61,7 @@ var helpSpecs = []helpSpec{
 	{"agent google-login show", "Read own-UID Google attempt or native plan sign-in presence", "agent google-login show --json", nil},
 	{"agent google-login update", "Submit the callback address Google sent the person's browser to", "agent google-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent google-login delete", "Cancel an own-UID Google sign-in attempt; not sign-out", "agent google-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent mail draft", "Save an IMAP or Microsoft draft once, without sending", "agent mail draft --idempotency-key 00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--idempotency-key", "--input-file", "--dry-run"}},
 	{"agent integration-account create", "Connect an IMAP or CalDAV/CardDAV account with a password", "agent integration-account create --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-account update", "Change the password of a connected password account", "agent integration-account update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-account delete", "Remove a password account from this account's native state", "agent integration-account delete --input-file - --json", []string{"--input-file", "--dry-run"}},
@@ -315,6 +316,12 @@ func commandHelp(args []string) (any, error) {
 			if key == "host sign-in-link" && f == "--site" {
 				flag["description"] = "Optional absolute site declaration used for the sign-in source and public origin; no environment override"
 				flag["default"] = "/etc/open-habitat/site.json"
+			}
+			if key == "agent mail draft" && f == "--dry-run" {
+				flag["description"] = "Refused as dry_run_unsupported: the live mailbox and key determine whether a draft already exists."
+			}
+			if key == "agent mail draft" && f == "--input-file" {
+				flag["description"] = "Draft JSON (maximum 64 KiB), from redirected stdin (-) or a private own-user file. See command details for fields."
 			}
 			if key == "agent attachment create" && f == "--input-file" {
 				flag["description"] = "Required: regular file or - for stdin containing raw attachment bytes, 1 byte to 20 MiB; not JSON"

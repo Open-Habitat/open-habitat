@@ -80,13 +80,11 @@ configuration file, which also holds its password:
     himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml message read <id>
     himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml mailbox list             # names the Drafts and Archive mailboxes
 
-A reply or a new message is saved as a draft with
-`himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml message compose --to … --subject … --body … --save <Drafts mailbox>`.
-The same command with `--send` in place of `--save <Drafts mailbox>` sends
-it, which works only when the account has SMTP configured; without SMTP the person sends
-drafts from their own mail client. `account check --backend smtp --json`
-tells whether SMTP works without sending anything, so a test message is never
-needed.
+Save new mail and replies with `open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json`
+(JSON on stdin: `provider` is `imap`, `address` is `person@icloud.com`;
+see `--help` for the draft and reply fields). This never sends. Make and keep a fresh UUID before saving each intended draft; after a missing reply, reuse exactly the same UUID and content. A retry only looks for the saved draft; it won't overwrite edits or bring back a sent or deleted draft. If the outcome is unknown, look in Drafts before deciding whether to make a new draft with a new key. Keys stay reserved until the connection is removed.
+For explicit sending, use himalaya with `--send` only if SMTP is configured;
+`account check --backend smtp --json` checks it without sending test mail.
 
 Settings card: `/settings/agent-data#connection/imap/person%40icloud.com`
 
@@ -168,7 +166,7 @@ Settings card: `/settings/agent-data#connection/google/person%40example.test`
 
 ### person@example.test — Microsoft
 
-Outlook mail, calendars, contacts and Microsoft 365 files are reached through five Pi MCP areas, each signed in as this account only: `ms-mail` for mail, `ms-calendar` for the calendar, `ms-contacts` for contacts, `ms-files` for OneDrive and SharePoint files, and `ms-admin` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. Pick the area first: `describeNamespace("ms-files")` lists its tools and `searchTools(query, {namespace: "ms-files"})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. For mail, `create-draft-email`, `create-reply-draft`, `create-reply-all-draft` and `create-forward-draft` prepare a draft; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app.
+Outlook mail, calendars, contacts and Microsoft 365 files are reached through five Pi MCP areas, each signed in as this account only: `ms-mail` for mail, `ms-calendar` for the calendar, `ms-contacts` for contacts, `ms-files` for OneDrive and SharePoint files, and `ms-admin` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. Pick the area first: `describeNamespace("ms-files")` lists its tools and `searchTools(query, {namespace: "ms-files"})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft`; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app.
 
 The OneDrive folders and SharePoint libraries the person chose sync both ways: OneDrive under `~/cloud/onedrive/person@example.test/`, each library under `~/cloud/sharepoint/<organisation>/<site>/<library>/`. Only the directories listed at the end of this section are complete; anything else under those paths is not there yet.
 

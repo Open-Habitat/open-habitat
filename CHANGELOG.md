@@ -26,6 +26,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 
 - When your agent starts a worker wait from a tool script, it counts just like a wait started directly. Habitat no longer tells the agent to start the same wait again.
+- When your agent retries saving an email, you get one draft, not two. It opens for editing from the right mailbox, and a retry won’t bring back a draft you sent or deleted.
 
 <!-- oss-changelog:unreleased-end -->
 

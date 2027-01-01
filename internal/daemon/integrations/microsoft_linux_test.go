@@ -299,7 +299,7 @@ func TestMicrosoftNativeStoresSelectionAndRemoval(t *testing.T) {
 		t.Fatal("native MCP setup", raw)
 	}
 	skill := m.Skill(env, address)
-	if !skill.Synced || skill.Mirrored || !strings.Contains(skill.Body, "`create-draft-email`") {
+	if !skill.Synced || skill.Mirrored || strings.Contains(skill.Body, "`open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json`") {
 		t.Fatal(skill)
 	}
 	if err := m.Remove(context.Background(), env, address); err != nil {

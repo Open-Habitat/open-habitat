@@ -13,7 +13,7 @@ const root = await fs.mkdtemp(path.join(process.env.TMPDIR || '/var/tmp', 'oh-ms
 process.env.HOME = root;
 process.env.MS365_MCP_LOG_DIR = path.join(root, 'logs');
 process.env.MS365_MCP_USE_KEYTAR = 'false';
-const { importGrant, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant, scopes } = await import('./microsoft-native.mjs');
+const { importGrant, mailDraft, pinBrowse, pinCreate, pinDownload, pinInventory, pinLibraries, verifyGrant, scopes } = await import('./microsoft-native.mjs');
 const { default: AuthManager } = await import('@softeria/ms-365-mcp-server/dist/auth.js');
 const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softeria/ms-365-mcp-server/dist/token-cache-storage.js');
 
@@ -563,5 +563,67 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
     assert.deepEqual(test.calls, calls);
   }
   console.log('PASS pin root-only create session, folder recheck, digest, collision and lost reply');
+}
+{
+  const directory = path.join(root, 'drafts');
+  await fs.mkdir(directory, {mode: 0o700});
+  process.env.MS365_MCP_TOKEN_CACHE_PATH = path.join(directory, '.token-cache.json');
+  process.env.MS365_MCP_SELECTED_ACCOUNT_PATH = path.join(directory, '.selected-account.json');
+  resetCacheKeyForTests();
+  const state = {polls: 0};
+  const system = {networkClient: network(tenant, state)};
+  const request = {client_id: client, tenant_id: tenant, home_account_id: `${oid}.${tenant}`, mark: 'a'.repeat(64)};
+  await importGrant({...request, refresh_token: 'synthetic-refresh-original'}, system);
+  let posts = 0, stored, loseAnswer = true;
+  const graph = async (href, options) => {
+    const url = new URL(href);
+    assert.equal(url.origin, 'https://graph.microsoft.com');
+    assert.equal(options.redirect, 'error');
+    assert.match(options.headers.Authorization, /^Bearer synthetic-access-/);
+    if (url.pathname === '/v1.0/me') {
+      assert.equal(options.method, 'GET');
+      // A shared address signed in as this connection, not its different UPN.
+      return Response.json({mail: 'dispatch@example.test', userPrincipalName: 'label@example.test'});
+    }
+    if (options.method === 'POST') {
+      posts++;
+      const payload = JSON.parse(options.body);
+      if (url.pathname.endsWith('/createReply')) {
+        assert.equal(url.pathname, '/v1.0/me/messages/source%3D/createReply');
+        assert.equal(payload.comment, 'Réponse');
+        assert.equal(payload.message.from, undefined);
+        assert.equal(payload.message.singleValueExtendedProperties[0].value, request.mark);
+      } else {
+        assert.equal(url.pathname, '/v1.0/me/mailFolders/drafts/messages');
+        assert.equal(payload.from.emailAddress.address, 'dispatch@example.test');
+        assert.equal(payload.subject, 'Päivää');
+        assert.equal(payload.body.content, 'Draft text');
+        assert.equal(payload.singleValueExtendedProperties[0].value, request.mark);
+      }
+      stored = {id: 'synthetic-draft=', isDraft: true};
+      if (loseAnswer) throw Error('reply_lost');
+      return Response.json(stored, {status: 201});
+    }
+    assert.equal(options.method, 'GET');
+    assert.equal(url.pathname, '/v1.0/me/mailFolders/drafts/messages');
+    assert.match(url.searchParams.get('$filter'), /OpenHabitatDraftKey/);
+    assert.ok(url.searchParams.get('$filter').includes(request.mark));
+    return Response.json({value: stored ? [stored] : []});
+  };
+  const first = await mailDraft({...request, repeat: false, draft: {to: ['other@example.test'], subject: 'Päivää', body: 'Draft text'}}, system, graph);
+  assert.deepEqual(first, {state: 'unknown'});
+  assert.equal(posts, 1);
+  const repeat = () => mailDraft({...request, repeat: true}, system, graph);
+  assert.deepEqual(await repeat(), {state: 'ok', id: 'synthetic-draft='});
+  stored.isDraft = false;
+  assert.deepEqual(await repeat(), {state: 'not_found'});
+  stored = undefined;
+  assert.deepEqual(await repeat(), {state: 'not_found'});
+  assert.equal(posts, 1);
+  loseAnswer = false;
+  assert.deepEqual(await mailDraft({...request, repeat: false, draft: {reply_to: 'source=', body: 'Réponse'}}, system, graph), {state: 'ok', id: 'synthetic-draft='});
+  state.scopes = ['User.Read', 'Mail.Read.Shared'];
+  assert.deepEqual(await mailDraft({...request, repeat: false, draft: {to: ['other@example.test'], body: 'Not allowed'}}, system, () => { throw Error('must not dial'); }), {state: 'not_attempted'});
+  console.log('PASS draft sender, reply mark, lost reply, read-only replay and shared grant ceiling');
 }
 await fs.rm(root, {recursive: true});

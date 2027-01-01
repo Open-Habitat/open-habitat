@@ -112,6 +112,8 @@ func (c *Catalog) AgentHandler(authorized func(*http.Request) bool, listPath, ac
 			c.list(w, r)
 		case accountsPath:
 			c.accountsRequest(w, r)
+		case AgentMailDraftPath:
+			c.mailDraft(w, r)
 		case loginPath:
 			c.loginRequestOwned(w, r, "agent-own-uid", "")
 		case giteaPath:

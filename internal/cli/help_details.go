@@ -16,6 +16,7 @@ var helpGroupDescriptions = map[string]string{
 	"agent site-api":            "Inspect the site's shared API services through the local discovery socket",
 	"agent code-host":           "Connect, check and remove Gitea and GitLab code host accounts and their Git credential helper",
 	"agent slack":               "Read the connected Slack account read-only",
+	"agent mail":                "Save drafts on the person's connected mail account; never sends",
 	"agent integration-login":   "Start, observe, answer or cancel a mail, calendar or cloud provider sign-in relayed through the browser",
 	"agent integration-account": "Connect, update or remove password accounts for mail, calendar and contacts",
 }
@@ -359,6 +360,14 @@ var helpDetailsByPath = map[string]helpDetail{
 		},
 		Refusals: []string{
 			"Cancellation is not sign-out.",
+		},
+	},
+	"agent mail draft": {
+		Input: []string{
+			"JSON on --input-file: provider (imap or microsoft), address (connected account) and body (plain text; may be empty). For new mail, supply to (array of addresses), optionally subject, cc and bcc. For a reply, supply reply_to (message ID) instead of subject or recipient fields; for IMAP, optionally supply mailbox (source folder, default INBOX). Use tenant_id for Microsoft when the address is connected to multiple organisations.",
+		},
+		Lost: []string{
+			"Generate a fresh UUID for --idempotency-key for each intended draft. After a missing reply, reuse exactly the same key and content. A retry only looks for the saved draft: it does not overwrite edits or bring back a sent or deleted draft. Different content for the same key is refused. Keys stay reserved until the connection is removed. If the result is still unknown after a retry, check Drafts before using a new key: a new key makes a new draft.",
 		},
 	},
 	"agent integration-account create": {

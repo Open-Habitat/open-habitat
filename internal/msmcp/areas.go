@@ -43,8 +43,8 @@ const UploadTool = "upload-file-from-path"
 var Areas = []Area{
 	{"mail", slices.Concat([]string{
 		"list-mail-messages", "list-mail-folders", "list-mail-child-folders", "list-mail-folder-messages", "get-mail-message",
-		"read-mail-text", "list-mail-attachments", "get-mail-attachment-content", "download-bytes-to-file", "create-draft-email",
-		"create-reply-draft", "create-reply-all-draft", "create-forward-draft", "update-mail-message", "move-mail-message",
+		"read-mail-text", "list-mail-attachments", "get-mail-attachment-content", "download-bytes-to-file",
+		"create-reply-all-draft", "create-forward-draft", "update-mail-message", "move-mail-message",
 		"copy-mail-message", "delete-mail-message", "add-mail-attachment", "delete-mail-attachment",
 		"create-mail-attachment-upload-session", "get-upload-url", "send-draft-message", "send-mail", "reply-mail-message",
 		"reply-all-mail-message", "forward-mail-message", "get-mail-message-mime", "get-mail-tips", "list-mail-folder-messages-delta",

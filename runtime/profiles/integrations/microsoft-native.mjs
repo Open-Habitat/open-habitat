@@ -219,7 +219,11 @@ async function pinAccess({client_id, tenant_id, home_account_id, local_account_i
   validate({client_id, tenant_id});
   if (!home_account_id || (!discovering && !pinID(drive_id)) ||
       (local_account_id !== undefined && (typeof local_account_id !== 'string' || local_account_id.length !== 36 || !guid.test(local_account_id)))) throw Error('invalid_input');
-  const pin = pinOf({home_account_id});
+  return nativeAccess({client_id, tenant_id, home_account_id, local_account_id}, system, pinWriteScopes);
+}
+
+async function nativeAccess({client_id, tenant_id, home_account_id, address, local_account_id}, system, writeScopes) {
+  const pin = pinOf({home_account_id, address});
   const storage = new DefaultTokenCacheStorage();
   // Don't hand off if the native cache plugin couldn't persist rotation.
   storage.failClosed = true;
@@ -243,10 +247,10 @@ async function pinAccess({client_id, tenant_id, home_account_id, local_account_i
   } catch (error) {
     return {state: classify(error)};
   }
-  if (!result.accessToken || result.account?.homeAccountId !== home_account_id ||
+  if (!result.accessToken || result.account?.homeAccountId !== account.homeAccountId ||
       result.account?.tenantId?.toLowerCase() !== tenant_id.toLowerCase() ||
       result.account?.localAccountId?.toLowerCase() !== localID) return {state: 'refused'};
-  if (!(result.scopes ?? []).some(scope => pinWriteScopes.has(graphName(scope).toLowerCase()))) return {state: 'read_only'};
+  if (!(result.scopes ?? []).some(scope => writeScopes.has(graphName(scope).toLowerCase()))) return {state: 'read_only'};
 
   return {state: 'ok', localID, token: result.accessToken, scopes: result.scopes};
 }
@@ -261,13 +265,14 @@ export class PinThrottled extends Error {
 
 function pinGraphReader(graph, token, signal) {
   let bytesLeft = 16 << 20;
-  return async function get(url) {
+  return async function read(url, body) {
     let answer;
     try {
-      answer = await graph(url, {method: 'GET', redirect: 'error', signal,
-        headers: {Authorization: `Bearer ${token}`, Accept: 'application/json'}});
+      const headers = {Authorization: `Bearer ${token}`, Accept: 'application/json'};
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      answer = await graph(url, {method: body === undefined ? 'GET' : 'POST', body, redirect: 'error', signal, headers});
     } catch { throw Error('unreachable'); }
-    if (answer.status !== 200 || !answer.body) {
+    if (answer.status !== (body === undefined ? 200 : 201) || !answer.body) {
       await answer.body?.cancel();
       if (answer.status === 401 || answer.status === 403) throw Error('refused');
       if (answer.status === 429) throw new PinThrottled(answer.headers);
@@ -293,6 +298,71 @@ function pinGraphReader(graph, token, signal) {
       await reader.cancel();
     }
   };
+}
+
+const draftProperty = 'String {8711ab79-da74-4d12-8498-bc869c05fb89} Name OpenHabitatDraftKey';
+const mailWriteScopes = new Set(['mail.readwrite']);
+const mailAddress = /^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+const messageID = /^[a-z0-9_-][a-z0-9_+=-]{0,1023}$/i;
+const graphRoot = 'https://graph.microsoft.com/v1.0/me';
+
+// A retry only reads Drafts. Graph gets a single POST without the native
+// client's retry middleware: a transport failure does not undo a write.
+export async function mailDraft(request, system = {}, graph = fetch) {
+  const {mark, repeat, draft} = request;
+  validate(request);
+  if (typeof mark !== 'string' || !/^[0-9a-f]{64}$/.test(mark) || typeof repeat !== 'boolean' ||
+      (repeat ? draft !== undefined : !object(draft))) throw Error('invalid_input');
+  const props = {singleValueExtendedProperties: [{id: draftProperty, value: mark}]};
+  const drafts = `${graphRoot}/mailFolders/drafts/messages`;
+  let path = drafts, payload;
+  if (!repeat) {
+    if (typeof draft.body !== 'string' || (draft.reply_to !== undefined && !messageID.test(draft.reply_to))) throw Error('invalid_input');
+    if (draft.reply_to !== undefined) {
+      path = `${graphRoot}/messages/${encodeURIComponent(draft.reply_to)}/createReply`;
+      payload = {...(draft.body ? {comment: draft.body} : {}), message: props};
+    } else {
+      payload = {...props, subject: draft.subject ?? '', body: {contentType: 'Text', content: draft.body}};
+      for (const field of ['to', 'cc', 'bcc']) {
+        if (draft[field] === undefined) continue;
+        if (!Array.isArray(draft[field]) || !draft[field].every(address => typeof address === 'string' && mailAddress.test(address))) throw Error('invalid_input');
+        payload[`${field}Recipients`] = draft[field].map(address => ({emailAddress: {address}}));
+      }
+    }
+  }
+  const access = await nativeAccess(request, system, mailWriteScopes);
+  if (access.state !== 'ok') return {state: 'not_attempted'};
+  const signal = AbortSignal.timeout(12000);
+  const read = pinGraphReader(graph, access.token, signal);
+  if (!repeat && draft.reply_to === undefined) {
+    // The local connection label can be a different UPN or an old address.
+    // Use the primary mail address on the same pinned /me used for the write.
+    try {
+      const me = await read(`${graphRoot}?$select=mail,userPrincipalName`);
+      const sender = me.mail || me.userPrincipalName;
+      if (typeof sender !== 'string' || !mailAddress.test(sender)) return {state: 'not_attempted'};
+      payload.from = {emailAddress: {address: sender}};
+    } catch { return {state: 'not_attempted'}; }
+  }
+  try {
+    if (repeat) {
+      const query = new URLSearchParams({$select: 'id,isDraft', $top: '2',
+        $filter: `singleValueExtendedProperties/any(p:p/id eq '${draftProperty}' and p/value eq '${mark}')`});
+      const found = await read(`${drafts}?${query}`);
+      if (!Array.isArray(found.value) || found['@odata.nextLink'] || found.value.length > 1) return {state: 'unknown'};
+      if (found.value.length === 0 || found.value[0]?.isDraft === false) return {state: 'not_found'};
+      return draftAnswer(found.value[0]);
+    }
+    if (signal.aborted) return {state: 'not_attempted'};
+    return draftAnswer(await read(path, JSON.stringify(payload)));
+  } catch {
+    return {state: 'unknown'};
+  }
+}
+
+function draftAnswer(item) {
+  return item?.isDraft === true && typeof item.id === 'string' && messageID.test(item.id)
+    ? {state: 'ok', id: item.id} : {state: 'unknown'};
 }
 
 // Inventory holds the native lock and MCP pause until the child is reaped.

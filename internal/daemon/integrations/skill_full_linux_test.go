@@ -144,7 +144,7 @@ func TestFullPersonalDataSkill(t *testing.T) {
 	}
 	for _, want := range []string{
 		// What reaches each account.
-		"himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml message compose --to … --subject … --body … --save <Drafts mailbox>",
+		"open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json", "`provider` is `imap`", draftKeySkill,
 		"open-habitat agent calendar list --from YYYY-MM-DD --to YYYY-MM-DD --timezone IANA_ZONE --json",
 		"or add --account person@icloud.com for this one",
 		"calendar create --idempotency-key KEY --dry-run",
@@ -191,7 +191,7 @@ func TestFullPersonalDataSkill(t *testing.T) {
 		t.Error("mirror explained without a mirrored account")
 	}
 	// The mail tools the Microsoft text names are ones the server is given.
-	for _, tool := range []string{"create-draft-email", "create-reply-draft", "create-reply-all-draft", "create-forward-draft", "send-mail", "send-draft-message", "reply-mail-message", "reply-all-mail-message", "forward-mail-message"} {
+	for _, tool := range []string{"create-reply-all-draft", "create-forward-draft", "send-mail", "send-draft-message", "reply-mail-message", "reply-all-mail-message", "forward-mail-message"} {
 		if !slices.Contains(microsoftOutlookTools, tool) {
 			t.Errorf("the skill names %s, which the server is not given", tool)
 		}

@@ -46,6 +46,7 @@ func agentIntegrationRoutes(cfg transport.Config, pi *PiDevice, catalog *integra
 		routes[AgentGiteaPath] = h
 		routes[AgentGitLabPath] = h
 		routes[AgentIntegrationAccountsPath] = h
+		routes[integrations.AgentMailDraftPath] = h
 		routes[AgentIntegrationLoginPath] = h
 	}
 	return routes

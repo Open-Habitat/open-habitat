@@ -1522,6 +1522,12 @@ func (m *microsoft) Remove(ctx context.Context, env Env, address string) error {
 	if !validMicrosoftAccount(address) {
 		return ToolFailed
 	}
+	receiptAccount := address
+	if !validMicrosoftName(address) {
+		if tenant, err := microsoftBareTenant(env, address); err == nil {
+			receiptAccount = microsoftName(address, tenant)
+		}
+	}
 	m.noteGrant(address, "", nil)
 	resume, err := m.pause(ctx)
 	if err != nil {
@@ -1537,6 +1543,11 @@ func (m *microsoft) Remove(ctx context.Context, env Env, address string) error {
 	m.release(address)
 	if err := microsoftRemoveStores(env, address); err != nil {
 		return err
+	}
+	if receiptAccount != "" {
+		if err := removeDraftReceipts(env.Home, microsoftMCPDir, receiptAccount); err != nil {
+			return err
+		}
 	}
 	return microsoftRemoveLeftover(ctx, env, address)
 }
@@ -1875,6 +1886,13 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 		areas, kinds = microsoftFilesAreaSkill(index), []string{"files"}
 	}
 	if mailArea && nerr == nil {
+		if microsoftGranted(strings.Fields(n.mcpAllowed))["Mail.ReadWrite"] {
+			search += fmt.Sprintf("\n\nSave new mail and replies with `open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json` (JSON on stdin: `provider` is `microsoft`, `address` is `%s`", address)
+			if tenant := microsoftTenantOf(key); tenant != "" {
+				search += fmt.Sprintf(", `tenant_id` is `%s`", tenant)
+			}
+			search += "; see `--help` for the draft and reply fields). This never sends. " + draftKeySkill
+		}
 		search += "\n\n" + microsoftSharedMailSkill(index, microsoftGranted(strings.Fields(n.mcpAllowed))[msmcp.SharedMailScope])
 	}
 	if teams && nerr == nil {
@@ -1915,7 +1933,7 @@ func microsoftAreasSkill(uses string, index int) string {
 	name := func(area string) string { return "`" + microsoftAreaEntryName(index, area) + "`" }
 	return fmt.Sprintf("%s are reached through five Pi MCP areas, each signed in as this account only: %s for mail, %s for the calendar, %s for contacts, %s for OneDrive and SharePoint files, and %s for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. ", uses, name("mail"), name("calendar"), name("contacts"), name("files"), name("admin")) +
 		fmt.Sprintf("Pick the area first: `describeNamespace(%q)` lists its tools and `searchTools(query, {namespace: %q})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. ", microsoftAreaEntryName(index, "files"), microsoftAreaEntryName(index, "files")) +
-		"For mail, `create-draft-email`, `create-reply-draft`, `create-reply-all-draft` and `create-forward-draft` prepare a draft; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
+		"For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft`; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
 		"Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app."
 }
 
