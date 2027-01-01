@@ -13,7 +13,7 @@ export const axes = [
 ];
 export const cases = {
 	first: "Ensimmäinen viesti",
-	chat: "Seuraava viesti",
+	chat: "Tavallinen viesti",
 	dictated: "Saneltu",
 	long: "Pitkä viesti",
 	multi: "Monta riviä",
