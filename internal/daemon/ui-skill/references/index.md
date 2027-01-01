@@ -66,6 +66,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [components/NumberStepper.tsx](components--NumberStepper.tsx.md)
 - [components/OfferPanel.tsx](components--OfferPanel.tsx.md)
 - [components/OrdinaryExplanations.tsx](components--OrdinaryExplanations.tsx.md)
+- [components/PermissionQuestion.tsx](components--PermissionQuestion.tsx.md)
 - [components/Primitives.tsx](components--Primitives.tsx.md)
 - [components/QuestionEditor.tsx](components--QuestionEditor.tsx.md)
 - [components/QuickModelPicker.tsx](components--QuickModelPicker.tsx.md)

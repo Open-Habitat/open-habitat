@@ -149,16 +149,8 @@ for (const [locale, lang, label, characterWarning] of [
       );
       const allow = page.getByTestId("permission-allow");
       const deny = page.getByTestId("permission-deny");
-      for (const width of [390, 900]) {
-        await page.setViewportSize({ width, height: 844 });
-        await expect(allow).toBeInViewport();
-        await expect(deny).toBeInViewport();
-        await expect(preview).toHaveAttribute("tabindex", "0");
-        await expect(preview).toHaveAccessibleDescription(/\S/);
-        await preview.focus();
-        await page.keyboard.press("Home");
-        await page.keyboard.press("End");
-        await expect
+      const expectLastLine = () =>
+        expect
           .poll(() =>
             preview.evaluate((block, lastLine) => {
               const box = block.getBoundingClientRect();
@@ -169,11 +161,40 @@ for (const [locale, lang, label, characterWarning] of [
               range.setEnd(node, node.textContent.length);
               return (
                 block.scrollTop > 0 &&
+                block.scrollHeight - block.clientHeight - block.scrollTop <=
+                  1 &&
                 range.getBoundingClientRect().bottom <= box.bottom
               );
             }, end),
           )
           .toBe(true);
+      for (const width of [390, 900]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(allow).toBeInViewport();
+        await expect(deny).toBeInViewport();
+        await expect(preview).toHaveAttribute("tabindex", "0");
+        await expect(preview).toHaveAccessibleDescription(/\S/);
+        await preview.focus();
+        await page.keyboard.press("End");
+        await expectLastLine();
+        // Record Home's position without waiting between the keys. Otherwise
+        // the final assertion can pass at the old bottom before Home moves it.
+        await preview.evaluate((block) => {
+          block.removeAttribute("data-position-after-home");
+          block.addEventListener(
+            "keyup",
+            () =>
+              block.setAttribute(
+                "data-position-after-home",
+                String(block.scrollTop),
+              ),
+            { once: true },
+          );
+        });
+        await page.keyboard.press("Home");
+        await page.keyboard.press("End");
+        await expect(preview).toHaveAttribute("data-position-after-home", "0");
+        await expectLastLine();
         await expect(allow).toBeInViewport();
       }
       await deny.click();

@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Observed while checking the Teams signature prototype against the existing browser spec

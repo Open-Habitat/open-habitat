@@ -58,6 +58,7 @@ function MessagePreview({ text }: { text: string }) {
   }, []);
   return (
     <div>
+      {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: Home and End scroll the focused reading region. */}
       <section
         ref={region}
         className="ah-permission-preview"
@@ -65,6 +66,26 @@ function MessagePreview({ text }: { text: string }) {
         aria-label={t.preview}
         aria-describedby={scrollable ? hint : undefined}
         tabIndex={scrollable ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (
+            event.defaultPrevented ||
+            !scrollable ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            (event.key !== "Home" && event.key !== "End")
+          )
+            return;
+          // A native Home animation can still be queued when End sees that
+          // the preview is already at the bottom and decides not to scroll.
+          event.preventDefault();
+          const box = event.currentTarget;
+          box.scrollTo({
+            top: event.key === "Home" ? 0 : box.scrollHeight,
+            behavior: "instant",
+          });
+        }}
       >
         <div className="ah-permission-preview-text" dir="auto">
           {text}
@@ -79,8 +100,8 @@ function MessagePreview({ text }: { text: string }) {
   );
 }
 
-/** 2 Kenttä (Jari 21.11.2026): the question takes the composer's place until
- * the person answers, so it can neither scroll away nor be written past. On a
+/** The question takes the composer's place until the person answers, so it
+ * can neither scroll away nor be written past. On a
  * phone it is a bottom sheet with full-width buttons. Allow is the expected
  * answer (the person just asked for the action), so it is the primary one.
  * Stop stays: the turn is running. */
