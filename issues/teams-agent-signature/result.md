@@ -1,47 +1,16 @@
-# Kierros 3: miten jätän allekirjoituksen pois?
+# Teams: the agent’s signature
 
-**Suosittelen Kytkintä.** Näen Asetusten Teams-sivulta, onko allekirjoitus käytössä. Kun otan sen takaisin käyttöön, saan omat sanani takaisin. **Kenttä** on pienin, mutta tyhjentäminen hävittää tekstin. **Esimerkki** säilyttää sanat ja näyttää niiden paikan, mutta muokattava kohta pitää tunnistaa.
+**Settings → Teams** shows a signature card for each Microsoft account that can send Teams messages. The signature starts on, including for existing connections. You can write several lines or turn it off without losing the words. Leaving the field empty restores the saved wording. Settings search finds the card by *allekirjoitus* or the saved words. The approval card has no signature control: it shows the message together with the signature.
 
-Vaihda sanat ja paina **Seuraava viesti**. Lupakortissa ei ole allekirjoituksen säätimiä. Hae asetusta sanalla *allekirjoitus* tai viestistä kopioidulla tekstillä. Kokeile myös **Aina mukana**. Valitaanko Kytkin ja oma Teams-sivu? Toteutus tarvitsee tilikohtaisen tekstin ja käyttövalinnan, tiedon poistettavuudesta ja luvan juuri näytetylle viestille. Kierros ei muuta tuotetta eikä lähetä viestejä.
+## What approval guarantees
 
-[Rakennus, kokeilu ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-signature-3/NOTES.md)
+Before Pi asks, the person’s daemon reads the setting once and prepares the destination and message for that Microsoft connection. Plain text stays plain text. For HTML, it closes the message fragment, escapes the signature as text, and expands Teams mention shorthand before previewing it. It keeps an identical standalone footer rather than adding a second one; quoted words are not the footer. If the result cannot be shown in full, the send is refused rather than shortened.
 
-### Tarkistus, kierros 3
+Pi previews the daemon’s prepared copy. The browser’s positive answer authorizes only that copy for the asking Pi, account binding and send tool. The relay uses the daemon’s saved arguments, not the agent’s later arguments or the current signature setting. It spends the approval before putting the message in the send queue. If the send reply is lost, the outcome is unknown: nothing is replayed, and another attempt needs a new approval. Connection permission can still stop a send. Microsoft controls how the message is delivered and rendered. The approval shows HTML as source, marks invisible characters, and keeps the existing disclosure warnings for mentions and attachments.
 
-`check-round.mjs` (88 kuvaa) ja `check-view.mjs` (222 kuvaa) läpäisivät tarkistukset. Jälkimmäinen vertasi kortin tekstiä lähetysehdotukseen Habitatin sisältöpolitiikalla eristetyssä kehyksessä ja kokeili myös hakua, näppäimistöä, monirivistä tekstiä, poistamista ja palautusta. Molemmat teemat, leveydet 390, 760, 900, 1280 ja 1920 px. Synteettiset kuvat: `/var/tmp/agent-keep/teams-signature-3-kvvek96gp1/`.
+## Scope and evidence
 
-`scripts/test-web-fast.sh` (3 277 testiä) sekä tuotteen `permission-question.spec.ts` ja `settings-search.spec.ts` (17 tapausta) läpäisivät tarkistukset.
-
-## Kierros 2: missä kirjoitan agentin allekirjoituksen?
-
-[Suunnat, kokeiluohjeet, Teamsin muotoilu ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-signature-2/NOTES.md). Rakennus: `node design-system/prototypes/build-round.mjs rounds/2027-01-01-teams-signature-2`.
-
-**Suosittelen suuntaa 1 ja nimeä Agentin allekirjoitus.** Ensimmäinen viesti on valmis lähetettäväksi tekstillä *Lähetetty tekoälyagentin avulla*. Se pitää paikkansa myös sanellessa. Vaihda sanat englanniksi, valitse käyttö vain tähän viestiin ja kokeile **Seuraava viesti**. Tee sitten sama pysyvästi. **Oma rivi · 1** näyttää vertailuksi alkuperäisen valinnan.
-
-1. **Paikallaan** antaa kirjoittaa viestin loppuun ja päättää vasta sitten, käytetäänkö sanoja jatkossakin. Viesti pysyy näkyvissä, mutta puhelimessa muokataan vieritettävässä kentässä.
-2. **Oma oletus** avaa tilin tekstin ja näyttää viestin lopun kirjoittaessa. Se sopii pysyvään vaihtoon, mutta kertamuutosta varten on huomattava vaihtaa kohdetta.
-3. **Valikoima** antaa vaihtaa kieltä yhdellä valinnalla ja säilyttää useita omia tekstejä. Uuden kirjoittaminen vaatii yhden vaiheen enemmän.
-
-**Kirjoitetaanko allekirjoitus viestin lopussa, erillisessä muokkaimessa vai omasta valikoimasta valiten?** Kaikissa voi jättää sen kerran pois ja kytkeä sen pois Microsoft-tilin asetuksista. Kokeile myös *Aina mukana*. Toteutus tarvitsee tilikohtaisen tekstin ja tiedon poistettavuudesta. Vapaa teksti ei yksin takaa mainintaa agentista. Nykyinen kortti näyttää viestin, mutta lähetykseen tarvitaan vielä samaan lopulliseen sisältöön sidottu kertalupa. Kierros ei muuta tuotetta.
-
-### Tarkistus, kierros 2
-
-`check-round.mjs` (108 kuvaa) ja `check-view.mjs` (180 kuvaa) läpäisivät tarkistukset. Jälkimmäinen vertasi esikatselun tekstiä lähetysehdotukseen, kokeili näppäimistöä, viestikohtaisia ja pysyviä valintoja sekä päätöksiä eristetyssä kehyksessä molemmissa teemoissa vähennetyllä liikkeellä. Leveydet 390, 760, 900, 1280 ja 1920 px. Synteettiset kuvat: `/var/tmp/agent-keep/teams-signature-2-nhe72dadgw/`. Ei Microsoft-lähetyksiä.
-
-`scripts/test-web-fast.sh` läpäisi tarkistukset (3 274 testiä). Tuotteen `permission-question.spec.ts` läpäisi yhden kuormitetun ajon kokonaan. Tavallisessa ajossa ja toisessa kuormitetussa ajossa yksi kahdeksasta tapauksesta jäi viimeisen virkkeen tarkistukseen. Erillinen havainto `@teams-preview-keyboard-scroll-check`; tuotetestiä ei muutettu.
-
-## Kierros 1: miten agentin osuus näkyy lupaa kysyttäessä?
-
-[Kierros 1: sanamuodot, Microsoftin rajat, toteutustarpeet ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-line-1/NOTES.md). Valitse **Pitkä viesti**, vertaa **Nykytilaan** ja vaihda suuntaa näppäimillä 1–3. Kokeile sitten saneltua viestiä ja pakollista riviä. **Sanamuoto** näyttää suomen ja englannin rinnakkain, **Viesti: FI** vaihtaa viestin englanniksi suomenkielisessä Habitatissa.
-
-1. **Viestissä** näyttää vastaanottajalle lähtevän tekstin kokonaisena. Rivin voi poistaa tilin asetuksista, ellei ylläpitäjä vaadi sitä.
-2. **Oma rivi** erottaa rivin ja sen säännön. Valinta voi poiketa asetuksesta yhden viestin ajan.
-3. **Työnjako** erottaa kirjoittamisen, viimeistelyn ja pelkän lähetyksen. Lähettäjä vastaa kuvauksen oikeellisuudesta.
-
-**Valitaanko Viestissä ja ”Lähetetty tekoälyagentin avulla” myös omalle tekstille?** Suosittelen tätä, koska lähetysreitti tiedetään varmasti, tekstin tekijää ei. Oletuksena rivi on mukana, ja Habitatin ylläpitäjä voi vaatia sen Microsoft-organisaatioittain. Oikeus lähettää ja erillinen lupa joka lähetykseen säilyvät.
-
-Kierros ei muuta tuotetta. Toteutus tarvitsee tilin ja organisaation säännön, koko viestin ja hyväksynnän sitomisen juuri siihen lähetykseen. Nykyinen tekstitiivistelmä ei riitä. Korjaus koskee luonnosta: lähetetyn viestin muokkausta ei ole nykyisissä työkaluissa. Valinta ja toteutus ovat avoinna.
-
-## Tarkistus
-
-`node design-system/prototypes/build-round.mjs rounds/2027-01-01-teams-line-1` rakentaa yhden HTML-tiedoston. `check-round.mjs` (108 kuvaa) sekä kierroksen `check-view.mjs` läpäisivät tarkistukset. Jälkimmäinen kokeilee Habitatin sisältöpolitiikalla eristetyssä kehyksessä molemmat teemat, vähennetyn liikkeen, näppäimistön, valinnat ja päätökset sekä leveydet 390, 760, 900, 1280 ja 1920 px. Synteettiset kuvat: `/var/tmp/agent-keep/teams-line-1-tfp9eybed9/`. Ei Microsoft-lähetyksiä.
+- The browser reads and saves through the person’s daemon. Words and on/off are stored per Microsoft account and organisation, not in browser storage. There is no agent tool or agent-listener route for changing the setting. A program running as the same Linux user can edit that user’s files; this is not a boundary against such a program.
+- The default follows the interface language saved in Habitat; with no saved language choice it uses Finnish. All shipped catalog languages have a default; the person’s own words are not translated. Site-enforced always-on is not included: the existing Microsoft site rule limits account access, not message content.
+- Focused relay tests use a Microsoft stand-in for chat, a channel post, an HTML reply with a mention, oversize refusal, denial, account binding, and a lost send reply. With the pinned Pi and real MCP relay, both direct and codemode calls deliver the text reviewed even when the preference changes while the question is open. No Microsoft account was contacted.
+- The 29 focused Chromium cases checked all six selectable interface languages, the eligible-account and empty states, save/restore, search, a delayed save followed by a correction, and the unchanged approval layout. The synthetic captures pair screenshots with static HTML: settings and approval at 390, 900 and 1280 px in both themes, and Explain at 390 and 1440 px. The screenshots were inspected. Astra flagged the delayed-save race; the browser test now covers both wording and on/off corrections.

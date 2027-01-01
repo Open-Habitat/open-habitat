@@ -18,6 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - Your agent can read connected CalDAV calendars together, see repeating events in your time zone, and add events without guests. If a reply is lost, it can retry the same creation without adding the event twice.
+- Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them.
 
 ### Changed
 

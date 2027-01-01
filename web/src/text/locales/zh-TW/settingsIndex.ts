@@ -187,6 +187,15 @@ export default settingsIndexLocale("zh-TW", {
       },
     },
   },
+  teams: {
+    label: "Teams 設定",
+    rows: {
+      "teams-signature": {
+        label: "代理程式簽名",
+        desc: "Habitat 會在代理程式傳送的 Teams 訊息末尾加上簽名。",
+      },
+    },
+  },
   tiedot: {
     label: "代理可用的資料",
     intro: "代理可以使用的電子郵件、日曆、聯絡人和檔案。",

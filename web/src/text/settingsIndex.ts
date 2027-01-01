@@ -208,6 +208,15 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       },
     },
   },
+  teams: {
+    label: "Teams",
+    rows: {
+      "teams-signature": {
+        label: "Agent signature",
+        desc: "Habitat adds the signature at the end of Teams messages sent by the agent.",
+      },
+    },
+  },
   tiedot: {
     label: "Data for agents",
     intro: "Email, calendars, contacts and files your agents may use.",

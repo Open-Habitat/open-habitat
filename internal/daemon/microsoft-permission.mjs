@@ -50,6 +50,10 @@ export function readEntry(server, home = process.env.HOME) {
 // One read through the account's relay: initialize, then one tools/call.
 // The result is the Graph JSON the server returns as text, or null.
 export function relayRead(entry, area, tool, args, timeoutMs = 5000) {
+  return relayCall(entry, area, tool, args, 'tools/call', timeoutMs);
+}
+
+function relayCall(entry, area, tool, args, method, timeoutMs = 5000) {
   return new Promise((resolve) => {
     let done = false, buf = '';
     const child = spawn(entry.command, ['mcp-relay', 'microsoft', '--account', entry.account, '--area', area], { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -67,7 +71,9 @@ export function relayRead(entry, area, tool, args, timeoutMs = 5000) {
         let msg; try { msg = JSON.parse(line); } catch { continue; }
         if (msg.id === 1 && msg.result) {
           child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
-          child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: tool, arguments: args } }) + '\n');
+          child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method, params: { name: tool, arguments: args } }) + '\n');
+        } else if (msg.id === 2 && method === 'open-habitat/teams/prepare') {
+          return finish(msg.result ?? { error: msg.error?.message });
         } else if (msg.id === 1 || msg.id === 2) {
           const text = msg.result && !msg.result.isError ? msg.result.content?.find?.((c) => c?.type === 'text')?.text : null;
           if (typeof text !== 'string') return finish(null);
@@ -352,6 +358,8 @@ async function describeCall(tool, input, read) {
 
 export const noApiReason = 'This Microsoft call needs the person\'s permission, and Habitat\'s permission question is not loaded in this Pi, so it was not made.';
 
+const sendsTeams = new Set(['send-chat-message', 'send-channel-message', 'reply-to-channel-message']);
+
 export default function (pi) {
   pi.on('tool_call', async (event, ctx) => {
     const t = parseTool(event?.toolName);
@@ -365,6 +373,20 @@ export default function (pi) {
     // Without a browser there is no one to ask; the companion blocks with
     // its reason, and no lookup is made.
     if (!ctx?.hasUI) return habitat.block(ctx, { action: `Microsoft-kutsu ${t.tool}`, consequence: 'Ei kysyttävissä.', account, call });
+    if (t.area === 'teams' && sendsTeams.has(t.tool)) {
+      const prepared = entry && await relayCall(entry, t.area, t.tool, input, 'open-habitat/teams/prepare');
+      if (!prepared?.arguments || !/^[0-9a-f]{48}$/.test(prepared.ticket)) {
+        return { block: true, reason: prepared?.error ?? 'Habitat could not prepare the Teams message. Nothing was sent.' };
+      }
+      const described = await describe(t.tool, prepared.arguments, (area, tool, args) => relayRead(entry, area, tool, args));
+      const question = { ...described, account, call: { ...call, arguments: prepared.arguments }, teamsTicket: prepared.ticket };
+      const refusal = await habitat.block(ctx, question);
+      if (refusal) return refusal;
+      // Only a reference goes back through the normal tool adapter. The
+      // daemon admits this once and forwards its own original snapshot.
+      input.body = `oh-teams:${prepared.ticket}`;
+      return undefined;
+    }
     let described;
     try {
       described = await describe(t.tool, input, (area, tool, args) => entry ? relayRead(entry, area, tool, args) : Promise.resolve(null));

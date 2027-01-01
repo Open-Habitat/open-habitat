@@ -3175,6 +3175,11 @@ export default locale("zh-TW", explainModeText, {
       name: "停止本回合",
       lead: "停止代理進行中的回合，不論是誰開始的。",
     },
+    TS01: {
+      name: "代理程式簽名",
+      lead: "選擇 Habitat 是否為這個帳戶傳送的 Teams 訊息加上簽名。你可以自己寫簽名。",
+      know: "關閉簽名後，你寫的文字仍會保留。",
+    },
     FP01: {
       name: "伺服器上的資料夾",
       lead: "查看這個Microsoft帳號固定在伺服器上的資料夾及其狀態。",

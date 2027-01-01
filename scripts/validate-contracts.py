@@ -48,6 +48,7 @@ checks = {
     "antigravity-waiting.json": "antigravity.schema.json",
     "antigravity-login.json": "antigravity-login.schema.json",
     "secrets-status.json": "secrets-status.schema.json",
+    "teams-signatures.json": "teams-signature.schema.json",
     "microsoft-protected-view.json": "microsoft-protected.schema.json",
     "microsoft-protected-location.json": "microsoft-protected.schema.json",
     "microsoft-protected-allow.json": "microsoft-protected.schema.json",

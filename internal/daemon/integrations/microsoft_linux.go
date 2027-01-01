@@ -2003,7 +2003,7 @@ func microsoftTeamsSkill(address string, index int, granted map[string]bool) str
 	default:
 		tools = "`send-chat-message` sends into an existing chat, `send-channel-message` posts in a channel and `reply-to-channel-message` replies in a thread. "
 	}
-	return text + tools + "A message goes out under the person's name to the people they work with, and this area has no tool that edits or deletes it afterwards, nor one that starts a new chat. So send only a message the person asked for. Each send first asks the person in the browser; when they do not allow it, nothing is sent and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and the send is refused, so send in the conversation rather than delegating it."
+	return text + tools + "A message goes out under the person's name to the people they work with, and this area has no tool that edits or deletes it afterwards, nor one that starts a new chat. So send only a message the person asked for. Habitat adds the agent signature from Settings → Teams before asking; do not write one yourself. Supply the message as body.body with content and contentType (text or html), and keep mentions or attachments inside the outer body. Each send first asks the person in the browser; when they do not allow it, nothing is sent and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and the send is refused, so send in the conversation rather than delegating it."
 }
 
 // microsoftSearchSkill tells an agent to find files by search and fetch only

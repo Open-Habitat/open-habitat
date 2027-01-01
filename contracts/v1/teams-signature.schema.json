@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/teams-signature.schema.json",
+  "title": "TeamsSignature",
+  "description": "GET /api/v1/integrations/teams-signature lists the person's send-enabled Microsoft connections. POST changes only the supplied fields for one connection; empty text retains the saved words.",
+  "oneOf": [
+    { "$ref": "#/$defs/list" },
+    { "$ref": "#/$defs/saved" },
+    { "$ref": "#/$defs/change" }
+  ],
+  "$defs": {
+    "text": { "type": "string", "maxLength": 500 },
+    "address": { "type": "string", "minLength": 3, "maxLength": 254 },
+    "tenant": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "accounts"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["address", "tenant_id", "enabled", "text"],
+            "properties": {
+              "address": { "$ref": "#/$defs/address" },
+              "tenant_id": { "$ref": "#/$defs/tenant" },
+              "organisation": { "type": "string", "maxLength": 160 },
+              "enabled": { "type": "boolean" },
+              "text": { "$ref": "#/$defs/text", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "saved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "signature"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "text"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "text": { "$ref": "#/$defs/text", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["address", "tenant_id"],
+      "anyOf": [{ "required": ["enabled"] }, { "required": ["text"] }],
+      "properties": {
+        "address": { "$ref": "#/$defs/address" },
+        "tenant_id": { "$ref": "#/$defs/tenant" },
+        "enabled": { "type": "boolean" },
+        "text": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

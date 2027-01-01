@@ -517,7 +517,10 @@ func (c *ConversationController) drain(s *conversation) {
 								if approval != nil {
 									view["approval"] = approval.wire()
 								}
-								next := pendingQuestion{q.ID, kind, choices, view}
+								next := pendingQuestion{id: q.ID, kind: kind, choices: choices, view: view}
+								if permission != nil {
+									next.teamsTicket = permission.teamsTicket
+								}
 								if s.questionID == "" {
 									c.showQuestion(s, next)
 								} else if len(s.queuedQuestions) < 16 {

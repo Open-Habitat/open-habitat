@@ -4,6 +4,7 @@ package msmcp
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -53,7 +54,7 @@ func appendLine(path, line string) {
 	}
 }
 
-var fakeTools = slices.Concat([]string{"list-folder-files", "search-query", "download-bytes-to-file", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts", "send-shared-mailbox-mail"}, SharedMailTools)
+var fakeTools = slices.Concat([]string{"list-folder-files", "search-query", "download-bytes-to-file", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "send-channel-message", "reply-to-channel-message", "login", "list-accounts", "send-shared-mailbox-mail"}, SharedMailTools)
 
 func fakeServer(dir string) {
 	account := os.Getenv("FAKE_ACCOUNT")
@@ -163,6 +164,14 @@ func fakeServer(dir string) {
 				write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": result})
 				continue
 			}
+			if teamsSend(p.Name) {
+				var call struct{ Arguments json.RawMessage }
+				_ = json.Unmarshal(msg.Params, &call)
+				appendLine(filepath.Join(dir, "teams"), string(call.Arguments))
+				if bytes.Contains(call.Arguments, []byte("Lose upstream reply.")) {
+					os.Exit(3)
+				}
+			}
 			if p.Arguments.Crash {
 				os.Exit(3)
 			}
@@ -246,7 +255,7 @@ func startHarness(t *testing.T, opt Options) *harness {
 		if extra == "paused" {
 			return Binding{}, ErrCapabilityOff
 		}
-		return Binding{Account: account, Key: account + "\x00" + extra, Path: exe, Env: []string{"FAKE_MCP_DIR=" + dir, "FAKE_ACCOUNT=" + account + extra, "PATH=/usr/bin:/bin"}, Dir: dir, SharedMail: extra == "-shared", SettingsPath: uiroutes.AgentDataConnection("microsoft", account, "")}, nil
+		return Binding{Account: account, Key: account + "\x00" + extra, Path: exe, Env: []string{"FAKE_MCP_DIR=" + dir, "FAKE_ACCOUNT=" + account + extra, "PATH=/usr/bin:/bin"}, Dir: dir, SharedMail: extra == "-shared", TeamsAccount: account, SettingsPath: uiroutes.AgentDataConnection("microsoft", account, "")}, nil
 	}
 	if opt.Stop == 0 {
 		opt.Stop = 300 * time.Millisecond
@@ -496,7 +505,7 @@ func TestOneChildFilteredAreas(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	want := map[string][]string{"files": {"list-folder-files", "search-query", "download-bytes-to-file"}, "mail": {"download-bytes-to-file", "send-mail", "list-mail-folders"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "download-bytes-to-file", "send-chat-message"}, "calendar": nil, "contacts": nil}
+	want := map[string][]string{"files": {"list-folder-files", "search-query", "download-bytes-to-file"}, "mail": {"download-bytes-to-file", "send-mail", "list-mail-folders"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "download-bytes-to-file", "send-chat-message", "send-channel-message", "reply-to-channel-message"}, "calendar": nil, "contacts": nil}
 	for area, names := range want {
 		slices.Sort(names)
 		if !slices.Equal(listings[area], names) {

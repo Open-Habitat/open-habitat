@@ -219,6 +219,9 @@ func TestGatewayIntegrationQueryShapes(t *testing.T) {
 		method, target, cookie string
 		code                   int
 	}{
+		{"GET", integrationTeamsSignature, "", 401},
+		{"GET", integrationTeamsSignature + "?account=someone", "one", 400},
+		{"POST", integrationTeamsSignature, "one", 400},
 		{"GET", integrationFiles, "", 401},
 		{"GET", integrationFiles + "?" + dir, "", 401},
 		{"POST", integrationFiles, "one", 400},
@@ -239,12 +242,12 @@ func TestGatewayIntegrationQueryShapes(t *testing.T) {
 	if len(seen) != 0 {
 		t.Fatalf("refused requests reached the daemon: %q", seen)
 	}
-	for _, target := range []string{integrationFiles, integrationFiles + "?" + dir, integrationFiles + "?" + dir + "&folder=Raportit%2Fvko", integrationLoginPath + "?provider=atlassian"} {
+	for _, target := range []string{integrationFiles, integrationFiles + "?" + dir, integrationFiles + "?" + dir + "&folder=Raportit%2Fvko", integrationLoginPath + "?provider=atlassian", integrationTeamsSignature} {
 		if code := send("GET", target, "one"); code != 200 {
 			t.Fatalf("GET %s: %d", target, code)
 		}
 	}
-	want := []string{"GET " + integrationFiles, "GET " + integrationFiles + "?" + dir, "GET " + integrationFiles + "?" + dir + "&folder=Raportit%2Fvko", "GET " + integrationLoginPath + "?provider=atlassian"}
+	want := []string{"GET " + integrationFiles, "GET " + integrationFiles + "?" + dir, "GET " + integrationFiles + "?" + dir + "&folder=Raportit%2Fvko", "GET " + integrationLoginPath + "?provider=atlassian", "GET " + integrationTeamsSignature}
 	if strings.Join(seen, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("forwarded:\n%s", strings.Join(seen, "\n"))
 	}

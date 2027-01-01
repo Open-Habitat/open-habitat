@@ -567,14 +567,19 @@ func microsoftBinding(env Env, account string) (msmcp.Binding, error) {
 	if s.areas["mail"] == "" {
 		allowed = microsoftWithoutSharedMail(allowed)
 	}
-	sharedMail := microsoftGranted(strings.Fields(allowed))[msmcp.SharedMailScope]
+	granted := microsoftGranted(strings.Fields(allowed))
+	sharedMail := granted[msmcp.SharedMailScope]
+	teamsAccount := ""
+	if s.areas["teams"] != "" && (granted["ChatMessage.Send"] || granted["ChannelMessage.Send"]) {
+		teamsAccount = microsoftName(microsoftAddressOf(account), app.TenantID)
+	}
 	cmd, ok := microsoftMCPCommand(env, app, rel, allowed, pin)
 	if !ok {
 		return msmcp.Binding{}, ToolFailed
 	}
 	full := append(append([]string{"HOME=" + env.Home, "PATH=/usr/bin:/bin", "LANG=C.UTF-8"}, cmd.Env...), extraToolEnv...)
 	key, _ := json.Marshal([]any{account, cmd.Path, cmd.Args, cmd.Env})
-	return msmcp.Binding{Account: account, Key: string(key), Path: cmd.Path, Args: cmd.Args, Env: full, Dir: env.Home, SharedMail: sharedMail, SettingsPath: microsoftSettingsPath(account)}, nil
+	return msmcp.Binding{Account: account, Key: string(key), Path: cmd.Path, Args: cmd.Args, Env: full, Dir: env.Home, SharedMail: sharedMail, TeamsAccount: teamsAccount, SettingsPath: microsoftSettingsPath(account)}, nil
 }
 
 // microsoftNamedOf are the named connections with entries whose address is

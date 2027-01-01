@@ -310,6 +310,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/subscriptionUsage.ts](text--subscriptionUsage.ts.md)
 - [text/switcher.ts](text--switcher.ts.md)
 - [text/taskfleetOwnerTrial.ts](text--taskfleetOwnerTrial.ts.md)
+- [text/teamsSignature.ts](text--teamsSignature.ts.md)
 - [text/terminalPanel.tsx](text--terminalPanel.tsx.md)
 - [text/terminals.ts](text--terminals.ts.md)
 - [text/toolOutcome.ts](text--toolOutcome.ts.md)

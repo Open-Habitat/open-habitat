@@ -214,6 +214,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	// A recovery, migration or login cancelled at shutdown finishes its step
 	// before the daemon exits.
 	defer catalog.Stop()
+	controller.answerTeams = catalog.AnswerTeams
 	controller.syncTools = func() {
 		syncMicrosoftProtected(ctx, cfg, integrationEnv)
 		catalog.RefreshPersonalDataSkill()
@@ -225,6 +226,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 		mux.Handle(path, integrationRoutes)
 	}
 	mux.Handle(integrations.MicrosoftPinPath, MicrosoftPinHandler(cfg, server.TrustedPeer, catalog))
+	mux.Handle(integrations.TeamsSignaturePath, catalog.TeamsSignatureHandler(func(r *http.Request) bool { return historyAuthorized(cfg, server.TrustedPeer, r) }))
 	mux.Handle(DisconnectAllPath, DisconnectAllHandler(cfg, server.TrustedPeer, catalog, ownMachines))
 	mux.Handle("/api/v1/conversations", controller)
 	mux.Handle("/api/v1/conversations/", controller)
@@ -346,7 +348,10 @@ func newIntegrationEnv(cfg transport.Config) integrations.Env {
 	if executable, err := os.Executable(); err == nil {
 		relay = launchedExecutable(executable, os.Args[0])
 	}
-	return integrations.Env{Home: cfg.Home, LoadConfig: load, Relay: relay, MailAccounts: siteRulesReader(nil).mailAccounts, MicrosoftCeiling: siteRulesReader(nil).microsoftCeiling, CloudCeilings: siteRulesReader(nil).cloudCeilings, PinsPaused: func() bool { return !experimentAllowed(cfg.Home, microsoftPinFeature) }, MicrosoftProtected: func() bool {
+	return integrations.Env{Home: cfg.Home, InterfaceLanguage: func() string {
+		prefs, _ := readPreferences(cfg.Home)
+		return prefs.Language
+	}, LoadConfig: load, Relay: relay, MailAccounts: siteRulesReader(nil).mailAccounts, MicrosoftCeiling: siteRulesReader(nil).microsoftCeiling, CloudCeilings: siteRulesReader(nil).cloudCeilings, PinsPaused: func() bool { return !experimentAllowed(cfg.Home, microsoftPinFeature) }, MicrosoftProtected: func() bool {
 		on, _ := microsoftProtectedChosen(cfg.Home)
 		return on
 	}}

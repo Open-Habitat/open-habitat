@@ -9,17 +9,18 @@ import (
 )
 
 const (
-	integrationsPath        = "/api/v1/integrations"
-	integrationAccountsPath = "/api/v1/integrations/accounts"
-	integrationLoginPath    = "/api/v1/integrations/login"
-	integrationGitHubPath   = "/api/v1/integrations/github"
-	integrationGiteaPath    = "/api/v1/integrations/gitea"
-	integrationGiteaRepos   = "/api/v1/integrations/gitea/repos"
-	integrationGitLabPath   = "/api/v1/integrations/gitlab"
-	integrationGitLabRepos  = "/api/v1/integrations/gitlab/repos"
-	integrationGitLabTokens = "/api/v1/integrations/gitlab/tokens"
-	integrationFiles        = "/api/v1/integrations/files"
-	integrationMicrosoftPin = "/api/v1/integrations/microsoft-pin"
+	integrationsPath          = "/api/v1/integrations"
+	integrationAccountsPath   = "/api/v1/integrations/accounts"
+	integrationLoginPath      = "/api/v1/integrations/login"
+	integrationGitHubPath     = "/api/v1/integrations/github"
+	integrationGiteaPath      = "/api/v1/integrations/gitea"
+	integrationGiteaRepos     = "/api/v1/integrations/gitea/repos"
+	integrationGitLabPath     = "/api/v1/integrations/gitlab"
+	integrationGitLabRepos    = "/api/v1/integrations/gitlab/repos"
+	integrationGitLabTokens   = "/api/v1/integrations/gitlab/tokens"
+	integrationFiles          = "/api/v1/integrations/files"
+	integrationTeamsSignature = "/api/v1/integrations/teams-signature"
+	integrationMicrosoftPin   = "/api/v1/integrations/microsoft-pin"
 	// A Gitea or GitLab write carries at most an address and a token; its
 	// reply and the repository list are bounded far below the general proxy
 	// cap. GitLab's bounds are Gitea's.
@@ -35,17 +36,18 @@ const (
 // the Pi and Claude logins are.
 func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 	allowed := map[string]map[string]bool{
-		integrationsPath:        {http.MethodGet: true},
-		integrationAccountsPath: {http.MethodPost: true, http.MethodDelete: true},
-		integrationLoginPath:    {http.MethodGet: true, http.MethodPost: true, http.MethodPut: true, http.MethodDelete: true},
-		integrationGitHubPath:   {http.MethodGet: true},
-		integrationGiteaPath:    {http.MethodPost: true, http.MethodDelete: true},
-		integrationGiteaRepos:   {http.MethodGet: true},
-		integrationGitLabPath:   {http.MethodPost: true, http.MethodDelete: true},
-		integrationGitLabRepos:  {http.MethodGet: true},
-		integrationGitLabTokens: {http.MethodGet: true},
-		integrationFiles:        {http.MethodGet: true},
-		integrationMicrosoftPin: {http.MethodGet: true, http.MethodPost: true},
+		integrationsPath:          {http.MethodGet: true},
+		integrationAccountsPath:   {http.MethodPost: true, http.MethodDelete: true},
+		integrationLoginPath:      {http.MethodGet: true, http.MethodPost: true, http.MethodPut: true, http.MethodDelete: true},
+		integrationGitHubPath:     {http.MethodGet: true},
+		integrationGiteaPath:      {http.MethodPost: true, http.MethodDelete: true},
+		integrationGiteaRepos:     {http.MethodGet: true},
+		integrationGitLabPath:     {http.MethodPost: true, http.MethodDelete: true},
+		integrationGitLabRepos:    {http.MethodGet: true},
+		integrationGitLabTokens:   {http.MethodGet: true},
+		integrationFiles:          {http.MethodGet: true},
+		integrationMicrosoftPin:   {http.MethodGet: true, http.MethodPost: true},
+		integrationTeamsSignature: {http.MethodGet: true, http.MethodPost: true},
 	}
 	// The folder read takes a query: no parameters for the roots, a
 	// directory, or a directory and a folder in it. The daemon decides
@@ -69,7 +71,7 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 	// the framing, never parses, logs or keeps the body, and never calls the
 	// code host.
 	switch r.URL.Path {
-	case integrationMicrosoftPin:
+	case integrationMicrosoftPin, integrationTeamsSignature:
 		if r.Method == http.MethodGet {
 			if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 				safe(w, 400, "invalid_request")

@@ -187,6 +187,15 @@ export default settingsIndexLocale("zh-CN", {
       },
     },
   },
+  teams: {
+    label: "Teams 设置",
+    rows: {
+      "teams-signature": {
+        label: "智能体签名",
+        desc: "Habitat 会在智能体发送的 Teams 消息末尾添加签名。",
+      },
+    },
+  },
   tiedot: {
     label: "智能体可用数据",
     intro: "你的智能体可以使用的邮件、日历、通讯录和文件。",

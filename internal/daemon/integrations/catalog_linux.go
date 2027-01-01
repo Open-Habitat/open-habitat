@@ -171,8 +171,9 @@ type Env struct {
 	// site without rules.
 	MailAccounts func() bool
 	// MicrosoftCeiling reads the applied site limit; nil uses the default.
-	MicrosoftCeiling func() siterules.MicrosoftLevel
-	CloudCeilings    func() siterules.CloudCeilings
+	MicrosoftCeiling  func() siterules.MicrosoftLevel
+	InterfaceLanguage func() string
+	CloudCeilings     func() siterules.CloudCeilings
 	// PinsPaused reports a site rule that leaves the folder experiment out.
 	PinsPaused func() bool
 	// MicrosoftProtected reports whether Pi is offered the protected relay.
@@ -829,7 +830,7 @@ func (c *Catalog) Start(ctx context.Context) {
 	// reach it, and Stop waits until the process is reaped.
 	if m, ok := c.entry(Microsoft).(*microsoft); ok && c.env.Relay != "" {
 		env := c.env
-		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log, Asks: c.microsoftAsks, Download: func(ctx context.Context, b msmcp.Binding, raw json.RawMessage) any {
+		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log, Asks: c.microsoftAsks, TeamsSignature: env.teamsSignatureText, Download: func(ctx context.Context, b msmcp.Binding, raw json.RawMessage) any {
 			return c.microsoftFetch(m, ctx, b, raw)
 		}, Upload: microsoftUpload})
 		m.muxMu.Lock()

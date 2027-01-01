@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@m365-teams-messages']
 preparation: ready
@@ -32,17 +32,12 @@ Round 3 (1.1.2027): the maintainer chose *Kytkin*. One card on a Teams page in S
 
 ## Next action
 
-Build *Kytkin* from `design-system/prototypes/rounds/2027-01-01-teams-signature-3`.
+Try **Settings → Teams**, change the signature, and ask the agent to send a message. The approval should show the signature in the message itself. See [the implementation and checks](result.md).
 
-## To settle
-
-- **A message the person has rewritten or dictated word for word:** does it still carry the line?
-- **Language:** the recipients' is not known. Suggestion: the language of the message, with a text of the administrator's own if set.
-- **Chats and channels, replies and edits:** the line once in each message, never twice.
-- **Mail:** left out at first, because the person can finish a draft and send it themselves. The maintainer has not decided on mail.
+The signature applies to sends made by the agent, including text dictated word for word. Mail and editing a sent message are outside this change.
 
 ## Acceptance Criteria
 
-- [ ] The maintainer has chosen the wording, the place and who decides.
-- [ ] A Teams message sent through the agent's connection carries the line without the agent having to write it, and the agent cannot leave it out when it is required.
-- [ ] The approval card shows the message exactly as it will be sent, with the line.
+- [x] The maintainer has chosen the wording, the place and who decides.
+- [x] A Teams message sent through the agent's connection carries the line without the agent having to write it, and the agent cannot leave it out when it is required.
+- [x] The approval card shows the message exactly as it will be sent, with the line.

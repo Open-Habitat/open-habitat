@@ -1189,6 +1189,10 @@ export function permissionQuestion(q) {
   }
   args = permissionText(args, 2000, permissionArgumentControl) ?? '';
   const out = { action, consequence, call: { area, tool, arguments: args } };
+  if (q.teamsTicket != null) {
+    if (!/^[0-9a-f]{48}$/.test(q.teamsTicket) || !preview || warnings.has('shorter') || warnings.has('omitted')) return null;
+    out.teams_ticket = q.teamsTicket;
+  }
   if (q.account != null) {
     const provider = summary(q.account?.provider, 60);
     const address = summary(q.account?.address, 320);
@@ -1205,7 +1209,9 @@ export const permissionReasons = {
 };
 export async function askPermission(ctx, question) {
   const q = permissionQuestion(question);
-  if (!q) return { allowed: false, reason: permissionReasons.invalid };
+  if (!q) return { allowed: false, reason: question?.teamsTicket
+    ? "Habitat could not show the full Teams message for approval. Shorten it or simplify its formatting and try again. Nothing was sent."
+    : permissionReasons.invalid };
   if (!ctx?.hasUI || typeof ctx.ui?.confirm !== 'function') return { allowed: false, reason: permissionReasons.noBrowser };
   let allowed = false;
   try {

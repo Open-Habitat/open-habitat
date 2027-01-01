@@ -26,6 +26,11 @@ process.stdin.on('data', (c) => {
   while ((i = buf.indexOf('\\n')) >= 0) {
     const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
     if (m.method === 'initialize') process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: {}, serverInfo: { name: 'x' } } }) + '\\n');
+    if (m.method === 'open-habitat/teams/prepare') {
+      const args = m.params.arguments;
+      args.body.body.content += '<br/><br/>Example signature';
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { ticket: 'ab'.repeat(24), arguments: args } }) + '\\n');
+    }
     if (m.method === 'tools/call') {
       fs.appendFileSync(${JSON.stringify(join(dir, 'relay-calls'))}, JSON.stringify(m.params) + '\\n');
       process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify(${JSON.stringify(relayReply ?? null)}) }] } }) + '\\n');
@@ -155,9 +160,14 @@ test('every Teams send asks with the chat or channel and the text, and is blocke
     assert.deepEqual(await hook(event, denied.ctx), { block: true, reason: permissionReasons.denied });
     assert.equal(denied.asked.length, 1);
     assert.equal(denied.asked[0].account.address, address);
-    assert.deepEqual(denied.asked[0].call, { area: 'ms-teams', tool, arguments: JSON.stringify(input) });
-    assert.deepEqual(denied.asked[0].preview, { text: body.body.content, warnings: ['mentions', 'format'] });
+    const preparedText = body.body.content + '<br/><br/>Example signature';
+    const preparedArgs = { ...input, body: { body: { ...body.body, content: preparedText } } };
+    assert.deepEqual(denied.asked[0].call, { area: 'ms-teams', tool, arguments: JSON.stringify(preparedArgs) });
+    assert.deepEqual(denied.asked[0].preview, { text: preparedText, warnings: ['mentions', 'format'] });
+    assert.equal(denied.asked[0].teams_ticket, 'ab'.repeat(24));
+    assert.equal(input.body, body);
     assert.equal(await hook(event, ui(true).ctx), undefined);
+    assert.equal(input.body, 'oh-teams:' + 'ab'.repeat(24));
     assert.deepEqual(await hook(event, { hasUI: false }), { block: true, reason: permissionReasons.noBrowser });
   }
   // Each lookup went through the same account's teams relay.

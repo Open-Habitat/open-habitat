@@ -1920,6 +1920,9 @@ func (s *fakeSession) permissionTurn(prompt string, run chan struct{}, emit func
 		calls = []call{{"perm-teams", "Lähetä Teams-viesti keskusteluun ’Projektin aikataulu’", "Viesti lähtee heti sinun nimissäsi kaikille keskustelun jäsenille.", "ms-teams send-chat-message example-chat"}}
 		text := "Hei!\n\nTässä on luonnos projektin seuraavista vaiheista.\n\n" + strings.Repeat("Tarkistamme vielä aikataulun ja sovimme seuraavasta tapaamisesta.\n\n", 18) + "مرحبًا بالعالم\n\n<em>Tekstiesimerkki</em> ⟦U+200B⟧\n\nÄlä sittenkään varaa tilaa."
 		preview = map[string]any{"text": text, "warnings": []string{"format", "characters"}}
+		if strings.Contains(prompt, "Teams preview with signature") {
+			preview = map[string]any{"text": "Tapaamme torstaina klo 14.\n\nLähetetty tekoälyagentin avulla\nProjektin viestit", "warnings": []string{}}
+		}
 	}
 	var done, refused []string
 	for i, c := range calls {

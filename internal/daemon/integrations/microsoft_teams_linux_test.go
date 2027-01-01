@@ -111,6 +111,7 @@ func TestMicrosoftTeamsAreaRegistration(t *testing.T) {
 	}{
 		{"User.Read Mail.Read Files.Read.All", false, false, allAreas},
 		{"User.Read Mail.Read Files.Read.All Chat.Read", false, false, append(slices.Clone(allAreas), "teams")},
+		{"User.Read Mail.Read Files.Read.All Chat.Read ChatMessage.Send", false, false, append(slices.Clone(allAreas), "teams")},
 		{"User.Read Mail.Read Files.Read.All ChannelMessage.Read.All", false, false, append(slices.Clone(allAreas), "teams")},
 		{"User.Read Files.Read.All Chat.Read", true, false, []string{"files"}},
 		{"User.Read Files.Read.All Chat.Read", true, true, []string{"files", "teams"}},
@@ -127,8 +128,16 @@ func TestMicrosoftTeamsAreaRegistration(t *testing.T) {
 		if err != nil || n.mcpReshape || n.mcpFilesOnly != c.filesOnly || n.mcpGuestTeams != (c.filesOnly && slices.Contains(c.want, "teams")) {
 			t.Errorf("%+v: read back %+v %v", c, n, err)
 		}
-		if _, err := microsoftBinding(env, address); err != nil {
+		b, err := microsoftBinding(env, address)
+		if err != nil {
 			t.Errorf("%+v: binding %v", c, err)
+		}
+		wantKey := ""
+		if strings.Contains(c.allowed, "ChatMessage.Send") {
+			wantKey = microsoftName(address, env.Config.Microsoft.TenantID)
+		}
+		if b.TeamsAccount != wantKey {
+			t.Errorf("Teams signature key = %q, want %q", b.TeamsAccount, wantKey)
 		}
 	}
 }

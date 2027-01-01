@@ -165,8 +165,16 @@
   flex-direction: column;
   gap: 4px;
 }
+.s-teams-signatures {
+  display: grid;
+  gap: var(--ah-s4);
+}
+:where(.s-teams-signature) .s-desc {
+  overflow-wrap: anywhere;
+}
 .s-field input,
-.s-field select {
+.s-field select,
+.s-field textarea {
   min-height: 34px;
   padding: 0 10px;
   border: 1px solid var(--ah-line-strong);
@@ -174,6 +182,12 @@
   background: var(--ah-surface);
   color: var(--ah-ink);
   font: inherit;
+}
+.s-teams-signature .s-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: var(--ah-s3);
 }
 .s-actions {
   display: flex;

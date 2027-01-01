@@ -96,6 +96,19 @@ describe("settings search", () => {
     expect(searchSettings("   ", { admin: false })).toEqual([]);
   });
 
+  it("finds Teams signatures by name or saved words, only with eligible accounts", () => {
+    expect(first("allekirjoitus")).toBeUndefined();
+    const options = {
+      admin: false,
+      teamsSignatures: ["Kiitos samalta puolelta\nKokeilu"],
+    };
+    for (const query of ["allekirjoitus", "samalta puolelta Kokeilu"])
+      expect(searchSettings(query, options)[0]).toMatchObject({
+        section: "teams",
+        row: "teams-signature",
+      });
+  });
+
   it("matches inside a word only from four letters", () => {
     const rows = (q: string) =>
       searchSettings(q, { admin: false }).map((h) => h.row);

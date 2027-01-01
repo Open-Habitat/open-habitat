@@ -24,7 +24,8 @@ type client struct {
 	ctx   context.Context
 	// asked is a relay started by a Pi that asks the person before each
 	// Guarded call (Options.Asks); only such a client's Guarded calls run.
-	asked bool
+	asked  bool
+	parent int
 
 	enqueue func([]byte) // nonblocking handoff to the writer, called under mu
 	mu      sync.Mutex
@@ -46,12 +47,8 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	defer conn.Close()
 	// Judged once, as the connection opens: the relay lives exactly as
 	// long as the Pi entry that started it.
-	asked := false
-	if s.opt.Asks != nil {
-		if parent := peerParent(conn); parent > 0 {
-			asked = s.opt.Asks(parent)
-		}
-	}
+	parent := peerParent(conn)
+	asked := parent > 0 && s.opt.Asks != nil && s.opt.Asks(parent)
 	r := bufio.NewReaderSize(conn, 64<<10)
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	h, err := readHello(r)
@@ -69,7 +66,7 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 			conn.Close()
 		}
 	}
-	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, enqueue: enqueue, outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
+	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, parent: parent, enqueue: enqueue, outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -246,7 +243,7 @@ func (c *client) handle(line []byte) {
 	switch msg.Method {
 	case "ping":
 		c.reply(id, struct{}{})
-	case "initialize", "tools/list", "tools/call":
+	case "initialize", "tools/list", "tools/call", teamsPrepareMethod:
 		go c.request(id, msg.Method, msg.Params)
 	default:
 		c.errorReply(id, &rpcError{-32601, "method not found"})
@@ -294,6 +291,8 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		c.reply(id, result)
 	case "tools/list":
 		c.reply(id, map[string]any{"tools": c.filter(m, b)})
+	case teamsPrepareMethod:
+		c.prepareTeams(id, b, m, params)
 	case "tools/call":
 		// Keys are matched exactly and the native server gets the object
 		// re-encoded from what was checked: a struct would also take "Name"
@@ -330,6 +329,13 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		if !c.asked && slices.Contains(Guarded, name) {
 			c.errorReply(id, errNotAsked)
 			return
+		}
+		if teamsSend(name) {
+			p["arguments"] = c.takeTeams(b, name, p["arguments"])
+			if p["arguments"] == nil {
+				c.errorReply(id, errTeamsApproval)
+				return
+			}
 		}
 		if name == "download-bytes-to-file" && c.hello.Area == "files" && c.s.opt.Download != nil {
 			result := c.transfer(id, func(ctx context.Context) any { return c.s.opt.Download(ctx, b, p["arguments"]) })

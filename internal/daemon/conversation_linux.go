@@ -33,6 +33,7 @@ import (
 // browser-origin owner lock permit explicit continuation after daemon restart;
 // only words that no history shows yet are kept beside them (unsent_linux.go).
 type ConversationController struct {
+	answerTeams func(pid int, ticket string, allow bool) bool
 	// browser is the person's server browser, shared with the agent
 	// listener; nil where the daemon offers none (tests).
 	browser  *browserHost
@@ -230,6 +231,7 @@ type piStartupChoice struct {
 }
 
 type conversation struct {
+	teamsTicket string // current permission question, never on the browser wire
 	// Native startup/first-message settings until Pi persists its history. This is
 	// per-child, in-memory control state, never a second default or history store.
 	handoff            *handoffAttempt
@@ -379,9 +381,10 @@ type heldMessage struct {
 }
 
 type pendingQuestion struct {
-	id, kind string
-	choices  []string
-	view     map[string]any
+	id, kind    string
+	choices     []string
+	view        map[string]any
+	teamsTicket string
 }
 
 // Caller holds c.mu. Only one request is visible at a time, but Pi can have
@@ -389,6 +392,7 @@ type pendingQuestion struct {
 func (c *ConversationController) showQuestion(s *conversation, q pendingQuestion) {
 	s.questionID, s.questionKind, s.questionChoices = q.id, q.kind, q.choices
 	s.question = q.view
+	s.teamsTicket = q.teamsTicket
 	if c.journal != nil {
 		c.journal.appendEvent("question.requested", "pi:"+s.id, q.view)
 	}
@@ -2401,9 +2405,16 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 			_ = c.keepUnsentLocked(s, unsentMessage{ID: answerID, Kind: "answer", Text: text, Question: prompt, Calls: s.runningCalls()}, &text)
 		}
 	}
+	if s.teamsTicket != "" {
+		allow, _ := value.(bool)
+		if c.answerTeams == nil || s.rpc.cmd == nil || s.rpc.cmd.Process == nil || !c.answerTeams(s.rpc.cmd.Process.Pid, s.teamsTicket, allow) {
+			value = false
+		}
+	}
 	s.spentQuestions[body.RequestID] = true
 	s.questionID = ""
 	s.question = nil
+	s.teamsTicket = ""
 	if len(s.queuedQuestions) > 0 {
 		c.showQuestion(s, s.queuedQuestions[0])
 		s.queuedQuestions = s.queuedQuestions[1:]

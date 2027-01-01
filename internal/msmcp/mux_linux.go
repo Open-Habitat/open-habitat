@@ -38,6 +38,9 @@ type Binding struct {
 	Dir     string
 	// SharedMail requires the mail area and an explicit delegated read grant.
 	SharedMail bool
+	// TeamsAccount is the canonical signature key, including for a legacy
+	// relay that still names its connection by a bare address.
+	TeamsAccount string
 	// SettingsPath identifies the card to check when this account's child cannot start.
 	SettingsPath string
 }
@@ -71,6 +74,8 @@ type Options struct {
 	// hook. A Guarded call is made only through a relay whose parent it
 	// accepts; nil accepts none, so every Guarded call is refused.
 	Asks func(pid int) bool
+	// TeamsSignature reads the saved signature for the canonical connection.
+	TeamsSignature func(account string) (string, error)
 	// Download handles eligible files-area downloads in the same-UID adapter
 	// after the native tool's availability and area checks. A nil result
 	// leaves the ordinary native download unchanged.
@@ -84,6 +89,9 @@ type Options struct {
 
 // Server is the person's one Microsoft MCP slot and its endpoint.
 type Server struct {
+	teamsMu sync.Mutex
+	teams   map[string]preparedTeams
+
 	resolve Resolver
 	opt     Options
 	log     *slog.Logger
@@ -222,6 +230,13 @@ func (s *Server) shutdown() {
 // Release stops the child when it runs an account that is being removed,
 // failing its calls, so a removed sign-in is not kept alive in memory.
 func (s *Server) Release(account string) {
+	s.teamsMu.Lock()
+	for ticket, p := range s.teams {
+		if p.account == account {
+			delete(s.teams, ticket)
+		}
+	}
+	s.teamsMu.Unlock()
 	s.mu.Lock()
 	ch := s.child
 	var dropped []*call
@@ -367,6 +382,9 @@ func (m *meta) offers(name string) bool {
 // lostOutcome uses the pinned native catalog's annotation for the exact
 // accepted tool. Missing evidence does not turn an error into a failed read.
 func (m *meta) lostOutcome(name string) string {
+	if teamsSend(name) {
+		return tooloutcome.MicrosoftWrite
+	}
 	for i, offered := range m.names {
 		if offered != name {
 			continue

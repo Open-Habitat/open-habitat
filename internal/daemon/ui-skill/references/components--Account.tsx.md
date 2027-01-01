@@ -89,6 +89,10 @@ import {
 } from "../app/settingsIndex";
 import { settingsHref } from "../app/settingsRoute";
 import type { Workspace } from "../app/snapshot";
+import {
+  TeamsSignatureSettings,
+  useTeamsSignatures,
+} from "../app/TeamsSignatureSettings";
 import { liveText, textNow, useLanguage, useText } from "../i18n";
 import { accountText } from "../text/account";
 import { attentionSoundText } from "../text/attentionSound";
@@ -716,12 +720,18 @@ export function AccountSettings({
   const [chosen, setSelected] = useState(0);
   const field = useRef<HTMLInputElement>(null);
   const searching = query.trim() !== "";
+  const teamsSignatures = useTeamsSignatures(
+    csrf ? `${language}:${searching || section === "teams"}` : undefined,
+  );
   const findHits = (text: string) =>
     searchSettings(text, {
       admin: admin === true,
       scope: inServerArea ? "server" : "personal",
       experiments: preferences.experimental,
       pausedExperiments: preferences.experimentalPaused,
+      teamsSignatures: teamsSignatures.failed
+        ? undefined
+        : teamsSignatures.accounts?.map((account) => account.text),
       language,
     });
   const hits = searching ? findHits(query) : [];
@@ -1295,6 +1305,9 @@ export function AccountSettings({
             workspaces={workspaces}
             onNewWorkspace={onNewWorkspace}
           />
+        )}
+        {section === "teams" && (
+          <TeamsSignatureSettings csrf={csrf} data={teamsSignatures} />
         )}
         {section === "tiedot" && (
           <>

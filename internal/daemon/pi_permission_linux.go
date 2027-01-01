@@ -60,6 +60,7 @@ func (p *permissionPreview) valid() bool {
 }
 
 type permissionView struct {
+	teamsTicket string             // private to Pi and this controller
 	Action      string             `json:"action"`
 	Consequence string             `json:"consequence"`
 	Account     *permissionAccount `json:"account,omitempty"`
@@ -82,16 +83,24 @@ func permissionRequest(method, title string) (bool, *permissionView) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader([]byte(raw)))
 	decoder.DisallowUnknownFields()
-	var view permissionView
+	var wire struct {
+		permissionView
+		TeamsTicket string `json:"teams_ticket,omitempty"`
+	}
 	var rest json.RawMessage
-	if decoder.Decode(&view) != nil || decoder.Decode(&rest) != io.EOF || view.Call.Arguments == nil {
+	if decoder.Decode(&wire) != nil || decoder.Decode(&rest) != io.EOF || wire.Call.Arguments == nil {
 		return true, nil
 	}
+	view := wire.permissionView
+	view.teamsTicket = wire.TeamsTicket
 	ok := permissionLine(view.Action, 300) && permissionLine(view.Consequence, 600) &&
 		permissionLine(view.Call.Area, 80) && permissionLine(view.Call.Tool, 120) &&
 		permissionMultiline(*view.Call.Arguments, 2000) && (view.Preview == nil || view.Preview.valid())
 	if view.Account != nil {
 		ok = ok && permissionLine(view.Account.Provider, 60) && permissionLine(view.Account.Address, 320)
+	}
+	if view.teamsTicket != "" {
+		ok = ok && len(view.teamsTicket) == 48 && strings.Trim(view.teamsTicket, "0123456789abcdef") == "" && view.Preview != nil
 	}
 	if !ok {
 		return true, nil

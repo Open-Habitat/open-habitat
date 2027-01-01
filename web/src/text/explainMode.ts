@@ -3281,6 +3281,11 @@ const fi = {
       name: "Pysäytä vuoro",
       lead: "Pysäyttää agentin käynnissä olevan vuoron, kenen tahansa aloittaman.",
     },
+    TS01: {
+      name: "Agentin allekirjoitus",
+      lead: "Valitse, lisääkö Habitat allekirjoituksen tämän tilin Teams-viesteihin. Voit kirjoittaa omat sanasi.",
+      know: "Sanat säilyvät, vaikka otat allekirjoituksen pois käytöstä.",
+    },
     FP01: {
       name: "Kansio palvelimella",
       lead: "Näet Microsoft-tilin kiinnitetyn kansion ja sen tilan.",
@@ -7051,6 +7056,11 @@ export const explainModeText = catalog(
       MP12: {
         name: "Stop the turn",
         lead: "Stops the agent's turn in progress, whoever started it.",
+      },
+      TS01: {
+        name: "Agent signature",
+        lead: "Choose whether Habitat adds a signature to Teams messages from this account. You can write your own words.",
+        know: "Turning the signature off keeps your wording.",
       },
       FP01: {
         name: "Folder on the server",

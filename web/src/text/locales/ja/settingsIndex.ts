@@ -197,6 +197,15 @@ export default settingsIndexLocale("ja", {
       },
     },
   },
+  teams: {
+    label: "Teamsの設定",
+    rows: {
+      "teams-signature": {
+        label: "エージェントの署名",
+        desc: "エージェントが送信するTeamsメッセージの末尾に、Habitatが署名を追加します。",
+      },
+    },
+  },
   tiedot: {
     label: "エージェント用データ",
     intro: "エージェントが使えるメール、カレンダー、連絡先、ファイル。",

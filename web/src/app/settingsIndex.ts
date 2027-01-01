@@ -454,6 +454,21 @@ export const settingsSections = [
     ],
   },
   {
+    id: "teams",
+    label: "Teams",
+    icon: "message",
+    kw: ["Microsoft Teams"],
+    rows: [
+      {
+        id: "teams-signature",
+        label: "Agentin allekirjoitus",
+        kw: ["allekirjoitus", "signature"],
+        when: "A Microsoft connection can send Teams messages",
+        desc: "Habitat lisää allekirjoituksen agentin lähettämien Teams-viestien loppuun.",
+      },
+    ],
+  },
+  {
     id: "tiedot",
     label: "Tiedot agenteille",
     icon: "plug",
@@ -1318,12 +1333,14 @@ export function searchSettings(
     scope = "all",
     experiments,
     pausedExperiments,
+    teamsSignatures,
     language = currentLanguage(),
   }: {
     admin: boolean;
     scope?: "all" | "personal" | "server";
     experiments?: Readonly<Record<string, true>>;
     pausedExperiments?: Readonly<Record<string, boolean>>;
+    teamsSignatures?: readonly string[];
     language?: Language;
   },
 ): SettingsHit[] {
@@ -1347,6 +1364,7 @@ export function searchSettings(
         .filter(
           (row) =>
             (!row.admin || admin) &&
+            (row.id !== "teams-signature" || !!teamsSignatures?.length) &&
             (!row.requiresExperiment ||
               experiments?.[row.requiresExperiment] ||
               (row.showWhenExperimentPaused &&
@@ -1362,7 +1380,10 @@ export function searchSettings(
           ]
             .filter(Boolean)
             .join(" › "),
-          kw: row.kw,
+          kw:
+            row.id === "teams-signature"
+              ? [...row.kw, ...(teamsSignatures ?? [])]
+              : row.kw,
           desc: row.desc,
           row: row.id,
         })),
