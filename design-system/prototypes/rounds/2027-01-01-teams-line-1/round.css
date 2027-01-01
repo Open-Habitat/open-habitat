@@ -1,0 +1,226 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-ui) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+}
+.product {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+	isolation: isolate;
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.review {
+	display: grid;
+	align-content: center;
+	gap: 4px;
+	padding: 68px 8px 8px;
+	background: var(--ah-rail);
+	border-bottom: 1px solid var(--ah-line);
+	font-size: var(--ah-size-meta);
+}
+.tools {
+	display: flex;
+	gap: 5px;
+	flex-wrap: wrap;
+	justify-content: center;
+}
+.review output {
+	text-align: center;
+	color: var(--ah-ink-2);
+}
+.tools :is(select, button) {
+	border: 1px solid var(--ah-line-strong);
+	color: var(--ah-ink);
+	background: var(--ah-surface);
+	border-radius: var(--ah-r-pill);
+	padding: 4px 10px;
+	font: inherit;
+	min-height: 30px;
+	cursor: pointer;
+}
+.tools button[aria-pressed="true"] {
+	background: var(--ah-accent);
+	color: var(--ah-surface);
+}
+.tools button:hover,
+.roles label:hover,
+.option:hover {
+	background: var(--ah-accent-soft);
+	color: var(--ah-ink);
+}
+.proto-picker-item {
+	white-space: nowrap;
+}
+@media (min-width: 1200px) {
+	.review {
+		grid-template-columns: 1fr 340px 1fr;
+		padding: 12px 16px;
+		min-height: 78px;
+		box-sizing: border-box;
+		align-items: center;
+	}
+	.review output {
+		grid-column: 3;
+		text-align: left;
+	}
+	.tools {
+		justify-content: start;
+	}
+}
+@media (max-width: 600px) {
+	.review {
+		padding-inline: 6px;
+	}
+	.tools {
+		gap: 4px;
+	}
+	.tools :is(select, button) {
+		padding-inline: 7px;
+	}
+	.review output {
+		font-size: 12px;
+	}
+}
+.product .ah-composer-stack:has(.ah-permission-dock) {
+	max-height: calc(100% - 115px);
+	overflow: auto;
+	overscroll-behavior: contain;
+	scroll-padding-block: 10px;
+}
+.product .ah-permission {
+	grid-template-columns: minmax(0, 1fr);
+}
+.paper,
+.separate {
+	display: block;
+	color: var(--ah-ink);
+	background: var(--ah-sunken);
+	border-radius: var(--ah-r-md);
+	padding: var(--ah-s3);
+	margin-top: var(--ah-s2);
+	white-space: pre-wrap;
+	font: var(--ah-size-body) / 1.48 var(--ah-font);
+}
+.line {
+	display: block;
+	margin-top: 1.48em;
+}
+.settings,
+.roles,
+.separate label,
+.option,
+.roles label {
+	display: flex;
+	align-items: center;
+	gap: var(--ah-s2);
+}
+.settings,
+.roles {
+	flex-wrap: wrap;
+	margin-top: var(--ah-s1);
+	font-size: var(--ah-size-meta);
+}
+.settings button {
+	margin-left: auto;
+	background: none;
+	border: 0;
+	color: var(--ah-accent-ink);
+	padding: 5px 2px;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+	font: inherit;
+}
+.roles label,
+.separate label,
+.option {
+	cursor: pointer;
+	min-height: 32px;
+	font: var(--ah-size-ui) / 1.4 var(--ah-font);
+}
+.roles label {
+	border-radius: var(--ah-r-pill);
+	padding: 0 9px;
+	border: 1px solid var(--ah-line-strong);
+}
+.roles label:has(:checked) {
+	background: var(--ah-accent-soft);
+	border-color: var(--ah-accent);
+}
+.separate {
+	border-top: 1px solid var(--ah-line);
+	background: none;
+	border-radius: 0;
+	padding-block: 4px;
+}
+.separate label {
+	font-weight: 600;
+}
+.separate small,
+dialog small {
+	display: block;
+	font: var(--ah-size-meta) / 1.45 var(--ah-font);
+	color: var(--ah-ink-2);
+}
+:is(.roles, .separate, dialog) input {
+	flex: none;
+	margin: 0;
+	width: 17px;
+	height: 17px;
+	accent-color: var(--ah-accent);
+}
+dialog {
+	background: var(--ah-surface);
+	color: var(--ah-ink);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-lg);
+	box-shadow: var(--ah-shadow-float);
+	width: min(440px, 92vw);
+	box-sizing: border-box;
+	padding: var(--ah-s4);
+	font: var(--ah-size-ui) / 1.5 var(--ah-font);
+}
+dialog::backdrop {
+	background: color-mix(in srgb, var(--ah-ink) 24%, transparent);
+}
+dialog h2 {
+	margin: 4px 0 16px;
+	font-size: var(--ah-size-title);
+}
+.option {
+	padding: 12px 6px;
+	border-top: 1px solid var(--ah-line);
+	gap: 12px;
+}
+.option small {
+	margin-top: 3px;
+}
+:is(.review, .settings, dialog, .roles, .separate) :focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::after,
+	*::before {
+		transition: none !important;
+		animation: none !important;
+		scroll-behavior: auto !important;
+	}
+}
