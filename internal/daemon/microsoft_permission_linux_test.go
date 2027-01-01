@@ -41,15 +41,15 @@ func TestAsksMicrosoftOnlyOwnLivePi(t *testing.T) {
 	}
 	pid := cmd.Process.Pid
 	c := &ConversationController{sessions: map[string]*conversation{"a": {rpc: &piRPC{cmd: cmd, exited: make(chan struct{})}}}}
-	if !c.asksMicrosoft(pid) {
+	if c.asksMicrosoft(pid) != cmd.Process {
 		t.Fatal("the conversation's live Pi was refused")
 	}
-	if c.asksMicrosoft(0) || c.asksMicrosoft(os.Getpid()) {
+	if c.asksMicrosoft(0) != nil || c.asksMicrosoft(os.Getpid()) != nil {
 		t.Fatal("a process that is no conversation's Pi was accepted")
 	}
 	_ = cmd.Process.Kill()
 	_ = cmd.Wait()
-	if c.asksMicrosoft(pid) {
+	if c.asksMicrosoft(pid) != nil {
 		t.Fatal("a reaped Pi's PID was accepted")
 	}
 }

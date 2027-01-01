@@ -28,7 +28,7 @@ type UploadGraph struct {
 func (c *client) offersUpload(m *meta) bool {
 	return c.area[UploadTool] && c.s.opt.Upload != nil &&
 		m.offers("get-drive-item") && m.offers("create-upload-session") &&
-		(c.asked || !slices.Contains(Guarded, "create-upload-session"))
+		(c.pi != nil || !slices.Contains(Guarded, "create-upload-session"))
 }
 
 func (c *client) upload(id json.RawMessage, b Binding, raw json.RawMessage) any {

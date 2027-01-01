@@ -309,7 +309,7 @@ func listenerRefusal(refused, ended string, err error) error {
 // operator's pinned tools, run as this user, with sync clients supervised for
 // the daemon's lifetime. An untrusted or malformed operator configuration
 // leaves every entry unavailable rather than stopping the daemon.
-func newIntegrations(ctx context.Context, cfg transport.Config, env integrations.Env, forges Forges, asks func(pid int) bool, githubHost *nativegh.CodeHost) *integrations.Catalog {
+func newIntegrations(ctx context.Context, cfg transport.Config, env integrations.Env, forges Forges, asks func(pid int) *os.Process, githubHost *nativegh.CodeHost) *integrations.Catalog {
 	log := diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "integrations")
 	opts := []integrations.Option{integrations.WithTrash(func(rel string) error { return TrashCloudDirectory(cfg.Home, rel) }), integrations.WithMicrosoftAsks(asks), integrations.WithMicrosoftPinStorage()}
 	if forges.Gitea != nil {

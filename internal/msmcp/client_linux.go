@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"os"
 	"slices"
 	"sync"
 	"time"
@@ -22,10 +23,8 @@ type client struct {
 	hello Hello
 	area  map[string]bool
 	ctx   context.Context
-	// asked is a relay started by a Pi that asks the person before each
-	// Guarded call (Options.Asks); only such a client's Guarded calls run.
-	asked  bool
-	parent int
+	// pi is the asking Pi that started this relay, if any (Options.Asks).
+	pi *os.Process
 
 	enqueue func([]byte) // nonblocking handoff to the writer, called under mu
 	mu      sync.Mutex
@@ -47,8 +46,10 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	defer conn.Close()
 	// Judged once, as the connection opens: the relay lives exactly as
 	// long as the Pi entry that started it.
-	parent := peerParent(conn)
-	asked := parent > 0 && s.opt.Asks != nil && s.opt.Asks(parent)
+	var pi *os.Process
+	if parent := peerParent(conn); parent > 0 && s.opt.Asks != nil {
+		pi = s.opt.Asks(parent)
+	}
 	r := bufio.NewReaderSize(conn, 64<<10)
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	h, err := readHello(r)
@@ -66,7 +67,7 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 			conn.Close()
 		}
 	}
-	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, parent: parent, enqueue: enqueue, outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
+	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, pi: pi, enqueue: enqueue, outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -231,7 +232,7 @@ func (c *client) handle(line []byte) {
 	if e := c.begin(id); e != nil {
 		// No request was admitted, so do not finish an outstanding ID.
 		response := map[string]any{"jsonrpc": "2.0", "id": id}
-		if c.asked && msg.Method == "tools/call" && e == errTooMany {
+		if c.pi != nil && msg.Method == "tools/call" && e == errTooMany {
 			response["result"] = tooloutcome.MCP(tooloutcome.MicrosoftQueue, e.Message)
 		} else {
 			response["error"] = e
@@ -330,7 +331,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			c.errorReply(id, errUnknownTool)
 			return
 		}
-		if !c.asked && slices.Contains(Guarded, name) {
+		if c.pi == nil && slices.Contains(Guarded, name) {
 			c.errorReply(id, errNotAsked)
 			return
 		}
@@ -381,7 +382,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 // Only Habitat's managed Pi has the adapter hook. Keep discovery,
 // unclassified failures and other clients in their original form.
 func (c *client) toolOrError(id json.RawMessage, method string, e *rpcError, outcome string) {
-	if c.asked && method == "tools/call" && outcome != "" {
+	if c.pi != nil && method == "tools/call" && outcome != "" {
 		c.reply(id, tooloutcome.MCP(outcome, e.Message))
 	} else {
 		c.errorReply(id, e)

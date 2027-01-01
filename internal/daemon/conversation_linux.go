@@ -33,7 +33,7 @@ import (
 // browser-origin owner lock permit explicit continuation after daemon restart;
 // only words that no history shows yet are kept beside them (unsent_linux.go).
 type ConversationController struct {
-	answerTeams func(pid int, ticket string, allow bool) bool
+	answerTeams func(pi *os.Process, ticket string, allow bool) bool
 	// browser is the person's server browser, shared with the agent
 	// listener; nil where the daemon offers none (tests).
 	browser  *browserHost
@@ -2407,7 +2407,7 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 	}
 	if s.teamsTicket != "" {
 		allow, _ := value.(bool)
-		if c.answerTeams == nil || s.rpc.cmd == nil || s.rpc.cmd.Process == nil || !c.answerTeams(s.rpc.cmd.Process.Pid, s.teamsTicket, allow) {
+		if c.answerTeams == nil || s.rpc.cmd == nil || s.rpc.cmd.Process == nil || !c.answerTeams(s.rpc.cmd.Process, s.teamsTicket, allow) {
 			value = false
 		}
 	}

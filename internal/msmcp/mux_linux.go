@@ -69,11 +69,10 @@ type Options struct {
 	// MaxLine bounds one message from the native server.
 	MaxLine int
 	Log     *slog.Logger
-	// Asks reports whether pid is a Pi that puts every Guarded call to the
-	// person first: a browser conversation's, which loads the permission
-	// hook. A Guarded call is made only through a relay whose parent it
-	// accepts; nil accepts none, so every Guarded call is refused.
-	Asks func(pid int) bool
+	// Asks returns the daemon's process handle for a live conversation Pi
+	// that puts every Guarded call to the person first, or nil. Keep that
+	// handle (not just the PID) to bind Teams approval to this launch.
+	Asks func(pid int) *os.Process
 	// TeamsSignature reads the saved signature for the canonical connection.
 	TeamsSignature func(account string) (string, error)
 	Zoom           *ZoomTools

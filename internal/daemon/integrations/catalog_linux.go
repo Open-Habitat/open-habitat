@@ -699,7 +699,7 @@ type Catalog struct {
 
 	// microsoftAsks is msmcp.Options.Asks: which Pi processes put every
 	// guarded Microsoft call to the person. Nil refuses every guarded call.
-	microsoftAsks func(pid int) bool
+	microsoftAsks func(pid int) *os.Process
 
 	// The browser never supplies quota policy. Pin state and choices are
 	// guarded by write; only policy is immutable once the catalog starts.
@@ -718,7 +718,7 @@ type Option func(*Catalog)
 // WithMicrosoftAsks names the Pi processes whose guarded Microsoft calls
 // the person is asked about (the daemon's browser conversations); the
 // Microsoft slot refuses a guarded call from any other relay.
-func WithMicrosoftAsks(asks func(pid int) bool) Option {
+func WithMicrosoftAsks(asks func(pid int) *os.Process) Option {
 	return func(c *Catalog) { c.microsoftAsks = asks }
 }
 

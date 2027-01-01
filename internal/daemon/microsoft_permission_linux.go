@@ -27,15 +27,15 @@ func installMicrosoftPermission(dir string) (string, error) {
 	return path, os.WriteFile(path, microsoftPermission, 0600)
 }
 
-// asksMicrosoft reports whether pid is one of this daemon's live
+// asksMicrosoft returns the process handle for one of this daemon's live
 // conversation Pi processes. Every one is launched with the permission hook
 // (piArgs), so its guarded Microsoft calls have been put to the person. A
 // session's exited channel closes only after a diagnostic drain that follows
 // the reaping, so the process itself is asked: os.Process answers for the
 // child it started and never for a later process given the same PID.
-func (c *ConversationController) asksMicrosoft(pid int) bool {
+func (c *ConversationController) asksMicrosoft(pid int) *os.Process {
 	if pid <= 0 {
-		return false
+		return nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -49,8 +49,8 @@ func (c *ConversationController) asksMicrosoft(pid int) bool {
 		default:
 		}
 		if s.rpc.cmd.Process.Signal(syscall.Signal(0)) == nil {
-			return true
+			return s.rpc.cmd.Process
 		}
 	}
-	return false
+	return nil
 }

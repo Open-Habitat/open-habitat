@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: unlaned
@@ -18,5 +18,5 @@ The 128 places are also taken by questions whose Pi has ended.
 
 ## Acceptance Criteria
 
-- [ ] A Teams message approved a day after the question is sent once, as shown.
-- [ ] A question whose Pi has ended gives its place back, and when all places are in use a new message takes the oldest unanswered one's place only if its Pi has ended; otherwise today's refusal stands.
+- [x] A Teams message approved a day after the question is sent once, as shown.
+- [x] A question whose Pi has ended gives its place back, and when all places are in use a new message takes the oldest unanswered one's place only if its Pi has ended; otherwise today's refusal stands.

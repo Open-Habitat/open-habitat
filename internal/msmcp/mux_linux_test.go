@@ -228,7 +228,17 @@ func newHarness(t *testing.T, opt Options) *harness {
 	if opt.Asks == nil {
 		// The test's own connections stand for a browser conversation's
 		// relay: their peer is this process, whose parent is accepted.
-		opt.Asks = func(pid int) bool { return pid == os.Getppid() }
+		parent, err := os.FindProcess(os.Getppid())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = parent.Release() })
+		opt.Asks = func(pid int) *os.Process {
+			if pid == parent.Pid {
+				return parent
+			}
+			return nil
+		}
 	}
 	return startHarness(t, opt)
 }
@@ -610,11 +620,11 @@ func TestSharedMailboxRequiresGrantAreaAndTarget(t *testing.T) {
 func TestGuardedCallsNeedAnAskingPi(t *testing.T) {
 	var mu sync.Mutex
 	var judged []int
-	worker := newHarness(t, Options{Asks: func(pid int) bool {
+	worker := newHarness(t, Options{Asks: func(pid int) *os.Process {
 		mu.Lock()
 		judged = append(judged, pid)
 		mu.Unlock()
-		return false
+		return nil
 	}})
 	mail := worker.dial("a@example.test", "mail")
 	if m := mail.call(1, "send-mail", map[string]any{"tag": "worker"}); errMessage(m) != errNotAsked.Message {
@@ -668,7 +678,17 @@ func TestGuardedCallsNeedAnAskingPi(t *testing.T) {
 // relay started by a shell under it (a Pi's bash tool, a worker's launcher)
 // has the shell as its parent and is refused.
 func TestGuardedCallsJudgeTheRelaysParent(t *testing.T) {
-	h := newHarness(t, Options{Asks: func(pid int) bool { return pid == os.Getpid() }})
+	self, err := os.FindProcess(os.Getpid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = self.Release() })
+	h := newHarness(t, Options{Asks: func(pid int) *os.Process {
+		if pid == self.Pid {
+			return self
+		}
+		return nil
+	}})
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -926,7 +946,7 @@ func TestReplyReleasesSlotBeforeHandoff(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &client{
-				s: NewServer(nil, Options{PerClient: 1}), asked: true,
+				s: NewServer(nil, Options{PerClient: 1}), pi: &os.Process{},
 				outstanding: map[string]bool{}, withdrawn: map[string]bool{},
 			}
 			handoffs := 0

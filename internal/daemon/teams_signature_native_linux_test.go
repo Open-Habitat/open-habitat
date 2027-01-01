@@ -35,7 +35,7 @@ func testTeamsSignatureThroughPi(t *testing.T, relay, mode string) {
 	const reviewed = message + "\n\nExample <signature>\nSecond line"
 	var signature atomic.Value
 	signature.Store("Example <signature>\nSecond line")
-	var pid atomic.Int64
+	var pi atomic.Pointer[os.Process]
 	standIn := filepath.Join(home, "stand-in.mjs")
 	received := filepath.Join(home, "received.jsonl")
 	write := func(path, body string, perm os.FileMode) {
@@ -65,7 +65,12 @@ for await (const line of createInterface({input: process.stdin})) {
 			return msmcp.Binding{}, fmt.Errorf("unexpected account: %s", a)
 		}
 		return msmcp.Binding{Account: account, Key: account, TeamsAccount: account, Path: nativeNodePath(t), Args: []string{standIn}, Env: []string{"RECEIVED=" + received}, Dir: home}, nil
-	}, msmcp.Options{Asks: func(p int) bool { return int64(p) == pid.Load() }, TeamsSignature: func(string) (string, error) { return signature.Load().(string), nil }})
+	}, msmcp.Options{Asks: func(pid int) *os.Process {
+		if p := pi.Load(); p != nil && p.Pid == pid {
+			return p
+		}
+		return nil
+	}, TeamsSignature: func(string) (string, error) { return signature.Load().(string), nil }})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ctx, home) }()
@@ -100,7 +105,7 @@ for await (const line of createInterface({input: process.stdin})) {
 		call = toolOrderCall{"signature", "codemode", toolOrderJSON(map[string]string{"code": "const sent = await tools." + teamsTool + "(" + call.args + "); text(sent.content[0].text);"})}
 	}
 	results := runNativeToolTurn(t, home, cwd, []string{hook, companion}, []toolOrderCall{call}, func(p *piRPC, id string) {
-		pid.Store(int64(p.cmd.Process.Pid))
+		pi.Store(p.cmd.Process)
 		if ok, err := p.request("prompt", "Send the example message.", 15*time.Second); !ok || err != nil {
 			t.Fatalf("prompt: %v %v", ok, err)
 		}

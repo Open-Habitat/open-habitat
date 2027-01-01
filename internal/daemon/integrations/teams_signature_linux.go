@@ -118,14 +118,14 @@ func (env Env) changeTeamsSignature(account string, change teamsSignatureChange)
 	return env.defaultTeamsSignature(v), writeFileAt(dir, "signature.json", data, 0600)
 }
 
-func (c *Catalog) AnswerTeams(pid int, ticket string, allow bool) bool {
+func (c *Catalog) AnswerTeams(pi *os.Process, ticket string, allow bool) bool {
 	m, ok := c.entry(Microsoft).(*microsoft)
 	if !ok {
 		return false
 	}
 	m.muxMu.Lock()
 	defer m.muxMu.Unlock()
-	return m.mux != nil && m.mux.AnswerTeams(pid, ticket, allow)
+	return m.mux != nil && m.mux.AnswerTeams(pi, ticket, allow)
 }
 
 // TeamsSignatureHandler is mounted only on the gateway-only browser listener.

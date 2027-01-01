@@ -8,12 +8,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf8"
 )
 
 const teamsPrepareMethod = "open-habitat/teams/prepare"
+const teamsPendingLimit = 128
 
 var errTeamsApproval = &rpcError{-32000, "This Teams message has no current approval. Nothing was sent; ask again before sending."}
 
@@ -26,11 +29,10 @@ func teamsSend(name string) bool {
 }
 
 type preparedTeams struct {
-	pid                int
+	pi                 *os.Process
 	account, key, tool string
 	arguments          json.RawMessage
-	until              time.Time
-	approved           bool
+	until              time.Time // zero until allowed; waiting for a person has no deadline
 }
 
 func (c *client) prepareTeams(id json.RawMessage, b Binding, m *meta, p json.RawMessage) {
@@ -38,7 +40,7 @@ func (c *client) prepareTeams(id json.RawMessage, b Binding, m *meta, p json.Raw
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
 	}
-	if c.hello.Area != "teams" || !c.asked || c.s.opt.TeamsSignature == nil || b.TeamsAccount == "" || json.Unmarshal(p, &input) != nil || !teamsSend(input.Name) || !m.offers(input.Name) {
+	if c.hello.Area != "teams" || c.pi == nil || c.s.opt.TeamsSignature == nil || b.TeamsAccount == "" || json.Unmarshal(p, &input) != nil || !teamsSend(input.Name) || !m.offers(input.Name) {
 		c.errorReply(id, errTeamsApproval)
 		return
 	}
@@ -62,11 +64,11 @@ func (c *client) prepareTeams(id json.RawMessage, b Binding, m *meta, p json.Raw
 	s := c.s
 	s.teamsMu.Lock()
 	for k, pending := range s.teams {
-		if now.After(pending.until) {
+		if (!pending.until.IsZero() && now.After(pending.until)) || errors.Is(pending.pi.Signal(syscall.Signal(0)), os.ErrProcessDone) {
 			delete(s.teams, k)
 		}
 	}
-	if len(s.teams) >= 128 {
+	if len(s.teams) >= teamsPendingLimit {
 		s.teamsMu.Unlock()
 		c.errorReply(id, &rpcError{-32000, "Too many Teams messages are awaiting approval. Nothing was sent."})
 		return
@@ -74,25 +76,24 @@ func (c *client) prepareTeams(id json.RawMessage, b Binding, m *meta, p json.Raw
 	if s.teams == nil {
 		s.teams = make(map[string]preparedTeams)
 	}
-	s.teams[ticket] = preparedTeams{pid: c.parent, account: b.Account, key: b.Key, tool: input.Name, arguments: args, until: now.Add(12 * time.Hour)}
+	s.teams[ticket] = preparedTeams{pi: c.pi, account: b.Account, key: b.Key, tool: input.Name, arguments: args}
 	s.teamsMu.Unlock()
 	c.reply(id, map[string]any{"ticket": ticket, "arguments": args})
 }
 
 // AnswerTeams is called only for the daemon's current browser question. The
 // identifier isn't on the browser wire and the relay has no approval method.
-func (s *Server) AnswerTeams(pid int, ticket string, allow bool) bool {
+func (s *Server) AnswerTeams(pi *os.Process, ticket string, allow bool) bool {
 	s.teamsMu.Lock()
 	defer s.teamsMu.Unlock()
 	p, ok := s.teams[ticket]
-	if !ok || p.pid != pid || p.approved || time.Now().After(p.until) {
+	if !ok || p.pi != pi || !p.until.IsZero() || pi.Signal(syscall.Signal(0)) != nil {
 		return false
 	}
 	if !allow {
 		delete(s.teams, ticket)
 		return true
 	}
-	p.approved = true
 	p.until = time.Now().Add(5 * time.Minute)
 	s.teams[ticket] = p
 	return true
@@ -113,7 +114,7 @@ func (c *client) takeTeams(b Binding, tool string, raw json.RawMessage) json.Raw
 	s.teamsMu.Lock()
 	defer s.teamsMu.Unlock()
 	p, ok := s.teams[ticket]
-	if !ok || !p.approved || p.pid != c.parent || p.key != b.Key || p.tool != tool || time.Now().After(p.until) {
+	if !ok || p.pi != c.pi || p.account != b.Account || p.key != b.Key || p.tool != tool || p.until.IsZero() || time.Now().After(p.until) || p.pi.Signal(syscall.Signal(0)) != nil {
 		return nil
 	}
 	// Consume before queueing. Cancellation, a lost reply, or a child restart
