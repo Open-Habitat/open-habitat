@@ -1685,10 +1685,35 @@ function clarificationOnBranch(branch, key, request) {
   return foundRequest;
 }
 
-// A quoted owner reply is an explicit answer even while the agent continues
-// working. Unquoted messages don't close anything unless the agent says so.
+// Match the native-branch projection in scanBranchStreamForSchedule: a
+// quoted answer remains in history, but an empty abort leaves the choice open.
+function answersCutBeforeOutput(branch) {
+  const cutAnswers = new Set();
+  let cut = false;
+  for (const entry of [...branch].reverse()) {
+    const message = entry.type === 'message' ? entry.message : null;
+    if (message?.role === 'assistant') {
+      const aborted = message.stopReason === 'aborted' || (message.stopReason === 'error' &&
+        ['This operation was aborted', 'The operation was aborted', 'Request was aborted'].includes(message.errorMessage));
+      const content = message.content;
+      cut = aborted && (typeof content === 'string' ? !content.trim() :
+        Array.isArray(content) && content.every(block => !block.type ||
+          (block.type === 'text' && !block.text?.trim()) || (block.type === 'thinking' && !block.thinking?.trim())));
+    } else if (['toolResult', 'bashExecution'].includes(message?.role) ||
+        (entry.type === 'custom' && [restartStopType, restartEndType].includes(entry.customType)) ||
+        (entry.type === 'custom_message' && entry.customType === 'oh-resume-catch-up') ||
+        ((entry.type === 'custom_message' ? entry : message?.role === 'custom' ? message : null)?.customType === 'oh-ai-rule' &&
+          (entry.type === 'custom_message' ? entry : message).display)) cut = false;
+    else if (cut && message?.role === 'user') cutAnswers.add(entry);
+  }
+  return cutAnswers;
+}
+
+// A quoted owner reply normally closes its question while the agent works.
+// Unquoted messages don't close anything unless the agent says so.
 export function openOwnerQuestions(branch, includeSource = false) {
   const open = new Map();
+  const cutAnswers = answersCutBeforeOutput(branch);
   for (const entry of branch) {
     if (entry.type === 'custom' && entry.customType === openQuestionType && entry.data?.schema_version === 1) {
       const { action, entry_key, text, options = [] } = entry.data;
@@ -1705,7 +1730,7 @@ export function openOwnerQuestions(branch, includeSource = false) {
         else if (entry.data.recommended === null) delete q.recommended;
         else if (Number.isInteger(entry.data.recommended) && entry.data.recommended >= 0 && entry.data.recommended < q.options.length) q.recommended = entry.data.recommended;
       }
-    } else if (entry.type === 'message' && entry.message?.role === 'user') {
+    } else if (!cutAnswers.has(entry) && entry.type === 'message' && entry.message?.role === 'user') {
       const text = ownerPromptText(entry);
       const head = typeof text === 'string' && /^<reply-to entry="([A-Za-z0-9_-]{1,128})">\n/.exec(text);
       if (!head) continue;

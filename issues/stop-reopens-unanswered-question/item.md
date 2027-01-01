@@ -2,7 +2,7 @@
 created: 2026-12-28
 updated: 2027-01-02
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01maxj3d6vzg0pcvyb9x3cxfj8/review-finding:stop-returned-delivered-answer-question-closed

@@ -243,6 +243,8 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 		open         bool // that message leaves its turn unfinished
 		ruleReply    bool // the rule extension's refusal message
 		aborted      bool // an assistant reply Pi saved as aborted
+		assistant    bool // a native model reply, even when it contains no output
+		quotedAnswer bool // a native quoted reply, not an explicit question close
 		person       bool // that message is the person's (role user)
 		ownPerson    bool // that person's message is their own, not another agent's or a schedule's
 		failed       bool // that message is a reply the provider failed
@@ -310,6 +312,7 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 				}
 				if f.question == nil && bytes.Contains(entry.Message, []byte("reply-to entry=")) {
 					if key := quotedQuestionAnswer(entry.Message); key != "" {
+						f.quotedAnswer = true
 						f.question = &questionChange{Action: "close", openQuestion: openQuestion{EntryKey: key}}
 					}
 				}
@@ -367,6 +370,7 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 			case "bashExecution":
 				f.produced = true
 			case "assistant":
+				f.assistant = true
 				f.message, f.open = true, e.Message.StopReason == "toolUse"
 				// A stop while a tool runs is saved as an error; it is the
 				// person's abort, not a failure.
@@ -527,6 +531,24 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 	active := map[string]bool{}
 	for node := leaf; node != "" && !active[node]; node = parents[node] {
 		active[node] = true
+	}
+	// Pi keeps the quoted answer in the transcript even when Stop cuts the
+	// model before output. Such a quote does not close the question. Walk
+	// back to the preceding output/reply so a later abort cannot reopen it.
+	cut := false
+	for i := len(facts) - 1; i >= 0; i-- {
+		f := &facts[i]
+		if !active[f.id] {
+			continue
+		}
+		switch {
+		case f.assistant:
+			cut = f.aborted
+		case f.produced || f.ruleReply || f.restartStop || f.restartEnd || f.catchUp:
+			cut = false
+		case cut && f.quotedAnswer:
+			f.question = nil
+		}
 	}
 	// IDs are unique among one Pi's live processes and pi-processes may reuse
 	// an ended one, so an end closes the latest open start of that ID.

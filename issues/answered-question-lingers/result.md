@@ -49,7 +49,7 @@ source and taking it back in the successor; and Stop after the answer is
 stored. For a worker, Taskfleet still listing the ask keeps it answerable.
 For a conversation question, native delivery closes it even if Stop returns
 the unanswered text. The conductor chose to leave that native behavior
-unchanged; its follow-up is the unlaned `markedly-normal-bun`. A tab leaving
+unchanged here; its follow-up is @stop-reopens-unanswered-question. A tab leaving
 before the host has observed the command can see the host's older open state;
 no local marker is kept past the view's lifetime. Once the host knows the
 answer is pending, leaving does not flash the row back under Your turn.

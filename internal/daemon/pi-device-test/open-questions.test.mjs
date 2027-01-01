@@ -128,6 +128,16 @@ test('only an actual quoted reply clears its question without an explicit close'
   assert.deepEqual(openOwnerQuestions(branch).map(q => q.entry_key), ['time']);
 });
 
+test('an answer cut before any output leaves its question open', () => {
+  const question = { type: 'custom', customType: type, id: 'day', timestamp: stamp, data: { schema_version: 1, action: 'open', text: 'Which day?', options: ['Tuesday', 'Wednesday'] } };
+  const answer = { type: 'message', message: { role: 'user', content: '<reply-to entry="day">\nWhich day?\n</reply-to>\n\nTuesday.' } };
+  const assistant = (stopReason, content) => ({ type: 'message', message: { role: 'assistant', stopReason, content } });
+  const cut = assistant('aborted', []);
+  assert.deepEqual(openOwnerQuestions([question, answer, cut]).map(q => q.entry_key), ['day']);
+  assert.deepEqual(openOwnerQuestions([question, answer, assistant('aborted', [{ type: 'thinking', thinking: 'Started.' }])]), []);
+  assert.deepEqual(openOwnerQuestions([question, answer, assistant('stop', []), cut]), []);
+});
+
 test('an open question with recommended null records no recommendation', async () => {
   const key = Symbol.for('open-habitat:companion-launch-facts');
   const previous = globalThis[key];

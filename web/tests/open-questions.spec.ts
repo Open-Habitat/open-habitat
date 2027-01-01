@@ -1714,7 +1714,7 @@ test("@open-question-stop Stop returns an open question's answer with its questi
 });
 
 for (const kind of ["agent", "worker"] as const) {
-  test(`@question-recovery Stop returns a delivered ${kind} answer without overriding native question state`, async ({
+  test(`@question-recovery Stop returns a delivered ${kind} answer and lets the person answer again`, async ({
     page,
   }) => {
     await open(page);
@@ -1791,14 +1791,18 @@ for (const kind of ["agent", "worker"] as const) {
     await expect(input).toHaveValue(answer);
     await expect(page.getByTestId("composer-quote")).toBeVisible();
     await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+    await expect(notice(page)).toContainText(/1 (avoin|open)/);
     if (kind === "agent") {
-      // The daemon closes a recorded agent answer even though Stop returns
-      // its text. Do not invent a browser-only reopened question.
-      await expect(notice(page)).toHaveCount(0);
+      // Reload from the native branch: this is not browser optimism about
+      // the Stop reply. The original question and its choices still work.
+      await page.reload();
+      await expect(input).toHaveValue(answer);
+      await notice(page).click();
+      await panel(page).getByTestId("open-question-details").click();
+      await expect(
+        panel(page).getByTestId("open-question-choice").first(),
+      ).toBeEnabled();
     } else {
-      // Taskfleet still lists the worker's question as open. Its old reply
-      // in Pi's transcript must not keep it hidden after Stop returns it.
-      await expect(notice(page)).toContainText(/1 (avoin|open)/);
       await notice(page).click();
       await expect(
         panel(page).getByTestId("open-question-reply"),

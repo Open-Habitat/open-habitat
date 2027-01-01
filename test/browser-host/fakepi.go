@@ -902,6 +902,9 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		// because Pi has yet to produce any output in this turn.
 		for !s.pause(run, 100*time.Millisecond) {
 		}
+		aborted := message("assistant", []map[string]any{}, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "aborted", "errorMessage": "Request was aborted"})
+		s.append(aborted)
+		emit(map[string]any{"type": "message_end", "message": aborted["message"]})
 		emit(map[string]any{"type": "agent_end"})
 		return
 	}

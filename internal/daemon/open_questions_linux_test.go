@@ -42,9 +42,17 @@ func TestOpenQuestionsFollowActiveNativeBranch(t *testing.T) {
 	close := line("close", "answer", "custom", map[string]any{"customType": openQuestionType, "data": map[string]any{
 		"schema_version": 1, "action": "close", "entry_key": "q2",
 	}})
+	cut := func(content string) string {
+		return line("cut", "answer", "message", map[string]any{"message": map[string]any{
+			"role": "assistant", "stopReason": "aborted", "content": content,
+		}})
+	}
 	for _, tc := range []struct{ name, branch, keys string }{
 		{"progress doesn't retire questions", a + unrelated + b + progress, "q1,q2"},
 		{"quoted answer closes just its question", a + unrelated + b + progress + answer, "q2"},
+		{"aborted before output reopens the question", a + unrelated + b + progress + answer + cut(""), "q1,q2"},
+		{"aborted with output doesn't reopen the question", a + unrelated + b + progress + answer + cut("I checked."), "q2"},
+		{"a later abort doesn't reopen the question", a + unrelated + b + progress + answer + message("replied", "answer", "assistant", "Done.") + line("later", "replied", "message", map[string]any{"message": map[string]any{"role": "assistant", "stopReason": "aborted", "content": ""}}), "q2"},
 		{"agent withdraws remaining question", a + unrelated + b + progress + answer + close, ""},
 		{"rewind removes later changes", a + unrelated + b + progress + answer + close + message("revisit", "msg", "user", "Another topic."), "q1"},
 		{"malformed question never opens", a + question("bad", "q1", strings.Repeat("a", 481)), "q1"},
