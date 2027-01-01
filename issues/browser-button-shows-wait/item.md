@@ -3,9 +3,9 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: testing
+status: open
 priority: normal
-related: ['@server-browser-hard-to-find', '@browser-card-loses-its-button', '@shown-place-goes-unnoticed']
+related: ['@amazingly-charming-amount', '@server-browser-hard-to-find', '@browser-card-loses-its-button', '@shown-place-goes-unnoticed']
 preparation: ready
 lane: unlaned
 ---
@@ -20,9 +20,13 @@ The person who passed this on suggested that the icon could pulse while the agen
 
 Two neighbouring things exist and do not cover this. The card in the conversation has a button that opens the browser (`browser-card-loses-its-button`), but the person may be looking elsewhere. The agent can point out a place when it is asked where something is (`shown-place-goes-unnoticed`), but that is one moment and not a state that lasts as long as the wait.
 
+## Decision
+
+The maintainer chose *Lippu* from round 1 (1.1.2027): the same mark in the strip, on the waiting conversation's row and in the header of the conversation being read. He also wants the knock of *Koputus* in it, and asked for variations of how the knock could look in the flag.
+
 ## Next action
 
-A prototype round on how the browser's button shows that the agent is waiting for the person there, on a wide screen and on a phone, where the strip may not be in view.
+Build the lasting flag, without an arrival movement. Meanwhile round 2 varies the knock; the chosen movement is added to the flag afterwards.
 
 ## Constraints
 
@@ -33,6 +37,6 @@ A prototype round on how the browser's button shows that the agent is waiting fo
 
 ## Acceptance Criteria
 
-- [ ] The maintainer has chosen a direction from a prototype.
+- [x] The maintainer has chosen a direction from a prototype.
 - [ ] While the agent waits for the person in the browser, the way there stands out in the strip and on a phone, and returns to normal when the wait ends.
 - [ ] The state is readable with reduced motion and by a screen reader.
