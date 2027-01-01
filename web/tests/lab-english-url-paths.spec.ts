@@ -35,6 +35,7 @@ test("@a11y English settings links survive OAuth, reload and browser history", a
     "speech",
     "usage",
     "code-hosts",
+    "teams",
     "agent-data",
     "machines",
     "appearance",

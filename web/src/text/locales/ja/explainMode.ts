@@ -3190,6 +3190,10 @@ export default locale("ja", explainModeText, {
       name: "ターンを停止",
       lead: "誰が始めたかに関係なく、エージェントの進行中のターンを停止します。",
     },
+    TS02: {
+      name: "Teamsの設定",
+      lead: "Microsoftアカウントごとに、エージェントのTeamsメッセージに付ける署名を設定します。",
+    },
     TS01: {
       name: "エージェントの署名",
       lead: "このアカウントのTeamsメッセージにHabitatが署名を付けるか選びます。署名は自分の言葉で書けます。",

@@ -3286,6 +3286,10 @@ const fi = {
       name: "Pysäytä vuoro",
       lead: "Pysäyttää agentin käynnissä olevan vuoron, kenen tahansa aloittaman.",
     },
+    TS02: {
+      name: "Teams",
+      lead: "Hallitse agentin Teams-viestien allekirjoitusta Microsoft-tileittäin.",
+    },
     TS01: {
       name: "Agentin allekirjoitus",
       lead: "Valitse, lisääkö Habitat allekirjoituksen tämän tilin Teams-viesteihin. Voit kirjoittaa omat sanasi.",
@@ -7076,6 +7080,10 @@ export const explainModeText = catalog(
       MP12: {
         name: "Stop the turn",
         lead: "Stops the agent's turn in progress, whoever started it.",
+      },
+      TS02: {
+        name: "Teams",
+        lead: "Manage the signature on your agent’s Teams messages for each Microsoft account.",
       },
       TS01: {
         name: "Agent signature",
