@@ -644,6 +644,18 @@ test("the no-send level connects with mail drafted but never sent, and everythin
   const warning = dialog.getByTestId("integration-level-warning");
   await expect(warning).toContainText("kalenteria");
   await expect(warning).not.toContainText("lähettää postia");
+  // It is the shared warning box, not unboxed text beside its shield.
+  await expect(warning).toHaveClass(/\bah-callout\b/);
+  await expect(warning).toHaveAttribute("data-tone", "warning");
+  const box = await warning.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return {
+      border: parseFloat(s.borderTopWidth),
+      background: s.backgroundColor,
+    };
+  });
+  expect(box.border).toBe(1);
+  expect(box.background).not.toBe("rgba(0, 0, 0, 0)");
   await dialog
     .getByRole("button")
     .and(dialog.getByTestId("integration-continue"))

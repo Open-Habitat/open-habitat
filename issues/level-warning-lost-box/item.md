@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: agent
 source_ref: taskfleet:01mb9hdpft332jnkrfkax79y42/finding:level-warning-unstyled
@@ -11,8 +11,6 @@ originating_run_kind: spinoff
 ---
 
 # The warning under the access levels of a connection has lost its box
-
-## Description
 
 ## Description
 
@@ -32,5 +30,5 @@ The warning uses the same `Callout` as the page's own warning.
 
 ## Acceptance Criteria
 
-- [ ] The level warning has the shared warning look at 390 and 900 px in both themes.
-- [ ] No component renders `ig-warn` without `Callout`.
+- [x] The level warning has the shared warning look at 390 and 900 px in both themes.
+- [x] No component renders `ig-warn` without `Callout`.

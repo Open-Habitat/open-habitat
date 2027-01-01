@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- When you connect Microsoft 365, Google or Dropbox, the warning under the access levels is a warning box again, with its shield beside the text.
 - When your agent lists calendars, events come in time order with all-day events first on their day, and a calendar you deleted no longer appears.
 - You can come back the next day and approve a Teams message that’s still waiting. Your agent sends the message you reviewed, just once.
 - When your agent starts a worker wait from a tool script, it counts just like a wait started directly. Habitat no longer tells the agent to start the same wait again.

@@ -3572,13 +3572,14 @@ function LevelWarning({
 }) {
   if (isMCP(provider.id))
     return (
-      <div
-        className="ig-warn"
+      <Callout
+        tone="warning"
         role="note"
+        className="ig-warn"
         data-testid="integration-level-warning"
       >
         {levelCopy[provider.id]?.[level]?.sum}
-      </div>
+      </Callout>
     );
   const can: string[] = [];
   const services = provider.services;
@@ -3598,24 +3599,22 @@ function LevelWarning({
       ? txt.draftsWarning
       : txt.readWarning;
   return (
-    <div
-      className="ig-warn"
+    <Callout
+      tone="warning"
+      icon="shield"
       role="note"
+      className="ig-warn"
       data-testid="integration-level-warning"
+      title={first}
     >
-      <Icon name="shield" />
-      <div>
-        <strong>{first}</strong>
-        {gapAfter(first)}
-        {isMicrosoftOrGoogle(provider) ? (
-          <span data-testid="integration-requested-access">
-            {txt.requestedAccess(providerCopy[provider.id].site)}
-          </span>
-        ) : (
-          txt.levelWarningRest(providerCopy[provider.id].site)
-        )}
-      </div>
-    </div>
+      {isMicrosoftOrGoogle(provider) ? (
+        <span data-testid="integration-requested-access">
+          {txt.requestedAccess(providerCopy[provider.id].site)}
+        </span>
+      ) : (
+        txt.levelWarningRest(providerCopy[provider.id].site)
+      )}
+    </Callout>
   );
 }
 
