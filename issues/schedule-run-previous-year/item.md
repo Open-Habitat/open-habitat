@@ -2,13 +2,15 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: untriaged
+status: open
 priority: low
 provenance: other
 provenance_detail: Reproduced with a fixed browser clock and synthetic schedule data
 source_ref: taskfleet:01mb7s3en1zwvs9avejmdktk6f/schedule-run-previous-year
 originating_run: 01mb7s3en1zwvs9avejmdktk6f
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Schedules omit the year of a run from a previous year
