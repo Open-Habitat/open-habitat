@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
-import { permissionQuestionText } from "../text/permissionQuestion";
+import {
+  type PermissionWarning,
+  permissionQuestionText,
+} from "../text/permissionQuestion";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 
@@ -10,6 +13,7 @@ import { Icon } from "./Icon";
 export type Permission = {
   action: string;
   consequence: string;
+  preview?: { text: string; warnings: PermissionWarning[] };
   account?: { provider: string; address: string };
   call: { area: string; tool: string; arguments: string };
 };
@@ -33,6 +37,45 @@ function Technical({ call }: { call: Permission["call"] }) {
         </code>
       ) : null}
     </details>
+  );
+}
+
+function MessagePreview({ text }: { text: string }) {
+  const t = useText(permissionQuestionText);
+  const region = useRef<HTMLElement>(null);
+  const hint = useId();
+  const [scrollable, setScrollable] = useState(false);
+  useEffect(() => {
+    const el = region.current;
+    if (!el) return;
+    const measure = () => setScrollable(el.scrollHeight > el.clientHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div>
+      <section
+        ref={region}
+        className="ah-permission-preview"
+        data-testid="permission-preview"
+        aria-label={t.preview}
+        aria-describedby={scrollable ? hint : undefined}
+        tabIndex={scrollable ? 0 : undefined}
+      >
+        <div className="ah-permission-preview-text" dir="auto">
+          {text}
+        </div>
+      </section>
+      {scrollable ? (
+        <p id={hint} className="ah-permission-preview-hint">
+          {t.scrollPreview}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -101,6 +144,19 @@ export function PermissionQuestion({
           {permission.action}
         </h2>
         <p className="ah-permission-stake">{permission.consequence}</p>
+        {permission.preview?.text ? (
+          <MessagePreview key={requestId} text={permission.preview.text} />
+        ) : null}
+        {permission.preview?.warnings.length ? (
+          <ul
+            className="ah-permission-warnings"
+            data-testid="permission-warnings"
+          >
+            {permission.preview.warnings.map((w) => (
+              <li key={w}>{t.warnings[w]}</li>
+            ))}
+          </ul>
+        ) : null}
         {showArguments && permission.call.arguments ? (
           <code className="ah-permission-call ah-permission-args" dir="auto">
             {permission.call.arguments}

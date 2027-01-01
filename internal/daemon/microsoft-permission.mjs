@@ -90,15 +90,16 @@ function people(list) {
   const out = [];
   for (const r of Array.isArray(list) ? list : []) {
     const e = pick(r, 'emailAddress', 'EmailAddress') ?? r;
-    const name = str(pick(e, 'name', 'Name')) ?? str(pick(e, 'address', 'Address'));
-    if (name) out.push(name);
+    const address = str(pick(e, 'address', 'Address'));
+    const name = str(pick(e, 'name', 'Name'));
+    if (address) out.push(name && name !== address ? `${name} <${address}>` : address);
+    else if (name) out.push(name);
   }
   return out;
 }
 function recipients(names) {
   if (names.length === 0) return 'vastaanottajille';
-  const shown = names.slice(0, 5).join(', ') + (names.length > 5 ? ` ja ${names.length - 5} muuta` : '');
-  return `${names.length === 1 ? '1 vastaanottajalle' : `${names.length} vastaanottajalle`}: ${shown}`;
+  return `${names.length === 1 ? '1 vastaanottajalle' : `${names.length} vastaanottajalle`}: ${names.join(', ')}`;
 }
 function when(event) {
   const dt = str(event?.start?.dateTime);
@@ -109,26 +110,60 @@ function when(event) {
 const roles = { freeBusyRead: 'näkee, milloin olet varattu', limitedRead: 'näkee varatut ajat, aiheet ja paikat', read: 'näkee kalenterisi tapahtumat', write: 'voi lukea ja muokata kalenteriasi', delegateWithoutPrivateEventAccess: 'voi toimia puolestasi kalenterissasi', delegateWithPrivateEventAccess: 'voi toimia puolestasi kalenterissasi, myös yksityisissä tapahtumissa' };
 const role = (r) => roles[r] ?? (str(r) ? `saa oikeuden ${r}` : 'saa pääsyn kalenteriisi');
 
-// A Teams message as the person will see it in the question: its HTML body
-// as plain text, shortened. Mentions keep their names.
-const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
-function plain(html) {
-  if (typeof html !== 'string') return null;
-  const text = html
-    .replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_m, e) => entities[e])
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!text) return null;
-  const chars = [...text];
-  return chars.length > 240 ? chars.slice(0, 239).join('') + '…' : text;
+const present = v => Array.isArray(v) ? v.length > 0 : v != null;
+function extra(body, keys, normalize = key => key.toLowerCase()) {
+  const seen = new Set();
+  for (const [k, value] of Object.entries(body ?? {})) {
+    if (!present(value)) continue;
+    const key = normalize(k);
+    if (!keys.includes(key) || seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
 }
-function teamsText(body) {
-  const b = body && typeof body === 'object' ? body : {};
-  const inner = b.body && typeof b.body === 'object' ? b.body : b;
-  const text = plain(pick(inner, 'content', 'Content'));
-  return text ? ` Teksti: ”${text}”` : ' Viestissä ei ole tekstiä.';
+function contentPreview(item, warnings = []) {
+  const text = pick(item, 'content', 'Content');
+  if (typeof text !== 'string') return { text: '', warnings: [...warnings, 'omitted'] };
+  const type = pick(item, 'contentType', 'ContentType');
+  // Source as text, not an imitation of the recipient's rendered message.
+  if (String(type).toLowerCase() !== 'text') warnings.push('format');
+  return { text, warnings };
+}
+function teamsPreview(body) {
+  const inner = pick(body, 'body', 'Body');
+  const warnings = [];
+  const text = pick(inner, 'content', 'Content');
+  const html = typeof text === 'string' && String(pick(inner, 'contentType', 'ContentType')).toLowerCase() !== 'text' ? text : '';
+  if (present(pick(body, 'mentions', 'Mentions')) || /<at\b/i.test(html)) warnings.push('mentions');
+  if (present(pick(body, 'attachments', 'Attachments')) || present(pick(body, 'hostedContents', 'HostedContents')) || /<attachment\b/i.test(html)) warnings.push('attachments');
+  if (extra(body, ['body', 'mentions', 'attachments', 'hostedcontents']) || extra(inner, ['content', 'contenttype'])) warnings.push('omitted');
+  return contentPreview(inner, warnings);
+}
+function mailPreview(message, warnings = []) {
+  if (present(pick(message, 'attachments', 'Attachments')) || pick(message, 'hasAttachments', 'HasAttachments') === true) warnings.push('attachments');
+  return contentPreview(pick(message, 'body', 'Body'), warnings);
+}
+function commentPreview(body, warnings = []) {
+  const text = pick(body, 'comment', 'Comment');
+  if (text != null && typeof text !== 'string') warnings.push('omitted');
+  return { text: typeof text === 'string' ? text : '', warnings };
+}
+function mailRecipients(message) {
+  return [['toRecipients', 'ToRecipients', 'Vastaanottajat'], ['ccRecipients', 'CcRecipients', 'Kopio'], ['bccRecipients', 'BccRecipients', 'Piilokopio']]
+    .flatMap(([key, alt, label]) => {
+      const addresses = people(pick(message, key, alt));
+      return addresses.length ? [`${label}: ${addresses.join(', ')}.`] : [];
+    }).join(' ');
+}
+function replyPreview(body) {
+  const message = pick(body, 'message', 'Message');
+  const warnings = ['original'];
+  if (extra(body, ['comment', 'message', 'torecipients']) || extra(message, ['body', 'attachments'])) warnings.push('omitted');
+  if (message != null) {
+    if (present(pick(body, 'comment', 'Comment'))) warnings.push('omitted');
+    return mailPreview(message, warnings);
+  }
+  return commentPreview(body, warnings);
 }
 function members(chat) {
   const out = [];
@@ -138,11 +173,6 @@ function members(chat) {
   }
   return out;
 }
-function named(names) {
-  const shown = names.slice(0, 5).join(', ') + (names.length > 5 ? ` ja ${names.length - 5} muuta` : '');
-  return shown;
-}
-
 async function find(read, area, tool, args, id) {
   const r = await read(area, tool, args);
   return items(r).find((x) => x?.id === id) ?? null;
@@ -151,7 +181,19 @@ async function find(read, area, tool, args, id) {
 // describe turns one guarded call into the question's action and
 // consequence. read(area, tool, args) is one lookup; it may return null.
 export async function describe(tool, input, read) {
+  const description = await describeCall(tool, input, read);
+  // The upstream server also accepts some fields beside `body` and moves
+  // them into the request. Don't imply we reviewed those alternate forms.
+  if (extra(input, ['body', ...pathIds.map(id => id.toLowerCase())], key => key.toLowerCase().replaceAll('-', ''))) {
+    (description.preview ??= { text: '', warnings: [] }).warnings.push('omitted');
+  }
+  return description;
+}
+
+const pathIds = ['chatId', 'teamId', 'channelId', 'chatMessageId', 'driveId', 'driveItemId', 'mailFolderId', 'messageId', 'attachmentId', 'eventId', 'contactId', 'contactFolderId', 'calendarId', 'inferenceClassificationOverrideId', 'calendarPermissionId'];
+async function describeCall(tool, input, read) {
   const a = input && typeof input === 'object' ? { ...input } : {};
+  for (const id of pathIds) a[id] ??= a[id.slice(0, -2) + '-id'];
   const body = a.body && typeof a.body === 'object' ? a.body : {};
   const message = pick(body, 'Message', 'message') ?? {};
   switch (tool) {
@@ -164,13 +206,22 @@ export async function describe(tool, input, read) {
         return { action: `Poista ${name}`, consequence: f && !f.folder ? 'Tiedosto poistetaan OneDrivesta tai SharePointista.' : 'Kohde poistetaan OneDrivesta tai SharePointista. Jos se on kansio, myös sen sisältö poistetaan.' };
       }
       if (tool === 'share-drive-item') {
-        const who = (Array.isArray(body.recipients) ? body.recipients : []).map((r) => str(r?.email) ?? str(r?.alias) ?? str(r?.objectId)).filter(Boolean);
+        const who = (Array.isArray(body.recipients) ? body.recipients : []).map(r => [r?.email, r?.alias, r?.objectId].filter(str).join(' / ') || 'tunnistamaton vastaanottaja');
         const rights = (Array.isArray(body.roles) ? body.roles : []).join(', ') || 'kutsun mukaiset oikeudet';
-        return { action: `Jaa ${name}`, consequence: `Pääsy annetaan heti ${recipients(who)}. Oikeudet: ${rights}.${body.sendInvitation ? ' Myös kutsu lähetetään.' : ''}` };
+        const expiry = str(body.expirationDateTime) ? ` Pääsy vanhenee: ${body.expirationDateTime}.` : '';
+        const signIn = body.requireSignIn === true ? ' Käyttö vaatii kirjautumisen.' : '';
+        const inheritance = body.retainInheritedPermissions === false ? ' Ensimmäisellä jaolla aiemmat perityt oikeudet voidaan poistaa.' : '';
+        const invitation = body.sendInvitation === true ? ' Myös kutsu lähetetään.' : body.sendInvitation === false ? ' Kutsua ei lähetetä.' : '';
+        const warnings = extra(body, ['recipients', 'roles', 'sendinvitation', 'message', 'expirationdatetime', 'requiresignin', 'retaininheritedpermissions']) ? ['omitted'] : [];
+        return { action: `Jaa ${name}`, consequence: `Pääsy annetaan heti ${recipients(who)}. Oikeudet: ${rights}.${invitation}${expiry}${signIn}${inheritance}`, preview: { text: typeof body.message === 'string' ? body.message : '', warnings } };
       }
       const scope = { anonymous: 'kuka tahansa linkin saanut', organization: 'organisaation jäsenet, joilla on linkki', users: 'erikseen nimetyt henkilöt' }[body.scope] ?? 'palvelun oletusasetuksen mukainen joukko';
       const rights = body.type === 'edit' ? 'muokata' : body.type === 'view' ? 'lukea' : `käyttää linkkiä (${idOf(body.type)})`;
-      return { action: `Luo jakolinkki kohteelle ${name}`, consequence: `Linkin kautta ${scope} voi ${rights} kohdetta. Linkin luominen voi antaa pääsyn heti, vaikka sitä ei lähetetä kenellekään.` };
+      const expiry = str(body.expirationDateTime) ? ` Linkki vanhenee: ${body.expirationDateTime}.` : '';
+      const password = str(body.password) ? ' Linkille on asetettu salasana.' : '';
+      const inheritance = body.retainInheritedPermissions === false ? ' Ensimmäisellä jaolla aiemmat perityt oikeudet voidaan poistaa.' : '';
+      const warnings = extra(body, ['scope', 'type', 'expirationdatetime', 'password', 'retaininheritedpermissions']) ? ['omitted'] : [];
+      return { action: `Luo jakolinkki kohteelle ${name}`, consequence: `Linkin kautta ${scope} voi ${rights} kohdetta. Linkin luominen voi antaa pääsyn heti, vaikka sitä ei lähetetä kenellekään.${expiry}${password}${inheritance}`, preview: { text: '', warnings } };
     }
     case 'delete-mail-folder': {
       const f = await find(read, 'admin', 'list-mail-folders', { top: 250 }, a.mailFolderId);
@@ -186,35 +237,40 @@ export async function describe(tool, input, read) {
     }
     case 'delete-mail-attachment': {
       const att = await find(read, 'mail', 'list-mail-attachments', { messageId: a.messageId }, a.attachmentId);
+      const m = await read('mail', 'get-mail-message', { messageId: a.messageId, select: 'subject' });
       const name = str(att?.name);
-      return { action: name ? `Poista liite ${q(name)}` : `Poista viestin liite (tunniste ${idOf(a.attachmentId)})`, consequence: 'Liite poistetaan viestistä pysyvästi.' };
+      const subject = str(m?.subject);
+      return { action: name ? `Poista liite ${q(name)}` : `Poista viestin liite (tunniste ${idOf(a.attachmentId)})`, consequence: `Liite poistetaan pysyvästi viestistä ${subject ? q(subject) : `(tunniste ${idOf(a.messageId)})`}.` };
     }
     case 'send-mail': {
       const subject = str(pick(message, 'subject', 'Subject'));
-      const to = people([...(pick(message, 'toRecipients', 'ToRecipients') ?? []), ...(pick(message, 'ccRecipients', 'CcRecipients') ?? []), ...(pick(message, 'bccRecipients', 'BccRecipients') ?? [])]);
-      return { action: subject ? `Lähetä sähköposti ${q(subject)}` : 'Lähetä sähköposti', consequence: `Viesti lähtee heti ${recipients(to)}.` };
+      const to = mailRecipients(message);
+      const warnings = extra(body, ['message', 'savetosentitems']) || extra(message, ['body', 'subject', 'torecipients', 'ccrecipients', 'bccrecipients', 'attachments']) ? ['omitted'] : [];
+      const sent = pick(body, 'saveToSentItems', 'SaveToSentItems') === false ? ' Kopiota ei tallenneta Lähetetyt-kansioon.' : '';
+      return { action: subject ? `Lähetä sähköposti ${q(subject)}` : 'Lähetä sähköposti', consequence: `Viesti lähtee heti.${sent}${to ? ` ${to}` : ''}`, preview: mailPreview(message, warnings) };
     }
     case 'send-draft-message': {
-      const m = await read('mail', 'get-mail-message', { messageId: a.messageId, select: 'subject,toRecipients,ccRecipients,bccRecipients' });
+      const m = await read('mail', 'get-mail-message', { messageId: a.messageId, select: 'subject,body,hasAttachments,toRecipients,ccRecipients,bccRecipients' });
       const subject = str(m?.subject);
-      const to = people([...(m?.toRecipients ?? []), ...(m?.ccRecipients ?? []), ...(m?.bccRecipients ?? [])]);
-      return { action: subject ? `Lähetä luonnos ${q(subject)}` : `Lähetä luonnos (tunniste ${idOf(a.messageId)})`, consequence: m ? `Viesti lähtee heti ${recipients(to)}.` : 'Luonnos lähtee heti sen vastaanottajille.' };
+      const to = mailRecipients(m);
+      return { action: subject ? `Lähetä luonnos ${q(subject)}` : `Lähetä luonnos (tunniste ${idOf(a.messageId)})`, consequence: to ? `Luonnos lähtee heti. ${to}` : 'Luonnos lähtee heti sen vastaanottajille.', preview: mailPreview(m, ['draft']) };
     }
     case 'reply-mail-message':
     case 'reply-all-mail-message': {
-      const m = await read('mail', 'get-mail-message', { messageId: a.messageId, select: 'subject,from,toRecipients,ccRecipients' });
-      const subject = str(m?.subject), from = people([m?.from])[0];
+      const m = await read('mail', 'get-mail-message', { messageId: a.messageId, select: 'subject,from,replyTo,toRecipients,ccRecipients' });
+      const subject = str(m?.subject);
       const all = tool === 'reply-all-mail-message';
-      const others = people([...(m?.toRecipients ?? []), ...(m?.ccRecipients ?? [])]).length;
       const action = `${all ? 'Vastaa kaikille viestiin' : 'Vastaa viestiin'} ${subject ? q(subject) : `(tunniste ${idOf(a.messageId)})`}`;
-      const to = from ? `lähettäjälle ${from}` : 'viestin lähettäjälle';
-      return { action, consequence: all ? `Vastaus lähtee heti ${to}${m ? ` ja muille vastaanottajille (${others})` : ' ja kaikille muille vastaanottajille'}.` : `Vastaus lähtee heti ${to}.` };
+      const to = people(m?.replyTo);
+      const from = (to.length ? to : people([m?.from])).join(', ');
+      const others = all && m ? mailRecipients(m) : '';
+      return { action, consequence: `Vastaus lähtee heti ${from ? `osoitteeseen ${from}` : 'viestin vastausosoitteeseen'}${all ? ' ja muille vastaanottajille' : ''}.${others ? ` Alkuperäisen viestin ${others}` : ''}`, preview: replyPreview(body) };
     }
     case 'forward-mail-message': {
       const m = await read('mail', 'get-mail-message', { messageId: a.messageId, select: 'subject' });
       const subject = str(m?.subject);
       const to = people(pick(body, 'ToRecipients', 'toRecipients') ?? []);
-      return { action: subject ? `Välitä viesti ${q(subject)}` : `Välitä viesti (tunniste ${idOf(a.messageId)})`, consequence: `Viesti lähtee heti ${recipients(to)}.` };
+      return { action: subject ? `Välitä viesti ${q(subject)}` : `Välitä viesti (tunniste ${idOf(a.messageId)})`, consequence: `Viesti lähtee heti ${recipients(to)}.`, preview: replyPreview(body) };
     }
     case 'delete-calendar-event':
     case 'delete-specific-calendar-event':
@@ -227,12 +283,13 @@ export async function describe(tool, input, read) {
       const name = str(e?.subject) ? `${q(e.subject)}${when(e)}` : `(tunniste ${idOf(a.eventId)})`;
       const attendees = Array.isArray(e?.attendees) ? e.attendees.length : null;
       if (tool === 'forward-calendar-event') {
-        return { action: `Välitä kutsu ${name}`, consequence: `Kutsu lähtee heti ${recipients(people(pick(body, 'ToRecipients', 'toRecipients') ?? []))}.` };
+        return { action: `Välitä kutsu ${name}`, consequence: `Kutsu lähtee heti ${recipients(people(pick(body, 'ToRecipients', 'toRecipients')))}.`, preview: commentPreview(body, ['original']) };
       }
       if (tool === 'cancel-calendar-event') {
-        return { action: `Peru tapahtuma ${name}`, consequence: `Peruutus lähtee heti ${attendees != null ? `${attendees} osallistujalle` : 'kaikille osallistujille'}, ja tapahtuma poistuu kalenterista.` };
+        return { action: `Peru tapahtuma ${name}`, consequence: `Peruutus lähtee heti ${attendees != null ? `${attendees} osallistujalle` : 'kaikille osallistujille'}, ja tapahtuma poistuu kalenterista.`, preview: commentPreview(body) };
       }
-      const notice = e?.isOrganizer && attendees ? ` Järjestät sen itse, joten ${attendees} osallistujaa saa peruutuksen.` : '';
+      const notice = e?.isOrganizer && attendees ? ` Järjestät sen itse, joten ${attendees} osallistujaa saa peruutuksen.`
+        : e?.isOrganizer === false || attendees === 0 ? '' : ' Jos olet järjestäjä, myös osallistujat voivat saada peruutuksen.';
       return { action: `Poista tapahtuma ${name}`, consequence: `Tapahtuma poistuu kalenterista.${notice}` };
     }
     case 'delete-outlook-contact': {
@@ -256,32 +313,28 @@ export async function describe(tool, input, read) {
       return { action: who ? `Poista Kohdistetut-sääntö lähettäjälle ${who}` : `Poista Kohdistetut-sääntö (tunniste ${idOf(a.inferenceClassificationOverrideId)})`, consequence: 'Lähettäjän viestit lajitellaan taas Outlookin oman arvion mukaan.' };
     }
     case 'send-chat-message': {
-      // The server takes a path parameter in either spelling.
-      a.chatId ??= a['chat-id'];
       const c = await read('teams', 'get-chat', { chatId: a.chatId, expand: 'members' });
       const topic = str(c?.topic), people = members(c);
-      const action = topic ? `Lähetä Teams-viesti keskusteluun ${q(topic)}` : people.length ? `Lähetä Teams-viesti keskusteluun (${named(people)})` : `Lähetä Teams-viesti keskusteluun (tunniste ${idOf(a.chatId)})`;
-      const who = people.length ? `keskustelun ${people.length} jäsenelle${topic ? `: ${named(people)}` : ''}` : 'kaikille keskustelun jäsenille';
-      return { action, consequence: `Viesti lähtee heti sinun nimissäsi ${who}.${teamsText(body)}` };
+      const action = topic ? `Lähetä Teams-viesti keskusteluun ${q(topic)}` : people.length ? 'Lähetä Teams-viesti keskusteluun' : `Lähetä Teams-viesti keskusteluun (tunniste ${idOf(a.chatId)})`;
+      const who = people.length ? `kaikille keskustelun jäsenille. Tiedossa olevat jäsenet: ${people.join(', ')}` : 'kaikille keskustelun jäsenille';
+      return { action, consequence: `Viesti lähtee heti sinun nimissäsi ${who}.`, preview: teamsPreview(body) };
     }
     case 'send-channel-message':
     case 'reply-to-channel-message': {
-      a.teamId ??= a['team-id'];
-      a.channelId ??= a['channel-id'];
-      a.chatMessageId ??= a['chatMessage-id'];
       const team = await read('teams', 'get-team', { teamId: a.teamId, select: 'displayName' });
       const channel = await read('teams', 'get-team-channel', { teamId: a.teamId, channelId: a.channelId, select: 'displayName' });
       const where = str(team?.displayName) && str(channel?.displayName) ? q(`${team.displayName} › ${channel.displayName}`) : `(tiimi ${idOf(a.teamId)}, kanava ${idOf(a.channelId)})`;
       if (tool === 'send-channel-message') {
-        return { action: `Kirjoita Teams-kanavalle ${where}`, consequence: `Viesti näkyy heti sinun nimissäsi kaikille kanavan jäsenille.${teamsText(body)}` };
+        return { action: `Kirjoita Teams-kanavalle ${where}`, consequence: 'Viesti näkyy heti sinun nimissäsi kaikille kanavan jäsenille.', preview: teamsPreview(body) };
       }
       const m = await read('teams', 'get-channel-message', { teamId: a.teamId, channelId: a.channelId, chatMessageId: a.chatMessageId });
       const from = str(m?.from?.user?.displayName);
-      return { action: `Vastaa viestiketjuun Teams-kanavalla ${where}`, consequence: `Vastaus näkyy heti sinun nimissäsi kaikille kanavan jäsenille${from ? ` ketjussa, jonka aloitti ${from}` : ''}.${teamsText(body)}` };
+      return { action: `Vastaa viestiketjuun Teams-kanavalla ${where}`, consequence: `Vastaus näkyy heti sinun nimissäsi kaikille kanavan jäsenille ${from ? `ketjussa, jonka aloitti ${from}` : `ketjussa (tunniste ${idOf(a.chatMessageId)})`}.`, preview: teamsPreview(body) };
     }
     case 'create-my-calendar-permission': {
       const who = people([pick(body, 'emailAddress', 'EmailAddress')])[0];
-      return { action: who ? `Jaa kalenterisi henkilölle ${who}` : 'Jaa kalenterisi', consequence: `${who ?? 'Vastaanottaja'} ${role(pick(body, 'role', 'Role'))} heti.` };
+      const warnings = extra(body, ['emailaddress', 'role']) ? ['omitted'] : [];
+      return { action: who ? `Jaa kalenterisi henkilölle ${who}` : 'Jaa kalenterisi', consequence: `${who ?? 'Vastaanottaja'} ${role(pick(body, 'role', 'Role'))} heti.`, preview: { text: '', warnings } };
     }
     case 'update-my-calendar-permission':
     case 'delete-my-calendar-permission': {
@@ -290,7 +343,8 @@ export async function describe(tool, input, read) {
       if (tool === 'delete-my-calendar-permission') {
         return { action: who ? `Lopeta kalenterin jako henkilölle ${who}` : `Lopeta kalenterin jako (tunniste ${idOf(a.calendarPermissionId)})`, consequence: `${who ?? 'Henkilö'} ei enää näe kalenteriasi.` };
       }
-      return { action: who ? `Muuta kalenterin jakoa henkilölle ${who}` : `Muuta kalenterin jakoa (tunniste ${idOf(a.calendarPermissionId)})`, consequence: `Muutos tulee voimaan heti: ${who ?? 'henkilö'} ${role(pick(body, 'role', 'Role'))}.` };
+      const warnings = extra(body, ['role']) ? ['omitted'] : [];
+      return { action: who ? `Muuta kalenterin jakoa henkilölle ${who}` : `Muuta kalenterin jakoa (tunniste ${idOf(a.calendarPermissionId)})`, consequence: `Muutos tulee voimaan heti: ${who ?? 'henkilö'} ${role(pick(body, 'role', 'Role'))}.`, preview: { text: '', warnings } };
     }
   }
   return { action: `Microsoft-kutsu ${tool}`, consequence: 'Kutsu muuttaa tiliä tai lähettää jotain heti.' };

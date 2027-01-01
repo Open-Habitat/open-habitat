@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Before you allow a Teams message, you can read it through to the last paragraph. The card tells you when it can’t show everything.
 - You can read the agent’s whole browser request without opening the card. The buttons move below the request when there isn’t room beside it.
 - The area above the message box no longer jumps on your phone around the first reply in an already open conversation.
 - On a Mac, press Ctrl+Shift+Return to open the terminal or move between it and its tabs. Shift-drag to select text and press ⌘C to copy it; Ctrl+C interrupts the running command.

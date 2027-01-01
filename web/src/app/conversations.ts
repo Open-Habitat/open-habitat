@@ -11,6 +11,7 @@ import turnMarkSchema from "../../../contracts/v1/turn-mark.schema.json";
 import viewSchema from "../../../contracts/v1/view.schema.json";
 import type { PiProvider } from "../components/ModelPicker";
 import type { Permission } from "../components/PermissionQuestion";
+import { isPermissionWarning } from "../text/permissionQuestion";
 import {
   type ArchiveParticipantInstance,
   type ArchiveProcessInstance,
@@ -985,6 +986,17 @@ function validPermission(p: unknown): p is Permission {
     !text(p.call.arguments, 2000, 0)
   )
     return false;
+  if (p.preview !== undefined) {
+    const preview = p.preview;
+    if (
+      !object(preview) ||
+      !text(preview.text, 4000, 0) ||
+      !Array.isArray(preview.warnings) ||
+      !preview.warnings.every(isPermissionWarning) ||
+      new Set(preview.warnings).size !== preview.warnings.length
+    )
+      return false;
+  }
   return (
     p.account === undefined ||
     (object(p.account) &&

@@ -69,6 +69,30 @@ func TestPermissionRequestDecodesOnlyTheTypedShape(t *testing.T) {
 	}
 }
 
+func TestPermissionPreviewPreservesTextAndRejectsMalformedPreviews(t *testing.T) {
+	question := `{"action":"Send","consequence":"It is sent.","call":{"area":"ms-teams","tool":"send-chat-message","arguments":""},"preview":%s}`
+	text := "Opening.\n\n" + strings.Repeat("🔹", 3960) + "\n\nمرحبا <b>literal</b>\n\nEnd."
+	encoded, err := json.Marshal(map[string]any{"text": text, "warnings": []string{"format"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, view := permissionRequest("confirm", permissionPrefix+fmt.Sprintf(question, encoded)); view == nil || view.Preview == nil || *view.Preview.Text != text {
+		t.Fatal("preview did not preserve the full text")
+	}
+	for _, bad := range []string{
+		`{"text":"missing warnings"}`,
+		`{"warnings":[]}`,
+		`{"text":"raw control\u0007","warnings":[]}`,
+		`{"text":"","warnings":["invented"]}`,
+		`{"text":"","warnings":["format","format"]}`,
+		`{"text":"` + strings.Repeat("x", 4001) + `","warnings":[]}`,
+	} {
+		if is, view := permissionRequest("confirm", permissionPrefix+fmt.Sprintf(question, bad)); !is || view != nil {
+			t.Fatalf("malformed preview accepted: %.100q", bad)
+		}
+	}
+}
+
 func validateEventFrames(t *testing.T, frames []json.RawMessage) {
 	t.Helper()
 	body, _ := json.Marshal(frames)

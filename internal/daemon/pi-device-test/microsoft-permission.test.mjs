@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import companion, { permissionPrefix, permissionReasons } from '../process-extension.mjs';
+import companion, { permissionPrefix, permissionQuestion, permissionReasons } from '../process-extension.mjs';
 import hook, { describe, guardedTools, parseTool, readEntry } from '../microsoft-permission.mjs';
 
 // The account, folder and people are synthetic.
@@ -156,15 +156,86 @@ test('every Teams send asks with the chat or channel and the text, and is blocke
     assert.equal(denied.asked.length, 1);
     assert.equal(denied.asked[0].account.address, address);
     assert.deepEqual(denied.asked[0].call, { area: 'ms-teams', tool, arguments: JSON.stringify(input) });
-    // The words the person wrote reach the question unchanged, as text.
-    assert.ok(denied.asked[0].consequence.includes('Hei Maija, tarjous on liitteenä.'), denied.asked[0].consequence);
-    assert.ok(!denied.asked[0].consequence.includes('<'), denied.asked[0].consequence);
+    assert.deepEqual(denied.asked[0].preview, { text: body.body.content, warnings: ['mentions', 'format'] });
     assert.equal(await hook(event, ui(true).ctx), undefined);
     assert.deepEqual(await hook(event, { hasUI: false }), { block: true, reason: permissionReasons.noBrowser });
   }
   // Each lookup went through the same account's teams relay.
   const runs = readFileSync(join(dir, 'relay-runs'), 'utf8').trim().split('\n').map(JSON.parse);
   for (const run of runs) assert.deepEqual(run, ['mcp-relay', 'microsoft', '--account', address, '--area', 'teams']);
+});
+
+test('Teams previews preserve short and multi-paragraph text on all three send paths', async () => {
+  const texts = ['Hello!', '  Opening.\n\n' + 'Long unbroken line: ' + 'x'.repeat(260) + '\n\nCancel the event.  ',
+    'Start\n\n' + 'Another paragraph.\n\n'.repeat(80) + 'End.', 'مرحبًا بالعالم\n\nLast paragraph with literal <b>text</b> &amp;'];
+  for (const tool of ['send-chat-message', 'send-channel-message', 'reply-to-channel-message']) {
+    for (const text of texts) {
+      const input = { body: { body: { contentType: 'text', content: text } } };
+      const description = await describe(tool, input, async () => null);
+      const q = permissionQuestion({ ...description, call: { area: 'ms-teams', tool, arguments: input } });
+      assert.deepEqual(q.preview, { text, warnings: [] });
+      assert.equal(input.body.body.content, text);
+    }
+  }
+});
+
+test('Teams explicitly warns about omitted or transformed parts', async () => {
+  const tool = 'send-chat-message';
+  const ask = async input => permissionQuestion({ ...await describe(tool, input, async () => null), call: { area: 'ms-teams', tool, arguments: input } }).preview;
+  const text = '<p>Hi <at user-id="example">the team</at></p>\r\n\r\nمرحبا\u202eabc\u200b';
+  const result = await ask({ body: { body: { contentType: 'html', content: text }, attachments: [{}], hostedContents: [{}], subject: 'An additional title' } });
+  assert.deepEqual(result, { text: text.replace(/\r\n/g, '\n').replace('\u202e', '⟦U+202E⟧').replace('\u200b', '⟦U+200B⟧'), warnings: ['mentions', 'attachments', 'omitted', 'format', 'characters'] });
+  const full = '😀'.repeat(4000);
+  assert.deepEqual(await ask({ body: { body: { contentType: 'text', content: full } } }), { text: full, warnings: [] });
+  assert.deepEqual(await ask({ body: { body: { contentType: 'text', content: full + 'End.' } } }), { text: full, warnings: ['shorter'] });
+  assert.deepEqual(await ask({}), { text: '', warnings: ['omitted'] });
+  assert.deepEqual(await ask({ body: { body: { contentType: 'text', content: 'Hello' } }, attachments: [{}] }), { text: 'Hello', warnings: ['omitted'] });
+});
+
+test('mail, invitations, sharing and deletion surface substantial details', async () => {
+  const mailText = { contentType: 'text', content: 'First.\n\nLast.' };
+  const to = Array.from({ length: 7 }, (_, i) => ({ emailAddress: { address: `user${i}@example.test` } }));
+  const message = { body: mailText, toRecipients: to, bccRecipients: [{ emailAddress: { name: 'Example', address: 'hidden@example.test' } }], attachments: [{}] };
+  const read = async (_area, tool) => tool === 'get-mail-message' ? { ...message, subject: 'Draft title' } : null;
+  const send = await describe('send-mail', { body: { message } }, read);
+  assert.deepEqual(send.preview, { text: mailText.content, warnings: ['attachments'] });
+  assert.match(send.consequence, /user6@example\.test.*Piilokopio: Example <hidden@example\.test>/);
+  const draft = await describe('send-draft-message', { messageId: 'draft' }, read);
+  assert.deepEqual(draft.preview, { text: mailText.content, warnings: ['draft', 'attachments'] });
+  assert.deepEqual((await describe('send-draft-message', { messageId: 'draft' }, async () => null)).preview, { text: '', warnings: ['draft', 'omitted'] });
+  for (const tool of ['reply-mail-message', 'reply-all-mail-message', 'forward-mail-message', 'forward-calendar-event', 'cancel-calendar-event']) {
+    const d = await describe(tool, { body: { comment: mailText.content } }, read);
+    assert.deepEqual(d.preview, { text: mailText.content, warnings: tool.startsWith('cancel') ? [] : ['original'] });
+  }
+  const share = await describe('share-drive-item', { body: { recipients: to.map(r => ({ email: r.emailAddress.address })), message: mailText.content, sendInvitation: true, retainInheritedPermissions: false } }, read);
+  assert.deepEqual(share.preview, { text: mailText.content, warnings: [] });
+  assert.match(share.consequence, /user6@example\.test.*perityt oikeudet/);
+  const deletion = await describe('delete-mail-attachment', { messageId: 'mail', attachmentId: 'file' }, read);
+  assert.match(deletion.consequence, /Draft title/);
+  const q = permissionQuestion({ ...deletion, action: 'x'.repeat(400), call: { area: 'ms-mail', tool: 'delete-mail-attachment' } });
+  assert.deepEqual(q.preview, { text: '', warnings: ['summary'] });
+});
+
+test('the card calls out mail with no Sent copy and review gaps in flattened calendar shares', async () => {
+  const read = async () => null;
+  const send = 'send-mail';
+  const input = { body: { Message: { Body: { ContentType: 'Text', Content: 'x'.repeat(2500) } }, SaveToSentItems: false } };
+  const mail = permissionQuestion({ ...await describe(send, input, read), call: { area: 'ms-mail', tool: send, arguments: input } });
+  assert.match(mail.consequence, /Kopiota ei tallenneta Lähetetyt-kansioon/);
+  assert.ok(mail.call.arguments.endsWith('…') && !mail.call.arguments.includes('SaveToSentItems'));
+  assert.deepEqual(mail.preview, { text: input.body.Message.Body.Content, warnings: [] });
+
+  const role = 'delegateWithPrivateEventAccess';
+  for (const [tool, args] of [
+    ['create-my-calendar-permission', { emailAddress: { address: 'colleague@example.test' }, role }],
+    ['update-my-calendar-permission', { calendarPermissionId: 'item', role }],
+  ]) {
+    assert.deepEqual((await describe(tool, args, read)).preview, { text: '', warnings: ['omitted'] });
+  }
+  const canonical = await describe('update-my-calendar-permission', { 'calendarPermission-id': 'permission-1', body: { role } }, read);
+  assert.match(canonical.action, /permission-1/);
+  assert.match(canonical.consequence, /myös yksityisissä tapahtumissa/);
+  assert.deepEqual(canonical.preview.warnings, []);
 });
 
 test('Teams reads pass untouched', async () => {
@@ -229,11 +300,12 @@ test('every guarded call reads as plain words, with lookups or without', async (
       assert.ok(!/undefined|null|\[object/.test(d.action + d.consequence), `${tool}: ${JSON.stringify(d)}`);
     }
   }
-  assert.equal((await describe('send-chat-message', inputs['send-chat-message'], async (_a, n) => reads[n])).action, 'Lähetä Teams-viesti keskusteluun (Maija, matti@contoso.test)');
-  assert.ok((await describe('send-chat-message', inputs['send-chat-message'], async (_a, n) => reads[n])).consequence.endsWith('Teksti: ”Hei & kiitos”'));
+  const chat = await describe('send-chat-message', inputs['send-chat-message'], async (_a, n) => reads[n]);
+  assert.match(chat.consequence, /Maija, matti@contoso\.test/);
+  assert.deepEqual(chat.preview, { text: '<b>Hei</b> &amp; kiitos', warnings: ['format'] });
   assert.equal((await describe('reply-to-channel-message', inputs['reply-to-channel-message'], async (_a, n) => reads[n])).action, 'Vastaa viestiketjuun Teams-kanavalla ’Myynti › Yleinen’');
   assert.equal((await describe('cancel-calendar-event', inputs['cancel-calendar-event'], async (_a, n) => reads[n])).consequence, 'Peruutus lähtee heti 3 osallistujalle, ja tapahtuma poistuu kalenterista.');
-  assert.equal((await describe('create-my-calendar-permission', inputs['create-my-calendar-permission'], async () => null)).action, 'Jaa kalenterisi henkilölle Ville');
+  assert.equal((await describe('create-my-calendar-permission', inputs['create-my-calendar-permission'], async () => null)).action, 'Jaa kalenterisi henkilölle Ville <ville@contoso.test>');
   assert.equal((await describe('forward-mail-message', inputs['forward-mail-message'], async (_a, n) => reads[n])).consequence, 'Viesti lähtee heti 2 vastaanottajalle: a@b.test, Bea.');
   // The pinned server moves a deleted message to Deleted Items, even one already there.
   assert.equal((await describe('delete-mail-message', inputs['delete-mail-message'], async (_a, n) => reads[n])).consequence, 'Viesti lähettäjältä Ville siirtyy Poistetut-kansioon, josta sen voi palauttaa.');

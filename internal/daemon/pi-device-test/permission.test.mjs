@@ -50,7 +50,8 @@ test('the turn signal goes with the question, so Stop answers it as not allowed'
 test('the parts are normalised to the contract bounds', () => {
   const q = permissionQuestion({ ...question, action: 'a\nb c ' + 'ä'.repeat(400), call: { area: 'x', tool: 'y', arguments: 'line\n\tnext\u0007' } });
   assert.equal([...q.action].length, 300);
-  assert.ok(q.action.startsWith('a b c '));
+  assert.ok(q.action.startsWith('a⟦U+000A⟧b⟦U+2028⟧c '));
+  assert.deepEqual(q.preview, { text: '', warnings: ['characters', 'summary'] });
   assert.ok(q.action.endsWith('…'));
   assert.equal(q.call.arguments, 'line\n\tnext');
   assert.equal(permissionQuestion({ ...question, account: undefined }).account, undefined);

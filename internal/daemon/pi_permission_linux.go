@@ -35,10 +35,35 @@ type permissionCall struct {
 	Arguments *string `json:"arguments"` // required, may be empty
 }
 
+type permissionPreview struct {
+	Text     *string  `json:"text"`
+	Warnings []string `json:"warnings"`
+}
+
+func (p *permissionPreview) valid() bool {
+	if p.Text == nil || !permissionMultiline(*p.Text, 4000) || p.Warnings == nil {
+		return false
+	}
+	seen := make(map[string]bool)
+	for _, w := range p.Warnings {
+		switch w {
+		case "format", "mentions", "attachments", "omitted", "original", "draft", "shorter", "characters", "summary":
+		default:
+			return false
+		}
+		if seen[w] {
+			return false
+		}
+		seen[w] = true
+	}
+	return true
+}
+
 type permissionView struct {
 	Action      string             `json:"action"`
 	Consequence string             `json:"consequence"`
 	Account     *permissionAccount `json:"account,omitempty"`
+	Preview     *permissionPreview `json:"preview,omitempty"`
 	Call        permissionCall     `json:"call"`
 }
 
@@ -51,7 +76,8 @@ func permissionRequest(method, title string) (bool, *permissionView) {
 		return false, nil
 	}
 	raw := strings.TrimPrefix(title, permissionPrefix)
-	if len(raw) > 16384 || !utf8.ValidString(raw) {
+	// Room for the bounded preview, summaries and JSON-escaped arguments.
+	if len(raw) > 36<<10 || !utf8.ValidString(raw) {
 		return true, nil
 	}
 	decoder := json.NewDecoder(bytes.NewReader([]byte(raw)))
@@ -63,7 +89,7 @@ func permissionRequest(method, title string) (bool, *permissionView) {
 	}
 	ok := permissionLine(view.Action, 300) && permissionLine(view.Consequence, 600) &&
 		permissionLine(view.Call.Area, 80) && permissionLine(view.Call.Tool, 120) &&
-		permissionArguments(*view.Call.Arguments)
+		permissionMultiline(*view.Call.Arguments, 2000) && (view.Preview == nil || view.Preview.valid())
 	if view.Account != nil {
 		ok = ok && permissionLine(view.Account.Provider, 60) && permissionLine(view.Account.Address, 320)
 	}
@@ -87,10 +113,10 @@ func permissionLine(s string, max int) bool {
 	return true
 }
 
-// The arguments are shown verbatim and never interpreted; tabs and line
-// breaks may stay, other control characters may not.
-func permissionArguments(s string) bool {
-	if utf8.RuneCountInString(s) > 2000 {
+// Arguments and preview text are never interpreted; tabs and line breaks
+// may stay, other control characters may not.
+func permissionMultiline(s string, max int) bool {
+	if utf8.RuneCountInString(s) > max {
 		return false
 	}
 	for _, r := range s {
@@ -109,6 +135,9 @@ func (v *permissionView) wire() map[string]any {
 	}
 	if v.Account != nil {
 		out["account"] = map[string]any{"provider": v.Account.Provider, "address": v.Account.Address}
+	}
+	if v.Preview != nil {
+		out["preview"] = v.Preview
 	}
 	return out
 }

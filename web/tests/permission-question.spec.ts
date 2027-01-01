@@ -120,3 +120,64 @@ test("@permission-question on a phone it is a bottom sheet, and Stop still stops
   await expect(question).toHaveCount(0);
   await expect(page.getByTestId("message-input")).toBeVisible();
 });
+
+for (const [locale, lang, label, characterWarning] of [
+  ["fi-FI", "fi", "Tarkistettava teksti", "lukusuuntaan"],
+  ["en-US", "en-US", "Text to review", "reading order"],
+  ["en-GB", "en-GB", "Text to review", "reading order"],
+  ["zh-CN", "zh-CN", "待核对的文本", "阅读顺序"],
+  ["zh-TW", "zh-TW", "待確認的文字", "閱讀順序"],
+  ["ja-JP", "ja", "確認するテキスト", "読む順序"],
+]) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("@permission-question review the whole Teams message before answering", async ({
+      page,
+    }) => {
+      await ask(page, "pyydä lupaa — Teams preview");
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      const preview = page.getByRole("region", { name: label, exact: true });
+      const end = "Älä sittenkään varaa tilaa.";
+      expect(await preview.textContent()).toMatch(
+        /^Hei!\n\n[\s\S]*\n\nÄlä sittenkään varaa tilaa\.$/,
+      );
+      await expect(preview).toContainText("مرحبًا بالعالم");
+      await expect(preview).toContainText("<em>Tekstiesimerkki</em> ⟦U+200B⟧");
+      await expect(preview.locator("em")).toHaveCount(0);
+      await expect(page.getByTestId("permission-warnings")).toContainText(
+        characterWarning,
+      );
+      const allow = page.getByTestId("permission-allow");
+      const deny = page.getByTestId("permission-deny");
+      for (const width of [390, 900]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(allow).toBeInViewport();
+        await expect(deny).toBeInViewport();
+        await expect(preview).toHaveAttribute("tabindex", "0");
+        await expect(preview).toHaveAccessibleDescription(/\S/);
+        await preview.focus();
+        await page.keyboard.press("Home");
+        await page.keyboard.press("End");
+        await expect
+          .poll(() =>
+            preview.evaluate((block, lastLine) => {
+              const box = block.getBoundingClientRect();
+              const node = block.firstElementChild?.firstChild;
+              if (!node?.textContent?.endsWith(lastLine)) return false;
+              const range = document.createRange();
+              range.setStart(node, node.textContent.length - lastLine.length);
+              range.setEnd(node, node.textContent.length);
+              return (
+                block.scrollTop > 0 &&
+                range.getBoundingClientRect().bottom <= box.bottom
+              );
+            }, end),
+          )
+          .toBe(true);
+        await expect(allow).toBeInViewport();
+      }
+      await deny.click();
+      await expect(preview).toHaveCount(0);
+    });
+  });
+}

@@ -1933,6 +1933,11 @@ const fi = {
       lead: "Agentti on pysähtynyt kysymään, saako se tehdä toimen yhdistetyllä tililläsi, esimerkiksi poistaa jotain tai jakaa kalenterin.",
       know: "Kysymys on kirjoituskentän paikalla, kunnes vastaat. Keskusteluun jää rivi, joka kertoo päätöksesi. Toimi tehdään vain, jos sallit sen.",
     },
+    V67: {
+      name: "Tarkistettava teksti",
+      lead: "Pitkää tekstiä voi vierittää laatikon sisällä.",
+      know: "Lue myös laatikon alla näkyvät huomautukset ennen kuin päätät.",
+    },
     V44: {
       name: "Avaa näkymä uudelleen",
       lead: "Avaa näkymätuotoksen uudelleen alusta.",
@@ -5657,6 +5662,11 @@ export const explainModeText = catalog(
         name: "The agent asks for permission",
         lead: "The agent has stopped to ask whether it may act on your connected account, for example delete something or share a calendar.",
         know: "The question takes the message field's place until you answer. A line in the conversation keeps your decision. The action runs only if you allow it.",
+      },
+      V67: {
+        name: "Text to review",
+        lead: "If the text is long, scroll inside the box.",
+        know: "Read any warnings below the box before you decide.",
       },
       V44: {
         name: "Reopen the view",

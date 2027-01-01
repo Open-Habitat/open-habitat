@@ -1267,6 +1267,19 @@
     }
   ],
   "$defs": {
+    "permissionPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "warnings"],
+      "properties": {
+        "text": {"type": "string", "maxLength": 4000, "description": "Plain text for review, with paragraph breaks. Never markup."},
+        "warnings": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["format", "mentions", "attachments", "omitted", "original", "draft", "shorter", "characters", "summary"]}
+        }
+      }
+    },
     "question": {
       "type": "object",
       "additionalProperties": false,
@@ -1346,6 +1359,7 @@
               "maxLength": 600,
               "description": "What follows from allowing it."
             },
+            "preview": {"$ref": "#/$defs/permissionPreview"},
             "account": {
               "type": "object",
               "additionalProperties": false,

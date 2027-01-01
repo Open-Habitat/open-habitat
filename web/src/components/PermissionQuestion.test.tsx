@@ -90,6 +90,29 @@ it("cannot be answered without control, and has no account line without one", ()
   expect(screen.queryByTestId("permission-stop")).toBeNull();
 });
 
+it("shows an omission warning before the decision even without preview text", () => {
+  render(
+    <PermissionQuestion
+      requestId="q1"
+      permission={{
+        ...permission,
+        preview: { text: "", warnings: ["omitted"] },
+      }}
+      available
+      onAnswer={vi.fn()}
+    />,
+  );
+  expect(screen.queryByTestId("permission-preview")).toBeNull();
+  const warning = screen.getByTestId("permission-warnings");
+  expect(warning.textContent).toBe(
+    "Kaikkea sisältöä tai kaikkia tietoja ei näytetä tässä.",
+  );
+  const order = warning.compareDocumentPosition(
+    screen.getByTestId("permission-allow"),
+  );
+  expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("the stream line waits, then records the decision", () => {
   const { rerender } = render(<PermissionLine action={permission.action} />);
   const line = screen.getByTestId("permission-line");

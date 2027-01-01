@@ -1137,10 +1137,38 @@ function permissionText(value, max, pattern = permissionControl) {
   if (chars.length === 0) return null;
   return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : chars.join('');
 }
+// Show invisible formatting characters in the preview rather than applying
+// them to the text around them. Ordinary right-to-left script stays intact.
+const hiddenPermissionCharacter = /[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu;
+const warningCodes = new Set(['format', 'mentions', 'attachments', 'omitted', 'original', 'draft', 'shorter', 'characters', 'summary']);
+function visiblePermissionText(text, multiline) {
+  return text.replace(hiddenPermissionCharacter, c =>
+    multiline && (c === '\n' || c === '\t') ? c : `⟦U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}⟧`);
+}
 export function permissionQuestion(q) {
   if (!q || typeof q !== 'object') return null;
-  const action = permissionText(q.action, 300);
-  const consequence = permissionText(q.consequence, 600);
+  const warnings = new Set();
+  let preview = '';
+  if (q.preview !== undefined) {
+    if (typeof q.preview?.text !== 'string' || !Array.isArray(q.preview.warnings) ||
+        q.preview.warnings.some(w => !warningCodes.has(w))) return null;
+    for (const w of q.preview.warnings) warnings.add(w);
+    const normalized = q.preview.text.replace(/\r\n/g, '\n');
+    const visible = visiblePermissionText(normalized, true);
+    if (visible !== normalized) warnings.add('characters');
+    const chars = [...visible];
+    if (chars.length > 4000) warnings.add('shorter');
+    preview = chars.slice(0, 4000).join('');
+  }
+  const summary = (s, max) => {
+    if (typeof s !== 'string') return null;
+    const visible = visiblePermissionText(s, false);
+    if (visible !== s) warnings.add('characters');
+    if ([...visible.trim()].length > max) warnings.add('summary');
+    return permissionText(visible, max);
+  };
+  const action = summary(q.action, 300);
+  const consequence = summary(q.consequence, 600);
   const call = q.call && typeof q.call === 'object' ? q.call : null;
   const area = permissionText(call?.area, 80);
   const tool = permissionText(call?.tool, 120);
@@ -1152,11 +1180,12 @@ export function permissionQuestion(q) {
   args = permissionText(args, 2000, permissionArgumentControl) ?? '';
   const out = { action, consequence, call: { area, tool, arguments: args } };
   if (q.account != null) {
-    const provider = permissionText(q.account?.provider, 60);
-    const address = permissionText(q.account?.address, 320);
+    const provider = summary(q.account?.provider, 60);
+    const address = summary(q.account?.address, 320);
     if (!provider || !address) return null;
     out.account = { provider, address };
   }
+  if (preview || warnings.size) out.preview = { text: preview, warnings: [...warnings] };
   return out;
 }
 export const permissionReasons = {

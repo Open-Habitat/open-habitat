@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: open
+status: testing
 priority: high
 provenance: other
 provenance_detail: Reproduced with synthetic message bodies while preparing the Teams approval prototype

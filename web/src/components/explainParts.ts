@@ -848,6 +848,7 @@ export const parts: Record<CardId, Part> = {
   V41: { kind: "once", sel: '[data-testid="permission-deny"]' },
   V42: { kind: "info", sel: '[data-testid="permission-technical"]' },
   V43: { kind: "once", sel: '[data-testid="permission-stop"]' },
+  V67: { kind: "info", sel: '[data-testid="permission-preview"]' },
   V44: { kind: "once", sel: '[data-testid="reopen-view"]' },
   V45: { kind: "menu", sel: '[data-testid="offer-page-mode"]' },
   V46: {

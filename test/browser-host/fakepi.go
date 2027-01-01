@@ -1915,12 +1915,26 @@ func (s *fakeSession) permissionTurn(prompt string, run chan struct{}, emit func
 	if strings.Contains(prompt, "kahdesti") {
 		calls = append(calls, call{"perm-share", "Jaa kalenteri ’Perhe’ henkilölle Ville Virtanen", "ville@example.test näkee kalenterin tapahtumat ja voi muokata niitä.", "ms-calendar create-calendar-permission AAMkFamily"})
 	}
+	var preview map[string]any
+	if strings.Contains(prompt, "Teams preview") {
+		calls = []call{{"perm-teams", "Lähetä Teams-viesti keskusteluun ’Projektin aikataulu’", "Viesti lähtee heti sinun nimissäsi kaikille keskustelun jäsenille.", "ms-teams send-chat-message example-chat"}}
+		text := "Hei!\n\nTässä on luonnos projektin seuraavista vaiheista.\n\n" + strings.Repeat("Tarkistamme vielä aikataulun ja sovimme seuraavasta tapaamisesta.\n\n", 18) + "مرحبًا بالعالم\n\n<em>Tekstiesimerkki</em> ⟦U+200B⟧\n\nÄlä sittenkään varaa tilaa."
+		preview = map[string]any{"text": text, "warnings": []string{"format", "characters"}}
+	}
 	var done, refused []string
 	for i, c := range calls {
 		args, _ := json.Marshal(map[string]string{"command": c.command})
 		s.append(message("assistant", []map[string]any{{"type": "toolCall", "id": c.id, "name": "bash", "arguments": map[string]any{"command": c.command}}}, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "toolUse"}))
 		emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "stopReason": "toolUse"}})
-		question, _ := json.Marshal(map[string]any{"action": c.action, "consequence": c.consequence, "account": map[string]string{"provider": "Microsoft", "address": "aino@example.test"}, "call": map[string]string{"area": "ms-admin", "tool": strings.Fields(c.command)[1], "arguments": string(args)}})
+		area := "ms-admin"
+		if preview != nil {
+			area = "ms-teams"
+		}
+		data := map[string]any{"action": c.action, "consequence": c.consequence, "account": map[string]string{"provider": "Microsoft", "address": "aino@example.test"}, "call": map[string]string{"area": area, "tool": strings.Fields(c.command)[1], "arguments": string(args)}}
+		if preview != nil {
+			data["preview"] = preview
+		}
+		question, _ := json.Marshal(data)
 		request := fmt.Sprintf("ui-%s-%d-%d", c.id, time.Now().UnixNano(), i)
 		emit(map[string]any{"type": "extension_ui_request", "id": request, "method": "confirm", "title": "oh-permission:" + string(question), "message": c.action})
 		allowed, aborted := false, false

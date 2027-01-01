@@ -101,6 +101,7 @@
           "type": "object", "additionalProperties": false, "required": ["action", "consequence", "call"],
           "properties": {
             "action": {"type": "string"}, "consequence": {"type": "string"},
+            "preview": {"$ref": "event.schema.json#/$defs/permissionPreview"},
             "account": {"type": "object", "additionalProperties": false, "required": ["provider", "address"], "properties": {
               "provider": {"type": "string"}, "address": {"type": "string"}
             }},
