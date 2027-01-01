@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.7.0] - 2027-01-01
+
 ### Added
 
 - In a conversation, use ⌘↑ and ⌘↓ on a Mac, or Ctrl+Home and Ctrl+End elsewhere, to jump to the beginning or end. Beside **Next unread**, **To the end** also marks messages as read on your other devices. **Undo** brings back the unread marks and your place.
@@ -25,7 +29,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 - More of each conversation title fits in the sidebar. Hover over the workspace icon or focus it with the keyboard to see the workspace name.
 - In **Settings › Data for agents**, your Microsoft 365 address and buttons stay readable when access is limited. The notice tells you what’s missing, and OneDrive and SharePoint appear together when they share the same file access.
-- Before you allow a Teams message, you can read it through to the last paragraph. The card tells you when it can’t show everything.
+- Before you allow a Teams message, you can read it through to the last paragraph. The card tells you when it can’t show everything. Home and End take you to either end of the preview without moving the page behind it.
 - You can read the agent’s whole browser request without opening the card. The buttons move below the request when there isn’t room beside it.
 - When the agent opens a page that redirects to sign-in, it can take you to the sign-in page. If the page keeps redirecting, the agent can still find the tab it opened.
 - The area above the message box no longer jumps on your phone around the first reply in an already open conversation.
@@ -37,10 +41,8 @@ it carries. To upgrade, deliver the successor release and change only
 - When you open Microsoft 365, the button shows that it is opening. The setup guide tells you where to find each Entra setting and what to expect after approving access.
 - Ask your agent to save a new local file to SharePoint or OneDrive. It checks that Microsoft saved the file and tells you if the name is already taken, without replacing anything.
 - When your organisation's sign-in blocks a GitHub repository, restore access in the browser with the site's GitHub sign-in or a file-backed GitHub CLI sign-in. Habitat checks whether that repository opens again.
-- A busy test runner no longer makes the Server history expiry check wrongly report that old history was kept.
-- If you run the web checks after New Year, last year’s test dates no longer cause false failures in the schedule, wake history and server access checks.
 - When you look back at a schedule’s runs, dates from earlier years show the year in both the summary and the run list.
-<!-- oss-changelog:unreleased-end -->
+
 
 ## [0.6.0] - 2026-12-31
 
@@ -1006,6 +1008,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.7.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.4.0
