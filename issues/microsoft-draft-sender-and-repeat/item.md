@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: bug
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@imap-draft-quality', '@integrations-unification']
 provenance: agent
 source_ref: connections-migration-20270101/microsoft-draft-sender-and-repeat
+lane: unlaned
+preparation: ready
 ---
 
 # A Microsoft mail draft has no sender and doubles on a retry

@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: bug
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@integrations-unification']
 provenance: agent
 source_ref: connections-migration-20270101/imap-draft-quality
+lane: unlaned
+preparation: ready
 ---
 
 # An agent's mail drafts are like a mail program's, and not doubled

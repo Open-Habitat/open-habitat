@@ -3,11 +3,13 @@ created: 2027-01-01
 updated: 2027-01-01
 type: bug
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 related: ['@microsoft-ask-admin-approval', '@microsoft-card-squeezed']
 provenance: agent
 source_ref: connections-migration-20270101/microsoft-added-permissions-not-asked
+lane: unlaned
+preparation: ready
 ---
 
 # Permissions added to the Microsoft app stay missing after connecting again
