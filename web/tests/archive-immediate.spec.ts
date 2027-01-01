@@ -322,9 +322,9 @@ test("three archives in a row all leave at once; the notice follows the newest a
   page,
 }) => {
   const rows = await openRail(page);
-  const newest = (await rows[2].getByTestId("agent-link").innerText())
-    .split("\n")[0]
-    .trim();
+  const title = rows[2].getByTestId("agent-link");
+  await expect(title).toHaveAttribute("data-agent-title", /\S/);
+  const newest = (await title.getAttribute("data-agent-title")) ?? "";
   await helperRead(page, []);
   let writes = 0;
   page.on("request", (request) => {

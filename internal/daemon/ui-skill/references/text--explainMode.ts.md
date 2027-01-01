@@ -1024,8 +1024,8 @@ const fi = {
     },
     S09: {
       name: "Keskustelurivi",
-      lead: "Avaa keskustelun. Rivillä ovat tila, työtilan nimi, otsikko ja milloin siinä viimeksi tapahtui.",
-      know: "Auki olevan keskustelun rivillä on kehys; työtilan nimi näkyy aina rivillä.",
+      lead: "Avaa keskustelun. Työtilan kuvakkeesta saat sen nimen.",
+      know: "Auki olevan keskustelun rivillä on kehys.",
     },
     S10: {
       name: "Tilamerkki",
@@ -4798,8 +4798,8 @@ export const explainModeText = catalog(
       },
       S09: {
         name: "Conversation row",
-        lead: "Opens the conversation. The row shows its state, workspace name, title and when something last happened.",
-        know: "The open conversation's row has a frame around it; the workspace name always shows on the row.",
+        lead: "Opens the conversation. The workspace icon tells you its name.",
+        know: "The open conversation's row has a frame around it.",
       },
       S10: {
         name: "State mark",

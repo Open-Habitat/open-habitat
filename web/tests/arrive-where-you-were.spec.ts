@@ -240,12 +240,14 @@ test.describe("@new-shell", () => {
     await expect(
       page.locator('[data-testid^="place-"][aria-current="page"]'),
     ).toHaveCount(0);
-    await expect(
-      nav
-        .getByTestId("rail-yours")
-        .getByTestId(`agent-item-${agentId}`)
-        .getByTestId("rail-row-workspace"),
-    ).toContainText("ordinary-dir");
+    const row = nav
+      .getByTestId("rail-yours")
+      .getByTestId(`agent-item-${agentId}`);
+    const link = row.getByTestId("agent-link");
+    await expect(link).toHaveAccessibleName(
+      /Muista tämä keskustelu.*ordinary-dir/,
+    );
+    await expect(row.getByTestId("rail-row-workspace")).toHaveCount(0);
     const opened = new URL(page.url());
     const openedRoute = opened.pathname + opened.search;
     await page.goto("/");

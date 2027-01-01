@@ -417,6 +417,7 @@ const readOnlyStatus = (text: string) =>
 
 export function NavLink({
   label,
+  accessibleLabel = label,
   href,
   onNavigate,
   current = false,
@@ -432,6 +433,7 @@ export function NavLink({
   end,
 }: {
   label: string;
+  accessibleLabel?: string;
   href: string;
   onNavigate?: (href: string) => void;
   current?: "page" | false;
@@ -459,7 +461,7 @@ export function NavLink({
       data-agent-title={label}
       current={Boolean(current)}
       kind="agent"
-      aria-label={label}
+      aria-label={accessibleLabel}
       aria-describedby={
         [detail ? detailId : "", statusText ? statusId : ""]
           .filter(Boolean)
@@ -882,19 +884,12 @@ export function AgentNavItem({
   workspaceId,
   workspaceName,
   workspaceIcon,
-  workspaceTag = false as boolean | "always",
   now = Date.now(),
   archive,
   rename,
   turn,
   card,
 }: AgentNavModel & {
-  /** Say the workspace's name quietly in the row (Hiljaiset without
-   * icons, where no heading names it; the new shell's Sinun vuorosi always
-   * while there is room). A row with an icon never does in the old rail:
-   * the icon names the workspace and the title gets the room (Jari
-   * 24.11.2026). */
-  workspaceTag?: boolean | "always";
   now?: number;
   archive?: RailArchive;
   rename?: RailRename;
@@ -969,13 +964,6 @@ export function AgentNavItem({
             .filter(Boolean)
             .join(factSeparator()),
         }
-      : undefined;
-  // Let the reason keep its space; workspace and age remain in the row's
-  // accessible description and tooltip, even in a narrow rail.
-  const tag =
-    !workerReason &&
-    (workspaceTag === "always" || (workspaceTag && !workspaceIcon))
-      ? workspaceName
       : undefined;
   const showAge = !workerReason && age !== undefined && ageAt !== undefined;
   const said = [
@@ -1192,6 +1180,11 @@ export function AgentNavItem({
                 : undefined
             }
             label={shownTitle}
+            accessibleLabel={
+              workspaceName
+                ? [shownTitle, workspaceName].join(factSeparator())
+                : shownTitle
+            }
             current={selected ? "page" : false}
             detail={said}
             oneLine
@@ -1218,17 +1211,8 @@ export function AgentNavItem({
               ) : undefined
             }
             end={
-              tag || people || wake || browser || showAge ? (
+              people || wake || browser || showAge ? (
                 <>
-                  {tag ? (
-                    <span
-                      className="ah-nav-workspace"
-                      data-testid="rail-row-workspace"
-                      aria-hidden="true"
-                    >
-                      {tag}
-                    </span>
-                  ) : null}
                   {people ? <RowFaces people={people} /> : null}
                   {browser ? (
                     <BrowserRowMark state={browser} />
@@ -1443,7 +1427,6 @@ function RunningGroups({
     <AgentNavItem
       key={agent.agentId}
       {...agent}
-      workspaceTag={iconed ? "always" : false}
       now={now}
       archive={archive}
       rename={rename}
@@ -1616,7 +1599,6 @@ export function NowSections({
               <AgentNavItem
                 key={agent.agentId}
                 {...agent}
-                workspaceTag="always"
                 now={now}
                 archive={archive}
                 rename={rename}

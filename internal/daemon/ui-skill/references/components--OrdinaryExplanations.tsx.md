@@ -808,6 +808,11 @@ function PointerHelp() {
       '[disabled], [aria-disabled="true"], [data-disabled], [data-disabled-tooltip-trigger]',
     ) || !!box.el.closest('[aria-disabled="true"]');
   const grey = disabled ? card.grey : undefined;
+  // Ordinary help replaces the badge's tooltip; keep the actual workspace name.
+  const name =
+    box.id === "S30" && box.el instanceof HTMLButtonElement
+      ? box.el.getAttribute("aria-label") || card.name
+      : card.name;
   const typing = isTyping(document.activeElement);
   const row = box.told && (memory.uses < ROW_USES || box.asked);
   const lead = grey ? sentences(card.lead, grey) : card.lead;
@@ -836,7 +841,7 @@ function PointerHelp() {
       >
         <div className="ah-ordinary-in">
           <div className="ah-ordinary-head">
-            <b>{card.name}</b>
+            <b>{name}</b>
           </div>
           {box.told ? <p>{lead}</p> : null}
           {row ? (

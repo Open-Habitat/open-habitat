@@ -62,7 +62,7 @@ const titlesOf = (rows: Locator) =>
 // Wire seam: nine old terminal histories in two workspaces (odd n in the
 // second), one archived and one a finished worktree conversation. Ages are
 // hours before now, so the rows read as a working day.
-async function quietWorld(page: Page) {
+async function quietWorld(page: Page, matchingInitials = false) {
   const ids: { first?: string; second?: string } = {};
   // The crowded phone drawer folds Hiljaiset until the person chooses
   // otherwise (lab-rail-scroll-region.spec.ts). These cases need the open
@@ -88,6 +88,16 @@ async function quietWorld(page: Page) {
       (w: { name: string }) => w.name === secondWorkspace,
     );
     if (workspace && other) {
+      if (matchingInitials) {
+        // Both derive AC and start with the same hue before collision handling.
+        for (const [w, name] of [
+          [workspace, "Atlas Charts"],
+          [other, "Atlas Cloud"],
+        ]) {
+          w.display_name = name;
+          delete w.icon;
+        }
+      }
       ids.first = workspace.workspace_id;
       ids.second = other.workspace_id;
       const base = {
@@ -131,7 +141,7 @@ test("@rail-quiet every other conversation as one flat list, in every layout", a
   page,
 }) => {
   test.setTimeout(180000);
-  await quietWorld(page);
+  await quietWorld(page, true);
   await login(page);
   const nav = page.getByTestId("workspace-navigation");
   const quiet = nav.getByTestId("rail-quiet");
@@ -162,13 +172,40 @@ test("@rail-quiet every other conversation as one flat list, in every layout", a
         phone ? { width: 390, height: 844 } : { width: 1280, height: 900 },
       );
       if (phone) await page.getByTestId("navigation-open").click();
-      // The flat list keeps the workspace name beside the conversation
-      // even when a workspace icon is available.
-      await expect(open.getByTestId("rail-row-workspace")).toBeVisible();
+      const link = open.getByTestId("agent-link");
+      await expect(link).toHaveAccessibleName(/Verbien taivutus.*Atlas Charts/);
+      await expect(open.getByTestId("rail-row-workspace")).toHaveCount(0);
+      const first = open.getByTestId("workspace-icon");
+      const second = quiet
+        .getByTestId(`agent-item-${quietId(1)}`)
+        .getByTestId("workspace-icon");
+      await expect(first).toHaveText("AC");
+      await expect(second).toHaveText("AC");
+      const badge = open.getByTestId("workspace-icon-button");
+      await expect(badge).toHaveAccessibleName(/Atlas Charts/);
+      if (!phone) {
+        // Ordinary help grows from a tooltip into a note on a long hover.
+        const tip = page
+          .getByTestId("ordinary-box")
+          .and(page.locator('[data-card="S30"]'));
+        await badge.hover();
+        await expect(tip).toContainText("Atlas Charts");
+        await page.mouse.move(0, 0);
+        await expect(tip).toHaveCount(0);
+        await link.focus();
+        await page.keyboard.press("Shift+Tab");
+        await expect(badge).toBeFocused();
+        await expect(tip).toContainText("Atlas Charts");
+        await badge.blur();
+      }
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expect(open).toBeVisible();
+        await settled(page);
+        expect(
+          await first.evaluate((el) => getComputedStyle(el).color),
+        ).not.toBe(await second.evaluate((el) => getComputedStyle(el).color));
         // Review images must show the settled theme, not a colour transition.
         if (capture) {
           await page.waitForTimeout(300);

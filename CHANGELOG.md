@@ -23,6 +23,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- More of each conversation title fits in the sidebar. Hover over the workspace icon or focus it with the keyboard to see the workspace name.
 - In **Settings › Data for agents**, your Microsoft 365 address and buttons stay readable when access is limited. The notice tells you what’s missing, and OneDrive and SharePoint appear together when they share the same file access.
 - Before you allow a Teams message, you can read it through to the last paragraph. The card tells you when it can’t show everything.
 - You can read the agent’s whole browser request without opening the card. The buttons move below the request when there isn’t room beside it.

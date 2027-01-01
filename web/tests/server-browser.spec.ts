@@ -1243,6 +1243,15 @@ test("@browser-wait the flag follows the host after reload and opens only on req
       ).toBeTruthy();
       if (box && label)
         expect(label.x + label.width).toBeLessThanOrEqual(box.x + box.width);
+      if (process.env.OH_RAIL_NAMES_CAPTURE && width !== 760) {
+        if (width === 390) await page.getByTestId("navigation-open").click();
+        await expect(row.getByTestId("row-browser")).toBeVisible();
+        await page.screenshot({
+          path: `${process.env.OH_RAIL_NAMES_CAPTURE}/${width}-${theme}.png`,
+          animations: "disabled",
+        });
+        if (width === 390) await page.keyboard.press("Escape");
+      }
       if (process.env.OH_BROWSER_FLAG_CAPTURE)
         await page.screenshot({
           path: `${process.env.OH_BROWSER_FLAG_CAPTURE}/${width}-${theme}.png`,

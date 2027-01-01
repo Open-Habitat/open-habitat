@@ -277,22 +277,6 @@ h2.ah-rail-section-head.ah-quiet-head {
   list-style: none;
 }
 
-/* Without icons, a row says its workspace quietly before its age. */
-.ah-nav-workspace {
-  flex: 0 1 auto;
-  max-width: 40%;
-  overflow: hidden;
-  color: var(--ah-muted);
-  font: 500 var(--ah-size-meta) var(--ah-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (hover: hover) {
-  .ah-agent-item:is(:hover, :focus-within):has(.ah-nav-archive)
-    .ah-nav-workspace {
-    display: none;
-  }
-}
 @media (max-width: 800px) {
   .ah-quiet-pill {
     height: 32px;

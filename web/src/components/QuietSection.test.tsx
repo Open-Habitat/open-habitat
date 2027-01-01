@@ -187,8 +187,10 @@ describe("QuietSection", () => {
     expect(
       view.getByTestId("rail-quiet-fold").getAttribute("aria-expanded"),
     ).toBe("true");
-    // Without icons each row names its workspace; there are no headings.
-    expect(view.getAllByTestId("rail-row-workspace")).toHaveLength(5);
+    // Even without badges or headings, the link names the workspace.
+    const link = view.getByTestId("agent-item-d").querySelector("a");
+    expect(link?.getAttribute("aria-label")).toContain("alpha");
+    expect(link?.textContent).not.toContain("alpha");
     expect(view.container.querySelectorAll("h3")).toHaveLength(0);
   });
   it("waits with the pills while a choice is on its way", () => {

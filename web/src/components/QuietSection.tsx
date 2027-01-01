@@ -118,7 +118,6 @@ export function QuietSection({
       key={agent.agentId}
       {...agent}
       detail={keptDetail(agent, shared.kept)}
-      workspaceTag="always"
       now={now}
       archive={archive}
       rename={rename}
