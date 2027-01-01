@@ -107,7 +107,7 @@ else:
 	// Use a fresh catalog/handler; only disk and the stand-in remember it.
 	entry = &microsoft{}
 	catalog = New(env, []Entry{entry}, nil)
-	if status, out, _ := call(t, newHandler(true), http.MethodPost, AgentMailDraftPath, "", draft); status != 200 || out["id"] != "saved=" || out["reused"] != true {
+	if status, out, _ := call(t, newHandler(true), http.MethodPost, AgentMailDraftPath, "", draft); status != 200 || out["schema_version"] != float64(1) || out["id"] != "saved=" || out["reused"] != true {
 		t.Fatal(status, out)
 	}
 	draft.Body = "changed content"
