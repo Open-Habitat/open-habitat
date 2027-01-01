@@ -22,7 +22,13 @@ export type BrowserPointer = {
   age_ms: number;
   clicks: { x: number; y: number; age_ms: number }[];
 };
-export type BrowserRequest = { window: string; text: string; age_ms: number };
+export type BrowserRequest = {
+  window: string;
+  text: string;
+  age_ms: number;
+  id?: string;
+  conversation_id?: string;
+};
 export type BrowserStatus = {
   schema_version: 1;
   state: "unavailable" | "stopped" | "running";
@@ -47,8 +53,12 @@ const valid = new LazyAjv({ strict: false }).compile<BrowserStatus>({
 export const browserPath = "/api/v1/browser";
 
 /** The viewer's address: the gateway relays it to the person's daemon. */
-export function browserViewURL(origin = window.location.origin) {
-  return `${origin.replace(/^http/, "ws")}/api/v1/browser/view`;
+export function browserViewURL(
+  waiting?: string,
+  origin = window.location.origin,
+) {
+  const query = waiting ? `?waiting=${encodeURIComponent(waiting)}` : "";
+  return `${origin.replace(/^http/, "ws")}/api/v1/browser/view${query}`;
 }
 
 /** How the panel shows the browser: looking never takes control. */
@@ -78,6 +88,7 @@ type State = {
   };
   /** The live view is open in the right-hand panel. */
   sheet?: SheetMode;
+  waitingTarget?: { window: string };
   notice?: { kind: BrowserNotice; n: number };
 };
 
@@ -89,6 +100,7 @@ const empty: State = {
   busy: undefined,
   error: undefined,
   sheet: undefined,
+  waitingTarget: undefined,
   notice: undefined,
 };
 let state: State = { ...empty };
@@ -96,6 +108,15 @@ const listeners = new Set<() => void>();
 let subscribers = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let reading: Promise<void> | undefined;
+let revision = 0;
+
+function forgetRequest() {
+  const status = state.status;
+  set({
+    failed: true,
+    ...(status?.request ? { status: { ...status, request: undefined } } : {}),
+  });
+}
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -129,18 +150,20 @@ function read(): Promise<void> {
   if (reading) return reading;
   if (!state.key) return Promise.resolve();
   const key = state.key;
+  const at = revision;
   const current = (async () => {
     try {
       const response = await fetch(browserPath, {
         credentials: "same-origin",
         cache: "no-store",
+        signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) throw new Error("browser unavailable");
       const data: unknown = await response.json();
       if (!valid(data)) throw new Error("contract");
-      if (state.key === key) observe(data);
+      if (state.key === key && revision === at) observe(data);
     } catch {
-      if (state.key === key) set({ failed: true });
+      if (state.key === key && revision === at) forgetRequest();
     }
   })();
   reading = current;
@@ -175,9 +198,29 @@ export function useServerBrowser(
       state = { failed: false, key, csrf };
       set({});
     }
+    const lost = () => {
+      if (state.key !== key) return;
+      revision++;
+      forgetRequest();
+    };
+    const refresh = async () => {
+      if (document.hidden || state.key !== key) return;
+      await reading;
+      if (state.key === key) await read().then(schedule);
+    };
+    const visibility = () => {
+      if (document.hidden) lost();
+      else void refresh();
+    };
     subscribers++;
+    window.addEventListener("offline", lost);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", visibility);
     void read().then(schedule);
     return () => {
+      window.removeEventListener("offline", lost);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", visibility);
       subscribers--;
       if (subscribers > 0) return;
       clearTimeout(timer);
@@ -219,6 +262,7 @@ function observe(status: BrowserStatus) {
     ...(exited
       ? {
           sheet: undefined,
+          waitingTarget: undefined,
           notice: {
             kind:
               before.control === "person" || before.windows.length <= 1
@@ -251,9 +295,12 @@ export function browserSheetIntent() {
     at === sheetVersion && key === state.key && sheet === state.sheet;
 }
 
-export function openBrowserView(mode: SheetMode) {
+export function openBrowserView(
+  mode: SheetMode,
+  waitingTarget?: { window: string },
+) {
   sheetVersion++;
-  set({ sheet: mode, notice: undefined });
+  set({ sheet: mode, waitingTarget, notice: undefined });
   void read().then(schedule);
 }
 
@@ -287,6 +334,7 @@ export function closeBrowserView(notice?: BrowserNotice) {
   sheetVersion++;
   set({
     sheet: undefined,
+    waitingTarget: undefined,
     ...(notice
       ? { notice: { kind: notice, n: (state.notice?.n ?? 0) + 1 } }
       : {}),
@@ -405,6 +453,7 @@ async function write(
       windows: [],
     };
   }
+  if (status) revision++;
   set({
     busy: undefined,
     error:
@@ -419,7 +468,7 @@ async function write(
               ? { browserUnavailable: true }
               : {}),
           },
-    ...(status ? { status } : {}),
+    ...(status ? { status, failed: false } : {}),
   });
   if (!status || paused) void read();
   schedule();
@@ -485,23 +534,42 @@ export type BrowserSummary =
   | { kind: "off" }
   | { kind: "unavailable" }
   | { kind: "stopped" }
-  | { kind: "ask"; window?: BrowserWindow; text: string }
+  | { kind: "ask" }
   | { kind: "person" }
   | { kind: "agent" }
   | { kind: "idle" };
+
+export function waitingBrowserRequest(status?: BrowserStatus) {
+  const request = status?.request;
+  return status?.state === "running" &&
+    status.control === "agent" &&
+    request &&
+    status.windows.some((window) => window.id === request.window)
+    ? request
+    : undefined;
+}
+
+/** An explicit flag press reads the live request again. No stale flag starts
+ * a browser or takes control, and navigation cancels a late answer. */
+export async function openWaitingBrowser(conversation?: string) {
+  const here = browserViewIntent();
+  await reading;
+  await read();
+  const request = waitingBrowserRequest(state.status);
+  if (
+    here() &&
+    request &&
+    (!conversation || request.conversation_id === conversation)
+  ) {
+    openBrowserView("view", { window: request.window });
+  }
+}
 
 export function summarize(status?: BrowserStatus): BrowserSummary {
   if (!status) return { kind: "off" };
   if (status.state === "unavailable") return { kind: "unavailable" };
   if (status.state === "stopped") return { kind: "stopped" };
   if (status.control === "person") return { kind: "person" };
-  if (status.request) {
-    const request = status.request;
-    return {
-      kind: "ask",
-      window: status.windows.find((w) => w.id === request.window),
-      text: request.text,
-    };
-  }
+  if (waitingBrowserRequest(status)) return { kind: "ask" };
   return status.agent_connected ? { kind: "agent" } : { kind: "idle" };
 }

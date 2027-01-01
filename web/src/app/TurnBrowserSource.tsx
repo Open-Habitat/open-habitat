@@ -15,7 +15,6 @@ import {
 import {
   controlSpans,
   noteBrowserUse,
-  noteBrowserWindows,
   useBrowserConversations,
 } from "./browserConversations";
 import type { HistoryEntry } from "./history";
@@ -205,7 +204,6 @@ export function TurnBrowserSource({
   }, [near, key, agentId, owner]);
   useEffect(() => {
     if (!owner || !agentId || !visits) return;
-    if (visits.windows?.length) noteBrowserWindows(agentId, visits.windows);
     if (working) noteBrowserUse(agentId);
   }, [owner, agentId, visits, working]);
   if (!key) return null;
@@ -215,6 +213,7 @@ export function TurnBrowserSource({
   return (
     <LiveBrowserCard
       visits={visits}
+      agentId={agentId}
       owner={owner}
       working={working}
       newest={newest}
@@ -226,11 +225,13 @@ export function TurnBrowserSource({
  * browser follows the state's reads, not every turn of the conversation. */
 function LiveBrowserCard({
   visits,
+  agentId,
   owner,
   working,
   newest,
 }: {
   visits: BrowserVisits;
+  agentId?: string;
   owner: boolean;
   working: boolean;
   newest: boolean;
@@ -241,9 +242,14 @@ function LiveBrowserCard({
   const status =
     browser.status?.state === "running" ? browser.status : undefined;
   const request = visits.request;
+  const liveRequest = status?.request;
   const asking =
-    owner && request && status?.request?.window === request.window
-      ? request
+    owner &&
+    newest &&
+    request &&
+    liveRequest?.conversation_id === agentId &&
+    liveRequest?.window === request.window
+      ? liveRequest
       : undefined;
   const state: BrowserCardState = asking
     ? status?.control === "person"

@@ -279,6 +279,7 @@ import { SiteAPICapNotice } from "./SiteAPIOwnUse";
 import { SiteTextOnboarding } from "./SiteText";
 import { SwitcherHost } from "./SwitcherHost";
 import { resetSchedules } from "./schedules";
+import { openWaitingBrowser } from "./serverBrowser";
 import { clearReleaseQuiet } from "./serverRelease";
 import {
   isSettingsRoute,
@@ -2231,8 +2232,7 @@ export function App() {
     search: location.search,
     icons,
   });
-  // A conversation is linked to a browser window by its own commands,
-  // read here from every conversation's live stream.
+  // Live command results still show which agents are using the browser now.
   useEffect(() => journal?.subscribeTools(observeBrowserTool), [journal]);
   const runningIds = (snapshot?.agents ?? [])
     .filter((a) => a.activity === "running" || a.activity === "settling")
@@ -2242,8 +2242,6 @@ export function App() {
     () => new Set(runningIds ? runningIds.split("\n") : []),
     [runningIds],
   );
-  const browserTitle = (id: string) =>
-    snapshot?.agents.find((a) => a.agent_id === id)?.title.display || undefined;
   // One sound when a conversation becomes the person's turn, only in
   // the tab the person is using.
   useActiveDeviceReports(csrf);
@@ -5218,6 +5216,38 @@ export function App() {
         </LinkRow>
       </>
     ) : null;
+  // The workspace editor sits beside a workspace's conversation; the wrapper
+  // is there on every conversation route, so opening it remounts nothing.
+  // A refresh can lose the workspace observation without changing the route.
+  // In that case the panel still belongs to this conversation's dirty editor.
+  const panelScope =
+    selectedAgentId ??
+    (selectedId &&
+    openConversation &&
+    /^pi:[0-9a-fA-F-]{36}$/.test(openConversation)
+      ? openConversation
+      : selectedId &&
+          (conversationRoute === "new" || conversationRoute === "new-worktree")
+        ? `new:${selectedId}`
+        : "workspace");
+  const waitingRow = useRef<{ from: string; conversation: string } | undefined>(
+    undefined,
+  );
+  const openWaitingRow = (href: string, conversation: string) => {
+    if (panelScope === conversation && !settingsLayer && !placeOver) {
+      void openWaitingBrowser(conversation);
+    } else {
+      waitingRow.current = { from: visibleRoute.key, conversation };
+      void navigate(href);
+    }
+  };
+  useEffect(() => {
+    const intent = waitingRow.current;
+    if (!intent || intent.from === visibleRoute.key) return;
+    waitingRow.current = undefined;
+    // ViewHost has already closed the previous scope's panel at commit.
+    if (intent.conversation === panelScope) void openWaitingBrowser(panelScope);
+  }, [visibleRoute.key, panelScope]);
   if (fixtureName?.startsWith("design") && CatalogPreview)
     return (
       <Suspense
@@ -5234,20 +5264,6 @@ export function App() {
         />
       </Suspense>
     );
-  // The workspace editor sits beside a workspace's conversation; the wrapper
-  // is there on every conversation route, so opening it remounts nothing.
-  // A refresh can lose the workspace observation without changing the route.
-  // In that case the panel still belongs to this conversation's dirty editor.
-  const panelScope =
-    selectedAgentId ??
-    (selectedId &&
-    openConversation &&
-    /^pi:[0-9a-fA-F-]{36}$/.test(openConversation)
-      ? openConversation
-      : selectedId &&
-          (conversationRoute === "new" || conversationRoute === "new-worktree")
-        ? `new:${selectedId}`
-        : "workspace");
   const editorRoute = conversationLocation(location);
   const contextPage =
     panelScope.startsWith("pi:") && conversationQuery.get("context") === "1"
@@ -5479,12 +5495,16 @@ export function App() {
                     snapshot &&
                     conversationStore &&
                     !landing.show ? (
-                      <ServerBrowserRowMarks running={browserRunning}>
+                      <ServerBrowserRowMarks
+                        running={browserRunning}
+                        identity={identity}
+                        csrf={csrf}
+                        openRow={openWaitingRow}
+                      >
                         <AdaptiveRailPlaces
                           on={true}
                           identity={identity}
                           csrf={csrf}
-                          titleOf={browserTitle}
                           sharesCurrent={visibleRoute.pathname === "/shares"}
                           schedulesCurrent={
                             visibleRoute.pathname === "/schedules"

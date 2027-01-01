@@ -81,11 +81,16 @@ func (a *Auth) browserHTTP(w http.ResponseWriter, r *http.Request) {
 
 // browserView relays the person's viewer to their daemon's display.
 func (a *Auth) browserView(w http.ResponseWriter, r *http.Request) {
-	if r.URL.RawQuery != "" || !a.exact(r, browserViewPath) || r.URL.EscapedPath() != browserViewPath || !wsframe.IsUpgrade(r) {
+	target := browserViewPath
+	valid := a.exact(r, browserViewPath) && r.URL.RawQuery == ""
+	if id := r.URL.Query().Get("waiting"); a.exact(r, browserViewPath, "waiting") && browserTarget.MatchString(id) && r.URL.RawQuery == "waiting="+id {
+		target, valid = target+"?waiting="+id, true
+	}
+	if !valid || r.URL.EscapedPath() != browserViewPath || !wsframe.IsUpgrade(r) {
 		safe(w, 400, "invalid_request")
 		return
 	}
-	a.relayWebSocket(w, r, browserViewPath, "browser_view_relay", a.browserViewSlot)
+	a.relayWebSocket(w, r, target, "browser_view_relay", a.browserViewSlot)
 }
 
 // browserViewSlot holds one of the session's viewer places.

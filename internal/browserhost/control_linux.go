@@ -73,9 +73,21 @@ type Click struct {
 
 // Request is a window's need of the person, in the agent's words.
 type Request struct {
-	Window string `json:"window"`
-	Text   string `json:"text"`
-	AgeMS  int64  `json:"age_ms"`
+	Window         string `json:"window"`
+	Text           string `json:"text"`
+	AgeMS          int64  `json:"age_ms"`
+	ID             string `json:"id,omitempty"`
+	ConversationID string `json:"conversation_id,omitempty"`
+}
+
+// RequestChange travels over the private browser control socket. Only the
+// daemon attaches a validated conversation to an agent's command.
+type RequestChange struct {
+	Window         string `json:"window,omitempty"`
+	Text           string `json:"text,omitempty"`
+	Clear          bool   `json:"clear,omitempty"`
+	IfRequest      string `json:"if_request,omitempty"`
+	ConversationID string `json:"conversation_id,omitempty"`
 }
 
 type window struct {
@@ -394,7 +406,7 @@ func (h *host) statusOf(windows []window) Status {
 		st.Windows = append(st.Windows, Window{ID: w.id, Title: clip(w.title, 200), Origin: clip(origin(w.url), 200), Agent: w.id == m.lastWindow, Popup: w.popup})
 	}
 	if r := m.request; r != nil && hasWindow(windows, r.target) {
-		st.Request = &Request{Window: r.target, Text: r.text, AgeMS: now.Sub(r.at).Milliseconds()}
+		st.Request = &Request{Window: r.target, Text: r.text, AgeMS: now.Sub(r.at).Milliseconds(), ID: r.id(), ConversationID: r.conversation}
 	}
 	p := m.pointer
 	m.mu.Unlock()
@@ -659,11 +671,7 @@ func (h *host) controlHandler() http.Handler {
 			h.log.Info("browser_control", "outcome", "accepted", "reason", body.Control)
 			controlJSON(w, 200, h.status(r.Context()))
 		case r.URL.Path == RequestPath && r.Method == http.MethodPost:
-			var body struct {
-				Window string `json:"window,omitempty"`
-				Text   string `json:"text,omitempty"`
-				Clear  bool   `json:"clear,omitempty"`
-			}
+			var body RequestChange
 			if !decodeExact(r, &body) || (body.Window != "" && !TargetPattern.MatchString(body.Window)) {
 				controlJSON(w, 400, map[string]string{"error": "invalid_request"})
 				return
@@ -673,12 +681,15 @@ func (h *host) controlHandler() http.Handler {
 					controlJSON(w, 400, map[string]string{"error": "invalid_request"})
 					return
 				}
-				m.clearRequest()
+				if !m.clearRequest(body.ConversationID, body.IfRequest) {
+					controlJSON(w, 409, map[string]string{"error": "browser_request_pending"})
+					return
+				}
 				controlJSON(w, 200, h.status(r.Context()))
 				return
 			}
 			text, ok := cleanText(body.Text)
-			if !ok {
+			if !ok || body.IfRequest != "" {
 				controlJSON(w, 400, map[string]string{"error": "invalid_request"})
 				return
 			}
@@ -705,19 +716,35 @@ func (h *host) controlHandler() http.Handler {
 				}
 				target = last
 			}
-			m.setRequest(target, text)
+			if !m.setRequest(target, text, body.ConversationID) {
+				controlJSON(w, 409, map[string]string{"error": "browser_request_pending"})
+				return
+			}
 			controlJSON(w, 200, h.status(r.Context()))
 		case r.URL.Path == ViewerPath && r.Method == http.MethodPost:
 			// The daemon says once when a viewer opens the view: a moment
 			// when nobody looks at what a relaunch would interrupt.
 			var body struct {
-				Opened bool `json:"opened"`
+				Opened  bool   `json:"opened"`
+				Waiting string `json:"waiting,omitempty"`
 			}
-			if r.ContentLength != 0 && !decodeExact(r, &body) {
+			if (r.ContentLength != 0 && !decodeExact(r, &body)) || (body.Waiting != "" && (!body.Opened || !TargetPattern.MatchString(body.Waiting))) {
 				controlJSON(w, 400, map[string]string{"error": "invalid_request"})
 				return
 			}
 			m.touch()
+			if body.Waiting != "" {
+				// Looking is not taking control. Only bring the still-waiting
+				// page forward, and never move it under a person who took over.
+				m.dispatchMu.Lock()
+				m.mu.Lock()
+				waiting := !m.person && m.request != nil && m.request.target == body.Waiting
+				m.mu.Unlock()
+				if waiting {
+					_ = h.activateWindow(r.Context(), body.Waiting)
+				}
+				m.dispatchMu.Unlock()
+			}
 			if body.Opened {
 				select {
 				case h.opening <- struct{}{}:

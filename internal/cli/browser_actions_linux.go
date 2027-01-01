@@ -228,11 +228,12 @@ func readBrowserInput(p string) ([]byte, error) {
 }
 
 type browserConnectionInfo struct {
-	State     string `json:"state"`
-	Control   string `json:"control"`
-	Socket    string `json:"socket_path"`
-	Path      string `json:"ws_path"`
-	Downloads string `json:"default_download_directory"`
+	State     string               `json:"state"`
+	Control   string               `json:"control"`
+	Socket    string               `json:"socket_path"`
+	Path      string               `json:"ws_path"`
+	Downloads string               `json:"default_download_directory"`
+	Request   *browserhost.Request `json:"request"`
 }
 
 func executeBrowserAction(a browserAction, st browserConnectionInfo) (any, error) {
@@ -315,7 +316,31 @@ func agentBrowserAction(args []string) (any, error) {
 	if err = json.Unmarshal(raw, &st); err != nil {
 		return nil, system("browser_protocol", "cannot decode browser status")
 	}
-	return executeBrowserAction(a, st)
+	result, err := executeBrowserAction(a, st)
+	// Looking at a page is compatible with waiting; successful work on it
+	// means the requesting agent has gone on. Compare the exact request so
+	// an answer or a new request during the action cannot clear the new wait.
+	if err == nil && resumesBrowserRequest(a.verb, st.Request, os.Getenv("OPEN_HABITAT_CONVERSATION_ID")) {
+		body, _ := json.Marshal(map[string]any{"clear": true, "if_request": st.Request.ID})
+		// The page action already succeeded. A status failure must not
+		// cause the agent to repeat it.
+		if path, err := browserRequestPath(); err == nil {
+			_, _ = exchangeAgentBody("POST", path, body)
+		}
+	}
+	return result, err
+}
+
+func resumesBrowserRequest(verb string, request *browserhost.Request, conversation string) bool {
+	if request == nil || request.ID == "" || conversation == "" || request.ConversationID != conversation {
+		return false
+	}
+	switch verb {
+	case "goto", "click", "type", "upload", "download", "close":
+		return true
+	default: // eval can be read-only, so only an explicit clear ends that wait.
+		return false
+	}
 }
 
 func browserActionRefused(message string) error {

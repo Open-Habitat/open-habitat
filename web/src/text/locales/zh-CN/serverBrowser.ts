@@ -4,6 +4,7 @@ import { serverBrowserText } from "../../serverBrowser";
 export default locale("zh-CN", serverBrowserText, {
   // The zero-width space is where the rail's narrow tile may break the line.
   ownBrowser: "你的\u200b浏览器",
+  waitFlag: "浏览器等你操作",
   rule: {
     nosave:
       "管理员只允许使用在结束时清除登录状态、历史记录和默认文件夹下载内容的会话。要保留文件，请另存到其他位置。",
@@ -24,7 +25,6 @@ export default locale("zh-CN", serverBrowserText, {
     unavailable: "不可用",
     starting: "正在启动…",
     agent: "智能体",
-    ask: "等待你回应",
     control: "由你控制",
     said: {
       stopped: "你的浏览器，未打开。点击可打开。",
@@ -32,14 +32,11 @@ export default locale("zh-CN", serverBrowserText, {
       starting: "你的浏览器正在启动",
       idle: (windows: string) => `你的浏览器，${windows}，由智能体控制`,
       agent: (windows: string) => `你的浏览器，智能体正在使用，${windows}`,
-      ask: (conversation: string) =>
-        `你的浏览器正在等待你回应，对话${conversation}`,
       askUnknown: "你的浏览器正在等待你回应",
       control: "你的浏览器，由你控制",
     },
   },
   row: {
-    ask: "浏览器",
     control: "你控制",
     said: {
       working: "智能体正在你的浏览器中工作",

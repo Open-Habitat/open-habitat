@@ -424,8 +424,12 @@ func agentResponseError(method, path string, status int, code string) error {
 	if (strings.HasPrefix(path, daemon.AgentHistoryPath) || path == daemon.AgentViewsPath || path == daemon.AgentViewRemovePath || path == daemon.AgentFileOffersPath || path == daemon.AgentFileOfferRemovePath || strings.HasPrefix(path, daemon.AgentAttachmentsPath) || path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/") || path == daemon.AgentIntegrationsPath || path == daemon.AgentIntegrationAccountsPath || path == daemon.AgentIntegrationLoginPath || path == daemon.AgentGiteaPath || path == daemon.AgentGitLabPath || path == daemon.AgentSpeechKeyPath || path == daemon.AgentRecapSettingsPath || path == daemon.AgentExperimentalPath || path == daemon.AgentPiLoginPath || path == daemon.AgentClaudeLoginPath || path == daemon.AgentGoogleLoginPath || strings.HasPrefix(path, daemon.AgentConversationsPath) || path == daemon.AgentWorkspaceOperationsPath || path == daemon.AgentClonesPath || strings.HasPrefix(path, daemon.AgentRepositoryPath) || strings.HasPrefix(path, daemon.AgentRepositoriesPath) || strings.HasPrefix(path, daemon.AgentCheckoutPath)) && status >= 400 && status < 500 && code != "" {
 		return &cliError{code: code, message: "daemon refused personal operation; inspect input and native state; do not replay uncertain work", exit: 1}
 	}
-	if path == daemon.AgentBrowserPath || path == daemon.AgentBrowserStartPath || path == daemon.AgentBrowserRequestPath {
+	if path == daemon.AgentBrowserPath || path == daemon.AgentBrowserStartPath || strings.SplitN(path, "?", 2)[0] == daemon.AgentBrowserRequestPath {
 		switch code {
+		case "browser_request_pending":
+			return &cliError{code: code, message: "the first browser request is still open; let the person answer it or withdraw it from the conversation that asked before requesting again", exit: 1}
+		case "window_unavailable":
+			return &cliError{code: code, message: "the requested window no longer exists; read browser status for its current windows", exit: 1}
 		case chromeruntime.Code:
 			return &cliError{code: code, message: chromeruntime.Hint, exit: 1}
 		case "browser_mode_changed":

@@ -69,11 +69,7 @@ button.sb-rail-item:focus-visible {
   height: 14px;
 }
 .sb-rowmark[data-state="ask"] {
-  padding: 0 6px 0 4px;
-  border: 1px solid var(--ah-accent);
-  border-radius: var(--ah-r-pill);
-  color: var(--ah-accent-ink, var(--ah-ink));
-  font-weight: 600;
+  padding-inline: var(--ah-s1);
 }
 .sb-rowmark[data-state="control"] {
   color: var(--ah-ink);

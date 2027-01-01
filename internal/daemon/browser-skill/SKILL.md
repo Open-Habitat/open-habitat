@@ -8,7 +8,10 @@ schema_version: 1
 # The person's server browser
 
 This is the person's own Chrome on the server, signed in to their accounts.
-They watch it in Habitat's Browser panel and can take the controls at any time.
+They watch it in Habitat and can take control at any time. When pointing
+someone there, use the button's name in their interface language: **Selain**
+(**Oma selain** in the menu), **Browser** (**Your browser**), **ブラウザ**
+(**自分のブラウザ**), **浏览器** (**你的浏览器**), or **瀏覽器** (**你的瀏覽器**).
 What you do here happens in their name. Reading what the task needs is yours
 to decide. A purchase, cancellation, booking, message to someone else, account
 setting or anything else they could not take back is theirs: go ahead when
@@ -216,9 +219,11 @@ For a sign-in, a code or a captcha, mark the window and say why:
 open-habitat agent browser request --window <id> --text "The service asks for a confirmation code" --json
 ```
 
-Tell them in the conversation too. They take control in the viewer, do their
-part and hand control back, which clears the request; `request --clear`
-withdraws one that is no longer needed. They paste a secret with ⌘V or
+Tell them in the conversation too. Pressing the waiting flag opens the page;
+they take control there, do their part and press Done to return control and
+clear the request. Use `request --clear` as soon as you no longer need them.
+If `browser_request_pending` is returned, the first request is still in place:
+do not say the browser is waiting for your request. They paste a secret with ⌘V or
 Ctrl+V, which types it into the page as keystrokes without the remote
 clipboard; only text keystrokes cannot carry goes through the remote clipboard,
 and only when they press for it. The clipboard is theirs, not something to

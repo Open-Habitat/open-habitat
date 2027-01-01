@@ -20,7 +20,6 @@ export function AdaptiveRailPlaces({
   on,
   identity,
   csrf,
-  titleOf,
   sharesCurrent,
   schedulesCurrent = false,
   onNavigate,
@@ -29,7 +28,6 @@ export function AdaptiveRailPlaces({
   on: boolean;
   identity?: string;
   csrf?: string;
-  titleOf?: (agentId: string) => string | undefined;
   sharesCurrent: boolean;
   /** Ajastukset is the open place. */
   schedulesCurrent?: boolean;
@@ -42,7 +40,7 @@ export function AdaptiveRailPlaces({
   const browserTxt = useText(serverBrowserText);
   const scheduleWords = useText(schedulesText);
   const schedules = useSchedulesCount(on);
-  const browser = useServerBrowserRail({ identity, csrf, titleOf });
+  const browser = useServerBrowserRail({ identity, csrf });
   // Keep the same child tree through layout changes: an extra wrapper on
   // desktop would remount the rail and lose focus on its collapse button.
   if (!on) return children(undefined);
@@ -74,7 +72,6 @@ export function AdaptiveRailPlaces({
       browser.summary,
       browser.windows,
       browser.busy,
-      browser.conversation,
     );
     places.push({
       id: "browser",

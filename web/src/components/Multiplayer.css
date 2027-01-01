@@ -356,8 +356,16 @@
 .ah-mp-shared-head {
   padding: 12px 16px 4px;
 }
+.ah-mp-shared-title:has(.sb-wait-header) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ah-s2);
+}
 .ah-mp-shared-head h1 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 18px;
 }
 .ah-mp-shared-head p {

@@ -25,6 +25,7 @@ import { Icon } from "./Icon";
 import { useDismissRailDrawer } from "./railDrawer";
 import { Surface } from "./Surface";
 import "./Multiplayer.css";
+import { BrowserWaitFlag } from "./BrowserWaitFlag";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
@@ -51,7 +52,6 @@ export function browserRailWords(
   summary: BrowserSummary,
   windows: number,
   busy?: string,
-  conversation?: string,
 ): { shown: ReactNode; said: string } {
   const count = txt.windows(windows);
   switch (summary.kind) {
@@ -73,10 +73,8 @@ export function browserRailWords(
       };
     case "ask":
       return {
-        shown: txt.rail.ask,
-        said: conversation
-          ? txt.rail.said.ask(conversation)
-          : txt.rail.said.askUnknown,
+        shown: txt.waitFlag,
+        said: txt.rail.said.askUnknown,
       };
     case "person":
       return {
@@ -100,15 +98,12 @@ export function BrowserRailRow({
   summary,
   windows,
   busy,
-  conversation,
   collapsed = false,
   onOpen,
 }: {
   summary: BrowserSummary;
   windows: number;
   busy?: string;
-  /** The conversation the open request belongs to, when one is known. */
-  conversation?: string;
   /** The desktop rail is a strip of icons: the state is a mark, not words. */
   collapsed?: boolean;
   onOpen: () => void;
@@ -116,17 +111,8 @@ export function BrowserRailRow({
   const txt = useText(serverBrowserText);
   const dismissDrawer = useDismissRailDrawer();
   if (summary.kind === "off") return null;
-  const { shown, said } = browserRailWords(
-    txt,
-    summary,
-    windows,
-    busy,
-    conversation,
-  );
-  const marked =
-    summary.kind === "agent" ||
-    summary.kind === "ask" ||
-    summary.kind === "person";
+  const { shown, said } = browserRailWords(txt, summary, windows, busy);
+  const marked = summary.kind === "agent" || summary.kind === "person";
   return (
     <div className="ah-rail-home-row">
       <button
@@ -140,7 +126,7 @@ export function BrowserRailRow({
           onOpen();
         }}
       >
-        <Icon name="browser" />
+        {summary.kind === "ask" ? <BrowserWaitFlag /> : <Icon name="browser" />}
         <span className="ah-rail-home-label">{txt.ownBrowser}</span>
         {collapsed && marked ? (
           <span className="ah-place-dot" data-state={summary.kind} />
@@ -158,9 +144,10 @@ export function BrowserRailRow({
 }
 
 /** Each conversation's browser state for its row in the rail, by agent id. */
-export const BrowserRowMarks = createContext<
-  ReadonlyMap<string, BrowserRowState>
->(new Map());
+export const BrowserRowMarks = createContext<{
+  marks: ReadonlyMap<string, BrowserRowState>;
+  openRow?: (href: string, conversation: string) => void;
+}>({ marks: new Map() });
 
 /** The words a conversation row adds to its description. */
 export function browserRowSaid(txt: Text, state: BrowserRowState) {
@@ -180,12 +167,14 @@ export function BrowserRowMark({ state }: { state: BrowserRowState }) {
       data-state={state}
       aria-hidden="true"
     >
-      <Icon name={state === "control" ? "user" : "browser"} />
-      {state === "ask"
-        ? txt.row.ask
-        : state === "control"
-          ? txt.row.control
-          : null}
+      {state === "ask" ? (
+        <BrowserWaitFlag />
+      ) : (
+        <>
+          <Icon name={state === "control" ? "user" : "browser"} />
+          {state === "control" ? txt.row.control : null}
+        </>
+      )}
     </span>
   );
 }

@@ -3,19 +3,8 @@ import {
   type BrowserStatus,
   readServerBrowser,
   subscribeServerBrowser,
+  waitingBrowserRequest,
 } from "./serverBrowser";
-
-// Which conversation the person's server browser works for, as this tab
-// learns it from the conversations' own command results: a targeted
-// command's `tab` and `agent browser request`'s window
-// (server-browser-entry-points round 2). The host's status names windows,
-// never a conversation, and nothing here guesses one: a window no
-// conversation's command named stays the rail's Oma selain's alone.
-//
-// This is view state of this tab, like the editor's notes: nothing is
-// written to the host or the browser's storage, so after a reload a
-// conversation is linked again when its history is read or its agent's next
-// command arrives.
 
 /** The browser in a conversation's row in the rail. */
 export type BrowserRowState = "working" | "ask" | "control";
@@ -25,8 +14,6 @@ export type BrowserRowState = "working" | "ask" | "control";
 export type ControlSpan = { window?: string; from: number; to?: number };
 
 let session: string | undefined;
-/** Window → the conversation whose command named it last. */
-let owners = new Map<string, string>();
 /** Conversations seen using the browser in their current run. */
 let using = new Set<string>();
 let spans: ControlSpan[] = [];
@@ -46,7 +33,6 @@ function sameSession() {
   const key = readServerBrowser().key;
   if (key === session) return;
   session = key;
-  owners = new Map();
   using = new Set();
   spans = [];
   last = undefined;
@@ -79,25 +65,6 @@ function watch() {
   });
 }
 
-/** The windows a conversation's commands acted in. */
-export function noteBrowserWindows(
-  agentId: string,
-  windows: readonly string[],
-) {
-  watch();
-  sameSession();
-  let moved = false;
-  for (const w of windows) {
-    if (owners.get(w) === agentId) continue;
-    owners.delete(w);
-    owners.set(w, agentId);
-    moved = true;
-  }
-  // Bounded: windows come and go for as long as the tab stays open.
-  while (owners.size > 200) owners.delete(owners.keys().next().value as string);
-  if (moved) changed();
-}
-
 /** A conversation's agent ran a browser command in the run going on now. */
 export function noteBrowserUse(agentId: string) {
   watch();
@@ -115,11 +82,6 @@ export function settleBrowserUse(running: ReadonlySet<string>) {
   changed();
 }
 
-export function ownerOfWindow(window: string): string | undefined {
-  sameSession();
-  return owners.get(window);
-}
-
 /** The spans the person controlled the browser for a window, in order. */
 export function controlSpans(window: string): ControlSpan[] {
   sameSession();
@@ -134,14 +96,14 @@ function subscribe(l: () => void) {
   };
 }
 
-/** Rerenders on a new link or control span. */
+/** Rerenders on newly observed use or a control span. */
 export function useBrowserConversations(): number {
   return useSyncExternalStore(subscribe, () => version);
 }
 
 /** Each conversation's browser state for its row in the rail: waiting for
- * the person (or controlled by them) when the open request names a window
- * its commands acted in, working while its running agent uses the browser. */
+ * the person (or controlled by them) when the host attributes the request,
+ * working while its running agent uses the browser. */
 export function browserRowStates(
   status: BrowserStatus | undefined,
   running: ReadonlySet<string>,
@@ -150,16 +112,17 @@ export function browserRowStates(
   const marks = new Map<string, BrowserRowState>();
   if (status?.state !== "running") return marks;
   for (const id of using) if (running.has(id)) marks.set(id, "working");
-  const asked = status.request?.window;
-  const owner = asked ? owners.get(asked) : undefined;
-  if (owner) marks.set(owner, status.control === "person" ? "control" : "ask");
+  const waiting = waitingBrowserRequest(status)?.conversation_id;
+  const controlled =
+    status.control === "person" ? status.request?.conversation_id : undefined;
+  if (waiting) marks.set(waiting, "ask");
+  if (controlled) marks.set(controlled, "control");
   return marks;
 }
 
 /** For tests: forget everything. */
 export function resetBrowserConversations() {
   session = readServerBrowser().key;
-  owners = new Map();
   using = new Set();
   spans = [];
   last = undefined;

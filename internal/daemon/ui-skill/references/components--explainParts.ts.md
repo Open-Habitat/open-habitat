@@ -903,6 +903,7 @@ export const parts: Record<CardId, Part> = {
   },
   B16: { kind: "once", sel: '[data-testid="agent-guide-stop"]' },
   B17: { kind: "once", sel: '[data-testid="agent-guide-show-step"]' },
+  B18: { kind: "nav", sel: '[data-testid="browser-wait-header"]', opens: true },
   H01: {
     kind: "info",
     sel: '[data-testid="helper-archive-row"]',

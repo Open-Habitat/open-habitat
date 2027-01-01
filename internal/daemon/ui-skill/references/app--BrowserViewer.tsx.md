@@ -94,6 +94,7 @@ export default function BrowserViewer({
   status,
   busy,
   preview = false,
+  waitingTarget,
   titleRef,
   onTake,
   onGiveBack,
@@ -108,6 +109,7 @@ export default function BrowserViewer({
   busy: boolean;
   /** Opened by Show, not by a person taking control in this tab. */
   preview?: boolean;
+  waitingTarget?: { window: string };
   titleRef?: Ref<HTMLHeadingElement>;
   onTake: () => Promise<boolean>;
   onGiveBack: () => Promise<boolean>;
@@ -197,7 +199,7 @@ export default function BrowserViewer({
     connection.current++;
     connected.current = false;
     let gone = false;
-    const socket = new WebSocket(browserViewURL());
+    const socket = new WebSocket(browserViewURL(waitingTarget?.window));
     socket.binaryType = "arraybuffer";
     const lost = () => {
       if (!gone) {
@@ -278,7 +280,7 @@ export default function BrowserViewer({
         client.disconnect();
       } else socket.close(1000);
     };
-  }, [csrf, attempt]);
+  }, [csrf, attempt, waitingTarget]);
 
   useEffect(() => {
     turn.current++;

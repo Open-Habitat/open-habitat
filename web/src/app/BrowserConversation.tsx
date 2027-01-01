@@ -326,6 +326,7 @@ import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
 import { useReturnedMessages } from "./returnedMessages";
 import { RewindProvider, useRewind } from "./rewindView";
+import { ServerBrowserWaitHeader } from "./ServerBrowser";
 import { useServerResources } from "./ServerResources";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { StartPageRead } from "./StartPageRead";
@@ -5621,6 +5622,7 @@ function BrowserConversationContent({
             <AgentHeader
               terminal={shell.toggle}
               editorControl={<EditorHeaderControls />}
+              browserWait={<ServerBrowserWaitHeader csrf={csrf} />}
               archive={
                 creation?.refused && creation.onClose
                   ? {
@@ -5663,6 +5665,7 @@ function BrowserConversationContent({
               data-model={selectedModel}
               data-thinking={activeScheduleModel?.thinking ?? selectedThinking}
               editorControl={<EditorHeaderControls />}
+              browserWait={<ServerBrowserWaitHeader csrf={csrf} />}
               guideControl={
                 <GuideHeaderControl
                   owner={guide}

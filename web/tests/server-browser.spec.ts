@@ -892,7 +892,6 @@ async function sendInConversation(page: Page, words: string) {
 async function converse(page: Page, words: string, workspace = "git-project") {
   const id = await workspaceId(page, workspace);
   const workspaces = page.getByTestId("workspaces-page");
-  // Stay in this document: browser request attribution belongs to the tab.
   if (!(await workspaces.isVisible()))
     await page.getByTestId("place-spaces").click();
   await workspaces.getByTestId(`workspace-start-${id}`).click();
@@ -1080,13 +1079,15 @@ test("@server-browser the agent's request: the Selain card, the conversation row
 
   // The host marks the request the turn made: the same card asks in place.
   const words = "Vahvista kirjautuminen";
-  await fixture(page, `request=${encodeURIComponent(words)}&window=0`);
+  const conversation = new URL(page.url()).searchParams.get("conversation");
+  const ask = `request=${encodeURIComponent(words)}&window=0&conversation=${encodeURIComponent(conversation ?? "")}`;
+  await fixture(page, ask);
   await expect(card).toHaveAttribute("data-state", "ask");
   await expect(card.getByTestId("browser-card-request")).toHaveText(words);
   await expect(rail).toHaveAttribute("data-state", "ask");
   const mark = page.getByRole("navigation").getByTestId("row-browser");
   await expect(mark).toHaveAttribute("data-state", "ask");
-  await expect(mark).toHaveText("selain");
+  await expect(mark.locator(".sb-wait-flag")).toBeVisible();
   const height = (await card.boundingBox())?.height ?? 0;
   expect(height).toBeLessThanOrEqual(90);
   await page.screenshot({ path: testInfo.outputPath("card-ask.png") });
@@ -1135,12 +1136,175 @@ test("@server-browser the agent's request: the Selain card, the conversation row
 
   // Another conversation shows nothing of the browser, even while the first
   // one's request is open; the rail still says it.
-  await fixture(page, `request=${encodeURIComponent(words)}&window=0`);
+  await fixture(page, ask);
   await expect(mark).toHaveAttribute("data-state", "ask");
   await converse(page, "toinen asia");
   await expect(page.getByTestId("browser-card")).toHaveCount(0);
   await expect(mark).toHaveAttribute("data-state", "ask");
   await expect(rail).toHaveAttribute("data-state", "ask");
+});
+
+test("@browser-wait the flag follows the host after reload and opens only on request", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await signIn(page, true);
+  const strip = button(page, "place-browser");
+  await openView(page);
+  await button(page, "browser-close").click();
+  await converse(page, "Ensimmäinen keskustelu");
+  const first = page.url();
+  const id = new URL(first).searchParams.get("conversation") ?? "";
+  expect(id).toMatch(/^pi:/);
+  const row = page.getByTestId(`agent-item-${id}`);
+  await converse(page, "Toinen keskustelu");
+  const second = page.url();
+  const title =
+    "Pitkä keskustelun otsikko, jonka loppu saa väistyä kapealla näytöllä";
+  await page.getByTestId("conversation-rename").click();
+  await page.getByRole("textbox", { name: "Keskustelun nimi" }).fill(title);
+  await page.getByRole("textbox", { name: "Keskustelun nimi" }).press("Enter");
+  const draft = page.getByTestId("message-input");
+  await draft.fill("Keskeneräinen viesti");
+  await draft.focus();
+  const flag = button(page, "browser-wait-header");
+  const view = page.getByTestId("browser-view");
+  const announcement = page.getByTestId("browser-wait-announcement");
+  const privateWords = "Vahvista esimerkkisivun kirjautuminen";
+  await fixture(
+    page,
+    `request=${encodeURIComponent(privateWords)}&window=1&conversation=${encodeURIComponent(id)}`,
+  );
+  await expect(flag).toBeVisible();
+  await expect(flag).toHaveAccessibleName("Oma selain odottaa sinua");
+  await expect(announcement).toHaveText("Oma selain odottaa sinua");
+  await expect(draft).toBeFocused();
+  await expect(view).toHaveCount(0);
+  await expect(page.getByText(privateWords)).toHaveCount(0);
+  await expect(row.getByTestId("row-browser")).toHaveAttribute(
+    "data-state",
+    "ask",
+  );
+  await expect(strip).toHaveAttribute("data-state", "ask");
+
+  await page.reload();
+  await expect(row.getByTestId("row-browser")).toHaveAttribute(
+    "data-state",
+    "ask",
+  );
+  await expect(view).toHaveCount(0);
+  const other = await page.context().newPage();
+  await other.goto(second);
+  await expect(other.getByTestId("browser-wait-header")).toBeVisible();
+  await expect(
+    other.getByTestId(`agent-item-${id}`).getByTestId("row-browser"),
+  ).toHaveAttribute("data-state", "ask");
+  await other.close();
+  await page.bringToFront();
+
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    for (const width of [390, 760, 900, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(flag).toBeInViewport();
+      await expect(page.getByTestId("workspace-title")).toBeInViewport();
+      const box = await flag.boundingBox();
+      const glyph = await flag.locator("svg").boundingBox();
+      const label = await flag.locator(".sb-wait-words").boundingBox();
+      expect(
+        box &&
+          glyph &&
+          box.x >= 0 &&
+          box.x + box.width <= width &&
+          glyph.x + glyph.width <= box.x + box.width,
+      ).toBeTruthy();
+      if (box && label)
+        expect(label.x + label.width).toBeLessThanOrEqual(box.x + box.width);
+      if (process.env.OH_BROWSER_FLAG_CAPTURE)
+        await page.screenshot({
+          path: `${process.env.OH_BROWSER_FLAG_CAPTURE}/${width}-${theme}.png`,
+        });
+    }
+  }
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[data-testid="browser-wait-header"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+
+  const ws = page.waitForEvent("websocket", {
+    predicate: (socket) =>
+      socket.url().includes("/api/v1/browser/view?waiting="),
+  });
+  await flag.focus();
+  await page.keyboard.press("Enter");
+  expect((await ws).url()).toContain(
+    "waiting=F9E8D7C6B5A4938271605F4E3D2C1B0A",
+  );
+  await expect(view).toBeVisible();
+  await expect(page).toHaveURL(second);
+  await expect(draft).toHaveValue("Keskeneräinen viesti");
+  await expect(view).toContainText(privateWords);
+  await button(page, "browser-close").click();
+  await strip.click();
+  await expect(view).toBeVisible();
+  await expect(page).toHaveURL(second);
+  await button(page, "browser-close").click();
+  await row.getByRole("link").click();
+  await expect(page).toHaveURL(first);
+  await expect(view).toBeVisible();
+  await takeFromMenu(page);
+  await expect(flag).toHaveCount(0);
+  await expect(strip).toHaveAttribute("data-state", "person");
+  await expect(row.getByTestId("row-browser")).toHaveAttribute(
+    "data-state",
+    "control",
+  );
+  await button(page, "browser-done").click();
+  await expect(view).toHaveCount(0);
+  await expect(row.getByTestId("row-browser")).toHaveCount(0);
+
+  const ask = `request=${encodeURIComponent(privateWords)}&window=1&conversation=${encodeURIComponent(id)}`;
+  await fixture(page, ask);
+  await expect(flag).toBeVisible();
+  await page.route("**/api/v1/browser", (route) => route.abort());
+  await expect(flag).toHaveCount(0);
+  await expect(row.getByTestId("row-browser")).toHaveCount(0);
+  await page.unroute("**/api/v1/browser");
+  await expect(flag).toBeVisible();
+  await expect(announcement).toBeEmpty();
+  await fixture(page, "tabs=1");
+  await expect(flag).toHaveCount(0);
+  await expect(strip).not.toHaveAttribute("data-state", "ask");
+  await fixture(page, "tabs=2");
+  await fixture(page, ask);
+  await expect(flag).toBeVisible();
+  await fixture(page, "clear=1");
+  await expect(flag).toHaveCount(0);
+
+  // Permission is a separate wait. In the compact header it must not
+  // replace the browser flag or be replaced by it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await draft.fill("pyydä lupaa");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  await expect(page.getByTestId("permission-question")).toBeVisible();
+  await fixture(page, ask);
+  await expect(flag).toBeInViewport();
+  await expect(
+    page.locator('.ah-agent-header .oh-mark[data-state="waiting"]'),
+  ).toBeInViewport();
+  if (process.env.OH_BROWSER_FLAG_CAPTURE) {
+    await page.mouse.move(380, 200);
+    await page.screenshot({
+      path: `${process.env.OH_BROWSER_FLAG_CAPTURE}/390-dark-permission.png`,
+    });
+  }
 });
 
 async function expectReadableBrowserCard(card: Locator, actions: string[]) {
@@ -1235,7 +1399,11 @@ for (const theme of ["dark", "light"] as const) {
       const cards = page.getByTestId("browser-card");
       const card = cards.first();
       const widths = [750, 1280, 390];
-      await fixture(page, `request=${encodeURIComponent(request)}&window=0`);
+      const conversation = new URL(page.url()).searchParams.get("conversation");
+      await fixture(
+        page,
+        `request=${encodeURIComponent(request)}&window=0&conversation=${encodeURIComponent(conversation ?? "")}`,
+      );
       await expect(card).toHaveAttribute("data-state", "ask");
       await expect(card.getByTestId("browser-card-request")).toHaveText(
         request,

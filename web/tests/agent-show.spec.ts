@@ -317,6 +317,38 @@ test("the reply's place line follows the control on resize and scroll and drops 
   });
 });
 
+test("@browser-wait the shown-place frame points to the still-waiting strip button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 844 });
+  await open(page, "fi");
+  const session = await (await page.request.get("/auth/session")).json();
+  expect(
+    (
+      await page.request.post("/api/v1/browser/start", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+      })
+    ).ok(),
+  ).toBe(true);
+  expect(
+    (await page.request.get("/fixture/browser?request=Sign+in")).ok(),
+  ).toBe(true);
+  const button = page.getByTestId("place-browser");
+  await expect(button).toHaveAttribute("data-state", "ask", { timeout: 15000 });
+  const { show } = await deferredOffer(page, "server-browser-button");
+  await show.click();
+  await expect(page.locator(".ah-pin")).toBeVisible();
+  await expect(button.locator(".sb-wait-flag")).toBeVisible();
+  await expect(page.getByTestId("browser-view")).toHaveCount(0);
+  if (process.env.OH_BROWSER_FLAG_CAPTURE)
+    await page.screenshot({
+      path: `${process.env.OH_BROWSER_FLAG_CAPTURE}/900-light-shown.png`,
+    });
+});
+
 test.describe("motion allowed", () => {
   test.use({ reducedMotion: "no-preference" });
 

@@ -332,7 +332,7 @@ func TestARequestForAClosedWindowIsDropped(t *testing.T) {
 	c := newFakeChrome(t)
 	h := &host{mux: c.mux}
 	gone, kept := strings.Repeat("A", 32), strings.Repeat("B", 32)
-	c.mux.setRequest(gone, "Kirjaudu")
+	c.mux.setRequest(gone, "Kirjaudu", "")
 	done := make(chan error, 1)
 	go func() { _, err := h.fetchWindows(context.Background()); done <- err }()
 	query := c.next()

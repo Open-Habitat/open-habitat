@@ -117,6 +117,7 @@ import {
   ScheduleMemoryNote,
   type ScheduleMemoryState,
 } from "./ScheduleMemoryNote";
+import { ServerBrowserWaitHeader } from "./ServerBrowser";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { useStoragePressure } from "./StoragePressure";
 import { SearchJumpBand, useJumpToHit, useSearchJump } from "./searchJump";
@@ -2772,6 +2773,7 @@ function HistoryViewContent({
         openMachines={openMachines}
         terminal={shell.toggle}
         editorControl={<EditorHeaderControls />}
+        browserWait={<ServerBrowserWaitHeader csrf={csrf} />}
         title={agentTitle(agent.title)}
         activityLabel={
           process === "not_observed"

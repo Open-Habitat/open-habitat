@@ -6,6 +6,7 @@ Generated from web/src/components/NewShellPlaces.tsx; do not edit.
 import type { KeyboardEvent, ReactNode } from "react";
 import { useText } from "../i18n";
 import { newShellText } from "../text/newShell";
+import { BrowserWaitFlag } from "./BrowserWaitFlag";
 import { LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { QuickTooltip } from "./QuickTooltip";
@@ -75,8 +76,7 @@ export function SpacesIcon() {
   );
 }
 
-const marked = (state?: string) =>
-  state === "agent" || state === "ask" || state === "person";
+const marked = (state?: string) => state === "agent" || state === "person";
 
 /** Arrow keys move within the strip; Tab already walks it in order. */
 function arrows(event: KeyboardEvent<HTMLElement>) {
@@ -117,7 +117,7 @@ export function NewShellPlaces({
   const dismissDrawer = useDismissRailDrawer();
   const picture = (p: NewShellPlace) => (
     <span className="ah-nsp-pic">
-      {p.icon}
+      {p.state === "ask" ? <BrowserWaitFlag /> : p.icon}
       {p.count ? <span className="ah-nsp-count">{p.count}</span> : null}
       {marked(p.state) ? (
         <span className="ah-nsp-dot" data-state={p.state} />
@@ -137,7 +137,9 @@ export function NewShellPlaces({
     ) : (
       <>
         {picture(p)}
-        <span className="ah-nsp-name">{p.shortLabel}</span>
+        <span className="ah-nsp-name">
+          {p.state === "ask" ? p.stateText : p.shortLabel}
+        </span>
       </>
     );
   return (

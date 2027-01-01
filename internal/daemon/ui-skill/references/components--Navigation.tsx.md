@@ -66,7 +66,7 @@ import { TooltipButton, TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
 import { NarrowFace, RowFaces, useRowPeopleSaid } from "./RowFaces";
-import { RailDrawerContext } from "./railDrawer";
+import { RailDrawerContext, useDismissRailDrawer } from "./railDrawer";
 import { RailBeyondChips, useRailRegions } from "./railRegions";
 import { useRowPeople } from "./rowPeople";
 import {
@@ -423,6 +423,7 @@ const readOnlyStatus = (text: string) =>
 export function NavLink({
   label,
   href,
+  onNavigate,
   current = false,
   badgeText,
   statusText,
@@ -437,6 +438,7 @@ export function NavLink({
 }: {
   label: string;
   href: string;
+  onNavigate?: (href: string) => void;
   current?: "page" | false;
   badgeText?: string;
   statusText?: string;
@@ -471,6 +473,7 @@ export function NavLink({
       data-testid="agent-link"
       className="ah-nav-link"
       href={href}
+      onNavigate={onNavigate}
     >
       {leading}
       {detail && oneLine ? (
@@ -950,7 +953,9 @@ export function AgentNavItem({
   const age = ageAt !== undefined ? changeAge(ageAt, now) : undefined;
   // The browser works for this conversation: its mark takes the time's
   // place (server-browser-entry-points round 3).
-  const browser = useContext(BrowserRowMarks).get(agentId);
+  const browserRows = useContext(BrowserRowMarks);
+  const browser = browserRows.marks.get(agentId);
+  const dismissDrawer = useDismissRailDrawer();
   const people = useRowPeople(agentId);
   const peopleSaid = useRowPeopleSaid(people);
   const wakeWords = textNow(scheduledWakeText);
@@ -1183,6 +1188,14 @@ export function AgentNavItem({
         ) : (
           <NavLink
             href={href}
+            onNavigate={
+              browser === "ask" && browserRows.openRow
+                ? (destination) => {
+                    dismissDrawer();
+                    browserRows.openRow?.(destination, agentId);
+                  }
+                : undefined
+            }
             label={shownTitle}
             current={selected ? "page" : false}
             detail={said}
@@ -1863,6 +1876,7 @@ export function AgentHeader({
   archive,
   editorControl,
   guideControl,
+  browserWait,
   settings,
   contextIndicator,
   modelPicker,
@@ -1895,6 +1909,7 @@ export function AgentHeader({
   editorControl?: ReactNode;
   /** The started goal's guide toggle (Opas), where the conversation has one. */
   guideControl?: ReactNode;
+  browserWait?: ReactNode;
   archiveReason?: string;
   settings?: { model?: string; thinking?: string };
   /** How full the model's context is (Rengas), just before the model. */
@@ -2145,6 +2160,7 @@ export function AgentHeader({
             kind="read-only"
           />
         ) : null}
+        {browserWait}
         {guideControl}
         {compact ? null : (
           <ControlButton

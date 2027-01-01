@@ -211,11 +211,7 @@ func (b *fakeBrowser) serveControl(w http.ResponseWriter, r *http.Request) {
 		b.mu.Unlock()
 		reply()
 	case browserhost.RequestPath:
-		var body struct {
-			Window string `json:"window"`
-			Text   string `json:"text"`
-			Clear  bool   `json:"clear"`
-		}
+		var body browserhost.RequestChange
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		b.mu.Lock()
 		if body.Clear {
@@ -224,7 +220,7 @@ func (b *fakeBrowser) serveControl(w http.ResponseWriter, r *http.Request) {
 			if body.Window == "" {
 				body.Window = fakeWindows[0].ID
 			}
-			b.request = &browserhost.Request{Window: body.Window, Text: body.Text}
+			b.request = &browserhost.Request{Window: body.Window, Text: body.Text, ConversationID: body.ConversationID, ID: time.Now().UTC().Format(time.RFC3339Nano)}
 		}
 		b.mu.Unlock()
 		reply()
@@ -313,7 +309,7 @@ func fakeBrowserFixture(w http.ResponseWriter, r *http.Request, user string) {
 		if i < 0 || i >= len(fakeWindows) {
 			i = 0
 		}
-		b.request = &browserhost.Request{Window: fakeWindows[i].ID, Text: q.Get("request")}
+		b.request = &browserhost.Request{Window: fakeWindows[i].ID, Text: q.Get("request"), ConversationID: q.Get("conversation"), ID: time.Now().UTC().Format(time.RFC3339Nano)}
 	case q.Has("clear"):
 		b.request = nil
 	case q.Get("pointer") == "off":

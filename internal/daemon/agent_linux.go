@@ -68,7 +68,7 @@ func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *Con
 		routes[path] = handler
 	}
 	if controller != nil && controller.browser != nil {
-		for path, handler := range controller.browser.agentRoutes() {
+		for path, handler := range controller.browser.agentRoutes(controller) {
 			routes[path] = handler
 		}
 	}

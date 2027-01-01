@@ -24,6 +24,18 @@ import (
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 )
 
+func TestBrowserActionLeavesWaitDuringInspection(t *testing.T) {
+	r := &browserhost.Request{ID: "2027-01-01T10:00:00Z", ConversationID: "pi:first"}
+	for _, verb := range []string{"eval", "text", "links", "frames", "screenshot", "tabs"} {
+		if resumesBrowserRequest(verb, r, r.ConversationID) {
+			t.Errorf("%s would withdraw the wait during inspection", verb)
+		}
+	}
+	if resumesBrowserRequest("goto", r, "pi:second") || !resumesBrowserRequest("goto", r, r.ConversationID) {
+		t.Fatal("resumption must belong to the conversation that asked")
+	}
+}
+
 func TestBrowserActionValidationBeforeConnection(t *testing.T) {
 	id := strings.Repeat("A", 32)
 	for _, args := range [][]string{

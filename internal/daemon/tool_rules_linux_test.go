@@ -40,7 +40,7 @@ func TestBrowserSiteRuleRefusesAllPathsBeforeHostWork(t *testing.T) {
 		} {
 			target := handler
 			if strings.HasPrefix(req.path, "/agent/") {
-				target = h.agentRoutes()[req.path]
+				target = h.agentRoutes(nil)[req.path]
 			}
 			w := browserGet(t, target, req.method, req.path, req.body)
 			if w.Code != status || !strings.Contains(w.Body.String(), code) ||

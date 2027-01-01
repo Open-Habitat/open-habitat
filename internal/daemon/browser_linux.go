@@ -133,7 +133,7 @@ func MountBrowserFixture(ctx context.Context, mux *http.ServeMux, cfg transport.
 		go h.watchPolicy()
 	}
 	h.mount(mux, trusted)
-	return h.agentRoutes()
+	return h.agentRoutes(nil)
 }
 
 func (h *browserHost) mount(mux *http.ServeMux, trusted func(*http.Request) bool) {
@@ -600,7 +600,15 @@ func (h *browserHost) fromHost(st browserhost.Status, survives bool) browserView
 	}
 	if r := st.Request; r != nil && ids[r.Window] && r.AgeMS >= 0 {
 		if text := clipRunes(r.Text, 300); strings.TrimSpace(text) != "" {
-			v.Request = &browserhost.Request{Window: r.Window, Text: text, AgeMS: r.AgeMS}
+			request := *r
+			request.Text = text
+			if _, err := time.Parse(time.RFC3339Nano, request.ID); err != nil {
+				request.ID = ""
+			}
+			if !validTurnMarkKey(request.ConversationID) {
+				request.ConversationID = ""
+			}
+			v.Request = &request
 		}
 	}
 	return v
@@ -746,7 +754,8 @@ func (h *browserHost) picture(w http.ResponseWriter, r *http.Request, id string)
 // session, Origin and CSRF before this connection exists. The viewer's own
 // view-only mode keeps a look from taking control; nothing here parses RFB.
 func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
-	if r.URL.RawQuery != "" || r.URL.EscapedPath() != BrowserViewPath || !wsframe.IsUpgrade(r) {
+	waiting := r.URL.Query().Get("waiting")
+	if (r.URL.RawQuery != "" && (r.URL.RawQuery != "waiting="+waiting || !browserhost.TargetPattern.MatchString(waiting))) || r.URL.EscapedPath() != BrowserViewPath || !wsframe.IsUpgrade(r) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -778,7 +787,11 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		var body io.Reader
 		if opened {
-			body = strings.NewReader(`{"opened":true}`)
+			payload, _ := json.Marshal(struct {
+				Opened  bool   `json:"opened"`
+				Waiting string `json:"waiting,omitempty"`
+			}{true, waiting})
+			body = bytes.NewReader(payload)
 		}
 		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+browserhost.ViewerPath, body)
 		if opened {
@@ -876,7 +889,7 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 // agentRoutes are the agent listener's browser routes. The agent learns the
 // DevTools address and may start the browser or ask the person for a
 // window; it never reaches the viewer, control or the pictures.
-func (h *browserHost) agentRoutes() map[string]http.Handler {
+func (h *browserHost) agentRoutes(controller *ConversationController) map[string]http.Handler {
 	status := func(w http.ResponseWriter, r *http.Request) {
 		v := h.view(r.Context())
 		if v.State == "unavailable" && v.Rule != "" && v.Rule != "nosave" {
@@ -937,11 +950,12 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 		}),
 		AgentBrowserRequestPath: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
-				Window string `json:"window,omitempty"`
-				Text   string `json:"text,omitempty"`
-				Clear  bool   `json:"clear,omitempty"`
+				Window    string `json:"window,omitempty"`
+				Text      string `json:"text,omitempty"`
+				Clear     bool   `json:"clear,omitempty"`
+				IfRequest string `json:"if_request,omitempty"`
 			}
-			if r.Method != http.MethodPost || r.URL.RawQuery != "" || r.ContentLength < 2 || r.ContentLength > 2048 {
+			if r.Method != http.MethodPost || r.ContentLength < 2 || r.ContentLength > 2048 {
 				snapshotError(w, 400, "invalid_arguments")
 				return
 			}
@@ -954,19 +968,43 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 			if !h.allowHostRequest(w, r) {
 				return
 			}
+			var conversation string
+			if r.URL.RawQuery != "" {
+				q, bad := parseAgentConversation(r)
+				if bad || !q.current {
+					snapshotError(w, 400, "invalid_arguments")
+					return
+				}
+				if controller == nil || controller.staleLaunch(q) {
+					snapshotError(w, 409, "current_context_stale")
+					return
+				}
+				conversation = q.id
+			}
+			if body.IfRequest != "" {
+				if _, err := time.Parse(time.RFC3339Nano, body.IfRequest); !body.Clear || conversation == "" || err != nil {
+					snapshotError(w, 400, "invalid_arguments")
+					return
+				}
+			}
 			ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 			defer cancel()
 			if h.start != nil && !h.available() {
 				writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 				return
 			}
-			_, code, err := h.hostPost(ctx, browserhost.RequestPath, body)
+			_, code, err := h.hostPost(ctx, browserhost.RequestPath, browserhost.RequestChange{
+				Window: body.Window, Text: body.Text, Clear: body.Clear, IfRequest: body.IfRequest, ConversationID: conversation,
+			})
 			switch {
 			case code == 404:
 				snapshotError(w, 404, "window_unavailable")
 				return
 			case code == 400:
 				snapshotError(w, 400, "invalid_arguments")
+				return
+			case code == 409:
+				writeSnapshotProblem(w, 409, "browser_request_pending", "The browser already has an open request. Let the person answer it or withdraw it from the conversation that asked.", nil)
 				return
 			case err != nil && !h.available():
 				writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)

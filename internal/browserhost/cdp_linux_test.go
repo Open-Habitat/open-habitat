@@ -21,6 +21,34 @@ import (
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 )
 
+func TestBrowserRequestKeepsFirstConversation(t *testing.T) {
+	c := newFakeChrome(t)
+	m := c.mux
+	const first, second = "pi:first", "pi:second"
+	const target = "0A1B2C3D4E5F60718293A4B5C6D7E8F9"
+	if !m.setRequest(target, "Sign in", first) {
+		t.Fatal("first request refused")
+	}
+	original := m.request
+	if !m.setRequest(target, "Sign in", first) || m.setRequest(target, "Sign in", second) || m.clearRequest(second, "") || m.request != original {
+		t.Fatal("retry or a different conversation changed the first request")
+	}
+	if !m.clearRequest(first, "earlier request") || m.request != original {
+		t.Fatal("a continuation cleared a different request")
+	}
+	if !m.clearRequest(first, original.id()) || m.request != nil || !m.setRequest(target, "Sign in", second) {
+		t.Fatal("the next conversation could not request after the first left")
+	}
+	m.setControl(true)
+	if m.request == nil {
+		t.Fatal("taking control lost the request's conversation")
+	}
+	m.setControl(false)
+	if m.request != nil {
+		t.Fatal("giving control back left the request open")
+	}
+}
+
 // fakeChrome reads what the host writes to Chrome's pipe and lets a test
 // answer as Chrome would.
 type fakeChrome struct {
@@ -245,7 +273,7 @@ func TestAnAgentLeavingUndoesWhatItLeftInChrome(t *testing.T) {
 func TestPersonsControlHoldsTheAgentUntilGivenBack(t *testing.T) {
 	c := newFakeChrome(t)
 	ag := connectAgent(t, c)
-	c.mux.setRequest(strings.Repeat("C", 32), "code please")
+	c.mux.setRequest(strings.Repeat("C", 32), "code please", "")
 	c.mux.setControl(true)
 	ag.send(map[string]any{"id": 1, "method": "Runtime.evaluate", "params": map[string]any{"expression": "1"}})
 	ag.send(map[string]any{"id": 2, "method": "Input.insertText", "params": map[string]any{"text": "x"}})

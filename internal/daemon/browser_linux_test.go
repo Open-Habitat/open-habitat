@@ -126,7 +126,7 @@ func TestBrowserIsUnavailableWithoutItsProgramsAndRefusesOtherPeers(t *testing.T
 		{"POST", AgentBrowserStartPath, "{}"},
 		{"POST", AgentBrowserRequestPath, `{"text":"Please sign in"}`},
 	} {
-		w := browserGet(t, h.agentRoutes()[route.path], route.method, route.path, route.body)
+		w := browserGet(t, h.agentRoutes(nil)[route.path], route.method, route.path, route.body)
 		if w.Code != 404 || !strings.Contains(w.Body.String(), `"browser_unavailable"`) {
 			t.Fatalf("%s: %d %s", route.path, w.Code, w.Body)
 		}
@@ -152,8 +152,8 @@ func TestBrowserKeepsRunningWhenThePackageIsBeingReplaced(t *testing.T) {
 		handler            http.Handler
 	}{
 		{"GET", BrowserPath, "", handler},
-		{"GET", AgentBrowserPath, "", h.agentRoutes()[AgentBrowserPath]},
-		{"POST", AgentBrowserStartPath, "{}", h.agentRoutes()[AgentBrowserStartPath]},
+		{"GET", AgentBrowserPath, "", h.agentRoutes(nil)[AgentBrowserPath]},
+		{"POST", AgentBrowserStartPath, "{}", h.agentRoutes(nil)[AgentBrowserStartPath]},
 	} {
 		w := browserGet(t, tc.handler, tc.method, tc.path, tc.body)
 		var state struct{ State string }
@@ -291,7 +291,8 @@ func TestBrowserViewRelaysBinaryFramesToTheDisplay(t *testing.T) {
 	}
 	defer conn.Close()
 	key, _ := wsframe.NewKey()
-	_, _ = io.WriteString(conn, "GET "+BrowserViewPath+" HTTP/1.1\r\nHost: unix\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: "+key+"\r\n\r\n")
+	const waiting = "0A1B2C3D4E5F60718293A4B5C6D7E8F9"
+	_, _ = io.WriteString(conn, "GET "+BrowserViewPath+"?waiting="+waiting+" HTTP/1.1\r\nHost: unix\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: "+key+"\r\n\r\n")
 	br := bufio.NewReader(conn)
 	res, err := http.ReadResponse(br, nil)
 	if err != nil || !wsframe.ValidResponse(res, key) {
@@ -316,7 +317,7 @@ func TestBrowserViewRelaysBinaryFramesToTheDisplay(t *testing.T) {
 	// relaunched before the person uses it.
 	opened := 0
 	for _, r := range host.requests() {
-		if r == "POST "+browserhost.ViewerPath+` {"opened":true}` {
+		if r == "POST "+browserhost.ViewerPath+` {"opened":true,"waiting":"`+waiting+`"}` {
 			opened++
 		}
 	}
@@ -330,7 +331,7 @@ func TestAgentBrowserRoutesGiveTheAddressAndRespectTheSwitch(t *testing.T) {
 	h.start = func(string) error { return nil }
 	host := &standInHost{status: browserhost.Status{Control: "agent", Windows: []browserhost.Window{}}}
 	host.serve(t, dir)
-	routes := h.agentRoutes()
+	routes := h.agentRoutes(nil)
 	call := func(path, method, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "http://unix"+path, strings.NewReader(body))
 		if body == "" {
@@ -365,6 +366,36 @@ func TestAgentBrowserRoutesGiveTheAddressAndRespectTheSwitch(t *testing.T) {
 	}
 	if w := call(AgentBrowserRequestPath, "POST", `{"text":"Syötä koodi"}`); w.Code != 200 {
 		t.Fatalf("request %d %s", w.Code, w.Body)
+	}
+}
+
+func TestBrowserRequestUsesLiveLaunch(t *testing.T) {
+	h, handler, dir := browserTestHost(t, true)
+	const id = "00000000-0000-4000-8000-000000000001"
+	const generation = "00000000-0000-4000-8000-000000000002"
+	const window = "0A1B2C3D4E5F60718293A4B5C6D7E8F9"
+	const requestID = "2027-01-01T10:00:00Z"
+	c := &ConversationController{sessions: map[string]*conversation{id: {id: id, workspace: "ws_example123", rpc: &piRPC{processGeneration: generation, exited: make(chan struct{})}}}}
+	host := &standInHost{status: browserhost.Status{
+		Control: "agent", Windows: []browserhost.Window{{ID: window}},
+		Request: &browserhost.Request{Window: window, Text: "Sign in", ID: requestID, ConversationID: "pi:" + id},
+	}}
+	host.serve(t, dir)
+	route := h.agentRoutes(c)[AgentBrowserRequestPath]
+	path := AgentBrowserRequestPath + "?current=true&id=pi:" + id + "&workspace_id=ws_example123&generation="
+	if w := browserGet(t, route, "POST", path+id, `{"text":"Sign in"}`); w.Code != 409 || len(host.requests()) != 0 {
+		t.Fatalf("stale launch: %d %q %v", w.Code, w.Body, host.requests())
+	}
+	if w := browserGet(t, route, "POST", path+generation, `{"text":"Sign in"}`); w.Code != 200 {
+		t.Fatalf("live launch: %d %q", w.Code, w.Body)
+	}
+	if got := host.requests(); len(got) == 0 || got[0] != `POST /request {"text":"Sign in","conversation_id":"pi:`+id+`"}` {
+		t.Fatalf("request sent to browser host: %v", got)
+	}
+	w := browserGet(t, handler, "GET", BrowserPath, "")
+	var view browserView
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &view) != nil || view.Request == nil || view.Request.ConversationID != "pi:"+id || view.Request.ID != requestID {
+		t.Fatalf("fresh browser status: %d %q", w.Code, w.Body)
 	}
 }
 

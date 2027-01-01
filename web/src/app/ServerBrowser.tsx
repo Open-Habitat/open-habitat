@@ -5,12 +5,15 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
+  useState,
 } from "react";
+import { BrowserWaitHeader } from "../components/BrowserWaitFlag";
 import { ControlButton } from "../components/ControlElements";
 import {
   BrowserBar,
   BrowserPanel,
-  BrowserRailRow,
+  type BrowserRailRow,
   BrowserRowMarks,
 } from "../components/ServerBrowser";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
@@ -19,8 +22,6 @@ import { serverBrowserText } from "../text/serverBrowser";
 import {
   browserRowStates,
   noteBrowserUse,
-  noteBrowserWindows,
-  ownerOfWindow,
   settleBrowserUse,
   useBrowserConversations,
 } from "./browserConversations";
@@ -34,6 +35,7 @@ import {
   giveBrowserBack,
   leaveBrowserView,
   openBrowserView,
+  openWaitingBrowser,
   readServerBrowser,
   startBrowser,
   stopBrowser,
@@ -41,6 +43,7 @@ import {
   takeBrowserControl,
   useServerBrowser,
   useServerBrowserState,
+  waitingBrowserRequest,
 } from "./serverBrowser";
 import { browserCallFacts } from "./turnBrowserVisits";
 
@@ -48,67 +51,73 @@ import { browserCallFacts } from "./turnBrowserVisits";
 const BrowserViewer = lazy(() => import("./BrowserViewer"));
 
 /** A finished tool call from the live stream of any of the person's
- * conversations: a browser command links the windows it acted in to its
- * conversation, for the rail's row marks. */
+ * conversations: the rail can show that the current run used the browser. */
 export function observeBrowserTool(report: ToolReport) {
   if (report.tool !== "bash" || !report.output) return;
   const facts = browserCallFacts(report.arguments ?? "", report.output);
-  if (!facts.windows.length && facts.request === undefined) return;
-  noteBrowserWindows(report.conversation, facts.windows);
-  if (facts.request === undefined) noteBrowserUse(report.conversation);
+  if (facts.windows.length && facts.request === undefined)
+    noteBrowserUse(report.conversation);
 }
 
 /** The browser marks of the conversation rows, for the rail. `running` is
  * the conversations whose agent runs now. */
 export function ServerBrowserRowMarks({
   running,
+  identity,
+  csrf,
+  openRow,
   children,
 }: {
   running: ReadonlySet<string>;
+  identity?: string;
+  csrf?: string;
+  openRow: (href: string, conversation: string) => void;
   children: ReactNode;
 }) {
   const browser = useServerBrowserState();
+  const status = browserForSession(browser, identity, csrf);
   const version = useBrowserConversations();
   useEffect(() => settleBrowserUse(running), [running]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the registry's change signal.
   const marks = useMemo(
-    () => browserRowStates(browser.status, running),
-    [browser.status, running, version],
+    () => browserRowStates(status, running),
+    [status, running, version],
   );
   return (
-    <BrowserRowMarks.Provider value={marks}>
+    <BrowserRowMarks.Provider value={{ marks, openRow }}>
       {children}
     </BrowserRowMarks.Provider>
   );
 }
 
-/** What the rail's Oma selain shows and does once runtime state is known.
- * `titleOf` names the conversation an open request
- * belongs to, when one of the conversation's own commands named its
- * window. A press opens the live view, and starts a stopped browser first. */
+function browserForSession(
+  browser: ReturnType<typeof useServerBrowserState>,
+  identity?: string,
+  csrf?: string,
+) {
+  return identity && csrf && browser.key === `${identity}\u0000${csrf}`
+    ? browser.status
+    : undefined;
+}
+
+/** A press opens the live view, starting a stopped browser first. */
 export function useServerBrowserRail({
   identity,
   csrf,
-  titleOf,
 }: {
   identity?: string;
   csrf?: string;
-  titleOf?: (agentId: string) => string | undefined;
 }): Parameters<typeof BrowserRailRow>[0] | undefined {
-  const browser = useServerBrowser(identity, csrf);
-  useBrowserConversations();
-  const summary = summarize(browser.status);
-  if (!browser.status || browser.status.rule === "browser_site_off")
-    return undefined;
-  const asked =
-    summary.kind === "ask" ? browser.status?.request?.window : undefined;
-  const owner = asked ? ownerOfWindow(asked) : undefined;
+  const browser = useServerBrowserState();
+  const status = browserForSession(browser, identity, csrf);
+  const summary = summarize(status);
+  if (!status || status.rule === "browser_site_off") return undefined;
   return {
     summary,
-    windows: browser.status?.windows.length ?? 0,
+    windows: status.windows.length,
     busy: browser.busy,
-    conversation: owner ? titleOf?.(owner) : undefined,
     onOpen: async () => {
+      if (summary.kind === "ask") return openWaitingBrowser();
       const stillHere = browserViewIntent();
       if (
         summary.kind === "stopped" &&
@@ -125,18 +134,6 @@ export function useServerBrowserRail({
   };
 }
 
-/** The rail's Oma selain row. */
-export function ServerBrowserRail(props: {
-  identity?: string;
-  csrf?: string;
-  titleOf?: (agentId: string) => string | undefined;
-  collapsed?: boolean;
-}) {
-  const { collapsed, ...rail } = props;
-  const row = useServerBrowserRail(rail);
-  return row ? <BrowserRailRow {...row} collapsed={collapsed} /> : null;
-}
-
 /** Keeps the browser read for the whole app, so
  * the rail row, the Selain card and the panel share one read, and says in
  * the app what happened once the view has closed (it gave the browser
@@ -150,23 +147,68 @@ export function ServerBrowserKeeper({
 }) {
   const txt = useText(serverBrowserText);
   const browser = useServerBrowser(identity, csrf);
+  const waiting = waitingBrowserRequest(browser.status);
+  const waitKey = waiting && (waiting.id ?? waiting.window);
+  const said = useRef<{ key?: string; wait?: string }>({});
+  const [announcement, setAnnouncement] = useState<{
+    key?: string;
+    wait: string;
+    text: string;
+  }>();
+  useEffect(() => {
+    if (said.current.key !== browser.key) said.current = { key: browser.key };
+    if (!waitKey) setAnnouncement(undefined);
+    else if (said.current.wait !== waitKey) {
+      said.current.wait = waitKey;
+      setAnnouncement({
+        key: browser.key,
+        wait: waitKey,
+        text: txt.rail.said.askUnknown,
+      });
+    }
+  }, [waitKey, browser.key, txt.rail.said.askUnknown]);
   const notice = browser.notice;
   useEffect(() => {
     if (!notice) return;
     const id = setTimeout(clearBrowserNotice, 8000);
     return () => clearTimeout(id);
   }, [notice]);
-  if (!notice) return null;
   return (
-    <p
-      className="sb-toast sb-app-toast"
-      role="status"
-      data-testid="browser-app-toast"
-      data-notice={notice.kind}
-    >
-      {txt.toast[notice.kind]}
-    </p>
+    <>
+      <span
+        className="ah-visually-hidden"
+        role="status"
+        data-testid="browser-wait-announcement"
+      >
+        {announcement &&
+        announcement.key === browser.key &&
+        announcement.wait === waitKey ? (
+          <span key={announcement.wait}>{announcement.text}</span>
+        ) : null}
+      </span>
+      {notice ? (
+        <p
+          className="sb-toast sb-app-toast"
+          role="status"
+          data-testid="browser-app-toast"
+          data-notice={notice.kind}
+        >
+          {txt.toast[notice.kind]}
+        </p>
+      ) : null}
+    </>
   );
+}
+
+export function ServerBrowserWaitHeader({ csrf }: { csrf?: string }) {
+  const browser = useServerBrowserState();
+  if (
+    !csrf ||
+    !browser.key?.endsWith(`\u0000${csrf}`) ||
+    !waitingBrowserRequest(browser.status)
+  )
+    return null;
+  return <BrowserWaitHeader open={() => void openWaitingBrowser()} />;
 }
 
 export function ServerBrowserSettingsNotice() {
@@ -280,6 +322,7 @@ export function ServerBrowserPanel({
           status={browser.status}
           busy={!!browser.busy}
           preview={browser.sheet === "preview"}
+          waitingTarget={browser.waitingTarget}
           onTake={() => takeBrowserControl(undefined, browserSheetIntent())}
           onGiveBack={giveBrowserBack}
           onDone={(cleared) =>

@@ -46,6 +46,7 @@ import {
 } from "./multiplayer";
 import { loadedPrompts } from "./promptRecall";
 import { useReadingLayoutSpace } from "./readingLayoutSpace";
+import { ServerBrowserWaitHeader } from "./ServerBrowser";
 
 // A participant's view of another person's conversation (ADR 0038 section
 // 6): the invitation under Jaettu kanssasi, and once joined, the
@@ -898,7 +899,10 @@ function SharedConversationView({
         data-testid="shared-conversation"
       >
         <header className="ah-mp-shared-head">
-          <h1>{state.title || t.untitled}</h1>
+          <div className="ah-mp-shared-title">
+            <h1>{state.title || t.untitled}</h1>
+            <ServerBrowserWaitHeader csrf={csrf} />
+          </div>
           <p>
             {t.ownerLine(owner)}
             {state.workspace_name

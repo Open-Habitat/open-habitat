@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   browserRowStates,
   noteBrowserUse,
-  noteBrowserWindows,
-  ownerOfWindow,
   resetBrowserConversations,
   settleBrowserUse,
 } from "./browserConversations";
@@ -37,9 +35,10 @@ const status = (over: Partial<BrowserStatus> = {}): BrowserStatus => ({
 describe("which conversation the browser works for", () => {
   beforeEach(() => resetBrowserConversations());
 
-  it("marks the conversation whose own command named the asking window, and no other", () => {
-    noteBrowserWindows("pi:a", [W2]);
-    const asking = status({ request: { window: W2, text: "x", age_ms: 0 } });
+  it("marks only the host's asking conversation without having seen any tools", () => {
+    const asking = status({
+      request: { window: W2, text: "x", age_ms: 0, conversation_id: "pi:a" },
+    });
     expect([...browserRowStates(asking, new Set())]).toEqual([["pi:a", "ask"]]);
     expect([
       ...browserRowStates({ ...asking, control: "person" }, new Set()),
@@ -53,10 +52,12 @@ describe("which conversation the browser works for", () => {
     ).toBe(0);
   });
 
-  it("follows the window to the conversation whose command named it last", () => {
-    noteBrowserWindows("pi:a", [W1]);
-    noteBrowserWindows("pi:b", [W1]);
-    expect(ownerOfWindow(W1)).toBe("pi:b");
+  it("does not mark a request whose window is gone", () => {
+    const asking = status({
+      request: { window: W2, text: "x", age_ms: 0, conversation_id: "pi:a" },
+      windows: [],
+    });
+    expect(browserRowStates(asking, new Set()).size).toBe(0);
   });
 
   it("marks a running conversation that used the browser as working until it stops", () => {

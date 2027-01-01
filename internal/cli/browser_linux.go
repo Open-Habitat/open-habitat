@@ -123,12 +123,31 @@ func agentBrowserCommand(args []string) (any, error) {
 	if method == "GET" {
 		data, err = exchangeAgent(path)
 	} else {
+		if path == daemon.AgentBrowserRequestPath {
+			path, err = browserRequestPath()
+			if err != nil {
+				return nil, err
+			}
+		}
 		data, err = exchangeAgentBody(method, path, body)
 	}
 	if err != nil {
 		return nil, err
 	}
 	return envelope(map[string]any{"cli_version": version, "result": data}), nil
+}
+
+// Use the daemon-issued launch context, not a window's last user or a CLI
+// argument naming another conversation. Shells outside Pi stay unattributed.
+func browserRequestPath() (string, error) {
+	if os.Getenv("OPEN_HABITAT_CONVERSATION_ID") == "" && os.Getenv("OPEN_HABITAT_WORKSPACE_ID") == "" && os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION") == "" {
+		return daemon.AgentBrowserRequestPath, nil
+	}
+	path, err := agentRequestPath([]string{"conversation", "show", "--current"})
+	if err != nil {
+		return "", err
+	}
+	return daemon.AgentBrowserRequestPath + strings.TrimPrefix(path, daemon.AgentConversationPath), nil
 }
 
 func agentBrowserRequest(args []string) (method, path string, body []byte, err error) {

@@ -3,6 +3,7 @@ import { serverBrowserText } from "../../serverBrowser";
 
 export default locale("ja", serverBrowserText, {
   ownBrowser: "自分の​ブラウザ",
+  waitFlag: "ブラウザで待機中",
   rule: {
     nosave:
       "管理者は、終了時にサインイン状態、閲覧履歴、既定のフォルダへのダウンロードを消去するセッションだけを許可しています。ファイルを残すには別の場所に保存してください。",
@@ -23,7 +24,6 @@ export default locale("ja", serverBrowserText, {
     unavailable: "使えません",
     starting: "起動中…",
     agent: "エージェント",
-    ask: "対応待ち",
     control: "自分で操作中",
     said: {
       stopped: "自分のブラウザ、未起動。押すと開きます。",
@@ -31,14 +31,11 @@ export default locale("ja", serverBrowserText, {
       starting: "自分のブラウザを起動しています",
       idle: (windows) => `自分のブラウザ、${windows}、エージェントが操作中`,
       agent: (windows) => `自分のブラウザ、エージェントが使用中、${windows}`,
-      ask: (conversation) =>
-        `自分のブラウザが対応を待っています、会話「${conversation}」`,
       askUnknown: "自分のブラウザが対応を待っています",
       control: "自分のブラウザ、自分で操作中",
     },
   },
   row: {
-    ask: "ブラウザ",
     control: "操作中",
     said: {
       working: "エージェントがあなたのブラウザで作業中",

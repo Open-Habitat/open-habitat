@@ -108,6 +108,52 @@ async function inviteAndJoin(alice: Page, bob: Page) {
   ).toContainText("Bob Example", { timeout: 20000 });
 }
 
+test("@browser-wait a shared conversation does not show the owner's browser request to a guest", async ({
+  page: alice,
+  browser,
+}) => {
+  await aliceConversation(alice);
+  const bob = await bobPage(browser);
+  try {
+    await inviteAndJoin(alice, bob);
+    const session = await (await alice.request.get("/auth/session")).json();
+    const url = new URL(alice.url());
+    const id =
+      url.searchParams.get("conversation") ??
+      url.pathname.split("/").at(-1) ??
+      "";
+    expect(id).toMatch(/^pi:/);
+    expect(
+      (
+        await alice.request.post("/api/v1/browser/start", {
+          headers: { Origin: url.origin, "X-Agent-Host-CSRF": session.csrf },
+        })
+      ).ok(),
+    ).toBe(true);
+    const words = "Confirm sign-in on the example page";
+    expect(
+      (
+        await alice.request.get(
+          `/fixture/browser?request=${encodeURIComponent(words)}&conversation=${encodeURIComponent(id)}`,
+        )
+      ).ok(),
+    ).toBe(true);
+    await alice.bringToFront();
+    await expect(alice.getByTestId("browser-wait-header")).toBeVisible();
+    await bob.reload();
+    await expect(bob.getByTestId("shared-conversation")).toBeVisible();
+    const browserStatus = await (
+      await bob.request.get("/api/v1/browser")
+    ).json();
+    expect(browserStatus.request).toBeUndefined();
+    await expect(bob.getByTestId("browser-wait-header")).toHaveCount(0);
+    await expect(bob.getByTestId("browser-wait-announcement")).toBeEmpty();
+    await expect(bob.getByText(words)).toHaveCount(0);
+  } finally {
+    await bob.context().close();
+  }
+});
+
 for (const width of [1440, 390]) {
   test(`@shared-reading-space a shared reader stays put when composer space disappears (${width}px)`, async ({
     page,

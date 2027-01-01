@@ -259,6 +259,50 @@ func cookieSet(r *http.Request) bool {
 	return err == nil && c.Value == "synthetic"
 }
 
+func TestNativeWaitingViewShowsRequestedTabWithoutTakingControl(t *testing.T) {
+	dir, stop := nativeHost(t, "")
+	defer stop()
+	n := dialNative(t, dir)
+	defer n.close()
+	st, err := nativeStatus(dir)
+	if err != nil || len(st.Windows) == 0 {
+		t.Fatalf("initial tabs: %+v (%v)", st, err)
+	}
+	wanted := st.Windows[0].ID
+	var foreground struct {
+		TargetID string `json:"targetId"`
+	}
+	_ = json.Unmarshal(n.call("Target.createTarget", map[string]any{"url": "about:blank"}, ""), &foreground)
+	if foreground.TargetID == "" {
+		t.Fatal("could not open a second tab")
+	}
+	n.call("Target.activateTarget", map[string]any{"targetId": foreground.TargetID}, "")
+	var attachment struct {
+		SessionID string `json:"sessionId"`
+	}
+	_ = json.Unmarshal(n.call("Target.attachToTarget", map[string]any{"targetId": wanted, "flatten": true}, ""), &attachment)
+	visibility := func() string {
+		var state struct{ Result struct{ Value string } }
+		_ = json.Unmarshal(n.call("Runtime.evaluate", map[string]any{"expression": "document.visibilityState", "returnByValue": true}, attachment.SessionID), &state)
+		return state.Result.Value
+	}
+	if got := visibility(); got != "hidden" {
+		t.Fatalf("the requested tab was not in the background: %q", got)
+	}
+	nativePost(t, dir, RequestPath, `{"text":"Sign in","window":"`+wanted+`"}`)
+	if got := visibility(); got != "hidden" {
+		t.Fatalf("an unpressed request moved the tab: %q", got)
+	}
+	nativePost(t, dir, ViewerPath, `{"opened":true,"waiting":"`+wanted+`"}`)
+	if got := visibility(); got != "visible" {
+		t.Fatalf("opening the waiting viewer did not bring the requested tab forward: %q", got)
+	}
+	st, err = nativeStatus(dir)
+	if err != nil || st.Control != "agent" || st.Request == nil || st.Request.Window != wanted {
+		t.Fatalf("looking changed control or cleared the request: %+v (%v)", st, err)
+	}
+}
+
 func TestNativePopupIsMarkedAndFitted(t *testing.T) {
 	dir, stop := nativeHost(t, "")
 	defer stop()

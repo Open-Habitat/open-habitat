@@ -170,11 +170,11 @@ func TestRelaunchReplacesAnUpdatedChromeOnlyWhenNobodyUsesIt(t *testing.T) {
 	if _, ok := h.relaunchIfDue(cur, "99", "", false); ok {
 		t.Fatal("relaunched right after the person gave control back")
 	}
-	cur.mux.setRequest("A", "Kirjaudu")
+	cur.mux.setRequest("A", "Kirjaudu", "")
 	if _, ok := h.relaunchIfDue(cur, "99", "", true); ok {
 		t.Fatal("relaunched while the agent waits for the person")
 	}
-	cur.mux.clearRequest()
+	cur.mux.clearRequest("", "")
 	cur.mux.touch()
 	h.clock = func() time.Time { return later }
 	before := cur.cmd.Process.Pid

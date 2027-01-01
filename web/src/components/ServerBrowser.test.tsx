@@ -224,18 +224,17 @@ describe("the rail's Oma selain row", () => {
     );
     view.rerender(
       <BrowserRailRow
-        summary={{ kind: "ask", text: "x" }}
+        summary={{ kind: "ask" }}
         windows={2}
-        conversation="Sähkölaskut 2026"
         onOpen={() => {}}
       />,
     );
     expect(screen.getByTestId("browser-rail-state").textContent).toContain(
-      "odottaa sinua",
+      "Selain odottaa",
     );
     expect(
       screen.getByTestId("browser-rail-row").getAttribute("aria-label"),
-    ).toBe("Oma selain odottaa sinua, keskustelu Sähkölaskut 2026");
+    ).toBe("Oma selain odottaa sinua");
     view.rerender(
       <BrowserRailRow
         summary={{ kind: "person" }}
@@ -269,7 +268,7 @@ describe("the conversation row's browser mark", () => {
   const item = (marks: Map<string, "working" | "ask" | "control">) =>
     render(
       <MemoryRouter>
-        <BrowserRowMarks.Provider value={marks}>
+        <BrowserRowMarks.Provider value={{ marks }}>
           <ul>
             <AgentNavItem
               agentId="pi:a"
@@ -288,7 +287,7 @@ describe("the conversation row's browser mark", () => {
     const view = item(new Map([["pi:a", "ask"]]));
     const mark = view.getByTestId("row-browser");
     expect(mark.getAttribute("data-state")).toBe("ask");
-    expect(mark.textContent).toContain("selain");
+    expect(mark.querySelector(".sb-wait-flag svg")).toBeTruthy();
     const row = view.getByTestId("agent-item-pi:a");
     expect(row.querySelector("time")).toBeNull();
     expect(row.getAttribute("title")).toContain("Odottaa sinua selaimessa");

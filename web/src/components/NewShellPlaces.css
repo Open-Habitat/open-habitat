@@ -169,9 +169,6 @@
   background: var(--ah-ok);
   box-shadow: 0 0 0 2px var(--ah-rail);
 }
-.ah-nsp-dot[data-state="ask"] {
-  background: var(--ah-turn);
-}
 .ah-nsp-dot[data-state="person"] {
   background: var(--ah-ink);
 }

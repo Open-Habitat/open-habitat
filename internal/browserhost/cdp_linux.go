@@ -95,10 +95,11 @@ type pointer struct {
 }
 
 type windowRequest struct {
-	target string
-	text   string
-	at     time.Time
+	target, text, conversation string
+	at                         time.Time
 }
+
+func (r *windowRequest) id() string { return r.at.UTC().Format(time.RFC3339Nano) }
 
 type cdpMux struct {
 	out   io.Writer
@@ -898,19 +899,30 @@ func (m *cdpMux) idleSince() time.Time {
 
 // setRequest records that a window needs the person. Text is the agent's
 // own words and stays data: the browser shows it as text.
-func (m *cdpMux) setRequest(target, text string) {
+func (m *cdpMux) setRequest(target, text, conversation string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if target == "" {
 		target = m.lastWindow
 	}
-	m.request = &windowRequest{target: target, text: text, at: m.now()}
+	if r := m.request; r != nil {
+		return r.target == target && r.text == text && r.conversation == conversation
+	}
+	m.request = &windowRequest{target: target, text: text, conversation: conversation, at: m.now()}
+	return true
 }
 
-func (m *cdpMux) clearRequest() {
+func (m *cdpMux) clearRequest(conversation, ifRequest string) bool {
 	m.mu.Lock()
+	defer m.mu.Unlock()
+	if ifRequest != "" && (m.request == nil || m.request.id() != ifRequest) {
+		return true
+	}
+	if m.request != nil && m.request.conversation != conversation {
+		return false
+	}
 	m.request = nil
-	m.mu.Unlock()
+	return true
 }
 
 // cleanText keeps a request short, printable and on one line.

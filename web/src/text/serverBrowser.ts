@@ -6,6 +6,7 @@ import { catalog, formatNumber, plural } from "../i18n";
 // agent's request come in as arguments and stay as they are.
 const fi = {
   ownBrowser: "Oma selain",
+  waitFlag: "Selain odottaa",
   rule: {
     nosave:
       "Ylläpitäjä sallii vain istunnot, jotka eivät säilytä kirjautumisia, historiaa tai oletuskansion latauksia. Tallenna säilytettävät tiedostot muualle.",
@@ -28,7 +29,6 @@ const fi = {
     unavailable: "ei käytettävissä",
     starting: "käynnistyy…",
     agent: "agentti",
-    ask: "odottaa sinua",
     control: "sinä ohjaat",
     said: {
       stopped: "Oma selain, ei auki. Avaa painamalla.",
@@ -36,15 +36,12 @@ const fi = {
       starting: "Oma selain käynnistyy",
       idle: (windows: string) => `Oma selain, ${windows}, agentti ohjaa`,
       agent: (windows: string) => `Oma selain, agentti käyttää, ${windows}`,
-      ask: (conversation: string) =>
-        `Oma selain odottaa sinua, keskustelu ${conversation}`,
       askUnknown: "Oma selain odottaa sinua",
       control: "Oma selain, sinä ohjaat",
     },
   },
   // The browser mark at the end of a conversation's row in the rail.
   row: {
-    ask: "selain",
     control: "ohjaat",
     said: {
       working: "Agentti työskentelee selaimessasi",
@@ -216,6 +213,7 @@ const fi = {
 
 export const serverBrowserText = catalog(fi, {
   ownBrowser: "Your browser",
+  waitFlag: "Browser waiting",
   rule: {
     nosave:
       "The administrator only allows sessions that discard sign-ins, history and default-folder downloads when they end. Save files elsewhere to keep them.",
@@ -236,7 +234,6 @@ export const serverBrowserText = catalog(fi, {
     unavailable: "unavailable",
     starting: "starting…",
     agent: "agent",
-    ask: "waiting for you",
     control: "you control",
     said: {
       stopped: "Your browser, off. Press to open.",
@@ -246,14 +243,11 @@ export const serverBrowserText = catalog(fi, {
         `Your browser, ${windows}, the agent is in control`,
       agent: (windows: string) =>
         `Your browser, the agent is using it, ${windows}`,
-      ask: (conversation: string) =>
-        `Your browser is waiting for you, conversation ${conversation}`,
       askUnknown: "Your browser is waiting for you",
       control: "Your browser, you are in control",
     },
   },
   row: {
-    ask: "browser",
     control: "you",
     said: {
       working: "The agent is working in your browser",
