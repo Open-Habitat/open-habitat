@@ -3175,6 +3175,10 @@ export default locale("zh-CN", explainModeText, {
       name: "停止本轮",
       lead: "停止智能体正在进行的轮次，无论是谁发起的。",
     },
+    TS02: {
+      name: "Teams 设置",
+      lead: "为每个 Microsoft 账号设置智能体发送 Teams 消息时使用的签名。",
+    },
     TS01: {
       name: "智能体签名",
       lead: "选择 Habitat 是否为这个账号发出的 Teams 消息添加签名。你可以自己写签名。",

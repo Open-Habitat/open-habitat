@@ -434,6 +434,24 @@ for (const width of [1440, 390]) {
         await usage.click();
         await expect(page.getByTestId("site-api-own-use")).toBeVisible();
 
+        await page.goto("/settings");
+        const teams = page.getByTestId("settings-teams");
+        await expect(teams).toBeVisible();
+        await page.keyboard.press("?");
+        if (phone) await teams.tap();
+        else await teams.hover();
+        await expect(card).toHaveAttribute("data-card", "TS02");
+        await expect(card).toBeInViewport({ ratio: 1 });
+        const dir = process.env.OH_CAPTURE_DIR;
+        if (dir && process.env.OH_VISUAL_CAPTURE === "1") {
+          await snapshot(page, `${dir}/explain-TS02-${width}-${language}`, {
+            labOrigin,
+          });
+        }
+        if (phone) await teams.tap();
+        else await teams.click();
+        await expect(page.getByTestId("settings-section-teams")).toBeVisible();
+
         await page.goto(`/settings/${paths.saannot}`);
         const rulesLink = page.getByTestId("rule-settings-keskustelut");
         await expect(rulesLink).toBeVisible();

@@ -1551,6 +1551,7 @@ export const parts: Record<CardId, Part> = {
   MP10: { kind: "info", sel: '[data-testid="shared-strip"]' },
   MP11: { kind: "once", sel: '[data-testid="shared-join"]' },
   MP12: { kind: "once", sel: '[data-testid="shared-stop"]' },
+  TS02: { kind: "page", sel: page("teams") },
   TS01: { kind: "panel", sel: '[data-testid="teams-signature-card"]' },
   FP01: { kind: "panel", sel: '[data-explain="microsoft-pin"]', opens: true },
   FP02: { kind: "nav", sel: '[data-explain="microsoft-pin-browse"]' },
