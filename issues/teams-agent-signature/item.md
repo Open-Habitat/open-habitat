@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: testing
+status: open
 priority: normal
 related: ['@m365-teams-messages']
 preparation: ready
@@ -26,9 +26,11 @@ After round 1 (1.1.2027) the maintainer wants to continue from *Oma rivi*, chang
 - People write it themselves and shape it as they like. It is added automatically, and it can also be changed right there on the approval card.
 - The interface does not talk about an administrator requiring it. An installation may still be configured so.
 
+After round 2 (1.1.2027): all of its directions are too complicated. **Only a settings page** that shows what the signature is, and where it can be turned off in one way or another. Nothing about it is edited or chosen on the approval card.
+
 ## Next action
 
-Prototype round 2 on writing and changing the signature. No implementation before a direction is chosen.
+Prototype round 3: riffs on that one settings page.
 
 ## To settle
 

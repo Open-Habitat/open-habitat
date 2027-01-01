@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: testing
+status: open
 priority: normal
 related: ['@amazingly-charming-amount', '@server-browser-hard-to-find', '@browser-card-loses-its-button', '@shown-place-goes-unnoticed']
 preparation: ready
@@ -24,9 +24,11 @@ Two neighbouring things exist and do not cover this. The card in the conversatio
 
 The maintainer chose *Lippu* from round 1 (1.1.2027): the same mark in the strip, on the waiting conversation's row and in the header of the conversation being read. He also wants the knock of *Koputus* in it, and asked for variations of how the knock could look in the flag.
 
+After round 2 (1.1.2027) the maintainer chose none of its knocks. He wants instead to see **how each of the three marks comes into being**: how the button in the strip takes on its blue look, how the request arrives in the list under *Your turn*, and how the notification arrives in the header. Each gets its own transition.
+
 ## Next action
 
-Build the lasting flag, without an arrival movement. Meanwhile round 2 varies the knock; the chosen movement is added to the flag afterwards.
+The lasting flag is built and goes into the next release without a movement. Round 3: riffs on the three transitions together.
 
 ## Constraints
 
