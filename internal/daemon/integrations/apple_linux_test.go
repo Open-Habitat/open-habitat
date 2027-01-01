@@ -197,6 +197,15 @@ func TestAppleConnectsChosenServicesAndReusesThePassword(t *testing.T) {
 	if f.count("p42-caldav.icloud.localhost")+f.count("caldav.icloud.localhost") != before {
 		t.Fatal("a non-Apple password reached Apple")
 	}
+	hosts := appleTestHosts(f)
+	hosts.SMTP = "unreachable.mail.me.localhost"
+	h = New(env, Production(), nil, WithAppleHosts(hosts)).Handler(allow)
+	code, out, _ = call(t, h, "POST", AccountsPath, "", appleConnect([]string{"mail", "calendar"}, secret, "person@icloud.com"))
+	failed, _ := out["failed"].([]any)
+	if got := accountsOf(t, out); code != 200 || len(got) != 1 || got[0]["provider"] != "caldav" ||
+		len(failed) != 1 || failed[0].(map[string]any)["service"] != "mail" || failed[0].(map[string]any)["failure"] != "server_unreachable" {
+		t.Fatalf("SMTP refusal must leave Calendar visible as a partial success: %d %v", code, out)
+	}
 }
 
 // The pinned himalaya signs in to iCloud Mail as Apple documents it: IMAP

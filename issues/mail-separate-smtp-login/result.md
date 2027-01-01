@@ -1,0 +1,7 @@
+# Result
+
+The IMAP connect form offers a separate sending sign-in under the optional SMTP server. Existing IMAP connections have a **Sending settings** action on their card; it does not ask for the reading password. Leaving the new sign-in fields closed keeps the saved login. `agent integration-account create` accepts `smtp_username` and `smtp_password`; `update` accepts the sending server settings or a new sending password independently of the reading password. A failed check identifies the reading or sending server. Neither check sends mail.
+
+A separate password lives in the same private Himalaya account file as the reading password. Settings shows the sending endpoint, not either credential. Disconnecting removes the file. The previous shared-password setup and Apple’s shared app password still work.
+
+The pinned Himalaya passed synthetic TLS and STARTTLS checks with different logins; the explicit send reached only the test SMTP server. Checks, drafts and settings changes did not send. Focused browser and catalog tests covered connection and in-place editing, no prefilled secret, and the form in light and dark at 390 and 900 pixels. The four captures were inspected and are in the conductor’s SMTP evidence directory. Astra found two regressions; the Apple partial-success response and the wording for keeping existing credentials were fixed. No live mailbox was used. The run output has a no-send live-check script.

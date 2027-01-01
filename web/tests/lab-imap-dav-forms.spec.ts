@@ -82,6 +82,44 @@ test("SMTP and DAV forms remain usable at desktop and phone width", async ({
         );
       }
     }
-    await page.keyboard.press("Escape");
+    if (kind === "smtp") {
+      await dialog.getByTestId("integration-connect").click();
+      await dialog.getByTestId("integration-done").click();
+      const card = page.getByTestId("integration-account-imap");
+      await card.getByTestId("integration-sending-open").click();
+      await expect(dialog.getByTestId("integration-password")).toHaveCount(0);
+      await expect(dialog.getByTestId("integration-smtp-host")).toHaveValue(
+        "smtp.example.test",
+      );
+      await dialog.getByTestId("integration-smtp-separate").click();
+      await expect(dialog.getByTestId("integration-smtp-password")).toHaveValue(
+        "",
+      );
+      await dialog
+        .getByTestId("integration-smtp-username")
+        .fill("second-sender");
+      await dialog
+        .getByTestId("integration-smtp-password")
+        .fill("new-sending-secret");
+      const [update] = await Promise.all([
+        page.waitForRequest(
+          (req) =>
+            req.url().endsWith("/integrations/accounts") &&
+            req.method() === "POST",
+        ),
+        dialog.getByTestId("integration-sending-save").click(),
+      ]);
+      expect(update.postDataJSON()).toEqual({
+        action: "smtp",
+        provider: "imap",
+        address: "person@example.test",
+        smtp_server: "smtp.example.test",
+        smtp_port: 465,
+        smtp_security: "tls",
+        smtp_username: "second-sender",
+        smtp_password: "new-sending-secret",
+      });
+      await dialog.getByTestId("integration-done").click();
+    } else await page.keyboard.press("Escape");
   }
 });

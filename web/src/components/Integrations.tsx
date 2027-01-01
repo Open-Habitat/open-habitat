@@ -3226,11 +3226,13 @@ function PasswordForm({
             data-testid="integration-smtp-host"
             label={sending ? txt.sendingServer : txt.smtpServer}
             value={a.smtp_server ?? ""}
-            onChange={(v) =>
+            onChange={(v) => {
+              const host = v.trim().toLowerCase();
+              if (!host) setSeparate(false);
               set(
-                v
+                host
                   ? {
-                      smtp_server: v.trim().toLowerCase(),
+                      smtp_server: host,
                       smtp_port: a.smtp_port ?? 465,
                       smtp_security: a.smtp_security ?? "tls",
                     }
@@ -3238,9 +3240,11 @@ function PasswordForm({
                       smtp_server: undefined,
                       smtp_port: undefined,
                       smtp_security: undefined,
+                      smtp_username: undefined,
+                      smtp_password: undefined,
                     },
-              )
-            }
+              );
+            }}
           />
           {a.smtp_server ? (
             <>

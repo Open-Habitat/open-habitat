@@ -19,6 +19,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -43,7 +44,7 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	go serveIMAP(ln, "right-password")
+	go serveIMAP(ln, "right-password", "renewed-reading-password")
 	smtp, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{cert}})
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +127,7 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer starttls.Close()
-	go serveSMTP(starttls, "sender2", "renewed-sending-password", &sent, &tls.Config{Certificates: []tls.Certificate{cert}})
+	go serveSMTP(starttls, "sender2", "renewed-sending-password", &sent, &tls.Config{Certificates: []tls.Certificate{cert}}, "another-sending-password")
 	second := account("right-password", port)
 	second["address"] = "second@example.test"
 	for _, k := range []string{"smtp_server", "smtp_port", "smtp_security", "smtp_username", "smtp_password"} {
@@ -142,13 +143,20 @@ func TestRealHimalayaOverTLS(t *testing.T) {
 	if code, out, _ := call(t, h, "POST", AccountsPath, "", map[string]any{"action": "smtp", "provider": "imap", "address": second["address"], "smtp_password": "wrong"}); code != 422 || errorCode(out) != "smtp_credentials_rejected" {
 		t.Fatalf("SMTP renewal refusal: %d %v", code, out)
 	}
-	// A password rotation must retain SMTP, not silently turn sending off.
-	if code, out, _ := call(t, h, "POST", AccountsPath, "", map[string]any{"action": "password", "provider": "imap", "address": "second@example.test", "password": "right-password"}); code != 200 {
+	// Change the sending password without re-entering either username or the reading password.
+	if code, out, _ := call(t, h, "POST", AccountsPath, "", map[string]any{"action": "smtp", "provider": "imap", "address": second["address"], "smtp_password": "another-sending-password"}); code != 200 {
+		t.Fatalf("change sending password only: %d %v", code, out)
+	}
+	stored, err := (&himalaya{}).read(c.env, "second@example.test")
+	if err != nil || stored.Password != "right-password" || stored.SMTPPassword != "another-sending-password" {
+		t.Fatal("sending renewal did not keep the reading login")
+	}
+	if code, out, _ := call(t, h, "POST", AccountsPath, "", map[string]any{"action": "password", "provider": "imap", "address": "second@example.test", "password": "renewed-reading-password"}); code != 200 {
 		t.Fatalf("renew SMTP: %d %v", code, out)
 	}
 	file, err := os.ReadFile(filepath.Join(home, himalayaDir, "second@example.test.toml"))
 	parsed, ok := parseHimalayaConfig("second@example.test", file)
-	if err != nil || !ok || parsed.SMTPPort != sending["smtp_port"] || parsed.SMTPSecurity != "starttls" || parsed.SMTPPassword != "renewed-sending-password" || parsed.Password != "right-password" {
+	if err != nil || !ok || parsed.SMTPPort != sending["smtp_port"] || parsed.SMTPSecurity != "starttls" || parsed.SMTPPassword != "another-sending-password" || parsed.Password != "renewed-reading-password" {
 		t.Fatal("renewal did not preserve the other login")
 	}
 	if sent.Load() != 1 {
@@ -195,7 +203,8 @@ func signsIn(user, password, want string) bool {
 // serveIMAP answers just enough IMAP4rev1 for a sign-in check: a greeting,
 // CAPABILITY, AUTHENTICATE PLAIN with or without an initial response, and
 // LOGOUT.
-func serveIMAP(ln net.Listener, password string) {
+func serveIMAP(ln net.Listener, password string, also ...string) {
+	passwords := append([]string{password}, also...)
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -231,7 +240,7 @@ func serveIMAP(ln net.Listener, password string) {
 					}
 					decoded, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(response))
 					fields := strings.Split(string(decoded), "\x00")
-					if len(fields) == 3 && signsIn(fields[1], fields[2], password) {
+					if len(fields) == 3 && slices.ContainsFunc(passwords, func(p string) bool { return signsIn(fields[1], fields[2], p) }) {
 						write(tag + " OK [CAPABILITY IMAP4rev1] signed in")
 					} else {
 						write(tag + " NO [AUTHENTICATIONFAILED] synthetic refusal")
@@ -259,7 +268,8 @@ func serveIMAP(ln net.Listener, password string) {
 
 // Synthetic SMTP accepts authentication and counts DATA, distinguishing a
 // credential probe or draft from an actual send.
-func serveSMTP(ln net.Listener, username, password string, sent *atomic.Int32, upgrade *tls.Config) {
+func serveSMTP(ln net.Listener, username, password string, sent *atomic.Int32, upgrade *tls.Config, also ...string) {
+	passwords := append([]string{password}, also...)
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -313,7 +323,7 @@ func serveSMTP(ln net.Listener, username, password string, sent *atomic.Int32, u
 					}
 					decoded, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(response))
 					fields := strings.Split(string(decoded), "\x00")
-					if len(fields) == 3 && fields[1] == username && fields[2] == password {
+					if len(fields) == 3 && fields[1] == username && slices.Contains(passwords, fields[2]) {
 						write("235 authenticated")
 					} else {
 						write("535 authentication failed")
