@@ -1,4 +1,16 @@
-# Miten agentin osuus näkyy lupaa kysyttäessä?
+# Kierros 2: missä kirjoitan agentin allekirjoituksen?
+
+[Suunnat, kokeiluohjeet, Teamsin muotoilu ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-signature-2/NOTES.md). Rakennus: `node design-system/prototypes/build-round.mjs rounds/2027-01-01-teams-signature-2`.
+
+**Suosittelen suuntaa 1 ja nimeä Agentin allekirjoitus.** Ensimmäinen viesti on valmis lähetettäväksi tekstillä *Lähetetty tekoälyagentin avulla*. Se pitää paikkansa myös sanellessa. Vaihda sanat englanniksi, valitse käyttö vain tähän viestiin ja kokeile **Seuraava viesti**. Tee sitten sama pysyvästi. **Oma rivi · 1** näyttää vertailuksi alkuperäisen valinnan.
+
+1. **Paikallaan** antaa kirjoittaa viestin loppuun ja päättää vasta sitten, käytetäänkö sanoja jatkossakin. Viesti pysyy näkyvissä, mutta puhelimessa muokataan vieritettävässä kentässä.
+2. **Oma oletus** avaa tilin tekstin ja näyttää viestin lopun kirjoittaessa. Se sopii pysyvään vaihtoon, mutta kertamuutosta varten on huomattava vaihtaa kohdetta.
+3. **Valikoima** antaa vaihtaa kieltä yhdellä valinnalla ja säilyttää useita omia tekstejä. Uuden kirjoittaminen vaatii yhden vaiheen enemmän.
+
+**Kirjoitetaanko allekirjoitus viestin lopussa, erillisessä muokkaimessa vai omasta valikoimasta valiten?** Kaikissa voi jättää sen kerran pois ja kytkeä sen pois Microsoft-tilin asetuksista. Kokeile myös *Aina mukana*. Toteutus tarvitsee tilikohtaisen tekstin ja tiedon poistettavuudesta. Vapaa teksti ei yksin takaa mainintaa agentista. Nykyinen kortti näyttää viestin, mutta lähetykseen tarvitaan vielä samaan lopulliseen sisältöön sidottu kertalupa. Kierros ei muuta tuotetta.
+
+## Kierros 1: miten agentin osuus näkyy lupaa kysyttäessä?
 
 [Kierros 1: sanamuodot, Microsoftin rajat, toteutustarpeet ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-line-1/NOTES.md). Valitse **Pitkä viesti**, vertaa **Nykytilaan** ja vaihda suuntaa näppäimillä 1–3. Kokeile sitten saneltua viestiä ja pakollista riviä. **Sanamuoto** näyttää suomen ja englannin rinnakkain, **Viesti: FI** vaihtaa viestin englanniksi suomenkielisessä Habitatissa.
 
