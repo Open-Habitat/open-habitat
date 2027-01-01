@@ -1,6 +1,6 @@
 ---
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2027-01-02
 type: bug
 status: open
 priority: normal

@@ -1,14 +1,16 @@
 ---
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed while running web verification
 source_ref: taskfleet:01mb568dtxen0dpe35fharqhpz/observation:web-source-scan-timeouts
 originating_run: 01mb568dtxen0dpe35fharqhpz
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Web source scans can time out under ordinary test load

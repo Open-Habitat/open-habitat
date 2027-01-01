@@ -1,14 +1,16 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Reproduced from the v0.4.0 release gate on its held VM and on the v0.3.0 tag
 source_ref: taskfleet:01maz0h1jjxy85wgt2qrw3d357/gate2:queued-send-stop-tab-close
 originating_run: 01maz0h1jjxy85wgt2qrw3d357
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Hold the queued-send test response without intercepting Stop

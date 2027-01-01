@@ -1,15 +1,17 @@
 ---
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-02
 type: bug
 reporter: conductor
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed in focused node test on main
 source_ref: taskfleet:01mb06c3wf3eargrtev6y65t4p/unrelated:resource-identities-stop-key
 originating_run: 01mb06c3wf3eargrtev6y65t4p
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Resource identities test expects stop_key omitted while the companion sends null

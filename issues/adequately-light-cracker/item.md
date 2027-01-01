@@ -1,14 +1,16 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: integration check reproduced on main
 source_ref: taskfleet:01mavjscj6zpd6gthjstjjbe9f/project-view-removed-pi-model-list
 originating_run: 01mavjscj6zpd6gthjstjjbe9f
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Project View fails on a link to the removed Pi model list

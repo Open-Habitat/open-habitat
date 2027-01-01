@@ -1,13 +1,15 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: test
 source_ref: taskfleet:01mamdm9y8a91tfxbwmmxraan0/gate:browser-specs-stale-before-0126
 originating_run: 01mamdm9y8a91tfxbwmmxraan0
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Browser specs expect behaviour that changed before 0.1.26

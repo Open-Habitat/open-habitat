@@ -1,14 +1,16 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2027-01-02
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@aliou/pi-processes@0.15.0
+lane: unlaned
+preparation: ready
 ---
 
 # Runtime pin: @aliou/pi-processes 0.15.0 is available (pinned 0.10.9)

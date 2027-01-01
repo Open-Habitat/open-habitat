@@ -1,6 +1,6 @@
 ---
 created: 2026-11-13
-updated: 2026-11-23
+updated: 2027-01-02
 type: chore
 reporter: runtime-pin-watch
 status: open
@@ -11,7 +11,7 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:turndown@7.2.5
-lane: runtime-pins
+lane: unlaned
 lane_seq: 11
 preparation: ready
 ---

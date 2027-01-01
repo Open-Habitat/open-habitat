@@ -1,14 +1,16 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed during web checks
 source_ref: taskfleet:01may8g4vf8bj0nnnggpz45zwz/read-only-return-offset-check
 originating_run: 01may8g4vf8bj0nnnggpz45zwz
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Web checks intermittently miss the saved offset on read-only history return

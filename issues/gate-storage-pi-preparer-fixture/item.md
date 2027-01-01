@@ -1,13 +1,15 @@
 ---
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01madaevp2v97b93btmgrdanwh/gate-storage-pi-preparer-fixture
 originating_run: 01madaevp2v97b93btmgrdanwh
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Gate storage fixture does not stage the Pi dependency preparer

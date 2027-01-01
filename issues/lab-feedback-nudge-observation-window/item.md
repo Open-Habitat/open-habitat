@@ -1,14 +1,16 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed in the v0.4.0 release gate; timing hazard reproduced on its held VM
 source_ref: taskfleet:01maz0h1jjxy85wgt2qrw3d357/gate:lab-explain-follow-feedback
 originating_run: 01maz0h1jjxy85wgt2qrw3d357
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Observe the brief feedback nudge before clicking outside the draft

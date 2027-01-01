@@ -1,14 +1,16 @@
 ---
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed in the synthetic browser release gate
 source_ref: taskfleet:01mb0xkxw4zg3efrk9wkk371sb/browser-release-gate
 originating_run: 01mb0xkxw4zg3efrk9wkk371sb
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Release browser checks expose misrouted side questions and duplicate waiting bubbles

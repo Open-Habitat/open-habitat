@@ -1,14 +1,16 @@
 ---
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed while running the clean release gate on a disposable Linux VM
 source_ref: taskfleet:01mb0wgkb6fnddhjcvzxdt32hj/workspaces-archive-paging-fixture
 originating_run: 01mb0wgkb6fnddhjcvzxdt32hj
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Workspace archive browser test combines automatic pagination with its button click

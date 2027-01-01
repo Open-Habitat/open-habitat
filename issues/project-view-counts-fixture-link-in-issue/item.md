@@ -1,14 +1,16 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed while validating the product repository
 source_ref: taskfleet:01matg9nnk8sa6ydfch33hmwq1/project-view-counts-fixture-link-in-issue
 originating_run: 01matg9nnk8sa6ydfch33hmwq1
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # A fixture link in an issue breaks Project View validation

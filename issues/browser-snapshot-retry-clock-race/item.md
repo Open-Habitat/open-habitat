@@ -1,13 +1,15 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: release-gate
 source_ref: taskfleet:01majx3kacfvacvn5zhkt9bkpk/gate4:browser-snapshot-retry-clock-race
 originating_run: 01majx3kacfvacvn5zhkt9bkpk
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Snapshot retry browser test can pause its clock in the past

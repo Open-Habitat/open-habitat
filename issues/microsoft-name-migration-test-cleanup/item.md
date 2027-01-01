@@ -1,14 +1,16 @@
 ---
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Reproduced on the unchanged branch base in an isolated test run
 source_ref: taskfleet:01mb54zy5mn1jjy2asj7jmzrnd/observed:microsoft-name-migration-test-cleanup
 originating_run: 01mb54zy5mn1jjy2asj7jmzrnd
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Microsoft account migration test sometimes fails during fixture cleanup

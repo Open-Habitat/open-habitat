@@ -1,14 +1,16 @@
 ---
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@azure/msal-node@7.2.6
+lane: unlaned
+preparation: ready
 ---
 
 # Runtime pin: @azure/msal-node 7.2.6 is available (pinned 7.2.5)
