@@ -901,6 +901,11 @@ export const settingsSections = [
           ["caldav", "Kalenteri (CalDAV)", ["caldav"]],
           ["carddav", "Yhteystiedot (CardDAV)", ["carddav"]],
           ["dropbox", "Dropbox", ["app key"]],
+          [
+            "zoom",
+            "Zoom",
+            ["client id", "client secret", "kokoukset", "meetings"],
+          ],
         ] as const
       ).map(([id, label, kw]) => ({
         id: `server-${id}` as const,

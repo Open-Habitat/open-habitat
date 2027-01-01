@@ -437,6 +437,10 @@ export default settingsIndexLocale("zh-TW", {
         label: "Dropbox",
         desc: "使用者能否在此伺服器上使用這項服務。",
       },
+      "server-zoom": {
+        label: "Zoom",
+        desc: "使用者能否在此伺服器上使用這項服務。",
+      },
       "server-brave": {
         label: "Brave（網頁搜尋）",
         desc: "供本身沒有網頁搜尋功能的模型使用的共用搜尋金鑰。",
