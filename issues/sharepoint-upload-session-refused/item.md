@@ -3,7 +3,7 @@ created: 2026-12-31
 updated: 2027-01-01
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: high
 related: ['@sharepoint-write-refused']
 lane: unlaned
@@ -50,7 +50,7 @@ Not tested: other organisations, accounts, sites or OneDrive; `conflictBehavior:
 - Consider a tool that creates the session and uploads the bytes itself, so the agent never handles the secret URL, and that cancels the session on failure to release the name.
 - Until then, give agents a safe route for small new files, if a simple upload can be sent with `conflictBehavior=fail`.
 
-The generated `personal-data` advice now stops on the first `401 invalidToken`, reports the unsaved file and possible temporary name hold, and rules out the overwrite-capable fallback. The generated-text checks passed. There was no connected SharePoint files account available for a live replay; the managed create-only upload tool still needs to be built and tested with a live upload and read-back.
+The generated `personal-data` advice initially stopped on the first `401 invalidToken` and ruled out the overwrite-capable fallback. It now recommends the managed create-only upload. See [the implementation and stand-in checks](result.md).
 
 ## Acceptance Criteria
 
@@ -89,4 +89,4 @@ The percent-encoded path form, the tool, the application and a missing bearer ar
 
 ## Next action
 
-Build one managed upload in the Microsoft files connection: the agent names a local file and a destination, and Habitat opens the session, sends the bytes, cancels on failure and returns the saved file. The URL never reaches the model.
+Run the managed upload against a disposable destination on the landed build. Confirm a new file is readable under the chosen name and that a duplicate is refused without replacing it. The stand-in already checks both.

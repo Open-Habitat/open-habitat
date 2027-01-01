@@ -135,8 +135,10 @@ func TestMicrosoftSearchSkill(t *testing.T) {
 			}
 			// The instructions must not offer unavailable writes or tell a
 			// writable account that it must upload manually in the browser.
-			for _, tool := range microsoftFileWriteTools {
-				if strings.Contains(body, "`"+tool+"`") != tc.write {
+			for _, tool := range slices.Concat(microsoftFileWriteTools, []string{msmcp.UploadTool}) {
+				// Legacy sessions remain callable, but only the managed tool
+				// belongs in the guide for new files.
+				if strings.Contains(body, "`"+tool+"`") != (tc.write && tool != "create-upload-session") {
 					t.Errorf("%s: wrong write guidance for %s", tc.name, tool)
 				}
 			}

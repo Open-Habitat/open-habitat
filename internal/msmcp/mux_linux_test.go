@@ -92,7 +92,13 @@ func fakeServer(dir string) {
 			write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "fake", "version": "1"}, "instructions": "fake instructions"}})
 		case "tools/list":
 			var tools []any
-			for _, t := range fakeTools {
+			names := fakeTools
+			if strings.HasSuffix(account, "-upload") {
+				names = slices.Concat(names, []string{"get-drive-item", "create-upload-session", "delete-onedrive-file"})
+			} else if strings.HasSuffix(account, "-upload-read-only") {
+				names = slices.Concat(names, []string{"get-drive-item"})
+			}
+			for _, t := range names {
 				tool := map[string]any{"name": t, "inputSchema": map[string]any{"type": "object"}}
 				switch t {
 				case "search-query", "get-shared-mailbox-message":
@@ -131,6 +137,32 @@ func fakeServer(dir string) {
 			}
 			json.Unmarshal(msg.Params, &p)
 			appendLine(filepath.Join(dir, "calls"), account+" "+p.Name+" "+p.Arguments.Tag)
+			if p.Name == "get-drive-item" || p.Name == "create-upload-session" {
+				status, body := 200, `{"id":"folder"}`
+				if p.Name == "create-upload-session" {
+					var create struct {
+						Arguments struct {
+							DriveID, DriveItemID string
+							Confirm              bool
+							Body                 struct{ Item map[string]string }
+						}
+					}
+					_ = json.Unmarshal(msg.Params, &create)
+					a := create.Arguments
+					switch {
+					case a.DriveItemID == "existing":
+						status, body = 409, `{"error":{"code":"nameAlreadyExists"}}`
+					case a.DriveID == "drive" && a.DriveItemID == "folder:/file.txt:" && a.Confirm && a.Body.Item["@microsoft.graph.conflictBehavior"] == "fail":
+						body = `{"uploadUrl":"https://tenant.sharepoint.com/secret"}`
+					default:
+						status = 400
+					}
+				}
+				result := map[string]any{"_meta": map[string]int{"http_status": status}, "isError": status != 200,
+					"content": []map[string]string{{"type": "text", "text": body}}}
+				write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": result})
+				continue
+			}
 			if p.Arguments.Crash {
 				os.Exit(3)
 			}

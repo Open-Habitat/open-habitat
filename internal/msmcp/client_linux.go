@@ -33,7 +33,7 @@ type client struct {
 	// withdrawn are those the client withdrew, whose late answers are dropped.
 	outstanding map[string]bool
 	withdrawn   map[string]bool
-	downloads   map[string]context.CancelFunc
+	transfers   map[string]context.CancelFunc
 }
 
 // maxClientLine bounds one request from Pi; tool arguments are small.
@@ -218,7 +218,7 @@ func (c *client) handle(line []byte) {
 				known := c.outstanding[string(id)]
 				if known {
 					c.withdrawn[string(id)] = true
-					if cancel := c.downloads[string(id)]; cancel != nil {
+					if cancel := c.transfers[string(id)]; cancel != nil {
 						cancel()
 					}
 				}
@@ -315,6 +315,14 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 				return
 			}
 		}
+		if name == UploadTool {
+			if !c.offersUpload(m) {
+				c.errorReply(id, errUnknownTool)
+				return
+			}
+			c.reply(id, c.upload(id, b, p["arguments"]))
+			return
+		}
 		if !m.offers(name) {
 			c.errorReply(id, errUnknownTool)
 			return
@@ -324,7 +332,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			return
 		}
 		if name == "download-bytes-to-file" && c.hello.Area == "files" && c.s.opt.Download != nil {
-			result := c.download(id, b, p["arguments"])
+			result := c.transfer(id, func(ctx context.Context) any { return c.s.opt.Download(ctx, b, p["arguments"]) })
 			if c.cancelled(id) {
 				c.finish(id)
 				return
@@ -381,7 +389,7 @@ func microsoftToolOutcome(e *rpcError) string {
 	}
 }
 
-func (c *client) download(id json.RawMessage, b Binding, args json.RawMessage) any {
+func (c *client) transfer(id json.RawMessage, run func(context.Context) any) any {
 	ctx, cancel := context.WithCancel(c.ctx)
 	defer cancel()
 	key := string(id)
@@ -390,17 +398,17 @@ func (c *client) download(id json.RawMessage, b Binding, args json.RawMessage) a
 		c.mu.Unlock()
 		return nil
 	}
-	if c.downloads == nil {
-		c.downloads = make(map[string]context.CancelFunc)
+	if c.transfers == nil {
+		c.transfers = make(map[string]context.CancelFunc)
 	}
-	c.downloads[key] = cancel
+	c.transfers[key] = cancel
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
-		delete(c.downloads, key)
+		delete(c.transfers, key)
 		c.mu.Unlock()
 	}()
-	return c.s.opt.Download(ctx, b, args)
+	return run(ctx)
 }
 
 // filter is the area's part of the listing: the server already left out
@@ -408,9 +416,12 @@ func (c *client) download(id json.RawMessage, b Binding, args json.RawMessage) a
 func (c *client) filter(m *meta, b Binding) []json.RawMessage {
 	out := []json.RawMessage{}
 	for i, name := range m.names {
-		if c.area[name] && (b.SharedMail || !slices.Contains(SharedMailTools, name)) {
+		if name != UploadTool && c.area[name] && (b.SharedMail || !slices.Contains(SharedMailTools, name)) {
 			out = append(out, m.tools[i])
 		}
+	}
+	if c.offersUpload(m) {
+		out = append(out, uploadSchema)
 	}
 	return out
 }

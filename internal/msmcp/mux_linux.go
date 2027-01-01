@@ -75,6 +75,9 @@ type Options struct {
 	// after the native tool's availability and area checks. A nil result
 	// leaves the ordinary native download unchanged.
 	Download func(context.Context, Binding, json.RawMessage) any
+	// Upload is the create-only local file adapter. Its private Graph calls
+	// use the same child and binding as the corresponding files-area tools.
+	Upload func(context.Context, json.RawMessage, UploadGraph) any
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }
@@ -85,6 +88,7 @@ type Server struct {
 	opt     Options
 	log     *slog.Logger
 
+	uploading sync.Mutex // bound staging memory and session lifetime per daemon
 	mu        sync.Mutex
 	closed    bool
 	serving   bool          // only this server's scheduler can quiesce its child
@@ -400,6 +404,7 @@ type call struct {
 	finished    bool
 	ch          *child
 	result      chan json.RawMessage // internal: the whole response
+	ctx         context.Context      // optional deadline for a private queued call
 	ready       chan metaResult      // a wait for the binding's meta
 }
 
@@ -766,6 +771,10 @@ func (s *Server) failKey(key string, e *rpcError) {
 
 // dispatchLocked sends c to ch. A meta wait completes at once.
 func (s *Server) dispatchLocked(ch *child, c *call) {
+	if c.ctx != nil && c.ctx.Err() != nil {
+		c.fail(errShutdown)
+		return
+	}
 	if c.ready != nil {
 		c.ready <- metaResult{meta: s.meta[ch.binding.Key]}
 		return

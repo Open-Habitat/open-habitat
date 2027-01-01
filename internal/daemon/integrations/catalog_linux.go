@@ -825,7 +825,7 @@ func (c *Catalog) Start(ctx context.Context) {
 		env := c.env
 		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log, Asks: c.microsoftAsks, Download: func(ctx context.Context, b msmcp.Binding, raw json.RawMessage) any {
 			return c.microsoftFetch(m, ctx, b, raw)
-		}})
+		}, Upload: microsoftUpload})
 		m.muxMu.Lock()
 		m.mux = srv
 		m.muxMu.Unlock()

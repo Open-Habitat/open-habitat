@@ -34,6 +34,9 @@ var SharedMailTools = []string{
 	"list-shared-mailbox-folder-messages", "get-shared-mailbox-message",
 }
 
+// UploadTool is implemented by Habitat rather than the pinned server.
+const UploadTool = "upload-file-from-path"
+
 // Areas in the order the agent's text names them. A version bump of the
 // pinned server that offers a tool in no area fails
 // TestMicrosoftMCPToolsPinnedServer, so a new tool is placed deliberately.
@@ -64,7 +67,7 @@ var Areas = []Area{
 	{"files", []string{
 		"search-query", "search-onedrive-files", "search-sharepoint-sites", "list-sharepoint-site-drives", "get-drive-root-item",
 		"list-folder-files", "get-drive-item", "get-download-url", "download-bytes-to-file", "download-bytes",
-		"upload-file-content", "create-upload-session", "create-onedrive-folder", "move-rename-onedrive-item",
+		UploadTool, "upload-file-content", "create-upload-session", "create-onedrive-folder", "move-rename-onedrive-item",
 		"copy-drive-item", "delete-onedrive-file", "share-drive-item", "create-drive-item-share-link",
 	}},
 	{"admin", []string{
