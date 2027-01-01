@@ -1,0 +1,410 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 72px;
+	box-sizing: border-box;
+	container: review / inline-size;
+}
+.review {
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+}
+.tools,
+.events {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	font-size: var(--ah-size-meta);
+}
+.review :is(button, select),
+.handoff button,
+.paper button,
+.another {
+	cursor: pointer;
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: 5px 9px;
+	font: inherit;
+	min-height: 30px;
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review [aria-pressed="true"],
+.handoff button,
+.paper button {
+	background: var(--ah-accent);
+	color: var(--ah-on-accent);
+	border-color: transparent;
+}
+.review :is(button, select):hover:not(:disabled),
+.paper button:hover,
+.handoff button:hover,
+.another:hover,
+.door:hover {
+	filter: brightness(0.92);
+}
+.review :focus-visible,
+.product :is(button, a, select, textarea):focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+.events span {
+	margin-inline-start: 5px;
+	flex: 1;
+	min-width: 220px;
+	color: var(--ah-ink-2);
+}
+@container review (max-width: 570px) {
+	.review {
+		padding: 6px 8px;
+	}
+	.events span {
+		min-width: 100%;
+		margin: 0;
+	}
+	.tools,
+	.events {
+		gap: 4px;
+	}
+	.review :is(button, select) {
+		padding: 4px 6px;
+	}
+}
+.stage {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+}
+.product {
+	isolation: isolate;
+	contain: layout paint;
+	position: relative;
+	flex: none;
+	background: var(--ah-bg);
+	height: 100%;
+}
+.product .ah-shell-body:has(.ah-rail-new-shell.ah-rail-adaptive) {
+	--ah-rail-width: clamp(
+		calc(var(--ah-rail-fixed-width) + 76px),
+		calc(100% - var(--ah-rail-adaptive-leaves)),
+		calc(var(--ah-rail-adaptive-width) + 76px)
+	);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-view-page > .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus),
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.product:has(.ah-view-expanded) #main > .ah-mobile-toolbar,
+.product[data-phone] .ah-view-open > .ah-editor-strip {
+	display: none;
+}
+.hint {
+	position: fixed;
+	bottom: 73px;
+	left: 50%;
+	transform: translateX(-50%);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	width: max-content;
+	max-width: 85vw;
+	z-index: 40;
+	font-size: var(--ah-size-ui);
+}
+/* Waiting uses the turn colour. The edge, outer shadow and corners stay
+   available for focus and the independent shown-place ring. */
+.product .ah-nsp-place:has(.knock) {
+	color: var(--ah-turn);
+	font-weight: 650;
+	background: var(--ah-turn-soft);
+}
+.ah-nsp-pic:has(.knock) > .ah-nsp-dot {
+	display: none;
+}
+.knock,
+.door span,
+.here,
+.another,
+.door,
+.address {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+.knock {
+	position: relative;
+}
+.knock svg {
+	width: 21px;
+	height: 21px;
+}
+.knock b {
+	position: absolute;
+	left: 100%;
+	font-size: var(--ah-size-meta);
+}
+.door,
+.here {
+	font: 600 var(--ah-size-ui) / 1.15 var(--ah-font);
+	background: var(--ah-turn-soft);
+	color: var(--ah-turn);
+	min-height: 34px;
+	padding: 4px 10px;
+	border-radius: var(--ah-r-md);
+	border: 0;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.here {
+	cursor: default;
+}
+.product[data-phone] .door {
+	min-height: 40px;
+	padding: 4px 7px;
+	font-size: var(--ah-size-meta);
+}
+[data-v="1"] :is(.ah-nsp-place:has(.knock), .door, .here) {
+	background: var(--ah-turn);
+	color: var(--ah-bg);
+}
+[data-v="1"] .ah-nsp-place:has(.knock) .ah-nsp-state {
+	color: inherit;
+}
+[data-v="1"] :is(.knock, .door span:first-child) {
+	transform-origin: bottom center;
+}
+[data-v="1"] .knock svg {
+	stroke-width: 2.4;
+}
+[data-v="1"] .ah-nsp-place:has(.knock) .ah-nsp-name {
+	max-width: 60px;
+}
+[data-v="1"] .ah-nsp-rows .ah-nsp-place:has(.knock) .ah-nsp-name {
+	max-width: none;
+}
+.product .ah-nsp-place:focus-visible {
+	outline-offset: -3px;
+}
+[data-v="1"] .ah-nsp-place:has(.knock):focus-visible {
+	outline-color: var(--ah-bg);
+}
+[data-v="2"] .ah-nsp-pic:has(.instruction) {
+	height: auto;
+	order: 1;
+}
+[data-v="2"] .ah-nsp-place:has(.instruction) {
+	padding-block: 8px;
+	gap: 5px;
+}
+[data-v="2"] .knock:has(.instruction) {
+	flex-direction: column;
+	gap: 6px;
+}
+.instruction {
+	display: grid;
+	gap: 3px;
+	border-top: 1px solid var(--ah-turn-line);
+	padding-top: 6px;
+	font-size: var(--ah-size-ui);
+}
+.instruction small {
+	font-weight: 500;
+	color: var(--ah-ink);
+	font-size: var(--ah-size-meta);
+}
+[data-v="3"]
+	:is(.ah-nsp-place:has(.knock), .door, .here, .sb-rowmark[data-state="ask"]) {
+	border: 0;
+	border-inline-start: 4px solid var(--ah-turn);
+	border-radius: 0 var(--ah-r-pill) var(--ah-r-pill) 0;
+	color: var(--ah-turn);
+	background: var(--ah-turn-soft);
+}
+[data-v="3"] .sb-rowmark[data-state="ask"] {
+	cursor: pointer;
+	padding: 3px 7px;
+}
+[data-v="3"] .door {
+	max-width: 35%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	display: block;
+}
+[data-v="3"] .door span {
+	vertical-align: middle;
+	margin-right: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	[data-v="1"]:not([data-still])
+		:is(.knock, .door span:first-child, .here svg) {
+		animation: knock 280ms ease-out 2;
+	}
+	[data-v="2"]:not([data-still]) :is(.instruction, .door, .here) {
+		animation: unfold 260ms ease-out;
+		transform-origin: top;
+	}
+	[data-v="3"]:not([data-still])
+		:is(.knock, .sb-rowmark[data-state="ask"], .door, .here) {
+		animation: flag 240ms ease-out backwards;
+	}
+	[data-v="3"] .sb-rowmark[data-state="ask"] {
+		animation-delay: 90ms !important;
+	}
+	[data-v="3"] .door {
+		animation-delay: 180ms !important;
+	}
+}
+@keyframes knock {
+	0%,
+	100% {
+		transform: none;
+	}
+	36% {
+		transform: translateY(-3px) rotate(-13deg) scale(1.13);
+	}
+	68% {
+		transform: rotate(8deg);
+	}
+}
+@keyframes unfold {
+	from {
+		transform: scaleY(0.75);
+		opacity: 0.8;
+	}
+}
+@keyframes flag {
+	from {
+		transform: translateX(-9px);
+	}
+}
+.product[data-still] *,
+.product[data-still] *::before,
+.product[data-still] *::after {
+	animation: none !important;
+	transition: none !important;
+}
+.sample-ring {
+	position: absolute;
+	pointer-events: none;
+	z-index: 5;
+}
+.product .door .compact {
+	display: grid;
+	gap: 0;
+	text-align: left;
+}
+.product .door .compact small {
+	font-size: var(--ah-size-meta);
+	color: inherit;
+}
+.product[data-phone] .ah-agent-topline:has(.door) .ah-title-row {
+	padding-inline-end: 4px;
+}
+.product[data-phone][data-v="2"] .door {
+	justify-content: flex-start;
+	gap: 10px;
+	padding-inline: 16px;
+	border-radius: 0;
+	font-size: var(--ah-size-ui);
+}
+[data-v="2"] .door > svg {
+	margin-inline-start: auto;
+}
+.handoff {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 12px;
+	background: var(--ah-surface);
+	font-size: var(--ah-size-ui);
+}
+.another {
+	border: 0;
+	color: var(--ah-turn);
+	background: var(--ah-turn-soft);
+	font-size: var(--ah-size-ui);
+}
+.site {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	overflow: auto;
+	padding: 8px 14px 54px;
+}
+.address {
+	align-self: stretch;
+	background: var(--ah-bg);
+	font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+	padding: 6px;
+	border-radius: var(--ah-r-pill);
+	color: var(--ah-ink-2);
+}
+.paper {
+	width: min(100%, 340px);
+	box-sizing: border-box;
+	margin: auto 0;
+	padding: 24px;
+	border-radius: var(--ah-r-lg);
+	background: var(--ah-surface);
+	border: 1px solid var(--ah-line);
+}
+.paper strong {
+	color: var(--ah-accent-ink);
+	font-size: 1.5em;
+	letter-spacing: -0.04em;
+}
+.paper h2 {
+	margin: 16px 0 0;
+	font-size: 1.1em;
+}
+.paper p {
+	margin: 4px 0 18px;
+	font-size: var(--ah-size-ui);
+}
+.paper button {
+	width: 100%;
+	min-height: 42px;
+}
