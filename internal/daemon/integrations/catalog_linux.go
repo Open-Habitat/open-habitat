@@ -384,6 +384,7 @@ const (
 	DeviceCodeBlocked   Failure = "device_code_blocked"
 	AccountMismatch     Failure = "account_mismatch"
 	ToolFailed          Failure = "tool_failed"
+	SignInChanged       Failure = "sign_in_changed"
 	Cancelled           Failure = "cancelled"
 	// NothingGranted is a grant that reaches none of the entry's services.
 	NothingGranted Failure = "nothing_granted"
@@ -664,6 +665,8 @@ type Catalog struct {
 	sync        *Supervisor
 	relay       relay
 	github      GitHubCodeHost // browser relay only; not a personal-data entry
+	githubRenew gitHubRenewal
+	githubSite  bool
 
 	// resumePoll is how often a resume looks again at a pass that another
 	// process or login holds; resumeFirst..resumeMax back off a provider

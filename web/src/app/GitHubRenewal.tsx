@@ -12,6 +12,8 @@ import { exactName } from "../components/repoCatalog";
 import { useText } from "../i18n";
 import { githubText } from "../text/github";
 import { navigationText } from "../text/navigation";
+import { localGitHubText } from "../text/localGitHub";
+import { GitHubDevicePrompt, githubDeviceCode } from "./GitHubDevicePrompt";
 import { type Lookup, lookup } from "./github";
 import {
   type GitHubRestriction,
@@ -19,16 +21,21 @@ import {
   returnedRepository,
   takeReturnedRepository,
 } from "./githubConnection";
+import { controlGitHubLogin, type LoginView, readLogin } from "./integrations";
+import { githubReadSignal } from "./localGitHubObservation";
 
+type RenewalFailure = "failed" | "expired" | "changed" | "unknown";
 const Renewal = createContext<{
   start?: (repository: string) => void;
   restrictions?: readonly GitHubRestriction[];
   returnedRepository?: string;
+  readback?: Lookup;
 }>({});
 
 export const useGitHubRestrictions = () => useContext(Renewal).restrictions;
 export const useReturnedGitHubRepository = () =>
   useContext(Renewal).returnedRepository;
+export const useGitHubRenewalReadback = () => useContext(Renewal).readback;
 
 export function GitHubRenewButton({ repository }: { repository: string }) {
   const { start } = useContext(Renewal);
@@ -48,6 +55,8 @@ export function GitHubRenewButton({ repository }: { repository: string }) {
 
 type Flow =
   | { kind: "steps"; repository: string; opened: boolean; checking?: true }
+  | { kind: "device"; repository: string; attempt: LoginView<"github"> }
+  | { kind: "failed"; repository: string; reason: RenewalFailure }
   | {
       kind: "result";
       repository: string;
@@ -62,15 +71,18 @@ export function GitHubRenewal({
   route,
   restrictions,
   reconnect,
+  csrf,
 }: {
   children: ReactNode;
   identity?: string;
   route: string;
   restrictions?: readonly GitHubRestriction[];
   reconnect?: (repository: string) => void;
+  csrf?: string;
 }) {
   const t = useText(githubText);
   const nav = useText(navigationText);
+  const device = useText(localGitHubText);
   const [flow, setFlow] = useState<Flow>();
   const active = useRef<AbortController | null>(null);
   function close() {
@@ -80,11 +92,16 @@ export function GitHubRenewal({
   }
   useEffect(() => {
     const abort = () => active.current?.abort();
+    window.addEventListener("pagehide", abort);
+    const cleanup = () => {
+      window.removeEventListener("pagehide", abort);
+      abort();
+    };
     const repository = returnedRepository(route, identity);
     if (!identity || !repository || exactName(repository) !== repository) {
       if (identity) takeReturnedRepository(route, identity);
       setFlow(undefined);
-      return abort;
+      return cleanup;
     }
     const controller = new AbortController();
     active.current = controller;
@@ -97,25 +114,88 @@ export function GitHubRenewal({
     void lookup(repository, controller.signal).then(finish, () =>
       finish("unavailable"),
     );
-    return abort;
+    return cleanup;
   }, [identity, route]);
   const owner = flow?.repository.split("/")[0] ?? "";
+  async function renewCLI(
+    repository: string,
+    csrf: string,
+    signal: AbortSignal,
+  ) {
+    const fail = (reason: RenewalFailure) => {
+      if (!signal.aborted) setFlow({ kind: "failed", repository, reason });
+    };
+    let id: string | undefined;
+    const cancel = () => {
+      if (id)
+        void controlGitHubLogin(csrf, id, AbortSignal.timeout(5000)).catch(
+          () => {},
+        );
+      id = undefined;
+    };
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      let next = await controlGitHubLogin(
+        csrf,
+        undefined,
+        AbortSignal.timeout(12000),
+        repository,
+      );
+      if (next.relogin !== true || !next.attempt_id) return fail("unknown");
+      id = next.attempt_id;
+      if (signal.aborted) return;
+      while (next.state === "starting" || next.state === "device_code") {
+        setFlow({ kind: "device", repository, attempt: next });
+        await new Promise((resolve) => window.setTimeout(resolve, 850));
+        if (signal.aborted) return;
+        next = await readLogin(githubReadSignal(signal), "github");
+        if (next.attempt_id !== id || next.relogin !== true)
+          return fail("unknown");
+      }
+      if (next.state === "failed") {
+        id = undefined;
+        return fail(
+          next.failure === "expired"
+            ? "expired"
+            : next.failure === "sign_in_changed"
+              ? "changed"
+              : "failed",
+        );
+      }
+      if (next.state !== "completed") return fail("unknown");
+      id = undefined;
+      setFlow({ kind: "result", repository, returnedTo: route });
+      const answer = await lookup(repository, signal).catch(
+        () => "unavailable" as const,
+      );
+      if (!signal.aborted)
+        setFlow({ kind: "result", repository, answer, returnedTo: route });
+    } catch {
+      fail("unknown");
+    } finally {
+      if (id) cancel();
+      signal.removeEventListener("abort", cancel);
+    }
+  }
   function verifyBeforeReconnect(repository: string) {
-    if (flow?.kind !== "steps" || !flow.opened || flow.checking || !reconnect)
-      return;
+    if (flow?.kind !== "steps" || !flow.opened || flow.checking) return;
     const controller = new AbortController();
     active.current = controller;
     setFlow({ ...flow, checking: true });
     void lookup(repository, controller.signal).then(
       (answer) => {
         if (controller.signal.aborted) return;
-        if (
-          answer.state === "restricted" &&
-          answer.restriction === "saml" &&
-          answer.site_reconnect
-        )
-          reconnect(repository);
-        else setFlow({ kind: "result", repository, answer });
+        if (answer.state === "restricted" && answer.restriction === "saml") {
+          if (answer.cli_renew && csrf) {
+            void renewCLI(repository, csrf, controller.signal);
+            return;
+          }
+          if (answer.site_reconnect && reconnect) {
+            reconnect(repository);
+            return;
+          }
+        }
+        setFlow({ kind: "result", repository, answer, returnedTo: route });
       },
       () => {
         if (!controller.signal.aborted)
@@ -124,6 +204,9 @@ export function GitHubRenewal({
     );
   }
   const answer = flow?.kind === "result" ? flow.answer : undefined;
+  const code = githubDeviceCode(
+    flow?.kind === "device" ? flow.attempt : undefined,
+  );
   return (
     <Renewal.Provider
       value={{
@@ -132,12 +215,14 @@ export function GitHubRenewal({
           flow?.kind === "result" && flow.returnedTo === route
             ? flow.repository
             : undefined,
+        readback: typeof answer === "object" ? answer : undefined,
         start:
-          reconnect &&
-          ((repository) => {
-            if (exactName(repository) === repository)
-              setFlow({ kind: "steps", repository, opened: false });
-          }),
+          reconnect || csrf
+            ? (repository) => {
+                if (exactName(repository) === repository)
+                  setFlow({ kind: "steps", repository, opened: false });
+              }
+            : undefined,
       }}
     >
       {children}
@@ -173,6 +258,28 @@ export function GitHubRenewal({
                     <p>{t.renewReturn}</p>
                   )}
                 </>
+              ) : flow.kind === "device" ? (
+                <div className="ig-flow">
+                  {code && (
+                    <GitHubDevicePrompt
+                      key={code}
+                      code={code}
+                      part="github-renew"
+                      instructions={t.renewDeviceInstructions}
+                    />
+                  )}
+                  <p role="status">
+                    {code ? device.waiting : device.preparing}
+                  </p>
+                </div>
+              ) : flow.kind === "failed" ? (
+                <p
+                  role="status"
+                  data-testid="github-renew-failure"
+                  data-reason={flow.reason}
+                >
+                  {t.renewFailure[flow.reason]}
+                </p>
               ) : (
                 <p
                   role="status"
@@ -196,7 +303,7 @@ export function GitHubRenewal({
               )}
               <div className="ah-dialog-actions">
                 <ControlButton size="row" onPress={close}>
-                  {nav.close}
+                  {flow.kind === "device" ? device.cancel : nav.close}
                 </ControlButton>
                 {flow.kind === "steps" && (
                   <ControlButton

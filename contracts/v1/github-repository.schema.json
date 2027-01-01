@@ -32,7 +32,8 @@
         "full_name": {"$ref": "#/$defs/fullName"},
         "state": {"const": "restricted"},
         "restriction": {"enum": ["oauth_app", "saml"]},
-        "site_reconnect": {"const": true, "description": "The site’s own sign-in app was refused and its existing reconnect can renew access."}
+        "site_reconnect": {"const": true, "description": "The site’s own sign-in app was refused and its existing reconnect can renew access."},
+        "cli_renew": {"const": true, "description": "GitHub CLI was refused and its active file-backed sign-in can be renewed through the device relay."}
       }
     }
   ],

@@ -491,7 +491,7 @@ export default locale("zh-CN", explainModeText, {
       lead: "要求你使用通行密钥验证，然后在此服务器上退出GitHub。你在Habitat中仍保持登录。",
     },
     GH20: {
-      name: "续期GitHub访问权限",
+      name: "恢复 GitHub 访问",
       lead: "打开续期步骤，让Habitat能够再次读取仓库。",
     },
     GH21: {
@@ -500,7 +500,7 @@ export default locale("zh-CN", explainModeText, {
     },
     GH22: {
       name: "继续前往GitHub",
-      lead: "续期Habitat的GitHub连接。返回后，Habitat会检查能否读取仓库。",
+      lead: "开始恢复 GitHub 连接。如果显示验证码，请在 GitHub 上输入。随后 Habitat 会检查仓库。",
       grey: "请先打开组织的登录页面。",
     },
     J10: {

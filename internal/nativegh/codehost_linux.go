@@ -29,6 +29,7 @@ const ghProgram = "/usr/bin/gh"
 type CodeHost struct {
 	home, program string
 	mu            sync.RWMutex
+	site          *Adapter // only on a GitHub-sign-in daemon
 }
 
 func NewCodeHost(home string) *CodeHost { return &CodeHost{home: home, program: ghProgram} }
@@ -51,6 +52,7 @@ type nativeConfig struct {
 	protected    bool
 	migrate      bool
 	otherHosts   bool
+	multi        bool
 }
 
 // Observe returns a zero account only for an unambiguous absence. Even one
@@ -93,7 +95,7 @@ func (c *CodeHost) ConnectDevice(ctx context.Context, relay func(string)) (CodeH
 		// finished, its own writes may already be visible. Refuse detected
 		// ambiguity, but do not require the pre-login files at that point.
 		// The successful transcript and /user must still agree after exit.
-		return ctx.Err() == nil && ok && (completing || after == before)
+		return ctx.Err() == nil && ok && !after.multi && (completing || after == before)
 	}, relay)
 	if err != nil {
 		return CodeHostAccount{}, err
@@ -142,7 +144,7 @@ func (c *CodeHost) Use(ctx context.Context) (*CodeHostUse, error) {
 	if !c.mu.TryRLock() {
 		return nil, denied
 	}
-	account, err := c.observe(ctx)
+	account, err := c.observeActive(ctx, true)
 	if err != nil || account.ID == 0 {
 		c.mu.RUnlock()
 		return nil, denied
@@ -214,8 +216,14 @@ func (c *CodeHost) initializeConfig(ctx context.Context) bool {
 }
 
 func (c *CodeHost) observe(ctx context.Context) (CodeHostAccount, error) {
+	return c.observeActive(ctx, false)
+}
+
+// Repository reads may use the unambiguous active account in a multi-account
+// file. The Connect/Disconnect card keeps its existing sole-account boundary.
+func (c *CodeHost) observeActive(ctx context.Context, allowMulti bool) (CodeHostAccount, error) {
 	before, ok := readNativeConfig(c.home)
-	if ctx.Err() != nil || !ok {
+	if ctx.Err() != nil || !ok || before.multi && !allowMulti {
 		return CodeHostAccount{}, denied
 	}
 	if before.login == "" {
@@ -323,9 +331,15 @@ func readNativeConfig(home string) (nativeConfig, bool) {
 	}
 	user := yamlString(host["user"])
 	users, ok := yamlObject(host["users"])
-	if !ok || !loginPattern.MatchString(user) || len(users) != 1 || users[user] == nil {
+	if !ok || !loginPattern.MatchString(user) || users[user] == nil {
 		return nativeConfig{}, false
 	}
+	for name := range users {
+		if name != user && strings.EqualFold(name, user) {
+			return nativeConfig{}, false
+		}
+	}
+	result.multi = len(users) > 1
 	result.login = user
 	entry, ok := yamlObject(users[user])
 	if ok {
@@ -362,6 +376,14 @@ func stampPrivate(stamp *strings.Builder, fd int, dir bool) bool {
 }
 
 func nativeYAML(dir int, name string, stamp *strings.Builder) (map[string]*yaml.Node, bool) {
+	node, ok := readNativeYAML(dir, name, stamp)
+	if !ok || node == nil {
+		return nil, ok
+	}
+	return yamlObject(node.Content[0])
+}
+
+func readNativeYAML(dir int, name string, stamp *strings.Builder) (*yaml.Node, bool) {
 	fd, err := unix.Openat(dir, name, unix.O_RDONLY|unix.O_NONBLOCK|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if errors.Is(err, unix.ENOENT) {
 		stamp.WriteString("-;")
@@ -390,7 +412,7 @@ func nativeYAML(dir int, name string, stamp *strings.Builder) (map[string]*yaml.
 	} else if err != nil || len(node.Content) != 1 || !errors.Is(d.Decode(&extra), io.EOF) {
 		return nil, false
 	}
-	return yamlObject(node.Content[0])
+	return &node, true
 }
 
 func yamlObject(n *yaml.Node) (map[string]*yaml.Node, bool) {

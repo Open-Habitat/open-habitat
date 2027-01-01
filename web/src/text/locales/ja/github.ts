@@ -38,17 +38,29 @@ export default locale("ja", githubText, {
   samlShort: (owner) => `組織${owner}へのGitHubアクセスを再承認してください。`,
   samlSteps: (owner) =>
     `まずGitHubで組織${owner}にサインインしてください。この接続はHabitatのブラウザ画面で更新できません。GitHubがGitHub CLIを示している場合は、ターミナルで「gh auth refresh --hostname github.com」を実行してください。それ以外は、GitHubを接続した場所でアクセスを更新してください。`,
-  renew: "GitHubアクセスを更新",
+  renew: "GitHubへのアクセスを復旧",
   renewIntro:
     "最初に組織にサインインし、次にHabitatのGitHub接続を更新してください。",
   renewFirst: (owner) => `1. ${owner}にサインイン`,
   renewReturn:
     "GitHubが新しいタブで開きます。サインインしたら、ここに戻ってください。",
   renewSecond: "2. GitHubに進む",
+  renewDeviceInstructions:
+    "GitHubを開き、これまでと同じアカウントでコードを入力してください。組織名の横にAuthorizeボタンが表示されたら、それも押してください。",
   renewChecking: "Habitatからリポジトリを読み取れるか確認しています…",
   renewReadable: (repo) => `Habitatから${repo}を再び読み取れます。`,
   renewUnreadable: (repo) =>
     `Habitatはまだ${repo}を読み取れません。GitHubでアクセス権を確認してください。`,
   renewUnavailable:
     "GitHubへのアクセスを確認できませんでした。もう一度お試しください。",
+  renewFailure: {
+    failed:
+      "アクセスを復旧できませんでした。Habitatは以前のGitHubサインインを置き換えていません。",
+    expired:
+      "コードの有効期限が切れました。Habitatは以前のGitHubサインインを置き換えていません。",
+    changed:
+      "その間にGitHubサインインが変更されました。Habitatはそれを変更していません。",
+    unknown:
+      "アクセスが復旧したか確認できませんでした。リポジトリをもう一度確認してください。",
+  },
 });

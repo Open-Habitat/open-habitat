@@ -122,13 +122,13 @@ export function githubOrgFault(
 export function lookupView(
   name: string,
   r: Lookup,
-  canRenew = false,
+  canReconnectSite = false,
 ): LookupView {
   if (r.state === "restricted") {
     const warning = orgWarning(
       name.split("/")[0],
       r.restriction,
-      canRenew && r.site_reconnect ? name : undefined,
+      r.cli_renew || (canReconnectSite && r.site_reconnect) ? name : undefined,
     );
     return {
       state: "restricted",

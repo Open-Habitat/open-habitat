@@ -268,7 +268,7 @@ func loginFailure(err error) string {
 	var f Failure
 	if errors.As(err, &f) {
 		switch f {
-		case Expired, PermissionRefused, RedirectRejected, DeviceCodeBlocked, AccountMismatch, Cancelled, NothingGranted, FinalSyncFailed, RevokeFailed, AlreadyConnected, AuthorizationUnavailable, NotInOrganisation, MicrosoftSetupFailed, MicrosoftIdentityPermissionMissing, cloudRuleFailure:
+		case Expired, PermissionRefused, RedirectRejected, DeviceCodeBlocked, AccountMismatch, Cancelled, NothingGranted, FinalSyncFailed, RevokeFailed, AlreadyConnected, AuthorizationUnavailable, NotInOrganisation, MicrosoftSetupFailed, MicrosoftIdentityPermissionMissing, SignInChanged, cloudRuleFailure:
 			return string(f)
 		}
 	}

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
-import { ControlButton, controlClassName } from "../components/ControlElements";
+import { ControlButton } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
 import { Surface } from "../components/Surface";
 import { useText } from "../i18n";
 import { localGitHubText } from "../text/localGitHub";
+import { GitHubDevicePrompt, githubDeviceCode } from "./GitHubDevicePrompt";
 import { controlGitHubLogin, type LoginView, readLogin } from "./integrations";
 import { githubReadSignal, onGitHubReturn } from "./localGitHubObservation";
 import {
@@ -20,13 +21,13 @@ type Flow =
   | { kind: "error"; reason?: "timeout" | "disconnect" }
   | { kind: "disconnect"; generation: string }
   | { kind: "waiting"; attempt: Attempt };
-const deviceURL = "https://github.com/login/device";
 const pollInterval = 850;
 const promptLimit = 15_000;
 
 function activeAttempt(view: View): view is Attempt {
   return (
     view.provider === "github" &&
+    !view.relogin &&
     !!view.attempt_id &&
     (view.state === "starting" ||
       view.state === "device_code" ||
@@ -50,7 +51,6 @@ export function LocalGitHubSettings({
   const readFailed = observation === "failed";
   const account = readFailed ? undefined : observation;
   const [flow, setFlow] = useState<Flow>();
-  const [copyResult, setCopyResult] = useState<"copied" | "error">();
   const action = useRef<AbortController>(null);
   const owned = useRef<string>(undefined);
   const poll = useRef<AbortController>(null);
@@ -131,7 +131,6 @@ export function LocalGitHubSettings({
 
   const start = async (retry: boolean) => {
     const signal = begin();
-    setCopyResult(undefined);
     setFlow({ kind: "starting" });
     // Retry resumes a known active attempt instead of asking the host to
     // start a second one. A transport failure alone never resends the POST.
@@ -278,10 +277,7 @@ export function LocalGitHubSettings({
 
   if (account === null) return null;
   const login = account?.state === "connected" ? account : undefined;
-  const code =
-    attempt?.verification_uri === deviceURL && attempt.state === "device_code"
-      ? attempt.user_code
-      : undefined;
+  const code = githubDeviceCode(attempt);
   const disconnectFlow =
     flow?.kind === "disconnect" ||
     flow?.kind === "disconnecting" ||
@@ -370,59 +366,19 @@ export function LocalGitHubSettings({
                 )}
                 {flow.kind === "disconnect" && <p>{t.disconnectDetail}</p>}
                 {code && (
-                  <>
-                    <p>{t.instructions}</p>
-                    <div className="ig-code">
-                      <code
-                        className="ig-code-v"
-                        data-testid="local-github-code"
-                      >
-                        {code}
-                      </code>
-                      <ControlButton
-                        size="row"
-                        data-testid="local-github-copy"
-                        onPress={() => {
-                          const signal = action.current?.signal;
-                          void Promise.resolve()
-                            .then(() => navigator.clipboard.writeText(code))
-                            .then(
-                              () => {
-                                if (!signal?.aborted) setCopyResult("copied");
-                              },
-                              () => {
-                                if (!signal?.aborted) setCopyResult("error");
-                              },
-                            );
-                        }}
-                      >
-                        {t.copy}
-                      </ControlButton>
-                    </div>
-                    <a
-                      className={`ig-open ${controlClassName({ size: "row", text: true })}`}
-                      href={deviceURL}
-                      target="_blank"
-                      rel="noreferrer"
-                      data-testid="local-github-device"
-                    >
-                      {t.open}
-                    </a>
-                    {copyResult === "copied" && (
-                      <span role="status">{t.copied}</span>
-                    )}
-                  </>
+                  <GitHubDevicePrompt
+                    key={code}
+                    code={code}
+                    part="local-github"
+                  />
                 )}
-                {(flow.kind === "error" ||
-                  (code && copyResult === "error")) && (
+                {flow.kind === "error" && (
                   <p
                     role="alert"
                     className="ig-err"
                     data-testid="local-github-error"
                   >
-                    {flow.kind === "error" && flow.reason === "timeout"
-                      ? t.noCode
-                      : t.error}
+                    {flow.reason === "timeout" ? t.noCode : t.error}
                   </p>
                 )}
                 {progress && (

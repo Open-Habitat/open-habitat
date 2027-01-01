@@ -27,6 +27,7 @@ import { type CloneJobs, cloneLabel, useCloneView } from "./cloneJobs";
 import { GitHubPlaceNotice } from "./GitHubConnectionNotice";
 import {
   GitHubRenewButton,
+  useGitHubRenewalReadback,
   useReturnedGitHubRepository,
 } from "./GitHubRenewal";
 import { type GiteaSource, giteaRepos, host } from "./gitea";
@@ -188,6 +189,25 @@ export function NewWorkspacePage({
   }, [returnedRepository]);
   const [since, setSince] = useState<Since>("0");
   const [looked, setLooked] = useState<Record<string, LookupView>>({});
+  const readback = useGitHubRenewalReadback();
+  useEffect(() => {
+    if (!readback) return;
+    const name = readback.full_name;
+    setLooked((old) => ({
+      ...old,
+      [name]:
+        readback.state === "found"
+          ? {
+              state: "found",
+              name,
+              repo: choice({
+                ...readback.repository,
+                github_connection: readback.github_connection,
+              }),
+            }
+          : lookupView(name, readback, !localSignIn),
+    }));
+  }, [localSignIn, readback]);
   const [modes, setModes] = useState<Record<string, CloneMode>>({});
   const [quota, setQuota] = useState<{
     free_bytes: number;

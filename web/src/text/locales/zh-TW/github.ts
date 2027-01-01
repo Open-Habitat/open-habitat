@@ -34,13 +34,21 @@ export default locale("zh-TW", githubText, {
   samlShort: (owner) => `請重新授權存取組織${owner}的GitHub資源。`,
   samlSteps: (owner) =>
     `請先在GitHub登入組織${owner}。Habitat無法在瀏覽器中更新這項連線。如果GitHub顯示使用的是GitHub CLI，請在終端機執行 gh auth refresh --hostname github.com。否則，請回到原本連結GitHub的地方更新存取權。`,
-  renew: "更新GitHub存取權",
+  renew: "恢復 GitHub 存取",
   renewIntro: "請先登入組織，再更新Habitat的GitHub連線。",
   renewFirst: (owner) => `1. 登入${owner}`,
   renewReturn: "GitHub會在新分頁開啟。登入後請回到這裡。",
   renewSecond: "2. 繼續前往GitHub",
+  renewDeviceInstructions:
+    "開啟 GitHub，用原有的 GitHub 帳號輸入驗證碼。如果組織名稱旁有 Authorize 按鈕，也請按下。",
   renewChecking: "正在檢查Habitat能否讀取儲存庫…",
   renewReadable: (repo) => `Habitat現在可以讀取${repo}了。`,
   renewUnreadable: (repo) => `Habitat仍無法讀取${repo}。請在GitHub確認存取權。`,
   renewUnavailable: "無法檢查GitHub存取權，請再試一次。",
+  renewFailure: {
+    failed: "無法恢復存取。Habitat 沒有取代原有的 GitHub 登入。",
+    expired: "驗證碼已過期。Habitat 沒有取代原有的 GitHub 登入。",
+    changed: "GitHub 登入在這段時間已變更。Habitat 沒有更動它。",
+    unknown: "Habitat 無法確認存取是否已恢復。請重新檢查儲存庫。",
+  },
 });

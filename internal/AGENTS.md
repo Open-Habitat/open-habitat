@@ -941,6 +941,19 @@ Identity and authority:
   app's token. Habitat therefore holds no refresh token, and the gateway
   does not become a refresher: an OAuth app that issues expiring tokens is
   an installation defect, which the gateway reports at sign-in.
+- For explicit browser repair of organisation sign-in, the per-user daemon
+  can replace GitHub CLI's active `github.com` file credential. It rechecks
+  the refused repository's OAuth client ID before starting the existing
+  device flow in a private disposable `gh` configuration; the gateway and
+  browser never receive the credential. Only the same GitHub account with
+  all its previous scopes can be installed. Keep the existing file live
+  until the native writer locks are held; compare the refused credential
+  immediately before atomically replacing its two active token fields and
+  keep all other settings. Native `gh` does not share these locks: the
+  remaining same-user check-to-rename window is accepted to let people
+  restore access without a terminal, not as permission to guess at keyring
+  storage or overwrite a detected native change. Clean the staging directory
+  after an attempt and at daemon startup.
 - An integration's token or password lives only in its tool's own store in
   the person's home; the daemon writes an app password there and keeps no
   copy, and the host keeps no list of connections. The browser pastes a

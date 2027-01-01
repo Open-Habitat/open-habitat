@@ -91,19 +91,25 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	google := &googleLogin{device: pi, onSignedIn: func() { signedIn() }}
 	mux.Handle(googleLoginPath, google.handler(cfg, server.TrustedPeer))
 	githubOrgs := newGitHubOrgs(func(ctx context.Context, args ...string) ([]byte, error) { return runRepoGH(ctx, cfg.Home, args...) })
-	var githubHost *nativegh.CodeHost
+	githubHost := nativegh.NewCodeHost(cfg.Home)
+	githubHost.CleanRenewal()
+	if cfg.Provider == subject.ProviderGitHub || cfg.Provider == subject.ProviderLocal {
+		githubOrgs.cliRenewal = githubHost.SupportsRenewal
+	}
+	var localGitHub *nativegh.CodeHost
 	if cfg.Provider != subject.ProviderGitHub {
-		githubHost = nativegh.NewCodeHost(cfg.Home)
+		localGitHub = githubHost
 		mux.Handle(RepoCatalogPath, LocalGitHubCatalog(cfg, server.TrustedPeer, githubHost))
-		mux.Handle(RepoLookupPath, LocalGitHubLookup(cfg, server.TrustedPeer, githubHost))
+		mux.Handle(RepoLookupPath, LocalGitHubLookup(cfg, server.TrustedPeer, githubHost, githubOrgs))
 	} else {
+		githubHost.SetSiteAdapter(adapter)
 		mux.Handle(RepoCatalogPath, RepoCatalogHandler(cfg, server.TrustedPeer))
 		mux.Handle(RepoLookupPath, repoLookupHandlerNoting(cfg, server.TrustedPeer, githubOrgs))
 	}
 	mux.Handle(GitIdentityPath, GitIdentityHandler(cfg, server.TrustedPeer))
 	integrationEnv := newIntegrationEnv(cfg)
 	forges := Forges{Gitea: newGitea(cfg, integrationEnv), GitLab: newGitLab(cfg, integrationEnv)}
-	clones := NewCloneJobs(ctx, cfg, server.TrustedPeer).WithForges(forges).WithLocalGitHub(githubHost)
+	clones := NewCloneJobs(ctx, cfg, server.TrustedPeer).WithForges(forges).WithLocalGitHub(localGitHub)
 	server.SetPlanConsumer(clones.Plan)
 	server.SetSeedConsumer(func(ctx context.Context, s transport.Seed) string { return pi.SeedSiteKey(ctx, s.Provider, s.Key) })
 	mux.Handle(RepoClonesPath, clones.Handler())
@@ -310,7 +316,14 @@ func newIntegrations(ctx context.Context, cfg transport.Config, env integrations
 		opts = append(opts, integrations.WithGitLab(forges.GitLab))
 	}
 	if githubHost != nil {
-		opts = append(opts, integrations.WithGitHubCodeHost(githubHost))
+		if cfg.Provider != subject.ProviderGitHub {
+			opts = append(opts, integrations.WithGitHubCodeHost(githubHost))
+		}
+		if cfg.Provider == subject.ProviderGitHub || cfg.Provider == subject.ProviderLocal {
+			opts = append(opts, integrations.WithGitHubRenewal(cfg.Provider == subject.ProviderGitHub, func(ctx context.Context, repo string, prompt func(string), commit func(func() error) error) error {
+				return githubHost.RenewDevice(ctx, repo, githubCLIRefusal, prompt, commit)
+			}))
+		}
 	}
 	catalog := integrations.New(env, integrations.Production(), log, opts...)
 	catalog.Start(ctx)

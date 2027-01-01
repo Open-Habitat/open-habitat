@@ -5855,6 +5855,11 @@ export function App() {
       identity={identity}
       route={`${route.pathname}${route.search}`}
       restrictions={nativeGitHub?.restricted_orgs}
+      csrf={
+        !syntheticDemo && (signInProvider === "github" || localGitHub)
+          ? csrf
+          : undefined
+      }
       reconnect={
         !syntheticDemo && signInProvider === "github" && identity
           ? (repository) => reconnectGitHub(undefined, repository)

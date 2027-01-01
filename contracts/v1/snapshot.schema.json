@@ -271,7 +271,7 @@
                   "reconnect_repository": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$",
-                    "description": "The exact repository whose single sign-on refusal named this site's sign-in app."
+                    "description": "The exact repository whose single sign-on refusal named a sign-in Habitat can renew in the browser."
                   }
                 }
               }

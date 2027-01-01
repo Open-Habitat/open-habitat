@@ -505,7 +505,7 @@ export default locale("ja", explainModeText, {
       lead: "パスキーを確認し、このサーバーでGitHubからサインアウトします。Habitatにはサインインしたままです。",
     },
     GH20: {
-      name: "GitHubアクセスを更新",
+      name: "GitHubへのアクセスを復旧",
       lead: "Habitatがリポジトリを再び読み取れるようにする手順を開きます。",
     },
     GH21: {
@@ -514,7 +514,7 @@ export default locale("ja", explainModeText, {
     },
     GH22: {
       name: "GitHubに進む",
-      lead: "HabitatのGitHub接続を更新します。戻ると、リポジトリを読み取れるか確認します。",
+      lead: "GitHub接続の復旧を始めます。コードが表示されたらGitHubで入力してください。その後、Habitatがリポジトリを確認します。",
       grey: "先に組織のサインインを開いてください。",
     },
     J10: {

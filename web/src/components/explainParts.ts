@@ -207,8 +207,14 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   GH15: { kind: "once", sel: '[data-testid="local-github-continue"]' },
-  GH16: { kind: "once", sel: '[data-testid="local-github-copy"]' },
-  GH17: { kind: "once", sel: '[data-testid="local-github-device"]' },
+  GH16: {
+    kind: "once",
+    sel: '[data-testid="local-github-copy"], [data-testid="github-renew-copy"]',
+  },
+  GH17: {
+    kind: "once",
+    sel: '[data-testid="local-github-device"], [data-testid="github-renew-device"]',
+  },
   GH18: { kind: "once", sel: '[data-testid="local-github-cancel"]' },
   GH19: { kind: "once", sel: '[data-testid="local-github-confirm"]' },
   GH20: { kind: "once", sel: '[data-testid="github-renew"]', opens: true },

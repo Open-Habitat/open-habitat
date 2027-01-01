@@ -493,7 +493,7 @@ export default locale("zh-TW", explainModeText, {
       lead: "要求你使用通行金鑰，然後在這台伺服器上登出GitHub。你在Habitat仍會保持登入。",
     },
     GH20: {
-      name: "更新GitHub存取權",
+      name: "恢復 GitHub 存取",
       lead: "開啟更新步驟，讓Habitat再次讀取儲存庫。",
     },
     GH21: {
@@ -502,7 +502,7 @@ export default locale("zh-TW", explainModeText, {
     },
     GH22: {
       name: "繼續前往GitHub",
-      lead: "更新Habitat的GitHub連線。回來後，Habitat會檢查能否讀取儲存庫。",
+      lead: "開始恢復 GitHub 連線。如果顯示驗證碼，請在 GitHub 輸入。接著 Habitat 會檢查儲存庫。",
       grey: "請先開啟組織的登入頁面。",
     },
     J10: {

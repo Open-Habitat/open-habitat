@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/nativegh"
 	"golang.org/x/sys/unix"
 )
 
@@ -67,6 +68,15 @@ func oauthClientID(head []byte) string {
 	return id
 }
 
+func githubCLIRefusal(raw []byte) bool {
+	_, state, client := repoLookupReply(raw, true)
+	return state == "restricted_saml" && client == nativegh.CLIClientID
+}
+
+func (g *githubOrgs) canRenewCLI(state, client string) bool {
+	return state == "restricted_saml" && client == nativegh.CLIClientID && g != nil && g.cliRenewal != nil && g.cliRenewal()
+}
+
 // rateLimited is GitHub's documented 403 for a primary or secondary rate
 // limit: no requests left in the window, a Retry-After, or its message.
 func rateLimited(head, body []byte) bool {
@@ -94,9 +104,10 @@ func rateLimited(head, body []byte) bool {
 // An entry is asked about again every orgRecheck, with or without a page
 // open, so an owner's approval clears it without the person doing anything.
 type githubOrgs struct {
-	run     func(context.Context, ...string) ([]byte, error)
-	changed func()
-	every   time.Duration // orgRecheck; shorter in tests
+	run        func(context.Context, ...string) ([]byte, error)
+	changed    func()
+	cliRenewal func() bool
+	every      time.Duration // orgRecheck; shorter in tests
 
 	mu      sync.Mutex
 	orgs    map[string]restrictedOrg // by lower-case owner

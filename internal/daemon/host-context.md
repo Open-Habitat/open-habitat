@@ -407,7 +407,7 @@ agent integration list --json` has the account and its `--help` says how the
 path is built; a link to Settings alone leaves the person searching.
 
 For a refused push, read `open-habitat skill print connections`. For GitHub
-organisation sign-in, link the person to the **Renew GitHub access** button
+organisation sign-in, link the person to the **Restore GitHub access** button
 in [Code hosts](/settings/code-hosts) when Habitat offers it; terminal
 instructions are for connections Habitat cannot renew in the browser.
 

@@ -24,6 +24,8 @@ const fi = {
   open: "Avaa github.com/login/device",
   copy: "Kopioi koodi",
   copied: "Koodi kopioitu.",
+  copyError:
+    "Kopiointi ei onnistunut. Voit valita koodin ja kopioida sen itse.",
   error: "GitHub-toiminto ei onnistunut. Yritä uudelleen.",
   disconnect: "Katkaise yhteys",
   disconnectTitle: "Katkaistaanko GitHub-yhteys?",
@@ -59,6 +61,7 @@ export const localGitHubText = catalog(
     open: "Open github.com/login/device",
     copy: "Copy code",
     copied: "Code copied.",
+    copyError: "Couldn't copy the code. You can select and copy it yourself.",
     error: "The GitHub action didn't work. Try again.",
     disconnect: "Disconnect",
     disconnectTitle: "Disconnect GitHub?",

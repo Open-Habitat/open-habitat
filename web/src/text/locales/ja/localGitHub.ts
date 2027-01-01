@@ -26,6 +26,8 @@ export default locale("ja", localGitHubText, {
   open: "github.com/login/deviceを開く",
   copy: "コードをコピー",
   copied: "コードをコピーしました。",
+  copyError:
+    "コードをコピーできませんでした。画面のコードを選んでコピーしてください。",
   error: "GitHubの操作に失敗しました。もう一度お試しください。",
   disconnect: "接続を解除",
   disconnectTitle: "GitHubとの接続を解除しますか？",

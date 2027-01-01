@@ -77,6 +77,7 @@ export type Lookup =
       state: "restricted";
       restriction: "oauth_app" | "saml";
       site_reconnect?: true;
+      cli_renew?: true;
     };
 export type Observation = {
   schema_version: 1;

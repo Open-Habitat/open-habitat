@@ -211,3 +211,20 @@ func writeHosts(t *testing.T, c *CodeHost, data string) string {
 	}
 	return name
 }
+
+func TestCodeHostMultiAccountUseKeepsTheDisconnectBoundary(t *testing.T) {
+	c := fakeCodeHost(t, `printf '%s\n' '{"id":42,"login":"alice"}'`)
+	path := writeHosts(t, c, renewalHosts)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "config.yml"), []byte("version: 1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	u, err := c.Use(context.Background())
+	if err != nil || u.Account.ID != 42 {
+		t.Fatal("active account was not available for a repository read")
+	}
+	generation := u.Account.Generation
+	u.Release()
+	if err := c.Disconnect(context.Background(), generation); err == nil {
+		t.Fatal("disconnect could change the active account")
+	}
+}

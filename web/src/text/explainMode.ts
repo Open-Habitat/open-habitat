@@ -530,7 +530,7 @@ const fi = {
       lead: "Pyytää pääsyavaimen ja kirjaa GitHubin ulos tältä palvelimelta. Et kirjaudu ulos Habitatista.",
     },
     GH20: {
-      name: "Uusi GitHub-käyttöoikeus",
+      name: "Palauta pääsy GitHubiin",
       lead: "Avaa kaksi vaihetta, joilla Habitat saa organisaation repositorion taas käyttöönsä.",
     },
     GH21: {
@@ -539,7 +539,7 @@ const fi = {
     },
     GH22: {
       name: "Jatka GitHubiin",
-      lead: "Uusii Habitatin GitHub-yhteyden. Palatessasi Habitat tarkistaa, voiko se lukea repositoriota.",
+      lead: "Aloittaa GitHub-yhteyden palauttamisen. Jos saat koodin, syötä se GitHubissa. Habitat tarkistaa sitten repositorion.",
       grey: "Avaa ensin organisaation kirjautuminen.",
     },
     J10: {
@@ -4281,7 +4281,7 @@ export const explainModeText = catalog(
         lead: "Asks for your passkey and signs GitHub out on this server. You stay signed in to Habitat.",
       },
       GH20: {
-        name: "Renew GitHub access",
+        name: "Restore GitHub access",
         lead: "Opens the two steps that let Habitat read the repository again.",
       },
       GH21: {
@@ -4290,7 +4290,7 @@ export const explainModeText = catalog(
       },
       GH22: {
         name: "Continue to GitHub",
-        lead: "Renews Habitat's GitHub connection. When you return, Habitat checks whether it can read the repository.",
+        lead: "Starts restoring the GitHub connection. If you get a code, enter it on GitHub. Habitat then checks the repository.",
         grey: "Open the organization's sign-in first.",
       },
       J10: {

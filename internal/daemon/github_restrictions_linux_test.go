@@ -226,16 +226,18 @@ func TestLookupNotesRestrictionAndAgentReplyKeepsItsShape(t *testing.T) {
 	}
 }
 
-func TestRepoLookupOffersSiteReconnectOnlyForExactClientID(t *testing.T) {
+func TestRepoLookupOffersRenewalOnlyForTheIdentifiedApp(t *testing.T) {
 	cfg := repoFixtureConfig(t)
+	const cli = "X-OAuth-Client-Id: " + nativegh.CLIClientID + "\r\n"
 	for _, tc := range []struct {
-		name, headers string
-		want          bool
+		name, headers   string
+		file, site, cli bool
 	}{
-		{"site", "x-oauth-client-id: synthetic-site\r\n", true},
-		{"cli", "X-OAuth-Client-Id: 178c6fc778ccc68e1d6a\r\n", false},
-		{"no id", "", false},
-		{"ambiguous", "X-OAuth-Client-Id: synthetic-site\r\nX-OAuth-Client-Id: other\r\n", false},
+		{"site", "x-oauth-client-id: synthetic-site\r\n", true, true, false},
+		{"cli file", cli, true, false, true},
+		{"cli unavailable", cli, false, false, false},
+		{"no id", "", true, false, false},
+		{"ambiguous", cli + "X-OAuth-Client-Id: synthetic-site\r\n", true, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run := func(_ context.Context, args ...string) ([]byte, error) {
@@ -248,11 +250,14 @@ func TestRepoLookupOffersSiteReconnectOnlyForExactClientID(t *testing.T) {
 			request := repoGet(RepoLookupPath + "?full_name=example-org%2Fprivate")
 			request.Header.Set(githubSiteClientHeader, "synthetic-site")
 			w := httptest.NewRecorder()
-			repoLookupHandler(cfg, func(*http.Request) bool { return true }, run).ServeHTTP(w, request)
+			orgs := newGitHubOrgs(nil)
+			orgs.cliRenewal = func() bool { return tc.file }
+			repoLookupHandlerAt(cfg, func(*http.Request) bool { return true }, run, RepoLookupPath, orgs).ServeHTTP(w, request)
 			body := w.Body.String()
 			if w.Code != 200 || !strings.Contains(body, `"restriction":"saml"`) ||
-				strings.Contains(body, `"site_reconnect":true`) != tc.want ||
-				strings.Contains(body, "example.invalid") || strings.Contains(body, "synthetic-site") {
+				strings.Contains(body, `"site_reconnect":true`) != tc.site ||
+				strings.Contains(body, `"cli_renew":true`) != tc.cli ||
+				strings.Contains(body, "example.invalid") || strings.Contains(body, "synthetic-site") || strings.Contains(body, nativegh.CLIClientID) {
 				t.Fatalf("%d %s", w.Code, body)
 			}
 		})

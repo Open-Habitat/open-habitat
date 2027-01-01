@@ -897,11 +897,12 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		if ghState == "unreachable" && gh.Attempt > 0 && !gh.Since.IsZero() && !gh.NextAt.IsZero() {
 			nativeGitHub["retry"] = map[string]any{"attempt": min(gh.Attempt, 100000), "attempts": nativegh.RetryAttempts, "since": gh.Since.UTC().Format(time.RFC3339), "next_at": gh.NextAt.UTC().Format(time.RFC3339)}
 		}
-		if orgs := controller.githubOrgs().list(); len(orgs) > 0 {
+		githubOrgs := controller.githubOrgs()
+		if orgs := githubOrgs.list(); len(orgs) > 0 {
 			restricted := make([]map[string]string, 0, len(orgs))
 			for _, o := range orgs {
 				row := map[string]string{"owner": o.Owner, "restriction": o.Kind}
-				if cfg.Provider == subject.ProviderGitHub && o.Kind == "saml" && o.clientID != "" && o.clientID == r.Header.Get(githubSiteClientHeader) {
+				if githubOrgs.canRenewCLI("restricted_"+o.Kind, o.clientID) || cfg.Provider == subject.ProviderGitHub && o.Kind == "saml" && o.clientID != "" && o.clientID == r.Header.Get(githubSiteClientHeader) {
 					row["reconnect_repository"] = o.Repo
 				}
 				restricted = append(restricted, row)

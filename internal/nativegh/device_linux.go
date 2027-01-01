@@ -7,12 +7,27 @@ import (
 	"io"
 	"os/exec"
 	"regexp"
+	"strings"
+	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/deathsig"
 )
 
 const DeviceVerificationURI = "https://github.com/login/device"
 
 const deviceLoginTime = 15 * time.Minute
+
+type deviceConfig struct {
+	dir    string
+	scopes []string
+}
+
+func deviceConfigEnv(env []string, dir string) []string {
+	// gh's activation still tries to move a keyring entry even when
+	// --insecure-storage was set. Do not let staging reach a live bus.
+	return append(env, "GH_CONFIG_DIR="+dir, "DBUS_SESSION_BUS_ADDRESS=unix:path=/proc/self/fd/-1")
+}
 
 var deviceCodeLine = regexp.MustCompile(`^! First copy your one-time code: ([A-Z0-9]{4}-[A-Z0-9]{4})$`)
 
@@ -101,17 +116,33 @@ func (t *deviceTranscript) consume(line []byte) {
 // account. The caller must serialize its native mutations, check for existing
 // accounts and private storage before launching, and reobserve state after
 // gh exits. Exit success is not itself proof of a usable connection.
-func runDeviceLogin(parent context.Context, home, program string, check func(completing bool) bool, relay func(code string)) (string, error) {
+func runDeviceLogin(parent context.Context, home, program string, check func(completing bool) bool, relay func(code string), isolated ...deviceConfig) (string, error) {
 	ctx, cancel := context.WithTimeout(parent, deviceLoginTime)
 	defer cancel()
 	transcript := &deviceTranscript{relay: relay, cancel: cancel, check: check}
-	cmd := exec.CommandContext(ctx, program, "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https")
+	args := []string{"auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"}
+	env := codeHostEnv(home)
+	if len(isolated) != 0 {
+		config := isolated[0]
+		args = append(args, "--insecure-storage") // private staging file, never the system keyring
+		if len(config.scopes) != 0 {
+			args = append(args, "--scopes", strings.Join(config.scopes, ","))
+		}
+		env = deviceConfigEnv(env, config.dir)
+	}
+	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = home
-	cmd.Env = codeHostEnv(home)
+	cmd.Env = env
 	cmd.Stdout = io.Discard
 	cmd.Stderr = transcript
 	cmd.WaitDelay = time.Second
-	if err := cmd.Run(); ctx.Err() != nil || err != nil || !transcript.shown || transcript.login == "" {
+	var err error
+	if len(isolated) != 0 {
+		err = deathsig.Run(cmd, syscall.SIGKILL)
+	} else {
+		err = cmd.Run()
+	}
+	if ctx.Err() != nil || err != nil || !transcript.shown || transcript.login == "" {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return "", context.DeadlineExceeded
 		}

@@ -25,6 +25,7 @@ export default locale("zh-CN", localGitHubText, {
   open: "打开github.com/login/device",
   copy: "复制代码",
   copied: "代码已复制。",
+  copyError: "无法复制验证码。请选中屏幕上的验证码并手动复制。",
   error: "GitHub操作失败。请重试。",
   disconnect: "断开连接",
   disconnectTitle: "断开GitHub连接？",

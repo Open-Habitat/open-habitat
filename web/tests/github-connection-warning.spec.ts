@@ -512,6 +512,174 @@ for (const outcome of ["restricted", "found"] as const)
     await expect(page.getByTestId("github-connection-ok")).toHaveCount(0);
   });
 
+for (const outcome of [
+  "found",
+  "restricted",
+  "expired",
+  "abandoned",
+  "restart",
+] as const)
+  test(`@github-cli-renew keeps the device code and checks the exact repository (${outcome})`, async ({
+    page,
+    context,
+  }) => {
+    const repository = "example-org/handbook";
+    const attempt_id = "20270101T100000.000000001";
+    const attempt = {
+      schema_version: 1,
+      provider: "github",
+      relogin: true,
+      attempt_id,
+    };
+    const code = "ABCD-1234";
+    let state: "device_code" | "completed" | "failed" | "none" = "device_code";
+    let lookedUp = 0;
+    let started = 0;
+    let cancelled = 0;
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await nativeGitHub(page, "connected", "fixture-user");
+    await page.route("**/api/v1/onboarding/github/repository?*", (route) => {
+      expect(new URL(route.request().url()).searchParams.get("full_name")).toBe(
+        repository,
+      );
+      lookedUp++;
+      return route.fulfill({
+        json: {
+          schema_version: 1,
+          full_name: repository,
+          ...(state === "completed" && outcome === "found"
+            ? {
+                state: "found",
+                repository: {
+                  full_name: repository,
+                  private: true,
+                  description: "Synthetic handbook",
+                  html_url: `https://github.com/${repository}`,
+                  pushed_at: null,
+                  size_kib: 8,
+                  default_branch: "main",
+                  owner_type: "Organization",
+                },
+              }
+            : { state: "restricted", restriction: "saml", cli_renew: true }),
+        },
+      });
+    });
+    await page.route(
+      /\/api\/v1\/integrations\/login(?:\?provider=github)?$/,
+      (route) => {
+        const request = route.request();
+        if (request.method() === "POST") {
+          expect(request.postDataJSON()).toEqual({
+            action: "start",
+            provider: "github",
+            repository,
+          });
+          started++;
+        } else if (request.method() === "DELETE") {
+          expect(request.postDataJSON()).toEqual({
+            action: "cancel",
+            attempt_id,
+          });
+          cancelled++;
+          return route.fulfill({
+            json: { ...attempt, state: "failed", failure: "cancelled" },
+          });
+        }
+        return route.fulfill({
+          json:
+            state === "none"
+              ? { schema_version: 1, state }
+              : {
+                  ...attempt,
+                  state,
+                  ...(state === "device_code"
+                    ? {
+                        user_code: code,
+                        verification_uri: "https://github.com/login/device",
+                        expires_at: "2027-01-01T10:15:00Z",
+                      }
+                    : {}),
+                  ...(state === "failed" ? { failure: "expired" } : {}),
+                },
+        });
+      },
+    );
+    await context.route("https://github.com/**", (route) =>
+      route.fulfill({ body: "Synthetic GitHub sign-in" }),
+    );
+    await signIn(page);
+    await page.goto("/workspaces/new?source=github");
+    const search = page.getByTestId("repository-search");
+    await search.fill(repository);
+    const renew = page
+      .getByTestId("repository-lookup")
+      .getByTestId("github-renew");
+    await expect(renew).toHaveText("Palauta pääsy GitHubiin");
+    await renew.click();
+    const dialog = page.getByTestId("github-renew-dialog");
+    await expect(dialog.getByRole("heading")).toHaveText(
+      "Palauta pääsy GitHubiin",
+    );
+    const next = dialog.getByTestId("github-renew-continue");
+    await expect(next).toBeDisabled();
+    expect(started).toBe(0);
+    const org = context.waitForEvent("page");
+    await dialog.getByTestId("github-renew-sign-in").click();
+    await (await org).close();
+    await next.click();
+    await expect(dialog.getByTestId("github-renew-code")).toHaveText(code);
+    expect(started).toBe(1);
+    const open = dialog.getByTestId("github-renew-device");
+    await expect(open).toHaveAttribute(
+      "href",
+      "https://github.com/login/device",
+    );
+    if (outcome === "found") {
+      for (const width of [900, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(open).toBeInViewport();
+        await expect(dialog.getByTestId("github-renew-copy")).toBeInViewport();
+        if (process.env.OH_VISUAL_CAPTURE === "1") {
+          await page.screenshot({
+            path: `test-results/evidence/github-cli-${width}.png`,
+          });
+        }
+      }
+      await dialog.getByTestId("github-renew-copy").click();
+      await expect(dialog.getByText("Koodi kopioitu.")).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        code,
+      );
+    }
+    const device = context.waitForEvent("page");
+    await open.click();
+    await (await device).close();
+    await expect(dialog.getByTestId("github-renew-code")).toHaveText(code);
+    const before = lookedUp;
+    if (outcome === "abandoned") {
+      await dialog.getByRole("button", { name: "Peruuta" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(() => cancelled).toBe(1);
+    } else if (outcome === "expired" || outcome === "restart") {
+      state = outcome === "expired" ? "failed" : "none";
+      await expect(dialog.getByTestId("github-renew-failure")).toHaveAttribute(
+        "data-reason",
+        outcome === "expired" ? "expired" : "unknown",
+      );
+      expect(lookedUp).toBe(before);
+    } else {
+      state = "completed";
+      await expect(dialog.getByTestId("github-renew-result")).toHaveAttribute(
+        "data-state",
+        outcome,
+      );
+      expect(lookedUp).toBeGreaterThan(before);
+      await expect(search).toHaveValue(repository);
+      if (outcome === "found") await expect(renew).toHaveCount(0);
+    }
+  });
+
 test("@github-connection a repository its organisation keeps out says why instead of not found", async ({
   page,
 }) => {

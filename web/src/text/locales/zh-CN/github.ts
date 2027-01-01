@@ -34,14 +34,22 @@ export default locale("zh-CN", githubText, {
   samlShort: (owner) => `请重新授权访问组织${owner}的GitHub资源。`,
   samlSteps: (owner) =>
     `请先在GitHub上登录组织${owner}。Habitat无法在浏览器中续期此连接。如果GitHub提示使用的是GitHub CLI，请在终端运行 gh auth refresh --hostname github.com。否则，请在原来连接GitHub的地方续期。`,
-  renew: "续期GitHub访问权限",
+  renew: "恢复 GitHub 访问",
   renewIntro: "请先登录组织，然后续期Habitat的GitHub连接。",
   renewFirst: (owner) => `1. 登录${owner}`,
   renewReturn: "GitHub会在新标签页中打开。登录后请返回此处。",
   renewSecond: "2. 继续前往GitHub",
+  renewDeviceInstructions:
+    "打开 GitHub，用原来的 GitHub 账号输入验证码。如果组织名称旁有 Authorize 按钮，也请点击。",
   renewChecking: "正在检查Habitat能否读取仓库…",
   renewReadable: (repo) => `Habitat现在可以读取${repo}了。`,
   renewUnreadable: (repo) =>
     `Habitat仍无法读取${repo}。请在GitHub中检查访问权限。`,
   renewUnavailable: "无法检查GitHub访问权限，请重试。",
+  renewFailure: {
+    failed: "未能恢复访问。Habitat 没有替换原来的 GitHub 登录。",
+    expired: "验证码已过期。Habitat 没有替换原来的 GitHub 登录。",
+    changed: "GitHub 登录在此期间发生了变化。Habitat 没有更改它。",
+    unknown: "Habitat 无法确认访问是否已恢复。请重新检查仓库。",
+  },
 });

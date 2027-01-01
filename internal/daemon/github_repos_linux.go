@@ -132,7 +132,11 @@ func LocalGitHubCatalog(cfg transport.Config, trusted func(*http.Request) bool, 
 	return repoCatalogHandlerAt(cfg, trusted, nil, RepoCatalogPath, host)
 }
 
-func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, host *nativegh.CodeHost) http.Handler {
+func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, host *nativegh.CodeHost, observer ...*githubOrgs) http.Handler {
+	var orgs *githubOrgs
+	if len(observer) != 0 {
+		orgs = observer[0]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name, ok := lookupNameAt(r, RepoLookupPath)
 		if !ok || !historyAuthorized(cfg, trusted, r) {
@@ -151,10 +155,15 @@ func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, h
 		raw, err := u.RepositoryAPI(ctx, "/repos/"+name, true)
 		var exit *exec.ExitError
 		if err == nil || errors.As(err, &exit) && exit.ExitCode() == 1 {
-			item, state, _ := repoLookupReply(raw, err != nil)
+			item, state, clientID := repoLookupReply(raw, err != nil)
+			orgs.noteLookup(name, state, clientID)
 			switch state {
 			case "restricted_saml", "restricted_oauth_app":
-				historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")})
+				reply := map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")}
+				if orgs.canRenewCLI(state, clientID) {
+					reply["cli_renew"] = true
+				}
+				historyJSON(w, reply)
 				return
 			case "found":
 				if strings.EqualFold(name, item.FullName) {
@@ -386,7 +395,9 @@ func repoLookupHandlerAt(cfg transport.Config, trusted func(*http.Request) bool,
 				break
 			}
 			reply := map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")}
-			if state == "restricted_saml" && clientID != "" && clientID == r.Header.Get(githubSiteClientHeader) {
+			if orgs.canRenewCLI(state, clientID) {
+				reply["cli_renew"] = true
+			} else if state == "restricted_saml" && clientID != "" && clientID == r.Header.Get(githubSiteClientHeader) {
 				reply["site_reconnect"] = true
 			}
 			historyJSON(w, reply)

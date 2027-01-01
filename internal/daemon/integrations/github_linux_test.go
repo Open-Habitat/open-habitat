@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/nativegh"
 )
@@ -54,5 +55,78 @@ func TestGitHubDeviceRelayOwnsPromptAndCancellation(t *testing.T) {
 	}
 	if code, out, raw := call(t, browser, "DELETE", LoginPath, ownerA, cancel); code != 200 || out["state"] != "failed" || out["user_code"] != nil {
 		t.Fatalf("owner failed to cancel and clear prompt: %d %s", code, raw)
+	}
+}
+
+func TestGitHubCLIRenewalUsesTheSameOwnedRelay(t *testing.T) {
+	for _, cancelFirst := range []bool{false, true} {
+		name := "complete"
+		if cancelFirst {
+			name = "cancel"
+		}
+		t.Run(name, func(t *testing.T) {
+			approved := make(chan struct{})
+			installed := make(chan struct{})
+			c := testCatalog(t, newHome(t), nil, WithGitHubRenewal(true, func(ctx context.Context, repo string, prompt func(string), commit func(func() error) error) error {
+				if repo != "team/project" {
+					t.Error("renewal did not keep the exact repository")
+				}
+				prompt("ABCD-1234")
+				select {
+				case <-approved:
+				case <-ctx.Done():
+				}
+				return commit(func() error { close(installed); return nil })
+			}))
+			routes := c.Handler(allow)
+			start := map[string]any{"action": "start", "provider": "github", "repository": "team/project"}
+			const agentLogin = "/agent/v1/integrations/login"
+			if code, _, _ := call(t, c.AgentHandler(allow, "", "", agentLogin, "", ""), "POST", agentLogin, ownerA, start); code != 400 {
+				t.Fatal("renewal did not require a web session")
+			}
+			if code, _, _ := call(t, routes, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "github"}); code != 400 {
+				t.Fatal("a site session could start a not-yet-connected CLI sign-in")
+			}
+			code, out, raw := call(t, routes, "POST", LoginPath, ownerA, start)
+			if code != 200 || out["state"] != "device_code" || out["relogin"] != true || out["user_code"] != "ABCD-1234" {
+				t.Fatalf("owner did not receive the renewal prompt: %d %s", code, raw)
+			}
+			if code, out, raw := call(t, routes, "GET", LoginPath+"?provider=github", ownerB, nil); code != 200 || out["state"] != "none" {
+				t.Fatalf("another session read the renewal prompt: %d %s", code, raw)
+			}
+			if !cancelFirst {
+				close(approved)
+				select {
+				case <-installed:
+				case <-time.After(5 * time.Second):
+					t.Fatal("approval did not install")
+				}
+			}
+			code, out, raw = call(t, routes, "DELETE", LoginPath, ownerA, map[string]any{"action": "cancel", "attempt_id": out["attempt_id"]})
+			want := "completed"
+			if cancelFirst {
+				want = "failed"
+			}
+			if code != 200 || out["state"] != want || out["user_code"] != nil {
+				t.Fatalf("renewal not in expected state %s: %d %s", want, code, raw)
+			}
+			if cancelFirst {
+				select {
+				case <-installed:
+					t.Fatal("abandoned renewal installed a credential")
+				default:
+				}
+			}
+		})
+	}
+}
+
+func TestGitHubCLIReportsTheNativeSignInChanged(t *testing.T) {
+	c := testCatalog(t, newHome(t), nil, WithGitHubRenewal(true, func(context.Context, string, func(string), func(func() error) error) error {
+		return nativegh.ErrRenewalChanged
+	}))
+	code, out, raw := call(t, c.Handler(allow), "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "github", "repository": "team/project"})
+	if code != 200 || out["state"] != "failed" || out["failure"] != "sign_in_changed" || out["user_code"] != nil {
+		t.Fatalf("changed sign-in did not reach the browser: %d %s", code, raw)
 	}
 }

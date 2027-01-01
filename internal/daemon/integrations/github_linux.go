@@ -79,11 +79,17 @@ func WithGitHubCodeHost(host GitHubCodeHost) func(*Catalog) {
 	return func(c *Catalog) { c.github = host }
 }
 
-func (c *Catalog) startGitHub(owner string) error {
+type gitHubRenewal func(context.Context, string, func(string), func(func() error) error) error
+
+func WithGitHubRenewal(site bool, renew gitHubRenewal) func(*Catalog) {
+	return func(c *Catalog) { c.githubSite, c.githubRenew = site, renew }
+}
+
+func (c *Catalog) startGitHub(owner, repository string) error {
 	r := &c.relay
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if c.github == nil || !sessionOwner.MatchString(owner) || r.closed {
+	if (repository == "" && c.github == nil || repository != "" && c.githubRenew == nil) || !sessionOwner.MatchString(owner) || r.closed {
 		return errAttemptMissing
 	}
 	if old := r.attempts[GitHub]; old != nil && (!finished(old.state) || !channelClosed(old.done)) {
@@ -91,7 +97,7 @@ func (c *Catalog) startGitHub(owner string) error {
 	}
 	until := c.now().Add(15 * time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	a := &attempt{owner: owner, id: c.attemptID(), provider: GitHub, state: "starting", cancel: cancel, until: until, done: make(chan struct{})}
+	a := &attempt{owner: owner, id: c.attemptID(), provider: GitHub, relogin: repository != "", state: "starting", cancel: cancel, until: until, done: make(chan struct{})}
 	r.put(a)
 	c.background.Add(1)
 	go func() {
@@ -100,7 +106,7 @@ func (c *Catalog) startGitHub(owner string) error {
 		defer cancel()
 		promptTimer := time.AfterFunc(githubPromptTimeout, cancel)
 		defer promptTimer.Stop()
-		_, err := c.github.ConnectDevice(ctx, func(code string) {
+		prompt := func(code string) {
 			if !promptTimer.Stop() {
 				// The timeout owns this attempt even if its callback has not run yet.
 				cancel()
@@ -110,12 +116,31 @@ func (c *Catalog) startGitHub(owner string) error {
 				a.state = "device_code"
 				a.prompt = Prompt{VerificationURI: nativegh.DeviceVerificationURI, UserCode: code, ExpiresAt: until}
 			})
-		})
+		}
+		var err error
+		if repository == "" {
+			_, err = c.github.ConnectDevice(ctx, prompt)
+		} else {
+			err = c.githubRenew(ctx, repository, prompt, func(install func() error) error {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				if r.closed || !r.holds(a) || finished(a.state) || ctx.Err() != nil {
+					return context.Canceled
+				}
+				if err := install(); err != nil {
+					return err
+				}
+				a.state, a.prompt = "completed", Prompt{}
+				return nil
+			})
+		}
 		c.setAttempt(a, func() {
 			a.prompt = Prompt{}
 			switch {
 			case errors.Is(ctx.Err(), context.DeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
 				a.state, a.failure = "failed", Expired
+			case errors.Is(err, nativegh.ErrRenewalChanged):
+				a.state, a.failure = "failed", SignInChanged
 			case err != nil || ctx.Err() != nil:
 				a.state, a.failure = "failed", ToolFailed
 			default:

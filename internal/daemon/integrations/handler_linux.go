@@ -504,6 +504,7 @@ type loginRequest struct {
 	Folders     []string `json:"folders"`
 	Level       Level    `json:"level"`
 	TenantID    string   `json:"tenant_id"`
+	Repository  string   `json:"repository"`
 }
 
 // requestTenant is a request's tenant id in the name's lowercase form: only
@@ -532,13 +533,13 @@ func (c *Catalog) loginRequest(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery != "" {
 		q := r.URL.Query()
 		p := Provider(q.Get("provider"))
-		if len(q) != 1 || len(q["provider"]) != 1 || (c.entry(p) == nil && (p != GitHub || c.github == nil)) || r.Method != http.MethodGet {
+		if len(q) != 1 || len(q["provider"]) != 1 || (c.entry(p) == nil && (p != GitHub || c.github == nil && !c.githubSite)) || r.Method != http.MethodGet {
 			fail(w, 400, "invalid_request")
 			return
 		}
 		provider = p
 	}
-	if provider == GitHub && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
+	if provider == GitHub && !c.githubSite && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
 		fail(w, 403, "cross_user_denied")
 		return
 	}
@@ -572,18 +573,22 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 		}
 		c.relay.mu.Unlock()
 	}
-	if target == GitHub && sessionOwner.MatchString(owner) && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
+	if target == GitHub && sessionOwner.MatchString(owner) && !c.githubSite && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
 		fail(w, 403, "cross_user_denied")
+		return
+	}
+	if in.Repository != "" && (r.Method != http.MethodPost || in.Action != "start" || in.Provider != GitHub) {
+		fail(w, 400, "invalid_request")
 		return
 	}
 	switch {
 	case r.Method == http.MethodPost && in.Action == "start" && in.AttemptID == "" && in.RedirectURL == "" && in.Folders == nil:
 		if in.Provider == GitHub {
-			if c.github == nil || !sessionOwner.MatchString(owner) || in.Address != "" || in.TenantID != "" || in.Level != "" {
+			if (in.Repository == "" && c.github == nil || in.Repository != "" && c.githubRenew == nil) || !sessionOwner.MatchString(owner) || in.Address != "" || in.TenantID != "" || in.Level != "" {
 				fail(w, 400, "invalid_request")
 				return
 			}
-			err = c.startGitHub(owner)
+			err = c.startGitHub(owner, in.Repository)
 			break
 		}
 		e, ok := c.entry(in.Provider).(LoginEntry)

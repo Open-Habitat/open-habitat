@@ -236,6 +236,7 @@ export type LoginFailure =
   | "device_code_blocked"
   | "account_mismatch"
   | "tool_failed"
+  | "sign_in_changed"
   | "cancelled"
   | "quota_insufficient"
   | "quota_unavailable"
@@ -366,10 +367,12 @@ function write(
   csrf: string,
   body: unknown,
   signal?: AbortSignal,
+  keepalive?: boolean,
 ) {
   return mutationFetch(command, url, {
     method,
     signal,
+    keepalive,
     credentials: "same-origin",
     cache: "no-store",
     headers: {
@@ -575,12 +578,13 @@ export function controlGitHubLogin(
   csrf: string,
   attempt?: string,
   signal?: AbortSignal,
+  repository?: string,
 ) {
   return sendLogin(
     csrf,
     attempt
       ? { action: "cancel", attempt_id: attempt }
-      : { action: "start", provider: "github" },
+      : { action: "start", provider: "github", repository },
     "github",
     signal,
   );
@@ -588,7 +592,9 @@ export function controlGitHubLogin(
 
 async function sendLogin<P extends ProviderId | "github">(
   csrf: string,
-  control: LoginControl | { action: "start"; provider: "github" },
+  control:
+    | LoginControl
+    | { action: "start"; provider: "github"; repository?: string },
   provider?: P,
   signal?: AbortSignal,
 ): Promise<LoginView<P>> {
@@ -605,6 +611,7 @@ async function sendLogin<P extends ProviderId | "github">(
     csrf,
     control,
     signal,
+    provider === "github" && control.action === "cancel",
   );
   return readLoginReply(response, provider);
 }
