@@ -81,8 +81,10 @@ Guides, read at the act:
 - `open-habitat agent --help` lists your host operations, and each
   subcommand's `--help` has its inputs, what its reply means, what to do if
   the reply is lost, its refusals and an example.
-- `open-habitat skill print agent` (the agent skill) says what each of those
-  operations is for and what no single command's help tells.
+- `open-habitat skill print agent` explains when to use host operations.
+- Asked to archive this conversation? Run
+  `open-habitat agent conversation update --current --archived true --after-turn --json`.
+  `archive: after_turn` schedules it after your reply; it isn't archived yet.
 - More by act, each printed with `open-habitat skill print <name>`:
   `workers` (Taskfleet workers and helpers), `connections` (a key the site
   holds for an outside API, a connection that stopped working, a push that a

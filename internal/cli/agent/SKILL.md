@@ -359,10 +359,11 @@ conversation when done, run this during your reply:
 open-habitat agent conversation update --current --archived true --after-turn --json
 ```
 
-`archive: after_turn` means Habitat will try once the reply is saved. Finish
-the reply without starting more work. A new message, question or permission
-can keep it open. Running work or a pending wake that needs agreement is
-named and nothing is scheduled. Do not retry on a timer.
+`archive: after_turn` means scheduled, not archived. Finish the reply without
+starting more work. A new message, question or permission can keep it open.
+If refused (for example, running work or a pending wake needs agreement), say
+why it was not scheduled. If the receipt is missing, say you cannot confirm
+scheduling. Do not retry on a timer.
 
 Archiving (`conversation update --archived`) stops
 the conversation's background work with the person's agreement; unfinished
