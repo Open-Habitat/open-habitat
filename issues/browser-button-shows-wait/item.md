@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: testing
+status: open
 priority: normal
 related: ['@amazingly-charming-amount', '@server-browser-hard-to-find', '@browser-card-loses-its-button', '@shown-place-goes-unnoticed']
 preparation: ready
@@ -26,9 +26,11 @@ The maintainer chose *Lippu* from round 1 (1.1.2027): the same mark in the strip
 
 After round 2 (1.1.2027) the maintainer chose none of its knocks. He wants instead to see **how each of the three marks comes into being**: how the button in the strip takes on its blue look, how the request arrives in the list under *Your turn*, and how the notification arrives in the header. Each gets its own transition.
 
+After round 3 (1.1.2027) the maintainer chose *Siirto* for a mark that comes into view where there was none. He wants one thing changed: the mark keeps **the browser's own icon**, also when it calls for attention, instead of turning into a flag. That needs an attention form of the icon, which (a) an icon already on the screen transforms into, and (b) arrives with *Siirto* where no icon normally stands.
+
 ## Next action
 
-The lasting flag is built and goes into the next release without a movement. Round 3: riffs on the three transitions together.
+Round 4: riffs on the attention form of the browser's icon and on the transformation into it, with *Siirto* kept for the arrivals. The flag of the released version stays until one is chosen.
 
 ## Constraints
 
