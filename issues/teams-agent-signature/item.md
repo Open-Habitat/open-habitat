@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: testing
+status: open
 priority: normal
 related: ['@m365-teams-messages']
 preparation: ready
@@ -28,9 +28,11 @@ After round 1 (1.1.2027) the maintainer wants to continue from *Oma rivi*, chang
 
 After round 2 (1.1.2027): all of its directions are too complicated. **Only a settings page** that shows what the signature is, and where it can be turned off in one way or another. Nothing about it is edited or chosen on the approval card.
 
+Round 3 (1.1.2027): the maintainer chose *Kytkin*. One card on a Teams page in Settings with the text and *On / Off*; the words are kept while it is off.
+
 ## Next action
 
-Prototype round 3: riffs on that one settings page.
+Build *Kytkin* from `design-system/prototypes/rounds/2027-01-01-teams-signature-3`.
 
 ## To settle
 
