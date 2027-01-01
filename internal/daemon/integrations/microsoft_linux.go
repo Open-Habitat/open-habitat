@@ -495,11 +495,11 @@ var microsoftTeamsSendTools = []string{"send-chat-message", "send-channel-messag
 var microsoftOutlookTools = []string{
 	"list-mail-messages", "list-mail-folders", "list-mail-child-folders", "create-mail-folder",
 	"create-mail-child-folder", "update-mail-folder", "delete-mail-folder",
-	"list-mail-folder-messages", "get-mail-message", "send-mail", "create-draft-email",
+	"list-mail-folder-messages", "get-mail-message", "send-mail",
 	"delete-mail-message", "move-mail-message", "update-mail-message", "add-mail-attachment",
 	"create-mail-attachment-upload-session", "list-mail-attachments", "delete-mail-attachment",
 	"forward-mail-message", "reply-mail-message", "reply-all-mail-message", "create-forward-draft",
-	"create-reply-draft", "create-reply-all-draft", "send-draft-message", "list-mail-rules",
+	"create-reply-all-draft", "send-draft-message", "list-mail-rules",
 	"create-mail-rule", "update-mail-rule", "delete-mail-rule", "list-focused-inbox-overrides",
 	"create-focused-inbox-override", "update-focused-inbox-override", "delete-focused-inbox-override",
 	"get-mail-message-mime", "get-mail-attachment-content", "get-mailbox-settings",

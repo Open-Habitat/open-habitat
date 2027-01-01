@@ -29,9 +29,10 @@ var microsoftExcludedFileTools = []string{
 // The pinned server's mail, calendar and contacts presets name these too, but
 // they stay outside the Outlook surface: the sign-in tools belong to Settings,
 // skipping Deleted Items is a permanent deletion no agent is offered, and
-// list-rooms is a new read not yet placed in an area.
+// list-rooms is a read not placed in an area. New-message and reply drafts
+// go through the keyed command, not the native unkeyed tools.
 var microsoftExcludedOutlookTools = slices.Concat(msmcp.SignIn, []string{
-	"delete-mail-message-skip-deleted-items", "list-rooms",
+	"delete-mail-message-skip-deleted-items", "list-rooms", "create-draft-email", "create-reply-draft",
 })
 
 // The level's files grant is the one the server may request: write levels
@@ -364,7 +365,7 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 	// surface. Even a full personal grant must not expose shared tools.
 	for _, scopes := range []string{microsoftLevelScopes[LevelFull], "User.Read Mail.Read Mail.Read.Shared", "User.Read Mail.Read.Shared"} {
 		want := strings.Contains(scopes, msmcp.SharedMailScope)
-		refused := []string{"send-shared-mailbox-mail", "update-shared-mailbox-message", "create-shared-mailbox-draft"}
+		refused := []string{"send-shared-mailbox-mail", "update-shared-mailbox-message", "create-shared-mailbox-draft", "create-draft-email", "create-reply-draft"}
 		if !want {
 			refused = append(refused, msmcp.SharedMailTools...)
 		}
