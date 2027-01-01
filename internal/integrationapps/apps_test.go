@@ -45,6 +45,9 @@ func TestValidIsTheDaemonRuleAndTheProviderFormat(t *testing.T) {
 		{"microsoft", map[string]string{"client_id": "not-a-guid", "tenant_id": other}, false, false},
 		{"microsoft", map[string]string{"client_id": guid, "tenant_id": "contoso.onmicrosoft.com"}, false, false},
 		{"microsoft", map[string]string{"client_id": guid, "tenant_id": other, "client_secret": "x"}, true, false},
+		{"zoom", map[string]string{"client_id": "example_zoom_public_id"}, true, true},
+		{"zoom", map[string]string{"client_id": "example_zoom_public_id", "client_secret": "never-accepted"}, true, false},
+		{"zoom", map[string]string{"client_id": "contains spaces"}, false, false},
 		{"imap", map[string]string{"client_id": "a", "client_secret": "b"}, false, false},
 		// A level's application is its provider's kind of registration.
 		{"microsoft_read", map[string]string{"client_id": guid, "tenant_id": other}, true, true},

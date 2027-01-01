@@ -965,6 +965,12 @@ Identity and authority:
   `~/.local/state/open-habitat/sync-at-boot` exists exactly
   while the person has a syncing account; it is the one thing the root broker
   may look at in a home, and only for whether it exists.
+- Zoom's public app only admits the exact user-level meeting scopes and the
+  one signed-in host. Keep both rotating tokens in the private adapter;
+  never give a model a host start URL. Check meeting ownership before a
+  read or deletion and require the browser permission hook for deletion.
+  A durable pending creation receipt is not evidence that no meeting was
+  made; keep it across reconnects and restarts and never dispatch it again.
 - A Microsoft connection is a user in one organisation. Its name is
   `<address>~<tenant GUID>`, lowercase and one path segment, and every store,
   Pi entry's `--account`, the daemon's Microsoft endpoint and the catalog key
@@ -1022,7 +1028,7 @@ Identity and authority:
   deletes nothing in any home.
 - Host apply owns only the `tools` section of
   `/opt/open-habitat/integrations.json`, derived from the pinned integrations
-  profile. The application sections beside it (Google, Microsoft, Dropbox)
+  profile. The application sections beside it (Google, Microsoft, Dropbox, Zoom)
   are root's, and the broker writes one of them, or adds, relabels or
   removes one organisation of the `microsoft_tenants` list, on the gateway's
   request

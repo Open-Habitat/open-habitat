@@ -1,5 +1,20 @@
 # Zoom meetings: start with one Zoom account per site
 
+## Maintainer’s pilot
+
+1. In Zoom App Marketplace, make a **private, user-managed General App**. On the app’s **App Credentials** page enable **Use Public Client OAuth** and register `http://127.0.0.1/callback` on the **public** client. Choose exactly the six user-level scopes in the table below, not the `:admin` variants. Use Zoom’s Local Test flow for a member of the owning Zoom account.
+2. In Habitat’s server settings under **Server integrations › Zoom**, paste the **public client ID** (not the general app’s confidential ID or secret). Root can also use `open-habitat admin integrations set --provider zoom --client-id PUBLIC_CLIENT_ID --json`. A site with no configured ID does not offer a personal Zoom connection.
+3. **First live check: can you copy the returned address?** In **Settings › Data for agents**, connect Zoom, allow it, and try copying the entire returned address (including the query) from the browser even if the loopback navigation shows a connection error. Paste it only into the still-open Habitat dialog. Report the browser and whether copying worked, not the address or code. Zoom documents a local listener for this return; the paste workflow was tested only with a stand-in.
+4. Check the card and reopen the conversation if it does not yet list the tool. Ask the agent to create a one-off meeting. Compare its guest link, ID, passcode and invitation with Zoom’s portal; verify the link can join as a guest. Reissue the exact request with its key and verify the same ID and no extra meeting. List and show it, refuse a deletion once, then approve it and confirm the meeting is gone. Check again after access expiry, renew as the same user, then disconnect and verify Zoom revocation. Test an unapproved or outside member separately before inviting a wider pilot.
+
+## First slice
+
+Habitat owns the pasted PKCE attempt and the private Zoom adapter in the person’s daemon. The Settings listing is local; **Check** is the explicit request to Zoom. Deletion uses the existing browser permission question and is refused without an asking conversation. Disconnect removes the local grant even if provider revocation fails and tells the person when it could not confirm revocation. Removing the site app hides Zoom and stops the tools without revoking anyone’s existing Zoom access.
+
+Creation records a pending receipt before sending, then stores only the meeting ID and binding digest, not credentials or invitation content. A lost or ambiguous reply is never replayed; a known refusal can be tried again explicitly with the original key and input. Only guest details leave the adapter. There is no calendar invitation, automatic reconciliation of unknown creates, meeting join, or public distribution in this slice.
+
+### Research behind the pilot
+
 **Recommendation (1 January 2027):** pilot a private, user-managed General App. Hosts sign in separately but must belong to the same Zoom account. Guests need no Habitat connection.
 
 ## Who can connect?
@@ -37,4 +52,4 @@ Put the recipe in the Zoom guide, not every calendar connector. Have it call one
 
 [Basic](https://www.zoom.com/en/products/virtual-meetings/features/free-video-conferencing/) is free (40 minutes, 100 participants); longer meetings need a paid host. No separate REST or review fee confirmed. [Account limits](https://developers.zoom.us/docs/api/rate-limits/) for Free are 4/s and 6,000/day Light (create, show, invitation, delete), 2/s and 2,000/day Medium (list). Respect 429s. [Since 21 December 2026](https://developers.zoom.us/changelog/meetings/december-16-2026/), create/update together allow 100 free or 300 paid requests per host per 24 hours, superseding older 100-only wording.
 
-Research only. Test concurrent retries and crashes before and after each write. With real test accounts verify private PKCE setup and paste, member/admin restrictions and external refusal, rotation and revocation, actual host/passcode policies, list visibility after a lost reply, one delivered invitation with a working link, and approved deletion. No app, account or meeting created; feature acceptance remains open.
+No real Zoom app, account or meeting was used during implementation. Live provider and browser compatibility remains a pilot check. The separate calendar slice still needs its own crash/retry tests and one delivered invitation with a working link.

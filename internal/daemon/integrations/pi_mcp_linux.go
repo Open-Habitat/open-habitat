@@ -67,6 +67,9 @@ func piMCPOf(p Provider) *piMCP {
 // entry's name, a Microsoft connection's name (or a bare address from before
 // names), or an address.
 func validCatalogAddress(provider Provider, address string) bool {
+	if provider == Zoom {
+		return address == zoomServer
+	}
 	if m := piMCPOf(provider); m != nil {
 		return m.owns(address)
 	}

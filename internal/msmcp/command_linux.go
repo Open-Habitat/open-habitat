@@ -20,16 +20,21 @@ func Command(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "{\"schema_version\":1,\"error\":{\"code\":%q,\"message\":%q}}\n", code, message)
 		return exit
 	}
-	if len(args) != 5 || args[0] != "microsoft" || args[1] != "--account" || args[3] != "--area" || strings.TrimSpace(args[2]) == "" || AreaTools(args[4]) == nil {
-		return fail("usage", "expected mcp-relay microsoft --account ADDRESS --area mail|calendar|contacts|files|admin|teams", 1)
+	h := zoomHello
+	if len(args) == 1 && args[0] == "zoom" {
+		// The sole Zoom connection has no caller-supplied account or area.
+	} else if len(args) != 5 || args[0] != "microsoft" || args[1] != "--account" || args[3] != "--area" || strings.TrimSpace(args[2]) == "" || AreaTools(args[4]) == nil {
+		return fail("usage", "expected mcp-relay microsoft --account ADDRESS --area mail|calendar|contacts|files|admin|teams or mcp-relay zoom", 1)
+	} else {
+		h = Hello{Provider: "microsoft", Account: args[2], Area: args[4]}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" || os.Geteuid() <= 0 {
 		return fail("identity_unavailable", "the person's home is unavailable", 2)
 	}
-	if err := Relay(home, Hello{Provider: "microsoft", Account: args[2], Area: args[4]}, wakeDaemon, stdin, stdout); err != nil {
+	if err := Relay(home, h, wakeDaemon, stdin, stdout); err != nil {
 		// Never pass paths, account data or native errors to Pi's log.
-		return fail("daemon_unavailable", "Habitat's Microsoft connection is not reachable; the person's daemon is not running", 2)
+		return fail("daemon_unavailable", "Habitat's "+h.Provider+" connection is not reachable; the person's daemon is not running", 2)
 	}
 	return 0
 }

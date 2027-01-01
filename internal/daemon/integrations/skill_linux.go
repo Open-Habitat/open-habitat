@@ -73,8 +73,12 @@ func renderSkill(accounts []SkillAccount) []byte {
 	}
 	// A JSON string is a YAML double-quoted scalar, so the description may
 	// hold the colons and parentheses a plain scalar cannot.
-	description, _ := json.Marshal(fmt.Sprintf("The person's own %s across their connected accounts: %s. Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files.",
-		joinAnd(what), strings.Join(described, "; ")))
+	zoomUse := ""
+	if kinds["meetings"] {
+		zoomUse = ", Zoom meetings"
+	}
+	description, _ := json.Marshal(fmt.Sprintf("The person's own %s across their connected accounts: %s. Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards%s, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files.",
+		joinAnd(what), strings.Join(described, "; "), zoomUse))
 	fmt.Fprintf(&b, "---\nname: personal-data\ndescription: %s\n---\n%s\n\n", description, skillMarker)
 	b.WriteString(`# Personal data
 

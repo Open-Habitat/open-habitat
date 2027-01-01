@@ -108,7 +108,7 @@ func readSecret(path string) (string, error) {
 }
 
 func adminIntegrationsCommand(args []string) (any, error) {
-	const shape = "expected admin integrations list, admin integrations set --provider google|dropbox|dropbox_app_folder --client-id <id> --client-secret-file <path|-> [--dry-run], admin integrations set --provider microsoft|microsoft_nosend|microsoft_drafts|microsoft_read|microsoft_shared|microsoft_shared_nosend|microsoft_shared_drafts|microsoft_shared_read --client-id <id> --tenant-id <id> [--dry-run], admin integrations clear --provider <provider> [--dry-run], admin integrations tenants list|add|remove or admin integrations consent-link --tenant-id <id>"
+	const shape = "expected admin integrations list, admin integrations set --provider google|dropbox|dropbox_app_folder --client-id <id> --client-secret-file <path|-> [--dry-run], admin integrations set --provider microsoft|microsoft_nosend|microsoft_drafts|microsoft_read|microsoft_shared|microsoft_shared_nosend|microsoft_shared_drafts|microsoft_shared_read --client-id <id> --tenant-id <id> [--dry-run], admin integrations set --provider zoom --client-id <public-id> [--dry-run], admin integrations clear --provider <provider> [--dry-run], admin integrations tenants list|add|remove or admin integrations consent-link --tenant-id <id>"
 	if len(args) == 0 {
 		return nil, usage(shape)
 	}
@@ -167,7 +167,10 @@ func adminIntegrationsCommand(args []string) (any, error) {
 		secretField := integrationapps.SecretField(provider)
 		_, hasSecret := flags["--client-secret-file"]
 		_, hasTenant := flags["--tenant-id"]
-		if hasSecret != (secretField != "") || hasTenant != (secretField == "") {
+		if provider == "zoom" && (hasSecret || hasTenant) {
+			return nil, usage("--provider zoom takes only --client-id (the Zoom public client ID)")
+		}
+		if provider != "zoom" && (hasSecret != (secretField != "") || hasTenant != (secretField == "")) {
 			return nil, usage(fmt.Sprintf("--provider %s takes --client-id and %s", provider, map[bool]string{true: "--client-secret-file", false: "--tenant-id"}[secretField != ""]))
 		}
 		fields = map[string]string{"client_id": flags["--client-id"]}
@@ -207,6 +210,7 @@ func adminIntegrationsCommand(args []string) (any, error) {
 // integrationFormat says what each provider's console shows, without echoing
 // the rejected values: one of them may be a secret.
 var integrationFormat = map[string]string{
+	"zoom":      "invalid Zoom app: --client-id is the Public Client OAuth ID, using only letters, digits, _ or -",
 	"google":    "invalid Google OAuth client: --client-id is the Desktop app client's id ending in .apps.googleusercontent.com, the secret is its Client secret, and the two differ",
 	"microsoft": "invalid Microsoft app: --client-id is the Application (client) ID and --tenant-id the Directory (tenant) ID, both GUIDs from the app's Overview page (for a shared multi-tenant app, the tenant that owns the registration), and the two differ",
 	"dropbox":   "invalid Dropbox app: --client-id is the App key and the secret the App secret, each 1–256 letters, digits, _ or -, and the two differ",
@@ -227,8 +231,12 @@ func integrationDryRun(verb, provider string, fields map[string]string) (any, er
 	switch {
 	case verb == "clear" && current == nil:
 		effects["effect"] = "nothing to remove"
+	case verb == "clear" && provider == "zoom":
+		effects["effect"] = "remove; Zoom is hidden and tools stop at their next call, without revoking existing Zoom access"
 	case verb == "clear":
 		effects["effect"] = "remove; people can no longer connect new accounts, and connected ones cannot sign in again"
+	case provider == "zoom" && verb == "set" && current != nil:
+		effects["effect"] = "set; if the public client ID changed, people must renew their Zoom sign-ins"
 	case current == nil:
 		effects["effect"] = "set; people can connect accounts once their daemon reads the file"
 	default:

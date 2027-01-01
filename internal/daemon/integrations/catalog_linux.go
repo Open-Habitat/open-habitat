@@ -438,6 +438,7 @@ type Config struct {
 	// profile; the application sections are the operator's.
 	Tools     map[string]string `json:"tools"`
 	Dropbox   *DropboxApp       `json:"dropbox,omitempty"`
+	Zoom      *zoomApp          `json:"zoom,omitempty"`
 	Google    *GoogleApp        `json:"google,omitempty"`
 	Microsoft *MicrosoftApp     `json:"microsoft,omitempty"`
 	// The applications of a provider's narrower account levels (level_linux.go).
@@ -549,6 +550,13 @@ func parseConfig(data []byte, log *slog.Logger) (Config, error) {
 			} else {
 				cfg.DropboxAppFolder = &app
 			}
+		case "zoom":
+			var app zoomApp
+			if decodeStrict(raw, &app) != nil || !integrationapps.Usable(name, map[string]string{"client_id": app.ClientID}) {
+				ignored(name, "invalid_entry")
+				continue
+			}
+			cfg.Zoom = &app
 		case "google":
 			var app GoogleApp
 			if err := decodeStrict(raw, &app); err != nil {
@@ -631,7 +639,7 @@ func (env Env) Tool(name string) (string, bool) {
 
 // Production is the catalog the product ships.
 func Production() []Entry {
-	entries := []Entry{&himalaya{}, &dav{CalDAV}, &dav{CardDAV}, &dropbox{}, &google{}, &microsoft{}}
+	entries := []Entry{&himalaya{}, &dav{CalDAV}, &dav{CardDAV}, &dropbox{}, &google{}, &microsoft{}, &zoom{}}
 	for i := range remoteMCPProviders {
 		entries = append(entries, remoteMCPProviders[i].entry())
 	}
@@ -832,7 +840,7 @@ func (c *Catalog) Start(ctx context.Context) {
 		env := c.env
 		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log, Asks: c.microsoftAsks, TeamsSignature: env.teamsSignatureText, Download: func(ctx context.Context, b msmcp.Binding, raw json.RawMessage) any {
 			return c.microsoftFetch(m, ctx, b, raw)
-		}, Upload: microsoftUpload})
+		}, Upload: microsoftUpload, Zoom: c.zoomRelay()})
 		m.muxMu.Lock()
 		m.mux = srv
 		m.muxMu.Unlock()
@@ -1306,6 +1314,10 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	if _, ok := e.(*dropbox); ok {
 		out.Email = dropboxDisplayEmail(c.env, address)
 		out.IdentityPending = !validDropboxID(address)
+	} else if e.Provider() == Zoom {
+		if grant, err := readZoomHome(c.env); err == nil {
+			out.Email = grant.Email
+		}
 	}
 	if e.Provider() == Microsoft {
 		if out.TenantID = microsoftTenantOf(address); out.TenantID != "" {
@@ -1437,6 +1449,9 @@ func (c *Catalog) skillAccounts(accounts []listed) []SkillAccount {
 	}
 	for _, a := range c.active(accounts) {
 		p := a.entry.Provider()
+		if p == Zoom && c.env.zoomClientID() == "" {
+			continue
+		}
 		s := a.entry.Skill(c.env, a.address)
 		s.Provider, s.Address = p, catalogAddress(p, a.address)
 		s.SettingsPath = uiroutes.AgentDataConnection(string(p), s.Address, "")

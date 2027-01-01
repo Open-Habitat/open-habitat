@@ -3,6 +3,7 @@ import { integrationsText, integrationUnitsText } from "../../integrations";
 
 locale("zh-CN", integrationsText, {
   providers: {
+    zoom: { name: "Zoom", site: "Zoom", gen: "Zoom", ill: "Zoom" },
     atlassian: {
       name: "Atlassian",
       site: "Atlassian",
@@ -57,6 +58,7 @@ locale("zh-CN", integrationsText, {
     gitlab: { name: "GitLab", site: "GitLab", gen: "GitLab", ill: "GitLab" },
   },
   services: {
+    zoom: { meetings: "Zoom 会议" },
     atlassian: { jira: "Jira任务", confluence: "Confluence页面" },
     trello: { trello: "Trello看板和卡片" },
     iprally: { patents: "专利搜索" },

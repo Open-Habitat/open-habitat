@@ -24,6 +24,7 @@ import {
 } from "../components/Integrations";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
+import { zoomText } from "../text/zoom";
 import { integrationsSettingsText } from "../text/integrationsSettings";
 import {
   useExperimentalFeature,
@@ -44,6 +45,7 @@ import {
   accountKey,
   appleServiceOf,
   changePassword,
+  checkZoomConnection,
   connectApple,
   connectPasswordAccount,
   controlLogin,
@@ -240,26 +242,51 @@ export function IntegrationsSettings({
   // Bumped around a removal: a list read that the removal overtook may
   // predate it and would bring the removed card back, so it reads again.
   const writes = useRef(0);
-  const load = useCallback(async (one?: Account): Promise<boolean> => {
-    setChecking(one ? new Set([accountKey(one)]) : "all");
-    try {
-      let next: IntegrationList;
-      let at: number;
-      do {
-        at = writes.current;
-        next = await readIntegrations();
-      } while (at !== writes.current && alive.current);
-      if (!alive.current) return false;
-      setList(next);
-      setFailed(false);
-      return true;
-    } catch {
-      if (alive.current) setFailed(true);
-      return false;
-    } finally {
-      if (alive.current) setChecking(new Set());
-    }
-  }, []);
+  const load = useCallback(
+    async (one?: Account): Promise<boolean> => {
+      setChecking(one ? new Set([accountKey(one)]) : "all");
+      try {
+        if (one?.provider === "zoom" && csrf) {
+          const at = writes.current;
+          const { account } = await checkZoomConnection(csrf, one.address);
+          if (
+            !alive.current ||
+            session.current !== csrf ||
+            at !== writes.current ||
+            !account
+          )
+            return false;
+          setList(
+            (l) =>
+              l && {
+                ...l,
+                accounts: l.accounts.map((a) =>
+                  sameAccount(a, account) ? account : a,
+                ),
+              },
+          );
+          setFailed(false);
+          return true;
+        }
+        let next: IntegrationList;
+        let at: number;
+        do {
+          at = writes.current;
+          next = await readIntegrations();
+        } while (at !== writes.current && alive.current);
+        if (!alive.current) return false;
+        setList(next);
+        setFailed(false);
+        return true;
+      } catch {
+        if (alive.current) setFailed(true);
+        return false;
+      } finally {
+        if (alive.current) setChecking(new Set());
+      }
+    },
+    [csrf],
+  );
   // The sign-in whose completion a later list read has caught up with: the
   // connected dialog lists the account's services only from such a read,
   // never from the list as it was before this grant (a renewal's old one).
@@ -822,11 +849,14 @@ export function IntegrationsSettings({
       );
       setRemoving(undefined);
       setNotice(
-        change.kept_directories?.length
-          ? txt.removedKept(change.kept_directories)
-          : change.trashed_directories?.length
-            ? txt.removedTrashed(change.trashed_directories)
-            : txt.removed,
+        change.revoke_failed
+          ? liveText(zoomText).revokeFailed
+          : change.kept_directories?.length
+            ? txt.removedKept(change.kept_directories)
+            : change.trashed_directories?.length
+              ? txt.removedTrashed(change.trashed_directories)
+              : txt.removed,
+        change.revoke_failed ? "info" : undefined,
       );
     } catch (e) {
       const text = refusalText(e);

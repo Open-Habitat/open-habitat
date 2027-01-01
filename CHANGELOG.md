@@ -19,6 +19,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 - Your agent can read connected CalDAV calendars together, see repeating events in your time zone, and add events without guests. If a reply is lost, it can retry the same creation without adding the event twice.
 - Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them.
+- If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you.
 
 ### Changed
 

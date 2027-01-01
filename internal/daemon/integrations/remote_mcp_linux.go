@@ -90,11 +90,11 @@ func catalogProviderOrder() []Provider {
 	for i := range remoteMCPProviders {
 		order = append(order, remoteMCPProviders[i].provider)
 	}
-	return append(order, IMAP, CalDAV, CardDAV, Dropbox)
+	return append(order, Zoom, IMAP, CalDAV, CardDAV, Dropbox)
 }
 
 func personalDataKinds() []skillKind {
-	kinds := []skillKind{{"mail", "mail"}, {"calendar", "calendars"}, {"contacts", "contacts"}, {"files", "cloud files"}}
+	kinds := []skillKind{{"mail", "mail"}, {"calendar", "calendars"}, {"contacts", "contacts"}, {"files", "cloud files"}, {"meetings", "Zoom meetings"}}
 	seen := map[string]bool{}
 	for _, k := range kinds {
 		seen[k.id] = true

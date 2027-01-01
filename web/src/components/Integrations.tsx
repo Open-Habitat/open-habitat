@@ -70,6 +70,7 @@ import {
 } from "../i18n/facts";
 import { atlassianText } from "../text/atlassian";
 import { integrationsText } from "../text/integrations";
+import { zoomText } from "../text/zoom";
 import { iprallyText } from "../text/iprally";
 import { microsoftLevelsText } from "../text/microsoftLevels";
 import { siteRulesText } from "../text/siteRules";
@@ -156,6 +157,7 @@ const providerMarks: Record<ProviderId, Pick<Copy, "mark" | "tone">> = {
   atlassian: { mark: "A", tone: 2 },
   trello: { mark: "T", tone: 1 },
   iprally: { mark: "IP", tone: 2 },
+  zoom: { mark: "Z", tone: 2 },
 };
 
 /** Each provider's names in the current language, with its letter tile. */
@@ -178,6 +180,7 @@ const serviceIcons: Record<ServiceId, IconName> = {
   trello: "grid",
   teams: "message",
   patents: "search",
+  meetings: "calendar",
 };
 
 const fileServices: ServiceId[] = [
@@ -898,7 +901,7 @@ export function AccountCard({
       data-testid={`integration-account-${account.provider}`}
       className="ig-card"
       data-tenant={account.tenant_id}
-      aria-label={[copy.name, account.email ?? account.address, organisation]
+      aria-label={[copy.name, accountTitle(account), organisation]
         .filter(Boolean)
         .join(factSeparator())}
     >
@@ -906,7 +909,7 @@ export function AccountCard({
         <ProviderMark provider={account.provider} />
         <div>
           <span className="ig-rn">{copy.name}</span>
-          <span className="ig-meta">{account.email ?? account.address}</span>
+          <span className="ig-meta">{accountTitle(account)}</span>
           {organisation ? (
             <span
               className="ig-meta ig-cardorg"
@@ -1462,7 +1465,10 @@ export function IntegrationsOverview({
         <span className="ig-rn">{providerCopy[p.id].name}</span>
         {p.available ? (
           <span className="ig-meta">
-            {p.services.map((s) => serviceName(p.id, s)).join(factSeparator())}
+            {[
+              ...p.services.map((s) => serviceName(p.id, s)),
+              ...(p.id === "zoom" ? [liveText(zoomText).experiment] : []),
+            ].join(factSeparator())}
           </span>
         ) : null}
       </div>
@@ -1766,9 +1772,9 @@ export function IntegrationsOverview({
                 );
               })()}
               {p.available &&
-              // IPRally is one licensed account per person.
+              // These providers support one account per person.
               !(
-                p.id === "iprally" &&
+                (p.id === "iprally" || p.id === "zoom") &&
                 list.accounts.some((a) => listedProvider(a) === p.id)
               ) ? (
                 <div className="ig-another">
@@ -4114,8 +4120,12 @@ export function ConnectDialog({
   );
 }
 
+const accountTitle = (a: Account) =>
+  a.email ??
+  (a.provider === "zoom" ? liveText(zoomText).ownAccount : a.address);
+
 /** Removal: the tool's login goes; synced folders stay unless asked, and
- * then go to the Trash. The grant at the provider is not revoked. */
+ * then go to the Trash. */
 export function RemoveDialog({
   account,
   busy,
@@ -4153,10 +4163,10 @@ export function RemoveDialog({
           className="ah-dialog"
           role="alertdialog"
           data-provider={account.provider}
-          aria-label={txt.removeQuestion(account.email ?? account.address)}
+          aria-label={txt.removeQuestion(accountTitle(account))}
         >
           <Heading slot="title">
-            {txt.removeTitle(copy.name, account.email ?? account.address)}
+            {txt.removeTitle(copy.name, accountTitle(account))}
           </Heading>
           <p>
             {sentences(
@@ -4164,7 +4174,9 @@ export function RemoveDialog({
               txt.signInRemoved,
               ["imap", "caldav", "carddav"].includes(account.provider)
                 ? txt.appPasswordStays(account.provider === "imap")
-                : txt.grantStays(copy.name),
+                : account.provider === "zoom"
+                  ? liveText(zoomText).revoke
+                  : txt.grantStays(copy.name),
             )}
           </p>
           {dirs.length ? (

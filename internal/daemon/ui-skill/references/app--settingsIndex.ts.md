@@ -1196,7 +1196,8 @@ export const settingsSections = [
 export type SettingsSection = (typeof settingsSections)[number];
 export type SettingsRowId =
   | SettingsSection["rows"][number]["id"]
-  | "antigravity";
+  | "antigravity"
+  | "zoom";
 
 /** A section as the page shows it: its names in the interface's language.
  * The ids, icon and synonyms are the same in every language; a search

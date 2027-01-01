@@ -35,7 +35,8 @@ export type ProviderId =
   | "gitlab"
   | "atlassian"
   | "trello"
-  | "iprally";
+  | "iprally"
+  | "zoom";
 export type ServiceId =
   | "mail"
   | "calendar"
@@ -49,7 +50,8 @@ export type ServiceId =
   | "confluence"
   | "trello"
   | "teams"
-  | "patents";
+  | "patents"
+  | "meetings";
 export type ServiceState =
   | "ok"
   | "syncing"
@@ -210,6 +212,7 @@ export type IntegrationChange = {
   accounts?: Account[];
   /** An Apple write: the chosen services it could not connect. */
   failed?: { service: AppleService; failure: string }[];
+  revoke_failed?: true;
   kept_directories?: string[];
   trashed_directories?: string[];
   skill: SkillState;
@@ -523,6 +526,20 @@ export async function changePassword(
     "POST",
     csrf,
     { action: "password", provider, address, password },
+  );
+  return readReply(response, validChange, 16 * 1024);
+}
+
+export async function checkZoomConnection(
+  csrf: string,
+  address: string,
+): Promise<IntegrationChange> {
+  const response = await write(
+    "integrations.account",
+    "/api/v1/integrations/accounts",
+    "POST",
+    csrf,
+    { action: "check", provider: "zoom", address },
   );
   return readReply(response, validChange, 16 * 1024);
 }

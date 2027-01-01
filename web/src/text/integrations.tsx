@@ -6,6 +6,7 @@ import { catalog } from "../i18n";
 // are; Finnish also needs a provider's genitive and illative.
 const fi = {
   providers: {
+    zoom: { name: "Zoom", site: "Zoom", gen: "Zoomin", ill: "Zoomiin" },
     atlassian: {
       name: "Atlassian",
       site: "Atlassian",
@@ -65,6 +66,7 @@ const fi = {
     },
   },
   services: {
+    zoom: { meetings: "Zoom-kokoukset" },
     atlassian: { jira: "Jira-tehtävät", confluence: "Confluence-sivut" },
     trello: { trello: "Trello-taulut ja -kortit" },
     iprally: { patents: "Patenttihaku" },
@@ -727,6 +729,7 @@ export const integrationsText = catalog(
   fi,
   {
     providers: {
+      zoom: { name: "Zoom", site: "Zoom", gen: "Zoom", ill: "Zoom" },
       atlassian: {
         name: "Atlassian",
         site: "Atlassian",
@@ -781,6 +784,7 @@ export const integrationsText = catalog(
       gitlab: { name: "GitLab", site: "GitLab", gen: "GitLab", ill: "GitLab" },
     },
     services: {
+      zoom: { meetings: "Zoom meetings" },
       atlassian: { jira: "Jira issues", confluence: "Confluence pages" },
       trello: { trello: "Trello boards and cards" },
       iprally: { patents: "Patent search" },

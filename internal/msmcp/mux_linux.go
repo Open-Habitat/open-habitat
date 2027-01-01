@@ -76,6 +76,7 @@ type Options struct {
 	Asks func(pid int) bool
 	// TeamsSignature reads the saved signature for the canonical connection.
 	TeamsSignature func(account string) (string, error)
+	Zoom           *ZoomTools
 	// Download handles eligible files-area downloads in the same-UID adapter
 	// after the native tool's availability and area checks. A nil result
 	// leaves the ordinary native download unchanged.

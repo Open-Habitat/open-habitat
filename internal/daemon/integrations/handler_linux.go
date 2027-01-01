@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -178,8 +179,13 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	c.followCloudRules()
 	view := listView{SchemaVersion: 1, Providers: []providerView{}, Accounts: []Account{}}
 	accounts, unread := c.accounts()
+	zoomEnabled := c.env.zoomClientID() != ""
+	if !zoomEnabled {
+		accounts = slices.DeleteFunc(accounts, func(a listed) bool { return a.entry.Provider() == Zoom })
+		delete(unread, Zoom)
+	}
 	for _, p := range providerOrder {
-		if e := c.entry(p); e != nil {
+		if e := c.entry(p); e != nil && (p != Zoom || zoomEnabled) {
 			reason := UnavailableReason(e, c.env)
 			var limit siterules.MicrosoftLevel
 			if p == Microsoft {
@@ -306,6 +312,7 @@ type changeView struct {
 	KeptDirectories    []string       `json:"kept_directories,omitempty"`
 	TrashedDirectories []string       `json:"trashed_directories,omitempty"`
 	Skill              SkillState     `json:"skill"`
+	RevokeFailed       bool           `json:"revoke_failed,omitempty"`
 }
 
 type removed struct {
@@ -336,6 +343,8 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 	switch {
+	case r.Method == http.MethodPost && in.Action == "check" && in.Provider == Zoom && in.Address == zoomServer && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.Password == "" && in.SMTPServer == "" && in.SMTPPort == 0 && in.SMTPSecurity == "" && in.URL == "" && in.DeleteDirectories == nil:
+		c.checkZoom(w, r, e)
 	case r.Method == http.MethodPost && in.Action == "connect" && in.DeleteDirectories == nil:
 		pe, ok := e.(PasswordEntry)
 		account := PasswordAccount{Address: in.Address, Server: in.Server, Port: in.Port, Security: in.Security, Username: in.Username, Password: in.Password, SMTPServer: in.SMTPServer, SMTPPort: in.SMTPPort, SMTPSecurity: in.SMTPSecurity, URL: in.URL}
@@ -467,7 +476,9 @@ func (c *Catalog) remove(w http.ResponseWriter, r *http.Request, e Entry, addres
 		dirs = s.Directories(c.env, address)
 	}
 	c.sync.stop(key{e.Provider(), address})
-	if err := e.Remove(r.Context(), c.env, address); err != nil {
+	err := e.Remove(r.Context(), c.env, address)
+	revokeFailed := e.Provider() == Zoom && errors.Is(err, RevokeFailed)
+	if err != nil && !revokeFailed {
 		c.reconcile()
 		c.log.Warn("integration_remove", "provider", string(e.Provider()), "outcome", "failed", "reason", "native_failure")
 		fail(w, 503, "native_unavailable")
@@ -478,6 +489,7 @@ func (c *Catalog) remove(w http.ResponseWriter, r *http.Request, e Entry, addres
 	// tree vanish and propagates that as a mass deletion.
 	skill := c.reconcile()
 	view := changeView{SchemaVersion: 1, Removed: &removed{e.Provider(), catalogAddress(e.Provider(), address), microsoftTenantOf(address)}, Skill: skill}
+	view.RevokeFailed = revokeFailed
 	if e.Provider() != Microsoft {
 		view.Removed.TenantID = ""
 	}

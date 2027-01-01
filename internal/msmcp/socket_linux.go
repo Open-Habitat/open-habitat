@@ -295,7 +295,7 @@ func readHello(r *bufio.Reader) (Hello, error) {
 	var h Hello
 	dec := json.NewDecoder(strings.NewReader(string(line)))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&h) != nil || dec.More() || h.Version != helloVersion || h.Provider != "microsoft" || h.Account == "" || len(h.Account) > 320 || h.Area == "" {
+	if dec.Decode(&h) != nil || dec.More() || h.Version != helloVersion || (h.Provider != "microsoft" && h.Provider != "zoom") || h.Account == "" || len(h.Account) > 320 || h.Area == "" {
 		return Hello{}, errors.New("msmcp: malformed hello")
 	}
 	return h, nil

@@ -109,6 +109,7 @@ const names = new Set([
   "Habitat",
   "ID",
   "IPRally",
+  "Zoom",
   "KB",
   "MB",
   "MiB",

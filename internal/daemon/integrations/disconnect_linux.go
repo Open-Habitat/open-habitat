@@ -120,6 +120,9 @@ func (c *Catalog) DisconnectAll(ctx context.Context) []DisconnectCount {
 		if err := a.entry.Remove(ctx, c.env, a.address); err != nil {
 			outcome = DisconnectFailed
 		} else {
+			if p == Zoom {
+				outcome = DisconnectRevoked
+			}
 			c.forgetRefusal(key{p, a.address})
 		}
 		release()

@@ -83,6 +83,8 @@ func TestIntegrationTenantListBound(t *testing.T) {
 			f = map[string]string{"client_id": testClientTenant, "tenant_id": testOwnTenant}
 		case "google":
 			f = map[string]string{"client_id": testGoogleID, "client_secret": "s"}
+		case "zoom":
+			f = map[string]string{"client_id": "example_zoom_public_id"}
 		}
 		if r := w.Handle(context.Background(), Request{Version: 1, Operation: OpIntegrationSet, Provider: p, ID: "0", Actor: "12345678901234567890", Fields: f}); r.Failure != "" {
 			t.Fatalf("%s: %+v", p, r)

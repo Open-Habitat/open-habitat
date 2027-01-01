@@ -311,7 +311,12 @@ type mcpClient struct {
 
 func (h *harness) dial(account, area string) *mcpClient {
 	h.t.Helper()
-	conn, err := Dial(h.home, Hello{Provider: "microsoft", Account: account, Area: area}, nil, 2*time.Second)
+	return h.dialHello(Hello{Provider: "microsoft", Account: account, Area: area})
+}
+
+func (h *harness) dialHello(hello Hello) *mcpClient {
+	h.t.Helper()
+	conn, err := Dial(h.home, hello, nil, 2*time.Second)
 	if err != nil {
 		h.t.Fatal(err)
 	}

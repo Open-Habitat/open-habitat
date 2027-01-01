@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useState, useTransition } from "react";
 import type { Provider, ProviderId } from "../app/integrations";
 import { adminOrganisations } from "../app/microsoftOrganisations";
+import { zoomText } from "../text/zoom";
 import { providerOrder } from "../app/onboardingConfig";
 import {
   type AnySection,
@@ -158,17 +159,20 @@ const where: Record<AppProvider, string> = {
   google: "Google Cloud",
   microsoft: "Microsoft Entra",
   dropbox: "Dropbox App Console",
+  zoom: "Zoom App Marketplace",
 };
 /** How the console names the first value, in the row's menu. */
 const idName: Record<AppProvider, string> = {
   google: "client id",
   microsoft: "client id",
   dropbox: "app key",
+  zoom: "public client ID",
 };
 const labels: Record<AppProvider, [string, string]> = {
   google: ["Client ID", "Client secret"],
   microsoft: ["Application (client) ID", "Directory (tenant) ID"],
   dropbox: ["App key", "App secret"],
+  zoom: ["Public Client ID", ""],
 };
 const name = (p: ProviderId) => providerCopy[p].name;
 
@@ -191,7 +195,7 @@ function statusOf(
   pending?: PendingApp,
 ): Status {
   if (pending) return { kind: pending };
-  if (!catalog) return { kind: "unknown" };
+  if (!catalog) return { kind: p === "zoom" ? "needs_app" : "unknown" };
   if (catalog.available) return { kind: "ready" };
   if (
     catalog.unavailable_reason === "app_credentials_required" &&
@@ -491,6 +495,30 @@ const dropboxSteps = (appFolder: boolean): Step[] => [
  * an existing secret no more, so an existing client needs a new one. */
 function existing(section: AppSection): ReactNode {
   switch (sectionProvider(section)) {
+    case "zoom":
+      return (
+        <>
+          <Path
+            p="Basic Information › App Credentials › Use Public Client OAuth"
+            href="https://marketplace.zoom.us/"
+          />
+          <p>{liveText(zoomText).setup}</p>
+          <Val k="Redirect URL" v="http://127.0.0.1/callback" />
+          <details>
+            <summary>{txt.scopesLabel}</summary>
+            <pre className="si-cmd">
+              {[
+                "user:read:user",
+                "meeting:write:meeting",
+                "meeting:read:list_meetings",
+                "meeting:read:meeting",
+                "meeting:read:invitation",
+                "meeting:delete:meeting",
+              ].join("\n")}
+            </pre>
+          </details>
+        </>
+      );
     case "google":
       return (
         <>
@@ -573,7 +601,7 @@ function Fields({
           }
         />
       )}
-      {secret ? (
+      {!second ? null : secret ? (
         <label className="s-field si-secret">
           <span>{secondLabel}</span>
           <input
@@ -641,30 +669,39 @@ export function AppSetupDialog({
   const [refusal, setRefusal] = useState("");
   const [at, setAt] = useState(initial);
   const [skip, setSkip] = useState(initialSkip);
-  const fixedID = replace?.client_id;
   const provider = sectionProvider(section);
+  const fixedID = provider === "google" ? replace?.client_id : undefined;
   const enter: Step = {
     id: "enter",
-    title: replace ? txt.newSecretTitle : txt.credentials,
+    title:
+      replace && provider === "google" ? txt.newSecretTitle : txt.credentials,
     body: null,
-    values: replace ? (
-      <>
-        <Path
-          p="Google Auth platform › Clients › Open Habitat › Add secret"
-          href={`${googleAuth}/clients/${encodeURIComponent(replace.client_id ?? "")}`}
-        />
-        <p className="si-quiet" data-testid="si-replace-effect">
-          {txt.replaceEffect}
-        </p>
-      </>
-    ) : (
-      existing(section)
-    ),
+    values:
+      replace && provider === "zoom" ? (
+        <>
+          {existing(section)}
+          <p>{liveText(zoomText).replace}</p>
+        </>
+      ) : replace ? (
+        <>
+          <Path
+            p="Google Auth platform › Clients › Open Habitat › Add secret"
+            href={`${googleAuth}/clients/${encodeURIComponent(replace.client_id ?? "")}`}
+          />
+          <p className="si-quiet" data-testid="si-replace-effect">
+            {txt.replaceEffect}
+          </p>
+        </>
+      ) : (
+        existing(section)
+      ),
   };
   // Only a new Google setup asks the audience; a new secret keeps it.
   const google = provider === "google" && !replace;
   const steps =
-    replace || skip ? [enter] : guide(section, audience, setAudience);
+    replace || skip || provider === "zoom"
+      ? [enter]
+      : guide(section, audience, setAudience);
   const i = Math.min(at, steps.length - 1);
   const last = i === steps.length - 1;
   const step = steps[i];
@@ -673,7 +710,7 @@ export function AppSetupDialog({
     const [first, second] = appFields[provider];
     const fields = {
       [first]: (fixedID ?? values[first] ?? "").trim(),
-      [second]: (values[second] ?? "").trim(),
+      ...(second ? { [second]: (values[second] ?? "").trim() } : {}),
     };
     const e = appErrors(section, fields);
     setErrors(e);
@@ -897,7 +934,7 @@ function RemoveDialog({
       </ul>
       {provider !== "google" && (
         <p className="si-quiet" data-testid="si-remove-other">
-          {txt.otherLater}
+          {provider === "zoom" ? liveText(zoomText).siteOff : txt.otherLater}
         </p>
       )}
       <div className="si-foot">
@@ -1142,7 +1179,7 @@ export function ServerIntegrations({
           </p>
         )}
         <PeopleList testId="si-rows" actions columns={[txt.service, txt.state]}>
-          {providerOrder.map((p) => {
+          {([...providerOrder, "zoom"] as ProviderId[]).map((p) => {
             const catalog = providers?.find((x) => x.id === p);
             // Microsoft's four levels are one row with one guided setup;
             // a change to any of them is the row's.
@@ -1190,7 +1227,8 @@ export function ServerIntegrations({
               (s.kind === "ready" || s.kind === "needs_app" || cloudPaused)
                 ? (levelSections[p] ?? [])
                 : [];
-            const table = isAppProvider(p) ? (p as TableProvider) : undefined;
+            const table =
+              p === "zoom" ? undefined : isAppProvider(p) ? p : undefined;
             const tableOpen = table !== undefined && tables.includes(table);
             return (
               <Fragment key={p}>
@@ -1444,6 +1482,20 @@ export function ServerIntegrations({
                                   {
                                     id: "apis",
                                     label: txt.enableApis,
+                                  },
+                                ]
+                              : []),
+                            ...(p === "zoom"
+                              ? [
+                                  {
+                                    id: "replace",
+                                    label: txt.replaceCredentials,
+                                    availability: locked
+                                      ? {
+                                          state: "disabled" as const,
+                                          reason: txt.setupDisabled,
+                                        }
+                                      : undefined,
                                   },
                                 ]
                               : []),

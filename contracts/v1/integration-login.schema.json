@@ -19,7 +19,7 @@
     "verification_uri": {"type": "string", "maxLength": 2048, "pattern": "^https://[a-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$"},
     "user_code": {"type": "string", "pattern": "^[A-Z0-9-]{4,16}$"},
     "authorization_url": {"type": "string", "maxLength": 4096, "pattern": "^https://[a-z0-9.-]+/[^\\s\\u0000-\\u001f]*$"},
-    "redirect_prefix": {"type": "string", "maxLength": 64, "pattern": "^http://((127\\.0\\.0\\.1|localhost)(:[0-9]{1,5})?/?|127\\.0\\.0\\.1:[0-9]{1,5}/callback(/[A-Za-z0-9_-]{1,32})?)$"},
+    "redirect_prefix": {"type": "string", "maxLength": 64, "pattern": "^http://((127\\.0\\.0\\.1|localhost)(:[0-9]{1,5})?/?|127\\.0\\.0\\.1/callback|127\\.0\\.0\\.1:[0-9]{1,5}/callback(/[A-Za-z0-9_-]{1,32})?)$"},
     "folders": {"type": "array", "maxItems": 64, "items": {"type": "object", "additionalProperties": false, "required": ["id", "name", "suggested"], "properties": {
       "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
       "name": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[^\\u0000-\\u001f\\u007f]+$"},

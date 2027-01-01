@@ -254,6 +254,10 @@ func (c *client) handle(line []byte) {
 // the daemon's records afresh, so a removed account or changed level never
 // answers from what was true when the connection opened.
 func (c *client) request(id json.RawMessage, method string, params json.RawMessage) {
+	if c.hello.Provider == "zoom" {
+		c.zoomRequest(id, method, params)
+		return
+	}
 	if c.area == nil {
 		c.errorReply(id, &rpcError{-32000, "Unknown Microsoft area."})
 		return

@@ -350,4 +350,5 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/worktreeRule.ts](text--worktreeRule.ts.md)
 - [text/worktrees.tsx](text--worktrees.tsx.md)
 - [text/yamlPreview.ts](text--yamlPreview.ts.md)
+- [text/zoom.ts](text--zoom.ts.md)
 - [Experimental feature catalog](experimental-catalog.json.md)

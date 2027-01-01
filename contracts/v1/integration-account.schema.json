@@ -4,6 +4,7 @@
   "title": "Connect an app-password account or give it a new password (POST), or remove an account (DELETE)",
   "description": "For provider apple, address is the Apple ID. connect connects the chosen services with one app-specific password; add connects more services with the password already stored in that Apple ID's own accounts, never sent by the browser; password renews every account of the Apple ID; remove removes them all. mail_address is the iCloud Mail address (@icloud.com, @me.com or @mac.com), given only with mail and only when the Apple ID is not one.",
   "oneOf": [
+    {"type":"object", "additionalProperties":false, "required":["action","provider","address"], "properties":{"action":{"const":"check"}, "provider":{"const":"zoom"}, "address":{"const":"open_habitat_zoom"}}},
     {
       "type": "object", "additionalProperties": false,
       "required": ["action", "provider", "address", "server", "port", "security", "username", "password"],

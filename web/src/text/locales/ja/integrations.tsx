@@ -5,6 +5,7 @@ const list = (names: string[]) => names.join("、");
 
 export default locale("ja", integrationsText, {
   providers: {
+    zoom: { name: "Zoom", site: "Zoom", gen: "Zoom", ill: "Zoom" },
     atlassian: {
       name: "Atlassian",
       site: "Atlassian",
@@ -59,6 +60,7 @@ export default locale("ja", integrationsText, {
     gitlab: { name: "GitLab", site: "GitLab", gen: "GitLab", ill: "GitLab" },
   },
   services: {
+    zoom: { meetings: "Zoomミーティング" },
     atlassian: {
       jira: "Jiraの課題",
       confluence: "Confluenceのページ",

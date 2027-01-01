@@ -185,6 +185,20 @@ func TestAdminIntegrationsCommands(t *testing.T) {
 	}
 }
 
+func TestAdminIntegrationZoomTakesOnlyPublicID(t *testing.T) {
+	b := viaIntegrationGateway(t)
+	args := []string{"--json", "admin", "integrations", "set", "--provider", "zoom", "--client-id", "public_zoom_id"}
+	for _, flag := range []string{"--client-secret-file", "--tenant-id"} {
+		if code, _, _ := call(t, append(args, flag, "must_not_be_read")...); code != 1 || len(b.relayed) != 0 {
+			t.Fatalf("Zoom accepted %s; exit %d", flag, code)
+		}
+	}
+	if code, reply, _ := call(t, args...); code != 0 || !strings.Contains(toJSON(reply), "public_zoom_id") ||
+		len(b.relayed) != 1 || len(b.relayed[0].Fields) != 1 || b.relayed[0].Fields["client_id"] != "public_zoom_id" {
+		t.Fatalf("Zoom public ID: %d %v", code, reply)
+	}
+}
+
 func toJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)

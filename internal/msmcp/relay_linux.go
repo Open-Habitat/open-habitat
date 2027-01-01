@@ -15,7 +15,7 @@ import (
 // conversation it closes the relay's stdin, the daemon sees the connection
 // end and cancels whatever that conversation still had in flight.
 func Relay(home string, h Hello, wake func(), stdin io.Reader, stdout io.Writer) error {
-	if AreaTools(h.Area) == nil {
+	if (h.Provider == "zoom" && (h.Account != zoomHello.Account || h.Area != zoomHello.Area)) || (h.Provider != "zoom" && AreaTools(h.Area) == nil) {
 		return errUnknownArea
 	}
 	conn, err := Dial(home, h, wake, 20*time.Second)

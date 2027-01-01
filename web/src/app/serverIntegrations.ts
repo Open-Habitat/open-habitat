@@ -1,5 +1,6 @@
 import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/server-integrations.schema.json";
+import { zoomText } from "../text/zoom";
 import { liveText } from "../i18n";
 import { serverIntegrationsText } from "../text/serverIntegrations";
 import type { Level, ProviderId } from "./integrations";
@@ -27,9 +28,14 @@ const validList = ajv.compile({
 
 export type AppProvider = Extract<
   ProviderId,
-  "google" | "microsoft" | "dropbox"
+  "google" | "microsoft" | "dropbox" | "zoom"
 >;
-export const appProviders: AppProvider[] = ["google", "microsoft", "dropbox"];
+export const appProviders: AppProvider[] = [
+  "google",
+  "microsoft",
+  "dropbox",
+  "zoom",
+];
 export const isAppProvider = (p: ProviderId): p is AppProvider =>
   (appProviders as ProviderId[]).includes(p);
 
@@ -201,10 +207,11 @@ const dropboxValue = /^[A-Za-z0-9_-]{1,256}$/;
 const guid =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-export const appFields: Record<AppProvider, [string, string]> = {
+export const appFields: Record<AppProvider, [string, string?]> = {
   google: ["client_id", "client_secret"],
   microsoft: ["client_id", "tenant_id"],
   dropbox: ["client_id", "client_secret"],
+  zoom: ["client_id"],
 };
 
 /** Why every daemon ignores root's existing section, judged from its public
@@ -234,6 +241,8 @@ export function appErrors(
   const [first, second] = appFields[provider];
   const e: Partial<Record<string, string>> = {};
   const a = f[first] ?? "";
+  if (!second)
+    return dropboxValue.test(a) ? e : { [first]: liveText(zoomText).invalidID };
   const b = f[second] ?? "";
   if (provider === "google") {
     if (!googleID.test(a)) e[first] = txt.errors.googleId;
@@ -254,6 +263,7 @@ export function appErrors(
       google: txt.errors.sameGoogle,
       microsoft: txt.errors.sameMicrosoft,
       dropbox: txt.errors.sameDropbox,
+      zoom: liveText(zoomText).invalidID,
     }[provider];
   return e;
 }

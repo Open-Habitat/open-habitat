@@ -362,6 +362,20 @@ const sendsTeams = new Set(['send-chat-message', 'send-channel-message', 'reply-
 
 export default function (pi) {
   pi.on('tool_call', async (event, ctx) => {
+    if (event?.toolName === 'mcp__open_habitat_zoom__delete_meeting') {
+      const habitat = globalThis[Symbol.for('open-habitat.permission')];
+      if (!habitat) return { block: true, reason: 'Deleting a Zoom meeting needs the person’s approval in a Habitat browser conversation.' };
+      const input = event.input ?? {};
+      if (Object.keys(input).length !== 1 || typeof input.meeting_id !== 'string' || !/^[1-9][0-9]{0,18}$/.test(input.meeting_id)) {
+        return { block: true, reason: 'Give the exact Zoom meeting ID as digits.' };
+      }
+      return habitat.block(ctx, {
+        action: `Poista Zoom-kokous ${input.meeting_id}`,
+        consequence: 'Kokous poistetaan Zoomista, eikä osallistujien liittymislinkki enää toimi. Kalenterikutsua ei poisteta.',
+        account: { provider: 'Zoom', address: 'Zoom' },
+        call: { area: 'open_habitat_zoom', tool: 'delete-meeting', arguments: input },
+      });
+    }
     const t = parseTool(event?.toolName);
     if (!t || !guardedTools.has(t.tool)) return undefined;
     const habitat = globalThis[Symbol.for('open-habitat.permission')];

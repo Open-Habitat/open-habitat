@@ -39,7 +39,7 @@ const MaxFile = 16384
 // organisation on the allowed list (TenantsKey) whose cell of that level no
 // single-tenant section fills. Their tenant_id is the tenant that owns the
 // registration, never a sign-in authority on its own account.
-var Providers = []string{"google", "microsoft", "microsoft_nosend", "microsoft_drafts", "microsoft_read", "microsoft_shared", "microsoft_shared_nosend", "microsoft_shared_drafts", "microsoft_shared_read", "dropbox", "dropbox_app_folder"}
+var Providers = []string{"google", "microsoft", "microsoft_nosend", "microsoft_drafts", "microsoft_read", "microsoft_shared", "microsoft_shared_nosend", "microsoft_shared_drafts", "microsoft_shared_read", "dropbox", "dropbox_app_folder", "zoom"}
 
 // MicrosoftShared is the shared section of a level's single-tenant section
 // name ("microsoft_read" → "microsoft_shared_read"), "" for anything else.
@@ -62,6 +62,8 @@ func ProviderOf(section string) string {
 // Fields are a provider's section members, in the order they are written.
 func Fields(provider string) []string {
 	switch provider {
+	case "zoom":
+		return []string{"client_id"}
 	case "google", "dropbox", "dropbox_app_folder":
 		return []string{"client_id", "client_secret"}
 	case "microsoft", "microsoft_nosend", "microsoft_drafts", "microsoft_read", "microsoft_shared", "microsoft_shared_nosend", "microsoft_shared_drafts", "microsoft_shared_read":
@@ -73,7 +75,7 @@ func Fields(provider string) []string {
 // SecretField names the member that must never leave root's file, or "" when
 // the provider's application is a public client without one.
 func SecretField(provider string) string {
-	if ProviderOf(provider) == "microsoft" {
+	if ProviderOf(provider) == "microsoft" || provider == "zoom" {
 		return ""
 	}
 	return "client_secret"
@@ -102,6 +104,8 @@ func Usable(provider string, f map[string]string) bool {
 	switch ProviderOf(provider) {
 	case "google":
 		return googleValue.MatchString(f["client_id"]) && googleValue.MatchString(f["client_secret"])
+	case "zoom":
+		return dropboxValue.MatchString(f["client_id"])
 	case "dropbox":
 		return dropboxValue.MatchString(f["client_id"]) && dropboxValue.MatchString(f["client_secret"])
 	case "microsoft":
@@ -126,7 +130,7 @@ func Valid(provider string, f map[string]string) bool {
 			return false
 		}
 	}
-	if strings.EqualFold(f[want[0]], f[want[1]]) {
+	if len(want) == 2 && strings.EqualFold(f[want[0]], f[want[1]]) {
 		return false
 	}
 	if provider == "google" {

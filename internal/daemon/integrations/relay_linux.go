@@ -300,7 +300,7 @@ func validPrompt(kind LoginKind, p Prompt) bool {
 		return https(p.VerificationURI, 2048) && p.UserCode != "" && len(p.UserCode) <= 16 && strings.Trim(p.UserCode, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") == ""
 	case PastedRedirect:
 		u, err := url.Parse(p.RedirectPrefix)
-		return https(p.AuthorizationURL, 4096) && err == nil && u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost") && (u.Path == "" || u.Path == "/" || validPiOAuthPrompt(p)) && u.RawQuery == "" && u.User == nil
+		return https(p.AuthorizationURL, 4096) && err == nil && u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost") && (u.Path == "" || u.Path == "/" || p.RedirectPrefix == zoomRedirect || validPiOAuthPrompt(p)) && u.RawQuery == "" && u.User == nil
 	}
 	return false
 }
@@ -736,7 +736,7 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 		}
 		c.write.Unlock()
 		if err != nil {
-			if !errors.Is(err, FinalSyncFailed) && !errors.Is(err, microsoftRuleFailure) && !errors.Is(err, cloudRuleFailure) && !errors.Is(err, AlreadyConnected) {
+			if !errors.Is(err, FinalSyncFailed) && !errors.Is(err, microsoftRuleFailure) && !errors.Is(err, cloudRuleFailure) && !errors.Is(err, AlreadyConnected) && !errors.Is(err, AccountMismatch) {
 				err = ToolFailed
 			}
 			c.failAttempt(a, loginPhaseError{phase: "native_commit", err: err})
