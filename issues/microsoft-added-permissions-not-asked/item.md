@@ -29,3 +29,9 @@ Where it can be told, the card says that the app has new permissions waiting for
 - [ ] The cause is confirmed with an account whose consent is older than the app's permissions.
 - [ ] The card distinguishes a permission that waits for approval from one that the organisation withholds, or says honestly that it cannot tell, and names the next act.
 - [ ] After approval the card shows the new services without connecting again.
+
+## Comments
+
+### 2027-01-01T15:51:33Z · @conductor
+
+Checked on 0.7.0, 2027-01-01: after the administrator's consent the card and `integration list` report files and contacts as working with full access, but the connection keeps the scopes stored at sign-in, which lack files, sites and contacts. The files area then offers 4 tools instead of its full set, without the new upload tool, and the agent's guide has no part about files. So the card says more than an agent can do. The last criterion is therefore not met by consent alone; until it is, the card should ask for connecting again.
