@@ -164,6 +164,7 @@ import {
   FirstMessageStorageError,
   flushFirstMessages,
   needsCreationRecovery,
+  type ReturnedDraft,
   recoveredCreationDraft,
   recoverPendingCreations,
   releasePendingCreation,
@@ -3154,6 +3155,7 @@ export function App() {
     choice?: Choice,
     newWorktree?: string,
     startedGoal?: StartGoal,
+    source?: ReturnedDraft,
   ) => {
     if (aiGap && usesPersonalAI(workspaceId)) {
       navigate("/workspaces");
@@ -3238,6 +3240,7 @@ export function App() {
           assignedRevision === undefined
             ? undefined
             : { assignmentRevision: assignedRevision },
+          source,
         )
       : Promise.resolve(undefined);
     navigate(pendingRoute);
@@ -4050,7 +4053,11 @@ export function App() {
   const startFirst = useRef(
     noteStarter({ workspaceName: "muistiinpanot", recovery: "first-message" }),
   );
-  const startFirstConversation = async (text: string, choice?: Choice) => {
+  const startFirstConversation = async (
+    text: string,
+    choice: Choice | undefined,
+    source: ReturnedDraft,
+  ) => {
     if (!identity || !csrf || phase !== "authenticated") return false;
     const person = identity;
     const generation = identityGeneration.current;
@@ -4063,6 +4070,7 @@ export function App() {
         csrf,
         instruction: text,
         choice,
+        source,
         current,
         open: (workspace, agent) => {
           refresh();
@@ -4904,8 +4912,8 @@ export function App() {
                     ? createReason(ws) || undefined
                     : undefined,
                   onFirstMessage: deferredNew
-                    ? (_text, choice) => {
-                        startFromHome(ws, choice);
+                    ? (_text, choice, source) => {
+                        startFromHome(ws, choice, undefined, undefined, source);
                       }
                     : undefined,
                   onDictating: (active) => {
@@ -4929,8 +4937,14 @@ export function App() {
                           ? createReason(ws) || undefined
                           : undefined,
                         onFirstMessage: firstMessage
-                          ? (text, choice) =>
-                              startFromHome(ws, choice, worktreeNameFrom(text))
+                          ? (text, choice, source) =>
+                              startFromHome(
+                                ws,
+                                choice,
+                                worktreeNameFrom(text),
+                                undefined,
+                                source,
+                              )
                           : undefined,
                       }
                     : undefined,

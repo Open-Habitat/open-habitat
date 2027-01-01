@@ -2,7 +2,7 @@
 created: 2026-12-28
 updated: 2027-01-02
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01max25gd4x9a1ht23mj9erv1x/review-finding:returned-draft-two-tabs-send

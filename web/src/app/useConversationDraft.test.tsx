@@ -51,6 +51,45 @@ it("publishes text edits only to the field when the parent's draft predicate doe
   expect(rendered).toHaveBeenLastCalledWith(false);
 });
 
+it("keeps an edit locally when another tab consumed the displayed draft first", async () => {
+  const key = "nah:person:creating:opening";
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      workspaceId: "workspace",
+      creationKey: "opening",
+      returned: true,
+      draft: "Old words",
+    }),
+  );
+  const lock = vi.fn(async (_key, _options, commit: () => unknown) => {
+    localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+    return commit();
+  });
+  vi.stubGlobal("navigator", { locks: { request: lock } });
+  try {
+    const { result } = renderHook(() =>
+      useConversationDraft("person", "workspace"),
+    );
+    expect(result.current.get()).toBe("Old words");
+    await act(async () => {
+      result.current.edit("The replacement I typed");
+      await result.current.finishEdit();
+    });
+    expect(lock).toHaveBeenCalledOnce();
+    expect(result.current.get()).toBe("The replacement I typed");
+    expect(result.current.returned().size).toBe(0);
+    expect(sessionStorage.getItem(result.current.key)).toBe(
+      "The replacement I typed",
+    );
+    expect(localStorage.getItem(key)).toBeNull();
+  } finally {
+    localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
+});
+
 it("does not carry a draft to another workspace, identity or existing conversation", () => {
   const { result, rerender } = renderHook(
     ({ identity, workspace, id }) =>

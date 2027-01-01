@@ -6,7 +6,7 @@ Editing merged drafts keeps the model and level that the field showed before typ
 
 ## Ownership
 
-Opening attempts keep their existing per-attempt ownership. Once words are returned, only the person sends them: even a later snapshot that proves the conversation exists leaves the unsent draft alone and the late conversation in the list. This does not claim that a returned draft has a single sender across tabs: two deliberate Send presses can each create a fresh attempt. That older fault is filed separately as @reasonably-nosy-battle and left unchanged.
+Opening attempts keep their existing per-attempt ownership. Once words are returned, only the person sends them: even a later snapshot that proves the conversation exists leaves the unsent draft alone and the late conversation in the list. This does not claim that a returned draft has a single sender across tabs: two deliberate Send presses can each create a fresh attempt. That older fault is tracked separately as @returned-first-draft-two-tabs.
 
 ## Evidence
 

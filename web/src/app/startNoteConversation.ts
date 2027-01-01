@@ -4,6 +4,7 @@ import {
   bindPendingWorkspace,
   creationKeys,
   FirstMessageStorageError,
+  type ReturnedDraft,
   releasePendingCreation,
   rememberPendingCreation,
   returnPendingCreation,
@@ -38,6 +39,7 @@ export function noteStarter(options?: {
     csrf,
     instruction,
     choice,
+    source,
     current,
     open,
   }: {
@@ -45,6 +47,7 @@ export function noteStarter(options?: {
     csrf: string;
     instruction: string;
     choice?: Parameters<typeof createTracked>[4];
+    source?: ReturnedDraft;
     current: () => boolean;
     open: (workspace: string, agent: string) => void;
   }): Promise<boolean> => {
@@ -86,13 +89,18 @@ export function noteStarter(options?: {
           posted: false,
           ...(choice ? { choice: choice as LocalHeld["choice"] } : {}),
         };
-        attemptKey = await rememberPendingCreation(identity, "", {
-          held: [held],
-          draft,
-          uiWorkspaceId: uiWorkspace,
-          workspaceName: options?.workspaceName ?? "personal",
-          firstMessage: true,
-        });
+        attemptKey = await rememberPendingCreation(
+          identity,
+          "",
+          {
+            held: [held],
+            draft,
+            uiWorkspaceId: uiWorkspace,
+            workspaceName: options?.workspaceName ?? "personal",
+            firstMessage: true,
+          },
+          source,
+        );
         // The attempt now owns the model, including if its words have to
         // come back as a draft. Leave a newer choice made meanwhile alone.
         if (current() && sessionStorage.getItem(modelKey) === draftModel)

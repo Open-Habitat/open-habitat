@@ -5120,6 +5120,36 @@ function BrowserConversationContent({
       workerWorkspaceModel &&
       `${workerWorkspaceModel.provider}/${workerWorkspaceModel.model}`,
   });
+  const sendOpening = (text: string) => {
+    if (!text.trim() || creationBlocked || !creation) return;
+    if (creation.firstMessage) {
+      if (firstBusy.current) return;
+      firstBusy.current = true;
+      const failed = creation.firstMessage.failed;
+      void creation.firstMessage
+        .onSend(text, modelChoice, draftSource.returned())
+        .then((ok) => {
+          firstBusy.current = false;
+          if (!ok) creationView.setNotice(failed);
+        })
+        .catch(() => {
+          firstBusy.current = false;
+          creationView.setNotice(failed);
+        });
+      return;
+    }
+    const first = !held.waiting.length;
+    const openingChoice = subscriptionLabel ? undefined : modelChoice;
+    const source = draftSource.returned();
+    sendHeld(text, openingChoice);
+    creationView.setNotice("");
+    if (first)
+      (creation.onFirstMessage ?? creation.worktree?.onFirstMessage)?.(
+        text,
+        openingChoice,
+        source,
+      );
+  };
   const composer: Omit<ComponentProps<typeof Composer>, "value"> = creating &&
   creation
     ? {
@@ -5157,32 +5187,12 @@ function BrowserConversationContent({
           ? { state: "disabled", reason: creationBlocked }
           : { state: "enabled" },
         onSendNow: (text = draftNow()) => {
-          if (!text.trim() || creationBlocked) return;
-          if (creation.firstMessage) {
-            if (firstBusy.current) return;
-            firstBusy.current = true;
-            const failed = creation.firstMessage.failed;
-            void creation.firstMessage
-              .onSend(text, modelChoice)
-              .then((ok) => {
-                firstBusy.current = false;
-                if (!ok) creationView.setNotice(failed);
-              })
-              .catch(() => {
-                firstBusy.current = false;
-                creationView.setNotice(failed);
-              });
-            return;
-          }
-          const first = !held.waiting.length;
-          const openingChoice = subscriptionLabel ? undefined : modelChoice;
-          sendHeld(text, openingChoice);
-          creationView.setNotice("");
-          if (first)
-            (creation.onFirstMessage ?? creation.worktree?.onFirstMessage)?.(
-              text,
-              openingChoice,
-            );
+          const editing = draftSource.finishEdit();
+          if (!editing) return sendOpening(text);
+          const before = draftNow();
+          void editing.then(() => {
+            if (alive.current && draftNow() === before) sendOpening(text);
+          });
         },
         onSteer: () => {},
         onFollowUp: () => {},

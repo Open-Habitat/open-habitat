@@ -72,6 +72,10 @@ type PendingRecord = {
 };
 export class FirstMessageStorageError extends Error {}
 
+// The field carries the versions it actually displayed, not a text match
+// against whatever drafts still happen to be present at Send time.
+export type ReturnedDraft = ReadonlyMap<string, string>;
+
 export type PendingCreationSeed = {
   held?: LocalHeld[];
   draft?: string;
@@ -187,11 +191,21 @@ function withAttempt<T>(key: string, run: () => T | Promise<T>) {
 // presence probe is advisory; the empty IndexedDB store gives those new
 // documents a real cross-tab critical section for their localStorage claim.
 // No draft, send ID, or ownership state is stored in the database itself.
-async function claimFallback<T>(
-  key: string,
-  run: () => T,
-): Promise<T | undefined> {
-  if (!fallbackCandidates.has(key) || !window.indexedDB) return;
+function claimFallback<T>(key: string, run: () => T) {
+  if (!fallbackCandidates.has(key)) return Promise.resolve(undefined);
+  return withDraftTransaction(() => {
+    const record = parsePendingRecord(localGet(key));
+    if (
+      record &&
+      record.owner === fallbackCandidates.get(key) &&
+      !fallbackSeen.has(record.owner ?? "")
+    )
+      return run();
+  });
+}
+
+async function withDraftTransaction<T>(run: () => T): Promise<T | undefined> {
+  if (!window.indexedDB) return;
   try {
     fallbackDatabase ??= new Promise<IDBDatabase>((resolve, reject) => {
       const open = window.indexedDB.open("nah-first-message-claims", 1);
@@ -208,13 +222,12 @@ async function claimFallback<T>(
       let result: T | undefined;
       tx.oncomplete = () => resolve(result);
       read.onsuccess = () => {
-        const record = parsePendingRecord(localGet(key));
-        if (
-          record &&
-          record.owner === fallbackCandidates.get(key) &&
-          !fallbackSeen.has(record.owner ?? "")
-        )
+        try {
           result = run();
+        } catch (error) {
+          reject(error);
+          tx.abort();
+        }
       };
     });
   } catch {
@@ -222,6 +235,26 @@ async function claimFallback<T>(
     return undefined;
   }
 }
+function withReturnedDraft<T>(
+  identity: string,
+  workspaceId: string,
+  run: () => T,
+) {
+  return navigator.locks
+    ? navigator.locks
+        .request(
+          `nah:${identity}:returned:${workspaceId}`,
+          { mode: "exclusive" },
+          run,
+        )
+        .catch(() => undefined)
+    : withDraftTransaction(run);
+}
+
+function matchesReturnedDraft(source: ReturnedDraft) {
+  return [...source].every(([key, raw]) => localGet(key) === raw);
+}
+
 async function ownAttempt(key: string) {
   if (!navigator.locks) {
     owners.set(key, () => {});
@@ -305,51 +338,89 @@ export async function rememberPendingCreation(
   identity: string,
   workspaceId: string,
   seed?: PendingCreationSeed,
+  source?: ReturnedDraft,
 ): Promise<string> {
   const keys = creationKeys(identity, workspaceId);
   const creationKey = crypto.randomUUID();
   const recordKey = attemptRecordKey(identity, creationKey);
   const ownership = ownAttempt(recordKey);
-  if (workspaceId && !seed?.agentId)
-    activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
-  if (seed?.uiWorkspaceId && seed.uiWorkspaceId !== workspaceId)
-    activeByWorkspace.set(
-      workspaceScope(identity, seed.uiWorkspaceId),
-      creationKey,
-    );
   let held: string | null = null;
-  let draft: string | null = null;
-  try {
-    held = sessionStorage.getItem(keys.held);
-    draft = sessionStorage.getItem(keys.draft);
-  } catch {
-    /* Storage may be unavailable; the attempt still lets a draft recover. */
-  }
-  if (seed?.held) held = JSON.stringify(seed.held);
-  if (seed?.draft !== undefined) draft = seed.draft || null;
-  const choice = parseHeld(held).find((entry) => entry.choice)?.choice;
-  if (
-    !localSet(
-      recordKey,
-      JSON.stringify({
-        workspaceId,
-        creationKey,
-        owner: documentId,
-        ...(seed?.uiWorkspaceId ? { uiWorkspaceId: seed.uiWorkspaceId } : {}),
-        ...(seed?.workspaceName ? { workspaceName: seed.workspaceName } : {}),
-        ...(seed?.firstMessage ? { firstMessage: true } : {}),
-        ...(seed?.agentId ? { agentId: seed.agentId } : {}),
-        ...(seed?.assignmentRevision
-          ? { assignmentRevision: seed.assignmentRevision }
-          : {}),
-        ...(choice ? { choice } : {}),
-        held,
-        draft: seed?.agentId ? null : draft,
-      }),
+  const opening = () => {
+    try {
+      return sessionStorage.getItem(keys.held);
+    } catch {
+      return null;
+    }
+  };
+  const pressed = opening();
+  const save = () => {
+    if (source && !matchesReturnedDraft(source)) return false;
+    held = seed?.held ? JSON.stringify(seed.held) : opening();
+    let draft: string | null = seed?.draft || null;
+    if (seed?.draft === undefined) {
+      try {
+        draft = sessionStorage.getItem(keys.draft);
+      } catch {
+        // The held messages can still be saved.
+      }
+    }
+    const choice = parseHeld(held).find((entry) => entry.choice)?.choice;
+    if (
+      !localSet(
+        recordKey,
+        JSON.stringify({
+          workspaceId,
+          creationKey,
+          owner: documentId,
+          ...(seed?.uiWorkspaceId ? { uiWorkspaceId: seed.uiWorkspaceId } : {}),
+          ...(seed?.workspaceName ? { workspaceName: seed.workspaceName } : {}),
+          ...(seed?.firstMessage ? { firstMessage: true } : {}),
+          ...(seed?.agentId ? { agentId: seed.agentId } : {}),
+          ...(seed?.assignmentRevision
+            ? { assignmentRevision: seed.assignmentRevision }
+            : {}),
+          ...(choice ? { choice } : {}),
+          held,
+          draft: seed?.agentId ? null : draft,
+        }),
+      )
     )
-  ) {
+      return false;
+    // The replacement owns the words before we remove the displayed draft.
+    if (source) for (const key of source.keys()) localSet(key, null);
+    if (workspaceId && !seed?.agentId)
+      activeByWorkspace.set(workspaceScope(identity, workspaceId), creationKey);
+    if (seed?.uiWorkspaceId && seed.uiWorkspaceId !== workspaceId)
+      activeByWorkspace.set(
+        workspaceScope(identity, seed.uiWorkspaceId),
+        creationKey,
+      );
+    return true;
+  };
+  const saved = source?.size
+    ? await withReturnedDraft(
+        identity,
+        seed?.uiWorkspaceId ?? workspaceId,
+        save,
+      )
+    : save();
+  if (!saved) {
     await ownership;
     endAttempt(identity, creationKey);
+    if (source?.size) {
+      clearOpeningCopy(
+        identity,
+        {
+          workspaceId,
+          creationKey,
+          held: pressed,
+          draft: null,
+          uiWorkspaceId: seed?.uiWorkspaceId,
+        },
+        workspaceId,
+      );
+      queueMicrotask(() => window.dispatchEvent(new Event(storageChange)));
+    }
     throw new FirstMessageStorageError();
   }
   try {
@@ -362,24 +433,6 @@ export async function rememberPendingCreation(
   if (!opened || opened.returned || opened.owner !== documentId) {
     endAttempt(identity, creationKey);
     throw new FirstMessageStorageError();
-  }
-  // If Send was pressed on words returned to the new field, the new
-  // attempt is durable before retiring that older draft. Never resend it
-  // from two records, and never retire a draft merely because it was shown.
-  const sent = parseHeld(opened.held)
-    .map((entry) => entry.text)
-    .join("\n\n");
-  if (sent && !seed?.agentId) {
-    const draftWorkspace = seed?.uiWorkspaceId ?? workspaceId;
-    for (const key of records(identity)) {
-      const returned = parsePendingRecord(localGet(key));
-      if (
-        returned?.returned &&
-        returned.workspaceId === draftWorkspace &&
-        draftWords(returned).every((word) => sent.includes(word))
-      )
-        localSet(key, null);
-    }
   }
   return creationKey;
 }
@@ -1160,16 +1213,20 @@ export function recoveredCreationDraft(
   workspaceId: string,
   agentId: string | undefined,
   value: string,
+  source?: Map<string, string>,
 ) {
   const words = records(identity).flatMap((key) => {
-    const record = parsePendingRecord(localGet(key));
+    const raw = localGet(key);
+    const record = parsePendingRecord(raw);
     if (!record) return [];
     const ownsField = agentId
       ? record.agentId === agentId
       : record.returned &&
         !record.agentId &&
         record.workspaceId === workspaceId;
-    return ownsField ? draftWords(record) : [];
+    if (!ownsField) return [];
+    if (!agentId && raw !== null) source?.set(key, raw);
+    return draftWords(record);
   });
   const missing = [...new Set(words)].filter((text) => !value.includes(text));
   return missing.length ? restoreToDraft(missing, value) : value;
@@ -1196,55 +1253,55 @@ export function recoveredCreationChoice(
 
 /** Called when the person edits the field. Untouched recovered words do not
  * become a tab-only copy just because a field showed them. */
-export function editRecoveredCreationDraft(
+export function editRecoveredConversationDraft(
   identity: string,
-  workspaceId: string,
-  agentId: string | undefined,
+  agentId: string,
   value: string,
 ) {
-  let savedNewDraft = false;
-  const draftChoice = agentId
-    ? undefined
-    : recoveredCreationChoice(identity, workspaceId);
   for (const key of records(identity)) {
     const record = parsePendingRecord(localGet(key));
-    if (!record) continue;
-    if (agentId && record.agentId === agentId) {
-      const old = parseHeld(record.held);
-      // An edit changes what's projected into the field, not evidence about
-      // whether the submitted command ran.
-      const held = old.map((entry) =>
-        entry.uncertain && !entry.draftEdited && !value.includes(entry.text)
-          ? { ...entry, draftEdited: true }
-          : entry,
-      );
-      if (record.draft || held.some((entry, index) => entry !== old[index]))
-        saveBoundRecord(key, record, held, record.draft ? value || null : null);
-    } else if (
-      !agentId &&
-      record.returned &&
-      record.workspaceId === workspaceId &&
-      !record.agentId
-    ) {
-      // Consolidate the edited text before discarding the originals projected
-      // into the same field. Closing the tab can't lose the edited version.
-      if (
-        !localSet(
-          key,
-          value && !savedNewDraft
-            ? JSON.stringify({
-                ...record,
-                choice: draftChoice,
-                held: null,
-                draft: value,
-              })
-            : null,
-        )
-      )
-        return;
-      savedNewDraft = true;
-    }
+    if (record?.agentId !== agentId) continue;
+    const old = parseHeld(record.held);
+    // An edit changes the field, not evidence about whether the command ran.
+    const held = old.map((entry) =>
+      entry.uncertain && !entry.draftEdited && !value.includes(entry.text)
+        ? { ...entry, draftEdited: true }
+        : entry,
+    );
+    if (record.draft || held.some((entry, index) => entry !== old[index]))
+      saveBoundRecord(key, record, held, record.draft ? value || null : null);
   }
+}
+
+export function editReturnedCreationDraft(
+  identity: string,
+  workspaceId: string,
+  source: ReturnedDraft,
+  value: string,
+) {
+  if (!source.size) return Promise.resolve(undefined);
+  return withReturnedDraft(identity, workspaceId, () => {
+    // An edit and a send compete for the same displayed versions. If they
+    // have already been spent, this edit remains in its tab, not in a record
+    // that would let another tab send the source again.
+    if (!matchesReturnedDraft(source)) return;
+    const next = new Map<string, string>();
+    const [first, ...rest] = [...source];
+    if (!first) return;
+    const [key, raw] = first;
+    const edited = value
+      ? JSON.stringify({
+          ...parsePendingRecord(raw),
+          choice: recoveredCreationChoice(identity, workspaceId),
+          held: null,
+          draft: value,
+        })
+      : null;
+    if (!localSet(key, edited)) return;
+    if (edited) next.set(key, edited);
+    for (const [other] of rest) localSet(other, null);
+    return next;
+  });
 }
 
 /** The reply binds its own attempt. A later view transition without an

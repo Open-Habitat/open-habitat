@@ -61,6 +61,16 @@ function seed(text: string) {
   return { held: [{ command_id: crypto.randomUUID(), text, posted: false }] };
 }
 
+function displayed(tab: Tab) {
+  const versions = new Map<string, string>();
+  tab.recoveredCreationDraft(person, ws, undefined, "", versions);
+  return versions;
+}
+
+function editReturned(tab: Tab, text: string) {
+  return tab.editReturnedCreationDraft(person, ws, displayed(tab), text);
+}
+
 afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
@@ -154,16 +164,11 @@ it("returns orphaned words without proof as a durable unsent draft", async () =>
   expect(reopened.recoveredCreationDraft(person, ws, undefined, "")).toBe(
     "First words",
   );
-  reopened.editRecoveredCreationDraft(
-    person,
-    ws,
-    undefined,
-    "First word, edited",
-  );
+  await editReturned(reopened, "First word, edited");
   expect(
     (await fresh()).recoveredCreationDraft(person, ws, undefined, ""),
   ).toBe("First word, edited");
-  reopened.editRecoveredCreationDraft(person, ws, undefined, "");
+  await editReturned(reopened, "");
   expect(reopened.recoveredCreationDraft(person, ws, undefined, "")).toBe("");
 });
 
@@ -463,7 +468,7 @@ it("only an explicit resend repeats a missing opening POST, with its original pa
   await tab.flushFirstMessages(person, "csrf", () => true);
   await tab.flushFirstMessages(person, "csrf", () => true);
   expect(send).toHaveBeenCalledTimes(1);
-  tab.editRecoveredCreationDraft(person, ws, idA, "An edited draft");
+  tab.editRecoveredConversationDraft(person, idA, "An edited draft");
   const history = vi
     .fn()
     .mockResolvedValue(new Response(null, { status: 404 }));
@@ -529,7 +534,7 @@ it("distinguishes an unread receipt from a refusal and keeps the returned words"
     entry.held[0].text,
   );
   const edited = `${entry.held[0].text} (edited)`;
-  tab.editRecoveredCreationDraft(person, ws, idA, edited);
+  tab.editRecoveredConversationDraft(person, idA, edited);
   tab.retireFirstMessageDraft(person, idB, edited);
   expect(tab.recoveredCreationDraft(person, ws, idA, "")).toBe(edited);
   tab.retireFirstMessageDraft(person, idA, edited);
@@ -758,9 +763,88 @@ it("returns an unstarted offline creation with its model and keeps it through ed
   );
   expect(owner.recoveredCreationChoice(person, ws)).toEqual(choice);
   const edited = "Synthetic edited first message";
-  owner.editRecoveredCreationDraft(person, ws, undefined, edited);
+  await editReturned(owner, edited);
   expect(owner.recoveredCreationDraft(person, ws, undefined, "")).toBe(edited);
   expect(owner.recoveredCreationChoice(person, ws)).toEqual(choice);
+});
+
+it("allows only one durable replacement of the displayed returned draft", async () => {
+  const model = lockModel();
+  const a = await fresh();
+  const text = "Returned first message";
+  const key = await a.rememberPendingCreation(person, ws, seed(text));
+  a.returnPendingCreation(person, key);
+  model.use(1);
+  const b = await fresh();
+  const source = (tab: Tab) => {
+    const versions = new Map<string, string>();
+    expect(
+      tab.recoveredCreationDraft(person, ws, undefined, "", versions),
+    ).toBe(text);
+    return versions;
+  };
+  const aSource = source(a);
+  const bSource = source(b);
+
+  const write = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+    this: Storage,
+    key,
+    value,
+  ) {
+    if (this === localStorage)
+      throw new DOMException("full", "QuotaExceededError");
+    write.call(this, key, value);
+  });
+  await expect(
+    a.rememberPendingCreation(person, ws, seed(text), aSource),
+  ).rejects.toBeInstanceOf(a.FirstMessageStorageError);
+  vi.restoreAllMocks();
+  expect(source(a)).toEqual(aSource);
+
+  const results = await Promise.allSettled([
+    a.rememberPendingCreation(person, ws, seed(text), aSource),
+    b.rememberPendingCreation(person, ws, seed(text), bSource),
+  ]);
+  expect(results.map((result) => result.status).sort()).toEqual([
+    "fulfilled",
+    "rejected",
+  ]);
+  expect(a.recoveredCreationDraft(person, ws, undefined, "")).toBe("");
+});
+
+it("does not consume an edit made between a claim's validation and persistence", async () => {
+  lockModel();
+  const a = await fresh();
+  const words = "Returned original draft";
+  a.returnPendingCreation(
+    person,
+    await a.rememberPendingCreation(person, ws, seed(words)),
+  );
+  const b = await fresh();
+  const before = displayed(a);
+  const replacement = "Words added by the other tab";
+  const write = Storage.prototype.setItem;
+  let edit: ReturnType<Tab["editReturnedCreationDraft"]> | undefined;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+    this: Storage,
+    key,
+    value,
+  ) {
+    if (!edit && this === localStorage)
+      edit = b.editReturnedCreationDraft(person, ws, before, replacement);
+    write.call(this, key, value);
+  });
+  try {
+    await a.rememberPendingCreation(person, ws, seed(words), before);
+    expect(edit).toBeDefined();
+    // The edit did not commit to a source that is gone. Its caller keeps the
+    // input locally instead of relying on the consumed shared draft.
+    expect(await edit).toBeUndefined();
+    expect(displayed(b).size).toBe(0);
+  } finally {
+    vi.restoreAllMocks();
+  }
 });
 
 it("returns only the checked attempt, and not until its create is no longer in flight", async () => {
@@ -796,12 +880,7 @@ it("does not bind a draft after it was given back, even if its conversation appe
   expect(await tab.recoverPendingCreations(person, [agent])).toEqual([]);
   expect(tab.creationMessages(person, idA)).toEqual([]);
   expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(text);
-  tab.editRecoveredCreationDraft(
-    person,
-    ws,
-    undefined,
-    "Edited after the check",
-  );
+  await editReturned(tab, "Edited after the check");
   expect(await tab.recoverPendingCreations(person, [agent])).toEqual([]);
   expect(tab.creationMessages(person, idA)).toEqual([]);
   expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(
@@ -827,7 +906,7 @@ it("keeps the displayed model when editing two returned attempts into one draft"
     tab.returnPendingCreation(person, key);
   }
   expect(tab.recoveredCreationChoice(person, ws)).toEqual(choices[1]);
-  tab.editRecoveredCreationDraft(person, ws, undefined, "Combined draft");
+  await editReturned(tab, "Combined draft");
   expect(tab.recoveredCreationDraft(person, ws, undefined, "")).toBe(
     "Combined draft",
   );

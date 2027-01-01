@@ -7,8 +7,10 @@ import {
 } from "react";
 import {
   adoptCreation,
-  editRecoveredCreationDraft,
+  editRecoveredConversationDraft,
+  editReturnedCreationDraft,
   mirrorPendingDraft,
+  type ReturnedDraft,
   recoveredCreationDraft,
   watchFirstMessages,
 } from "./firstMessages";
@@ -24,10 +26,25 @@ function createDraft(
 ) {
   const origin: Origin | undefined = id ? undefined : { identity, workspaceId };
   const listeners = new Set<() => void>();
-  const project = () =>
-    recoveredCreationDraft(identity, workspaceId, id, stored);
+  let returned: ReturnedDraft;
+  let editing: Promise<void> | undefined;
+  let independent = false;
+  const project = () => {
+    if (independent) return stored;
+    const source = new Map<string, string>();
+    const value = recoveredCreationDraft(
+      identity,
+      workspaceId,
+      id,
+      stored,
+      source,
+    );
+    returned = source;
+    return value;
+  };
   let value = project();
   let written = false;
+  let revision = 0;
   const publish = (next: string) => {
     if (value === next) return;
     value = next;
@@ -35,7 +52,9 @@ function createDraft(
   };
   const change = (next: string) => {
     written = true;
+    revision++;
     stored = next;
+    if (!next) independent = false;
     try {
       sessionStorage.setItem(key, next);
     } finally {
@@ -49,6 +68,8 @@ function createDraft(
     origin,
     wasWritten: () => written,
     get: () => value,
+    returned: () => returned,
+    finishEdit: () => editing,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
@@ -56,10 +77,34 @@ function createDraft(
       };
     },
     stored: () => stored,
-    restore: () => publish(project()),
+    restore: () => {
+      if (!editing) publish(project());
+    },
     edit: (next: string) => {
-      editRecoveredCreationDraft(identity, workspaceId, id, next);
+      if (id) editRecoveredConversationDraft(identity, id, next);
       change(next);
+      if (id || (!editing && !returned.size)) return;
+      const at = revision;
+      const task = (editing ?? Promise.resolve()).then(async () => {
+        const saved = await editReturnedCreationDraft(
+          identity,
+          workspaceId,
+          returned,
+          next,
+        );
+        returned = saved ?? new Map();
+        if (editing !== task) return;
+        editing = undefined;
+        if (revision !== at) return;
+        // Keep a deliberate edit made while another tab sent the old draft.
+        // Only a successful handover lets us remove the tab's own copy.
+        independent = !saved;
+        if (saved) {
+          change("");
+          publish(project());
+        }
+      });
+      editing = task;
     },
     change,
   };
@@ -67,7 +112,7 @@ function createDraft(
 
 export type ConversationDraft = Omit<
   ReturnType<typeof createDraft>,
-  "restore" | "stored" | "edit"
+  "restore" | "stored" | "edit" | "returned" | "finishEdit"
 >;
 
 // A confirmed rewind can finish after its view unmounts. Route the returned

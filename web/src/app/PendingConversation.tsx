@@ -11,6 +11,7 @@ import { liveText } from "../i18n";
 import { pendingConversationText } from "../text/pendingConversation";
 import { CapacityCard } from "./CapacityCard";
 import type { StartPage } from "./composerReads";
+import type { ReturnedDraft } from "./firstMessages";
 import { guideOpensItself, prepareField, setGuide } from "./goalGuide";
 import type { WaitingView } from "./heldMessages";
 import type { Choice } from "./PiModelSelector";
@@ -47,7 +48,11 @@ export type Creation = {
   blocked?: string;
   /** A new conversation starts on the first message (the plus and the
    * worktree): nothing exists before the person writes. */
-  onFirstMessage?: (text: string, choice?: Choice) => void;
+  onFirstMessage?: (
+    text: string,
+    choice: Choice | undefined,
+    source: ReturnedDraft,
+  ) => void;
   /** The new shell's first message with no workspace yet: the message waits
    * in the field until the starter has created muistiinpanot and the
    * conversation, and stays there if that fails. */
@@ -55,7 +60,11 @@ export type Creation = {
     title: string;
     body: string;
     failed: string;
-    onSend: (text: string, choice?: Choice) => Promise<boolean>;
+    onSend: (
+      text: string,
+      choice: Choice | undefined,
+      source: ReturnedDraft,
+    ) => Promise<boolean>;
   };
   /** A new worktree agent (ADR 0025): nothing exists until the first
    * message, which creates the branch and worktree from `base`. */
@@ -63,7 +72,11 @@ export type Creation = {
     base?: string;
     dirty?: number;
     blocked?: string;
-    onFirstMessage?: (text: string, choice?: Choice) => void;
+    onFirstMessage?: (
+      text: string,
+      choice: Choice | undefined,
+      source: ReturnedDraft,
+    ) => void;
   };
   /** The create reply can be known before this opening composer is replaced. */
   openingTarget?: () => { agentId: string; creationKey: string } | undefined;

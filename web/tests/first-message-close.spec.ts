@@ -825,6 +825,76 @@ test("@first-message-close an offline first message comes back to the field with
   expect(creates).toHaveLength(2);
 });
 
+for (const withoutLocks of [false, true]) {
+  test(`@returned-first-race two tabs cannot send the same returned first draft${withoutLocks ? ", no Web Locks" : ""}`, async ({
+    page,
+    context,
+  }) => {
+    if (withoutLocks)
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, "locks", { value: undefined });
+      });
+    await signIn(page);
+    const start = page.getByTestId(/^(new-conversation|conversation-start)$/);
+    const input = (tab: Page) => tab.getByTestId("message-input");
+    const send = (tab: Page) =>
+      tab.getByTestId("send").and(tab.locator('[data-mode="send"]'));
+    const words =
+      "Synthetic shared first words returned after a failed opening";
+    await page.route("**/api/v1/conversations", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 503, body: "{}" })
+        : route.continue(),
+    );
+    await start.click();
+    await input(page).fill(words);
+    await send(page).click();
+    const check = page.getByTestId("creation-recheck");
+    await expect(check).toBeVisible();
+    await check.click();
+    await expect(check).toHaveCount(0);
+    await expect(input(page)).toHaveValue(words);
+    await page.unroute("**/api/v1/conversations");
+
+    const other = await context.newPage();
+    // Model a tab whose storage notification hasn't been handled yet, not
+    // just simultaneous clicks that might both read an already empty field.
+    await other.addInitScript(() => {
+      window.addEventListener("storage", (event) =>
+        event.stopImmediatePropagation(),
+      );
+    });
+    await other.goto(page.url());
+    await expect(input(other)).toHaveValue(words);
+    const creates: unknown[] = [];
+    const sends: string[] = [];
+    context.on("request", (request) => {
+      if (request.method() !== "POST") return;
+      if (request.url().endsWith("/api/v1/conversations"))
+        creates.push(request.postDataJSON());
+      if (/\/api\/v1\/conversations\/[^/]+\/send$/.test(request.url()))
+        sends.push(request.postDataJSON().message);
+    });
+    await send(page).click();
+    await expect(
+      page.getByTestId("user-content").filter({ hasText: words }),
+    ).toHaveCount(1);
+    await expect(input(other)).toHaveValue(words);
+    await send(other).click();
+    // Wait for either outcome so the assertion detects a second POST even
+    // when its response is delayed.
+    await expect(
+      other
+        .getByTestId("creation-problem")
+        .or(other.getByTestId("user-content").filter({ hasText: words })),
+    ).toBeVisible();
+    await expect(input(other)).toHaveValue("");
+    await expect(other.getByTestId("waiting-message")).toHaveCount(0);
+    expect(creates).toHaveLength(1);
+    expect(sends).toEqual([words]);
+  });
+}
+
 test("@first-message-review checks the catalog for an opening created after the snapshot", async ({
   page,
 }) => {
