@@ -1,0 +1,335 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 72px;
+	box-sizing: border-box;
+}
+
+/* ---------- The review's own line and controls ---------- */
+.review {
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+}
+.what {
+	margin: 0;
+	font-size: var(--ah-size-ui);
+}
+.tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.review :is(button, select) {
+	box-sizing: border-box;
+	min-height: 30px;
+	max-width: 100%;
+	padding: 4px 9px;
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	background: var(--ah-bg);
+	color: var(--ah-ink);
+	font: inherit;
+	font-size: var(--ah-size-meta);
+	cursor: pointer;
+}
+.review button[aria-pressed="true"] {
+	border-color: var(--ah-accent);
+	background: var(--ah-accent-soft);
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review :focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+@media (max-width: 500px) {
+	#case {
+		width: 190px;
+	}
+}
+.hint {
+	position: fixed;
+	bottom: 76px;
+	left: 50%;
+	z-index: 90;
+	width: max-content;
+	max-width: 85vw;
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	font-size: var(--ah-size-ui);
+	transform: translateX(-50%);
+}
+.hint[hidden] {
+	display: none;
+}
+
+.proto-picker-item {
+	white-space: nowrap;
+}
+
+/* ---------- The production shell inside a frame ---------- */
+.stage {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+}
+.product {
+	isolation: isolate;
+	contain: layout paint;
+	position: relative;
+	flex: none;
+	background: var(--ah-bg);
+}
+.product .ah-shell-body:has(.ah-rail-new-shell.ah-rail-adaptive) {
+	--ah-rail-width: clamp(
+		calc(var(--ah-rail-fixed-width) + 76px),
+		calc(100% - var(--ah-rail-adaptive-leaves)),
+		calc(var(--ah-rail-adaptive-width) + 76px)
+	);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+/* The dialog and the settings measure the product, not the window. */
+.product .ah-modal {
+	max-height: calc(var(--aa-height, 100%) - 2 * var(--ah-s5));
+}
+.product .ah-overlay {
+	position: absolute;
+	grid-template-rows: minmax(0, auto);
+}
+.product .ah-settings-layer .ah-state {
+	display: block;
+	height: auto;
+}
+
+/* ---------- The message, the same in every direction ---------- */
+.aa-slot {
+	display: contents;
+}
+/* The message stands where the sign-in was; the sign-in goes on under it. */
+.product[data-panel] .ig-flow > :not(.aa-slot) {
+	display: none;
+}
+.aa-panel,
+.aa-unfolded {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.aa-panel .ig-h {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+}
+.aa-panel .ig-h:focus {
+	outline: none;
+}
+.aa-message {
+	border: 1px solid var(--ah-line);
+	border-radius: var(--ah-r-md);
+	background: var(--ah-surface-2);
+}
+.aa-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 8px;
+	border-bottom: 1px solid var(--ah-line-soft);
+}
+.aa-text {
+	padding: 10px 12px 12px;
+	color: var(--ah-ink);
+	font-size: var(--ah-size-meta);
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+/* One line on the screen, whole in what is copied or selected. */
+.aa-url {
+	display: block;
+	overflow: hidden;
+	color: var(--ah-accent-ink);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.aa-link {
+	padding: 2px 0;
+	border: 0;
+	background: none;
+	color: var(--ah-accent-ink);
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+:is(.aa-link, .aa-fold):focus-visible {
+	border-radius: var(--ah-r-sm);
+	outline: var(--ah-focus-width) solid var(--ah-focus);
+	outline-offset: 1px;
+}
+
+/* ---------- 1. Beside the code ---------- */
+.product[data-dir="1"] [data-testid="integration-work-account-approval"] {
+	display: none;
+}
+
+/* ---------- 2. On the page ---------- */
+.product[data-left] [data-testid="integration-tile-microsoft"] {
+	display: none;
+}
+.aa-card {
+	flex: none;
+}
+
+/* ---------- 3. In the level choice ---------- */
+.aa-before {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+.aa-fold {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	justify-self: start;
+	padding: 4px 0;
+	border: 0;
+	background: none;
+	color: var(--ah-ink-2);
+	font: inherit;
+	font-size: var(--ah-size-meta);
+	text-align: start;
+	cursor: pointer;
+}
+.aa-fold:hover {
+	color: var(--ah-ink);
+}
+.aa-fold svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	rotate: -90deg;
+}
+.aa-fold[aria-expanded="true"] svg {
+	rotate: none;
+}
+.aa-mark {
+
+	color: var(--ah-accent-ink);
+	font-size: var(--ah-size-meta);
+	font-weight: 600;
+}
+@media (max-width: 800px) {
+	.aa-link,
+	.aa-fold {
+		min-height: 32px;
+	}
+	.aa-bar > button {
+		flex: 1 1 auto;
+		padding-inline: 8px;
+	}
+}
+
+/* ---------- The stand-in for Microsoft's page, not the product ---------- */
+.stage {
+	position: relative;
+}
+.outside {
+	position: absolute;
+	inset: 0;
+	z-index: 80;
+	display: grid;
+	place-items: center;
+	overflow: auto;
+	padding: 16px;
+	box-sizing: border-box;
+	background: #d9dbe0;
+	color: #1d1f23;
+}
+.outside section {
+	box-sizing: border-box;
+	width: min(440px, 100%);
+	padding: 24px;
+	background: #fff;
+	box-shadow: 0 2px 12px #0003;
+}
+.outside small {
+	color: #5a5e66;
+}
+.outside h2 {
+	margin: 12px 0;
+	font-size: 22px;
+}
+.outside h2:focus {
+	outline: none;
+}
+.outside ul {
+	max-height: 190px;
+	overflow: auto;
+	padding-left: 20px;
+	font-family: var(--ah-mono);
+	font-size: 12px;
+}
+.outside-mark {
+	color: #9a5b00;
+}
+.outside-row {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 18px;
+}
+.outside button {
+	min-height: 34px;
+	padding: 4px 16px;
+	border: 1px solid #8a8e96;
+	background: #fff;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.outside button:focus-visible {
+	outline: 2px solid #1d4ed8;
+	outline-offset: 2px;
+}
