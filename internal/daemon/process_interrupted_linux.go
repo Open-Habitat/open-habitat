@@ -55,6 +55,7 @@ const restartStopWindow = 30_000
 
 // Reload stops these jobs by the person's choice without ending Pi.
 const reloadStopType = "oh-reload-process-stop"
+const nestedProcessResultType = "oh-nested-process-result"
 
 type interruptedProcess struct {
 	ID      string   `json:"id"`
@@ -388,8 +389,10 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 			}
 		}
 		switch {
-		case e.Type == "message" && e.Message != nil && e.Message.Role == "toolResult" && e.Message.ToolName == "process":
+		case e.Type == "custom" && e.CustomType == nestedProcessResultType,
+			e.Type == "message" && e.Message != nil && e.Message.Role == "toolResult" && e.Message.ToolName == "process":
 			var d struct {
+				Schema  int           `json:"schema_version"`
 				Action  string        `json:"action"`
 				Process nativeProcess `json:"process"`
 				Notify  struct {
@@ -403,7 +406,10 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 					} `json:"info"`
 				} `json:"result"`
 			}
-			if json.Unmarshal(details, &d) != nil {
+			if e.Type == "custom" {
+				details = e.Data
+			}
+			if json.Unmarshal(details, &d) != nil || e.Type == "custom" && d.Schema != 1 {
 				break
 			}
 			if d.Action == "start" && processIDPattern.MatchString(d.Process.ID) && d.Process.Start > 0 {

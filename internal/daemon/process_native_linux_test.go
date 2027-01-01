@@ -77,8 +77,16 @@ wait "$cp"`, grandchildPID, childPID)
 			}
 			command = "export TOKEN=synthetic-process-secret; " + command
 			args, _ := json.Marshal(map[string]any{"action": "start", "name": "synthetic-build", "command": command, "notify": map[string]string{"onSuccess": "turn", "onFailure": "turn"}})
+			tool := "process"
+			if n == 1 {
+				tool = "codemode"
+				// The script is visible in the journal. Keep the fixture value out
+				// of its source so the check below tests the nested arguments.
+				input := strings.Replace(string(args), "synthetic-process-secret", `\u0073ynthetic-process-secret`, 1)
+				args, _ = json.Marshal(map[string]string{"code": "await tools.process(" + input + ")"})
+			}
 			encoded, _ := json.Marshal(string(args))
-			fmt.Fprintf(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call%d\",\"type\":\"function\",\"function\":{\"name\":\"process\",\"arguments\":%s}}]},\"finish_reason\":null}]}\n\n", n, encoded)
+			fmt.Fprintf(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call%d\",\"type\":\"function\",\"function\":{\"name\":%q,\"arguments\":%s}}]},\"finish_reason\":null}]}\n\n", n, tool, encoded)
 			fmt.Fprint(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
 			return
 		}
@@ -114,7 +122,7 @@ wait "$cp"`, grandchildPID, childPID)
 	}
 	defer workspace.Close()
 	node := nativeNodePath(t)
-	prefix := []string{cli, "--provider", "fixture", "--model", "fake", "--extension", core, "--extension", companion}
+	prefix := []string{cli, "--provider", "fixture", "--model", "fake", "--tools", "+codemode", "--extension", core, "--extension", companion}
 	setpriv, sandboxErr := exec.LookPath("setpriv")
 	if sandboxErr == nil {
 		prefix = append([]string{"--no-new-privs", node}, prefix...)

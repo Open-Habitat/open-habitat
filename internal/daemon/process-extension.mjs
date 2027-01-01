@@ -25,6 +25,16 @@ const restartStopType = 'oh-restart-stop';
 // the stopped Pi wrote on its way down.
 const restartEndType = 'oh-restart-end';
 const reloadStopType = 'oh-reload-process-stop';
+const nestedProcessResultType = 'oh-nested-process-result';
+const processID = /^proc_[a-f0-9]{4}$/;
+const validProcessStart = p => processID.test(p?.id ?? '') && Number.isSafeInteger(p.startTime) && p.startTime > 0;
+const wakesOnEither = notify => notify.onSuccess === 'turn' || notify.onFailure === 'turn';
+
+function processResult(entry) {
+  if (entry?.type === 'custom' && entry.customType === nestedProcessResultType && entry.data?.schema_version === 1) return entry.data;
+  const m = entry?.message;
+  return m?.role === 'toolResult' && m.toolName === 'process' ? m.details : undefined;
+}
 const runsMovedType = 'oh-runs-moved';
 const runPattern = /^[0-9a-hjkmnp-tv-z]{26}$/;
 const key = p => `${p.id}:${p.startTime}`;
@@ -278,12 +288,12 @@ export function branchFacts(branch) {
       turnCut = m.role !== 'assistant' || m.stopReason === 'toolUse' || cut;
       restartCut = cut;
     }
-    if (m?.role === 'toolResult' && m.toolName === 'process') {
-      const d = m.details;
-      if (d?.action === 'start' && /^proc_[a-f0-9]{4}$/.test(d.process?.id ?? '') && d.process.startTime > 0) {
+    const d = processResult(entry);
+    if (d) {
+      if (d.action === 'start' && validProcessStart(d.process)) {
         open.delete(d.process.id);
         if (d.notify?.onSuccess === 'ignore') continue; // a silent success leaves no record
-        const p = { id: d.process.id, name: String(d.process.name ?? ''), command: String(d.process.command ?? ''), startTime: d.process.startTime, wakes: d.notify?.onSuccess === 'turn' || d.notify?.onFailure === 'turn' };
+        const p = { id: d.process.id, name: String(d.process.name ?? ''), command: String(d.process.command ?? ''), startTime: d.process.startTime, wakes: wakesOnEither(d.notify ?? {}) };
         open.set(p.id, p); order.push(p);
       } else if (d?.action === 'stop' && d.result?.ok === true && d.result.info?.id) open.delete(d.result.info.id); // a failed stop leaves it live
     } else if (entry?.type === 'custom' && entry.customType === reloadStopType && entry.data?.schema_version === 1 && Array.isArray(entry.data.processes)) {
@@ -863,8 +873,8 @@ export function remindedRuns(branch) {
     const custom = entry?.type === 'custom_message' ? entry : m?.role === 'custom' ? m : null;
     if (custom?.customType === reminderType) {
       for (const id of custom.details?.runs ?? []) reminded.add(id);
-    } else if (m?.role === 'toolResult' && m.toolName === 'process') {
-      const d = m.details;
+    } else {
+      const d = processResult(entry);
       if (d?.action === 'start' && wakesOnBoth(d.notify)) for (const id of waitRuns(d.process?.command)) reminded.delete(id);
     }
   }
@@ -2311,17 +2321,16 @@ export default function (pi) {
     if (Buffer.byteLength(line) > maxFrame || socket.writableLength > maxFrame) { socket.destroy(); return; }
     socket.write(line);
   }
-  function wakes(p, branch, rule = n => n?.onSuccess === 'turn' || n?.onFailure === 'turn') {
-    // Only this child's native start results count. Never rehydrate old owners.
+  function exitNotify(p, branch) {
+    if (p.exitNotify) return p.exitNotify;
+    // A user-installed, unpatched pi-processes may still own the tool.
+    // Its start result is evidence only for this exact live instance.
+    if (p.startTime < launchedAt) return null;
     for (let i = branch.length - 1; i >= 0; --i) {
-      const m = branch[i].message;
-      const d = m?.details;
-      if (m?.role !== 'toolResult' || m.toolName !== 'process' || d?.action !== 'start') continue;
-      if (d.process?.id === p.id && d.process?.startTime === p.startTime && p.startTime >= launchedAt) {
-        return rule(d.notify);
-      }
+      const d = processResult(branch[i]);
+      if (d?.action === 'start' && d.process?.id === p.id && d.process?.startTime === p.startTime) return d.notify ?? {};
     }
-    return null; // Pending log watches are not observable in 0.10.9.
+    return null;
   }
   const resourceStops = new Map();
   const resourceUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -2778,7 +2787,7 @@ export default function (pi) {
       sideShutdown = new AbortController();
       return { result: 'released' };
     }
-    const inventories = await ask('request:list', {}, q.op === 'shutdown');
+    const inventories = await ask('request:list', { oh_exit_notify: q.op === 'list' }, q.op === 'shutdown');
     if (q.op === 'archive_stop') {
       if (!Array.isArray(q.processes) || q.processes.length > 200) throw new Error('invalid_request');
       const agreed = new Map();
@@ -2885,16 +2894,19 @@ export default function (pi) {
       // observe this Pi's descendants, excluding all managed background trees:
       // those have their own wake policy and must not gain a foreground mark.
       const foreground_run_ids = await foregroundWaitRuns(foregroundTools, records);
-      return { foreground_run_ids, records: records.map((p, i) => ({
-        id: p.id, name: p.name, command: String(p.command ?? '').slice(0, 8192),
-        cwd: typeof p.cwd === 'string' ? p.cwd.slice(0, 4096) : '',
-        startTime: p.startTime, endTime: p.endTime, status: p.status,
-        exitCode: p.exitCode, signal: p.signal, endReason: p.endReason,
-        wakes_agent: wakes(p, branch), wakes_on_exit: wakes(p, branch, wakesOnBoth),
-        run_ids: runIDs[i], run_ids_known: runIDsKnown[i],
-        auto_wait: q.for_archive === true && recordAlive(p) && directWait(p),
-        last_output_at: lastOutput.get(p.id) >= p.startTime ? lastOutput.get(p.id) : null,
-      })), protocol: 1, extension_version: extensionVersion };
+      return { foreground_run_ids, records: records.map((p, i) => {
+        const notify = exitNotify(p, branch);
+        return {
+          id: p.id, name: p.name, command: String(p.command ?? '').slice(0, 8192),
+          cwd: typeof p.cwd === 'string' ? p.cwd.slice(0, 4096) : '',
+          startTime: p.startTime, endTime: p.endTime, status: p.status,
+          exitCode: p.exitCode, signal: p.signal, endReason: p.endReason,
+          wakes_agent: notify && wakesOnEither(notify), wakes_on_exit: notify && wakesOnBoth(notify),
+          run_ids: runIDs[i], run_ids_known: runIDsKnown[i],
+          auto_wait: q.for_archive === true && recordAlive(p) && directWait(p),
+          last_output_at: lastOutput.get(p.id) >= p.startTime ? lastOutput.get(p.id) : null,
+        };
+      }), protocol: 1, extension_version: extensionVersion };
     }
     if (q.op === 'clear') { await ask('command:clear'); return { result: 'cleared' }; }
     if (q.op === 'shutdown') {
@@ -3164,6 +3176,26 @@ export default function (pi) {
   pi.on('tool_execution_end', event => {
     foregroundTools.delete(event.toolCallId);
   });
+  pi.on('tool_result', event => {
+    // Pi saves direct results, but only a summary of calls made by another
+    // tool. Record the lifecycle before the script can fail or be stopped.
+    if (event.toolName !== 'process' || !event.parentToolCallId || event.isError) return;
+    const d = event.details;
+    try {
+      if (d?.action === 'start' && validProcessStart(d.process)) {
+        const { id, startTime, name } = d.process;
+        const { onSuccess, onFailure } = d.notify ?? {};
+        const command = String(d.process.command ?? '');
+        // A truncated wrapper must not parse as a plain Taskfleet wait.
+        const savedCommand = command.length > 8192 ? `${command.slice(0, 8191)}…` : command;
+        pi.appendEntry(nestedProcessResultType, { schema_version: 1, action: 'start',
+          process: { id, startTime, name: String(name ?? '').slice(0, 200), command: savedCommand },
+          notify: { onSuccess, onFailure } });
+      } else if (d?.action === 'stop' && d.result?.ok === true && processID.test(d.result.info?.id ?? '')) {
+        pi.appendEntry(nestedProcessResultType, { schema_version: 1, action: 'stop', result: { ok: true, info: { id: d.result.info.id } } });
+      }
+    } catch {} // Failure to record must not turn a successful process action into a failed tool call.
+  });
   pi.events.on('processes:changed', () => hint('process.changed'));
   pi.events.on('processes:output_changed', e => {
     if (typeof e?.id === 'string') lastOutput.set(e.id, Date.now());
@@ -3406,9 +3438,9 @@ export default function (pi) {
     if (typeof sessionId !== 'string' || !sessionId || !ctx.cwd) return null;
     if (await hasHandoffOffer(sessionId)) return null;
     const branch = ctx.sessionManager.getBranch();
-    const records = await ask('request:list');
+    const records = await ask('request:list', { oh_exit_notify: true });
     if (!Array.isArray(records)) return null;
-    const waits = records.filter(p => p.status === 'running' && wakes(p, branch, wakesOnBoth) === true);
+    const waits = records.filter(p => p.status === 'running' && wakesOnBoth(exitNotify(p, branch)));
     const uncovered = await uncoveredRuns({ sessionId, cwd: ctx.cwd, waits });
     return waitReminder(uncovered, remindedRuns(branch));
   }

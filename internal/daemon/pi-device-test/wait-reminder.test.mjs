@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import companion, { foregroundWaitRuns, inventoryWaitRuns, liveWaitRuns, remindedRuns, uncoveredRuns, waitReminder } from '../process-extension.mjs';
+import companion, { branchFacts, foregroundWaitRuns, inventoryWaitRuns, liveWaitRuns, remindedRuns, uncoveredRuns, waitReminder } from '../process-extension.mjs';
 
 const ids = { a: '01m531x6y92ggdqcmb1exzmn10', b: '01m531x6y92ggdqcmb1exzmn11', c: '01m531x6y92ggdqcmb1exzmn12', foreign: '01m531x6y92ggdqcmb1exzmn13', asks: '01m531x6y92ggdqcmb1exzmn14' };
 const run = (id, extra = {}) => ({ run_id: id, kind: 'spinoff', status: 'running', title: `t-${id.slice(-2)}`, created_at: `2026-10-27T10:00:${id.slice(-2)}Z`, source_repo: '/w', created_by_session: { harness: 'pi', session_id: 's1' }, created_by_run_id: null, ...extra });
@@ -162,12 +162,12 @@ test('agent_before_settle: reminds once, not when covered, not on Taskfleet erro
     for (const k of inherited) delete process.env[k];
     process.env.PATH = `${directory}:/usr/bin:/bin`;
     await writeFile(join(directory, 'list.json'), JSON.stringify({ schema_version: 1, data: { runs } }));
-    const hooks = new Map(), bus = new Map();
-    const api = { on: (k, f) => hooks.set(k, f), events: { on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); }, emit(k, q) { for (const f of bus.get(k) ?? []) f(q); } } };
+    const hooks = new Map(), bus = new Map(), branch = [];
+    const api = { on: (k, f) => hooks.set(k, f), appendEntry: (customType, data) => branch.push({ type: 'custom', customType, data }),
+      events: { on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); }, emit(k, q) { for (const f of bus.get(k) ?? []) f(q); } } };
     companion(api);
     let records = [];
     api.events.on('processes:request:list', q => q.reply(records));
-    const branch = [];
     const ctx = { cwd: directory, sessionManager: { _persist() {}, getBranch: () => branch, getSessionId: () => 's1' } };
     await hooks.get('session_start')({}, ctx);
     // An ordinary end: the last message is the assistant's, so Pi cannot continue yet.
@@ -206,10 +206,25 @@ test('agent_before_settle: reminds once, not when covered, not on Taskfleet erro
     assert.equal(await settle(), undefined, 'a running waking wait covers the runs');
     records = [{ ...records[0], status: 'exited' }];
     assert.deepEqual((await settle()).entries[0].details.runs, [ids.a, ids.b], 'its return without a new wait is reminded');
-    // A fresh conversation whose only wait is silent when the runs settle.
-    branch.splice(0, branch.length, { type: 'message', message: { role: 'toolResult', toolName: 'process', details: { action: 'start', process: { id: 'proc_bbbb', name: 'wait', command, startTime: now }, notify: { onSuccess: 'context', onFailure: 'turn' } } } });
-    records = [{ ...records[0], status: 'running' }];
-    assert.ok(await settle(), 'a wait silent on success does not cover them');
+    // No stand-alone result for a nested wait. A live owner's policy covers it
+    // even before there is any history, and the nested start rearms reminders.
+    const nested = details => hooks.get('tool_result')({ toolName: 'process', parentToolCallId: 'script', details });
+    const notify = { onSuccess: 'turn', onFailure: 'turn' };
+    branch.length = 0;
+    records = [{ ...records[0], status: 'running', exitNotify: notify }];
+    assert.equal(await settle(), undefined, 'the native policy covers an unrecorded wait');
+    branch.push(reminded.entries[1]);
+    nested({ action: 'start', process: records[0], notify });
+    records = [{ ...records[0], status: 'exited' }];
+    assert.deepEqual((await settle()).entries[0].details.runs, [ids.a, ids.b], 'a nested wait rearms the reminder');
+    assert.equal(branchFacts(branch).open.length, 1);
+    nested({ action: 'stop', result: { ok: false, info: records[0] } });
+    assert.equal(branchFacts(branch).open.length, 1, 'a failed stop is not a lifetime end');
+    nested({ action: 'stop', result: { ok: true, info: records[0] } });
+    assert.deepEqual(branchFacts(branch).open, [], 'a nested stop is not reported as cut off');
+
+    records = [{ ...records[0], status: 'running', exitNotify: { onSuccess: 'context', onFailure: 'turn' } }];
+    assert.ok(await settle(), 'native policy takes precedence over the earlier waking start');
     records = [];
     api.events.on('processes:request:list', q => q.reply([]));
     assert.equal(await settle(), undefined, 'an ambiguous process inventory is no reminder');

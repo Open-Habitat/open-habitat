@@ -114,8 +114,14 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 				start["notify"] = map[string]string{"onSuccess": "turn", "onFailure": "turn"}
 			}
 			encodedStart, _ := json.Marshal(start)
+			tool := "process"
+			if n == 2 {
+				// The wait exists even if the script fails after starting it.
+				tool = "codemode"
+				encodedStart, _ = json.Marshal(map[string]string{"code": "await tools.process(" + string(encodedStart) + "); throw new Error('fixture after start');"})
+			}
 			encoded, _ := json.Marshal(string(encodedStart))
-			fmt.Fprintf(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call%d\",\"type\":\"function\",\"function\":{\"name\":\"process\",\"arguments\":%s}}]},\"finish_reason\":null}]}\n\n", n, encoded)
+			fmt.Fprintf(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call%d\",\"type\":\"function\",\"function\":{\"name\":%q,\"arguments\":%s}}]},\"finish_reason\":null}]}\n\n", n, tool, encoded)
 			fmt.Fprint(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fake\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
 			return
 		}
@@ -145,7 +151,7 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 	// The fixture runtime passes only cli.js; this launcher adds the product's
 	// extensions the way piArgs does for the installed runtime.
 	launcher := filepath.Join(h.root, "node")
-	script := fmt.Sprintf("#!/bin/sh\nshift\nexec %s %q --provider fixture --model fake --extension %q --extension %q \"$@\"\n", "'"+strings.ReplaceAll(nativeNodePath(t), "'", "'\"'\"'")+"'", cli, core, companion)
+	script := fmt.Sprintf("#!/bin/sh\nshift\nexec %s %q --provider fixture --model fake --tools +codemode --extension %q --extension %q \"$@\"\n", "'"+strings.ReplaceAll(nativeNodePath(t), "'", "'\"'\"'")+"'", cli, core, companion)
 	if err := os.WriteFile(launcher, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -229,8 +235,19 @@ func TestProcessResumeCatchUpAcrossDaemonRestart(t *testing.T) {
 	waiters := inventoryWaiting(rpc.inventory(t.Context()))
 	if !slices.ContainsFunc(waiters, func(w waitingProcess) bool {
 		return w.verifiedWake && w.Kind == "taskfleet_wait" && slices.Equal(w.RunIDs, []string{resumeWaitedRun})
+	}) || !ownsLiveWakeWait(waiters, 0, time.Now().UnixMilli()) {
+		t.Fatalf("script-started wait did not qualify for Running: %+v", waiters)
+	}
+	running, ok := rpc.runningProcesses(t.Context())
+	if !ok || !slices.ContainsFunc(running, func(p nativeProcess) bool { return p.Name == "spinoff-wait" }) {
+		t.Fatalf("idle-stop inventory missed the script-started wait: %+v", running)
+	}
+	// Archive and handoff both classify this exact inventory.
+	processes, ok := rpc.archiveProcesses(t.Context())
+	if !ok || !slices.ContainsFunc(processes, func(p processRecord) bool {
+		return p.Name == "spinoff-wait" && p.Status == "running" && p.autoWait && slices.Equal(p.RunIDs, []string{resumeWaitedRun})
 	}) {
-		t.Fatalf("flagged wait did not qualify for Running: %+v", waiters)
+		t.Fatalf("archive/handoff missed the live automatic wait: %+v", processes)
 	}
 	stop(first, cancelFirst, id)
 	// The other spinoff finishes while Pi is down.

@@ -163,5 +163,25 @@
     "path": "@aliou/pi-processes/extensions/processes/notifications/service.ts",
     "old": "    if (isIntentionalStop) {\n",
     "new": "    if (isIntentionalStop || info.resourceStopRequested) {\n"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/index.ts",
+    "old": "    registerRequestHandlers(pi.events, manager, getConfig),",
+    "new": "    registerRequestHandlers(pi.events, manager, getConfig, notifications),"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/handlers/requests.ts",
+    "old": "import type { ProcessProtocolConfig } from \"../config\";\n",
+    "new": "import type { ProcessProtocolConfig } from \"../config\";\nimport type { NotificationRegistry } from \"../notifications/registry\";\n"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/handlers/requests.ts",
+    "old": "  getConfig: () => ProcessProtocolConfig,\n",
+    "new": "  getConfig: () => ProcessProtocolConfig,\n  notifications: NotificationRegistry,\n"
+  },
+  {
+    "path": "@aliou/pi-processes/extensions/processes/handlers/requests.ts",
+    "old": "      const request = payload as RequestListPayload;\n      if (!isRequestListPayload(request)) return;\n\n      request.reply(manager.list());",
+    "new": "      const request = payload as RequestListPayload & { oh_exit_notify?: boolean };\n      if (!isRequestListPayload(request)) return;\n\n      // The private Habitat reader needs exit policy, not log watches or\n      // reconstructed tool results (nested results never enter the branch).\n      const records = manager.list();\n      request.reply(request.oh_exit_notify === true ? records.map(record => {\n        const notify = notifications.get(record.id);\n        return notify ? { ...record, exitNotify: { onSuccess: notify.onSuccess, onFailure: notify.onFailure } } : record;\n      }) : records);"
   }
 ]

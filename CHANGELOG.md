@@ -19,6 +19,10 @@ it carries. To upgrade, deliver the successor release and change only
 
 - The Microsoft 365 setup guide explains why you may see “Unverified” and how to check the app and its permissions before you approve it.
 
+### Fixed
+
+- When your agent starts a worker wait from a tool script, it counts just like a wait started directly. Habitat no longer tells the agent to start the same wait again.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.7.0] - 2027-01-01
