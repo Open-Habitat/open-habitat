@@ -289,18 +289,24 @@ func executeBrowserAction(a browserAction, st browserConnectionInfo) (any, error
 // Uncertainty remains for what may have reached the page.
 func classifyBrowserActionError(c *browserCDP, a browserAction, err error) error {
 	var cli *cliError
-	if errors.As(err, &cli) {
+	switch {
+	case errors.As(err, &cli):
 		// A refusal promises nothing was sent; after the press (a download that
 		// never completes, say) that is no longer true.
 		if a.verb == "click" && c.dispatched && cli.code == "browser_action_refused" {
-			return system("browser_action_uncertain", "the click was sent, then: "+cli.message)
+			cli = system("browser_action_uncertain", "the click was sent, then: "+cli.message)
 		}
-		return cli
+	case a.verb == "click" && !c.dispatched:
+		cli = browserActionRefused(fmt.Sprintf("click was not sent, the page may have changed during the lookup; nothing was clicked; inspect the page and retry: %s", err))
+	default:
+		cli = system("browser_action_uncertain", fmt.Sprintf("%s failed or timed out; it may have acted. Inspect browser status/page before any retry: %s", a.verb, err))
 	}
-	if a.verb == "click" && !c.dispatched {
-		return browserActionRefused(fmt.Sprintf("click was not sent, the page may have changed during the lookup; nothing was clicked; inspect the page and retry: %s", err))
+	if c.tab != "" {
+		withTab := *cli
+		withTab.message = "tab " + c.tab + ": " + cli.message
+		return &withTab
 	}
-	return system("browser_action_uncertain", fmt.Sprintf("%s failed or timed out; it may have acted. Inspect browser status/page before any retry: %s", a.verb, err))
+	return cli
 }
 
 func agentBrowserAction(args []string) (any, error) {
@@ -343,7 +349,7 @@ func resumesBrowserRequest(verb string, request *browserhost.Request, conversati
 	}
 }
 
-func browserActionRefused(message string) error {
+func browserActionRefused(message string) *cliError {
 	return &cliError{code: "browser_action_refused", message: message, exit: 1}
 }
 
@@ -384,6 +390,7 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 		}
 		tab = out.ID
 	}
+	c.tab = tab
 	// Attaching marks this window as the agent's in the existing window list.
 	var attached struct {
 		Session string `json:"sessionId"`
@@ -391,9 +398,9 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 	if err := c.call("Target.attachToTarget", map[string]any{"targetId": tab, "flatten": true}, &attached); err != nil {
 		var rejected *browserCDPRejected
 		if errors.As(err, &rejected) {
-			return nil, browserActionRefused("cannot attach to tab " + tab + "; inspect tabs; a newly created tab may remain")
+			return nil, browserActionRefused("cannot attach; inspect tabs; a newly created tab may remain")
 		}
-		return nil, fmt.Errorf("tab %s: %w", tab, err)
+		return nil, err
 	}
 	c.session, c.page = attached.Session, attached.Session
 	result := map[string]any{"tab": tab, "browser_action": a.verb}
@@ -409,10 +416,11 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 	}
 	switch a.verb {
 	case "goto":
-		if err := c.navigate(a.value); err != nil {
-			return nil, fmt.Errorf("tab %s: %w", tab, err)
+		if err := c.navigate(a.value, result); err != nil {
+			return nil, err
 		}
 		result["loaded"] = true
+		return result, nil
 	case "close":
 		// Keep close usable even when a modal dialog or stuck renderer prevents
 		// page evaluation. A closed target has no after-state: use its last
@@ -547,7 +555,7 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 				result["source_url"], result["source_title"] = result["url"], result["title"]
 			}
 			if a.verb == "click" {
-				if err := c.prepareClick(); err != nil {
+				if err := c.watchMainFrame(); err != nil {
 					return nil, err
 				}
 			}
@@ -578,6 +586,8 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 			var err error
 			if a.verb == "click" && a.text != "" {
 				v, err = c.textClickPoint(a)
+			} else if a.verb == "text" {
+				v, err = c.readDocument(expr)
 			} else {
 				v, err = c.evaluate(expr)
 			}
@@ -649,7 +659,7 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 					}
 				}
 				if a.expectDownload {
-					frameID := c.clickFrame
+					frameID := c.mainFrame
 					if a.frame != "" {
 						frameID = frame.ID
 					}
@@ -665,6 +675,11 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 				v = json.RawMessage(`{"clicked":true}`)
 			}
 			result["value"] = v
+			if a.verb == "text" && a.frame == "" {
+				// Use the address that came with the text, not a second read
+				// that could describe a different document after a redirect.
+				return result, setBrowserPageMetadata(result, v)
+			}
 			c.leaveFrame()
 		}
 	}
@@ -680,7 +695,7 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 		// The press was delivered. A page that navigates, detaches nodes or
 		// closes a dialog under the follow-up checks is evidence the click took
 		// effect, not doubt about it, so these checks only add to the result.
-		if err := c.settleClick(); err != nil {
+		if err := c.waitMainDocument(); err != nil {
 			result["after_click"] = "the click was delivered; the page changed while settling: " + err.Error()
 		}
 		if err := c.pageMetadata(result); err != nil {

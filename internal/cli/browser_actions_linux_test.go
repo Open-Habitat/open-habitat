@@ -157,37 +157,38 @@ func TestBrowserSkillPrintInstall(t *testing.T) {
 // The display stand-in is sufficient because Chrome runs headless; this proves
 // CDP, load waits and original downloads, not VNC or installed UID isolation.
 func TestBrowserActionsNative(t *testing.T) {
+	ctx, st, dir, headlessShell := startBrowserActionsNative(t)
+	testBrowserActionsNative(t, ctx, st, dir, headlessShell)
+}
+
+func startBrowserActionsNative(t *testing.T) (context.Context, browserConnectionInfo, string, bool) {
+	t.Helper()
 	chrome := os.Getenv("OH_BROWSER_ACTION_CHROME")
 	if chrome == "" {
 		t.Skip("set OH_BROWSER_ACTION_CHROME to a sandboxed Chromium executable")
 	}
 	chromeName := filepath.Base(chrome)
 	headlessShell := chromeName == "chrome-headless-shell" || chromeName == "headless_shell"
-	chromeArgs := []string{"--headless=new"}
-	if headlessShell {
-		// The frame fixtures require cross-site frames to run out of process.
-		chromeArgs = append(chromeArgs, "--site-per-process")
-	}
+	chromeArgs := []string{"--headless=new", "--site-per-process"}
 	root := t.TempDir()
 	display := filepath.Join(root, "display")
 	if err := os.WriteFile(display, []byte("#!/usr/bin/python3\nimport os,socket,sys,time\ns=socket.socket(socket.AF_UNIX)\ns.bind(sys.argv[sys.argv.index('-rfbunixpath')+1])\ns.listen()\nos.write(3,b'99\\n')\ntime.sleep(120)\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
 	dir := filepath.Join(root, "host")
 	done := make(chan error, 1)
 	go func() {
 		done <- browserhost.Run(ctx, browserhost.Config{Dir: dir, Xvnc: display, Xkbcomp: "/usr/bin/true", Chrome: chrome, Profile: filepath.Join(root, "profile"), Cache: filepath.Join(root, "cache"), Idle: time.Hour, Width: 1280, Height: 800, Env: os.Environ(), ChromeArgs: chromeArgs, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	}()
-	defer func() {
+	t.Cleanup(func() {
 		cancel()
 		select {
 		case <-done:
 		case <-time.After(5 * time.Second):
 			t.Error("browser did not stop")
 		}
-	}()
+	})
 	st := browserConnectionInfo{State: "running", Control: "agent", Socket: filepath.Join(dir, browserhost.CDPSocket), Path: "/devtools/browser", Downloads: filepath.Join(root, "profile", "Downloads")}
 	// Readiness polling observes a socket, never substitutes for navigation load.
 	for {
@@ -203,6 +204,10 @@ func TestBrowserActionsNative(t *testing.T) {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
+	return ctx, st, dir, headlessShell
+}
+
+func testBrowserActionsNative(t *testing.T, ctx context.Context, st browserConnectionInfo, dir string, headlessShell bool) {
 	uploadFixture := newBrowserUploadFixture()
 	frameFixture := &browserFrameFixture{}
 	release := make(chan struct{})
@@ -706,7 +711,7 @@ func TestHeldCommandFailsAsPersonTookControl(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"id": m.ID, "error": map[string]any{"code": -32000, "message": browserhost.PersonTookControl}})
 		_, _ = server.Write(wsframe.AppendFrame(nil, wsframe.OpText, b, false))
 	}()
-	c := &browserCDP{conn: client, reader: bufio.NewReader(client), loads: map[string]bool{}}
+	c := &browserCDP{conn: client, reader: bufio.NewReader(client)}
 	err := c.call("Input.dispatchMouseEvent", map[string]any{}, nil)
 	var ce *cliError
 	if !errors.As(err, &ce) || ce.code != "browser_person_took_control" {

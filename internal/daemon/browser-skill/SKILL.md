@@ -72,10 +72,11 @@ Close your tabs when done, except one you mean to leave for the person. The
 last tab cannot be closed, because that could stop Chrome. `tabs` and `status`
 show origins, not full URLs; `text` or `eval` on the tab gives the URL.
 
-Page reads, input and `goto` wait for document load, and `click` also for a
-navigation it sets off at once. These waits know nothing about an application's own
-later work, a timer-driven redirect or a list still filling, so look at the
-page you got, and wait for something specific with a Promise in `eval`.
+Page reads, input and `goto` wait for document load. `goto` also follows
+redirects that start shortly after load, and `click` waits for a navigation it
+sets off at once. These waits cannot predict later redirects or a list still
+filling. Look at the page you got and, if needed, wait for something specific
+with a Promise in `eval`.
 A command that times out or loses its reply may still have acted. Look at the
 page before repeating anything that writes. If a failed `goto` names its tab in
 the error, inspect or close it; otherwise check `tabs` for a tab left open.

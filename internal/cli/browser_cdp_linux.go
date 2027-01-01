@@ -24,6 +24,8 @@ import (
 type browserCDP struct {
 	conn    net.Conn
 	reader  *bufio.Reader
+	ctx     context.Context
+	tab     string
 	id      int
 	session string
 	// page is the tab's own session; session differs from it while a
@@ -33,11 +35,10 @@ type browserCDP struct {
 	// navigation one could name another frame's context.
 	page    string
 	context string
-	loads   map[string]bool
-	loaders map[string]string
-	// Only the attached main frame matters when a click starts navigation.
-	clickFrame    string
-	clickLoading  bool
+	// Only the attached main frame matters when goto or click starts navigation.
+	mainFrame     string
+	mainLoading   bool
+	mainChange    uint64
 	clickDownload *browserClickDownload
 	// Non-nil while frames are discovered: the iframe sessions auto-attach
 	// reports, each the agent's as a child of its own.
@@ -89,7 +90,7 @@ func dialBrowserCDP(ctx context.Context, socket, path string) (*browserCDP, erro
 		return nil, fmt.Errorf("browser connection refused (%d)", res.StatusCode)
 	}
 	ok = true
-	return &browserCDP{conn: conn, reader: reader, loads: map[string]bool{}}, nil
+	return &browserCDP{conn: conn, reader: reader, ctx: ctx}, nil
 }
 
 func (c *browserCDP) next() (map[string]json.RawMessage, error) {
@@ -136,16 +137,6 @@ func (c *browserCDP) next() (map[string]json.RawMessage, error) {
 		var method, session string
 		json.Unmarshal(m["method"], &method)
 		json.Unmarshal(m["sessionId"], &session)
-		if method == "Page.lifecycleEvent" && session == c.page {
-			var p struct{ Name, LoaderID, FrameID string }
-			json.Unmarshal(m["params"], &p)
-			if p.Name == "load" && len(c.loads) < 256 {
-				c.loads[p.FrameID+":"+p.LoaderID] = true
-			}
-			if p.Name == "init" && c.loaders != nil && (len(c.loaders) < 256 || c.loaders[p.FrameID] != "") {
-				c.loaders[p.FrameID] = p.LoaderID
-			}
-		}
 		if method == "Target.attachedToTarget" && c.frameSessions != nil {
 			var p struct {
 				SessionID  string `json:"sessionId"`
@@ -180,15 +171,17 @@ func (c *browserCDP) next() (map[string]json.RawMessage, error) {
 		if c.clickDownload != nil && session == "" {
 			c.clickDownload.observe(method, m["params"])
 		}
-		if session == c.page && c.clickFrame != "" {
+		if session == c.page && c.mainFrame != "" {
 			var p struct{ FrameID string }
 			json.Unmarshal(m["params"], &p)
-			if p.FrameID == c.clickFrame {
+			if p.FrameID == c.mainFrame {
 				switch method {
 				case "Page.frameStartedLoading", "Page.frameRequestedNavigation":
-					c.clickLoading = true
+					c.mainLoading = true
+					c.mainChange++
 				case "Page.frameStoppedLoading", "Page.navigatedWithinDocument":
-					c.clickLoading = false
+					c.mainLoading = false
+					c.mainChange++
 				}
 			}
 		}
@@ -217,6 +210,7 @@ func (c *browserCDP) call(method string, params any, out any) error {
 		}
 		if len(m["error"]) != 0 {
 			var e struct {
+				Code    int    `json:"code"`
 				Message string `json:"message"`
 			}
 			_ = json.Unmarshal(m["error"], &e)
@@ -228,7 +222,7 @@ func (c *browserCDP) call(method string, params any, out any) error {
 				// sent: the page may now be different.
 				return &cliError{code: "browser_person_took_control", message: "the person took control during this command and it was not carried out; inspect the page before continuing", exit: 1}
 			}
-			return &browserCDPRejected{method: method}
+			return &browserCDPRejected{method: method, contextLost: method == "Runtime.evaluate" && e.Code == -32000 && lostBrowserContext(e.Message)}
 		}
 		if out == nil {
 			return nil
@@ -257,7 +251,18 @@ func (c *browserCDP) release(group string) error {
 	return nil
 }
 
-type browserCDPRejected struct{ method string }
+type browserCDPRejected struct {
+	method      string
+	contextLost bool
+}
+
+func lostBrowserContext(message string) bool {
+	switch message {
+	case "Execution context was destroyed.", "Inspected target navigated or closed", "Cannot find default execution context":
+		return true
+	}
+	return false
+}
 
 func (e *browserCDPRejected) Error() string {
 	return e.method + " refused; inspect the page before retrying"
@@ -283,54 +288,87 @@ func (c *browserCDP) evaluate(expression string) (json.RawMessage, error) {
 	return out.Result.Value, nil
 }
 
-// Wait on the document's load event, not a guessed sleep or network-idle
-// heuristic (a signed-in application may keep connections open indefinitely).
+// Wait on document load, not network idle: applications can keep connections
+// open indefinitely. Retrying this probe cannot repeat a navigation or input.
+const browserLoadProbe = `new Promise(resolve => { if (document.readyState === 'complete') resolve(true); else window.addEventListener('load', () => resolve(true), {once:true}); })`
+
 func (c *browserCDP) loaded() error {
-	_, err := c.evaluate(`new Promise(resolve => { if (document.readyState === 'complete') resolve(true); else window.addEventListener('load', () => resolve(true), {once:true}); })`)
+	_, err := c.readDocument(browserLoadProbe)
 	return err
 }
 
-func (c *browserCDP) navigate(url string) error {
-	if err := c.call("Page.enable", map[string]any{}, nil); err != nil {
+// Only call this with our read-only probes. A lost context does not tell us
+// whether arbitrary JavaScript ran. A selected frame's pinned context cannot
+// be recovered by re-evaluating in another document, either.
+func (c *browserCDP) readDocument(expression string) (json.RawMessage, error) {
+	probe := expression
+	for {
+		v, err := c.evaluate(probe)
+		var rejected *browserCDPRejected
+		if errors.As(err, &rejected) && rejected.contextLost && c.context == "" {
+			if err := c.pause(25 * time.Millisecond); err != nil {
+				return nil, err
+			}
+			c.mainChange++
+			probe = browserLoadProbe
+			continue
+		}
+		if err != nil || probe == expression {
+			return v, err
+		}
+		probe = expression
+	}
+}
+
+func (c *browserCDP) pause(delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-c.ctx.Done():
+		return c.ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func (c *browserCDP) navigate(url string, result map[string]any) error {
+	if err := c.watchMainFrame(); err != nil {
 		return err
 	}
-	if err := c.call("Page.setLifecycleEventsEnabled", map[string]any{"enabled": true}, nil); err != nil {
-		return err
-	}
-	c.loads = map[string]bool{}
-	c.loaders = map[string]string{}
 	var nav struct {
-		FrameID, LoaderID, ErrorText string
-		IsDownload                   bool
+		ErrorText  string
+		IsDownload bool
 	}
 	if err := c.call("Page.navigate", map[string]any{"url": url}, &nav); err != nil {
 		return err
 	}
+	c.acted = true
 	if nav.ErrorText != "" || nav.IsDownload {
 		return fmt.Errorf("navigation did not load a document; use download for files")
 	}
-	if nav.LoaderID == "" {
-		return c.loaded()
-	}
 	for {
-		loader := nav.LoaderID
-		if newest := c.loaders[nav.FrameID]; newest != "" {
-			loader = newest
-		}
-		if c.loads[nav.FrameID+":"+loader] {
-			return nil
-		}
-		if _, err := c.next(); err != nil {
+		if err := c.waitMainDocument(); err != nil {
 			return err
+		}
+		change := c.mainChange
+		// A load can immediately schedule another navigation. Give short
+		// timers a chance to start, then discard a read if Chrome reports
+		// another main-frame load. This cannot predict later page activity.
+		if err := c.pause(250 * time.Millisecond); err != nil {
+			return err
+		}
+		if err := c.pageMetadata(result); err != nil {
+			return err
+		}
+		if !c.mainLoading && c.mainChange == change {
+			return nil
 		}
 	}
 }
 
-// Subscribe before the gesture; subscribing afterwards can miss the entire
-// navigation. A protocol round-trip drains events caused by the gesture before
-// deciding whether there is a main-frame load to wait for. Later timer-driven
-// navigations are not attributed to this command.
-func (c *browserCDP) prepareClick() error {
+// Subscribe before navigation or input; subscribing afterwards can miss the
+// entire navigation.
+func (c *browserCDP) watchMainFrame() error {
 	session := c.session
 	c.session = c.page
 	defer func() { c.session = session }()
@@ -343,19 +381,18 @@ func (c *browserCDP) prepareClick() error {
 	if err := c.call("Page.getFrameTree", map[string]any{}, &tree); err != nil {
 		return err
 	}
-	c.clickFrame = tree.Tree.Frame.ID
-	c.clickLoading = false
+	c.mainFrame = tree.Tree.Frame.ID
+	c.mainLoading = false
 	return nil
 }
 
-func (c *browserCDP) settleClick() error {
-	session := c.session
-	c.session, c.context = c.page, ""
-	defer func() { c.session = session }()
+func (c *browserCDP) waitMainDocument() error {
+	// Drain events already caused by the navigation or click before testing
+	// for a load. Unlike goto, click does not wait for later timer redirects.
 	if err := c.call("Page.getFrameTree", map[string]any{}, nil); err != nil {
 		return err
 	}
-	for c.clickLoading {
+	for c.mainLoading {
 		if _, err := c.next(); err != nil {
 			return err
 		}
@@ -368,11 +405,15 @@ func (c *browserCDP) settleClick() error {
 func (c *browserCDP) pageMetadata(result map[string]any) error {
 	session, context := c.session, c.context
 	c.session, c.context = c.page, ""
-	v, err := c.evaluate(`({url:location.href,title:document.title})`)
+	v, err := c.readDocument(`({url:location.href,title:document.title})`)
 	c.session, c.context = session, context
 	if err != nil {
 		return err
 	}
+	return setBrowserPageMetadata(result, v)
+}
+
+func setBrowserPageMetadata(result map[string]any, v json.RawMessage) error {
 	var page struct{ URL, Title string }
 	if err := json.Unmarshal(v, &page); err != nil {
 		return err

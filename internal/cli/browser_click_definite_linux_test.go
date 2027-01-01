@@ -4,23 +4,27 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/wsframe"
 )
 
-// fakeClickCDP answers a text click's CDP conversation from a script. The
-// failing hook names a method (or "Runtime.evaluate:<fragment>") to reject;
-// sent records the methods it received.
-func fakeClickCDP(t *testing.T, failAfter func(method, params string, sent []string) bool) (*browserCDP, func() []string) {
+// fakeBrowserActionCDP answers the CLI's calls like a minimal Chrome. The
+// hook can supply a CDP rejection message; sent records the methods received.
+func fakeBrowserActionCDP(t *testing.T, reject func(method, params string, sent []string) string) (*browserCDP, func() []string) {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	server, client := net.Pipe()
-	t.Cleanup(func() { server.Close(); client.Close() })
+	deadline, _ := ctx.Deadline()
+	client.SetDeadline(deadline)
+	t.Cleanup(func() { cancel(); server.Close(); client.Close() })
 	var mu sync.Mutex
 	var sent []string
 	go func() {
@@ -42,9 +46,12 @@ func fakeClickCDP(t *testing.T, failAfter func(method, params string, sent []str
 			mu.Unlock()
 			reply := map[string]any{"id": m.ID}
 			params := string(m.Params)
+			message := reject(m.Method, params, snapshot)
 			switch {
-			case failAfter(m.Method, params, snapshot):
-				reply["error"] = map[string]any{"code": -32000, "message": "scripted failure"}
+			case message != "":
+				reply["error"] = map[string]any{"code": -32000, "message": message}
+			case m.Method == "Target.createTarget":
+				reply["result"] = map[string]any{"targetId": strings.Repeat("A", 32)}
 			case m.Method == "Target.attachToTarget":
 				reply["result"] = map[string]any{"sessionId": "S"}
 			case m.Method == "Page.getFrameTree":
@@ -72,12 +79,21 @@ func fakeClickCDP(t *testing.T, failAfter func(method, params string, sent []str
 			}
 		}
 	}()
-	c := &browserCDP{conn: client, reader: bufio.NewReader(client), loads: map[string]bool{}}
+	c := &browserCDP{conn: client, reader: bufio.NewReader(client), ctx: ctx}
 	return c, func() []string {
 		mu.Lock()
 		defer mu.Unlock()
 		return append([]string(nil), sent...)
 	}
+}
+
+func fakeClickCDP(t *testing.T, failAfter func(method, params string, sent []string) bool) (*browserCDP, func() []string) {
+	return fakeBrowserActionCDP(t, func(method, params string, sent []string) string {
+		if failAfter(method, params, sent) {
+			return "scripted failure"
+		}
+		return ""
+	})
 }
 
 func pressed(sent []string) bool {

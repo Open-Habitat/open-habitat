@@ -124,7 +124,7 @@ func TestBrowserReleaseStopsWhenPersonTookControl(t *testing.T) {
 			_, _ = server.Write(wsframe.AppendFrame(nil, wsframe.OpText, b, false))
 		}
 	}()
-	c := &browserCDP{conn: client, reader: bufio.NewReader(client), loads: map[string]bool{}}
+	c := &browserCDP{conn: client, reader: bufio.NewReader(client)}
 	var ce *cliError
 	if err := c.release("g"); !errors.As(err, &ce) || ce.code != "browser_person_took_control" {
 		t.Fatalf("release after the person's turn: %v", err)
@@ -153,7 +153,7 @@ func TestBrowserHeldAfterActingIsUncertain(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"id": m.ID, "error": map[string]any{"code": -32000, "message": browserhost.PersonTookControl}})
 		_, _ = server.Write(wsframe.AppendFrame(nil, wsframe.OpText, b, false))
 	}()
-	c := &browserCDP{conn: client, reader: bufio.NewReader(client), loads: map[string]bool{}, acted: true}
+	c := &browserCDP{conn: client, reader: bufio.NewReader(client), acted: true}
 	err := c.call("Page.getFrameTree", map[string]any{}, nil)
 	var ce *cliError
 	if err == nil || errors.As(err, &ce) {
