@@ -347,7 +347,7 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 	smtpFields := in.SMTPServer != "" || in.SMTPPort != 0 || in.SMTPSecurity != ""
 	smtpLogin := in.SMTPUsername != "" || in.SMTPPassword != ""
 	switch {
-	case r.Method == http.MethodPost && in.Action == "check" && in.Provider == Zoom && in.Address == zoomServer && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.Password == "" && in.SMTPServer == "" && in.SMTPPort == 0 && in.SMTPSecurity == "" && in.URL == "" && in.DeleteDirectories == nil:
+	case r.Method == http.MethodPost && in.Action == "check" && in.Provider == Zoom && in.Address == zoomServer && in.Server == "" && in.Port == 0 && in.Security == "" && in.Username == "" && in.Password == "" && !smtpFields && !smtpLogin && in.URL == "" && in.DeleteDirectories == nil:
 		c.checkZoom(w, r, e)
 	case r.Method == http.MethodPost && in.Action == "connect" && in.DeleteDirectories == nil:
 		pe, ok := e.(PasswordEntry)
