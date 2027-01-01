@@ -5359,6 +5359,10 @@
   "integrationOnboarding.ts#integrationOnboardingText.optional": "96ddf88796508f4b",
   "integrationOnboarding.ts#integrationOnboardingText.continue": "6522020e6be314d6",
   "integrationOnboarding.ts#integrationOnboardingText.continueWithout": "b7f36faab934e716",
+  "integrations.tsx#integrationsText.providers.zoom.name": "d0e1327906229e74",
+  "integrations.tsx#integrationsText.providers.zoom.site": "d0e1327906229e74",
+  "integrations.tsx#integrationsText.providers.zoom.gen": "d0e1327906229e74",
+  "integrations.tsx#integrationsText.providers.zoom.ill": "d0e1327906229e74",
   "integrations.tsx#integrationsText.providers.atlassian.name": "d1a842b1441d9597",
   "integrations.tsx#integrationsText.providers.atlassian.site": "d1a842b1441d9597",
   "integrations.tsx#integrationsText.providers.atlassian.gen": "d1a842b1441d9597",
@@ -5407,6 +5411,7 @@
   "integrations.tsx#integrationsText.providers.gitlab.site": "a8f25bbd1cdad4e4",
   "integrations.tsx#integrationsText.providers.gitlab.gen": "a8f25bbd1cdad4e4",
   "integrations.tsx#integrationsText.providers.gitlab.ill": "a8f25bbd1cdad4e4",
+  "integrations.tsx#integrationsText.services.zoom.meetings": "9b58c9c7b0890b25",
   "integrations.tsx#integrationsText.services.atlassian.jira": "2fbac4b05ae72580",
   "integrations.tsx#integrationsText.services.atlassian.confluence": "013783f8fabe831d",
   "integrations.tsx#integrationsText.services.trello.trello": "d12dc24d6287c22d",
@@ -11816,5 +11821,13 @@
   "yamlPreview.ts#yamlPreviewText.jsonLabel": "06f9a6889d044167",
   "yamlPreview.ts#yamlPreviewText.invalidJson": "96a48e92eb949022",
   "yamlPreview.ts#yamlPreviewText.invalid": "a844307a5e72e4c1",
-  "yamlPreview.ts#yamlPreviewText.unsupported": "2314aedf2e39ea0d"
+  "yamlPreview.ts#yamlPreviewText.unsupported": "2314aedf2e39ea0d",
+  "zoom.ts#zoomText.ownAccount": "54fca54ce3027ab3",
+  "zoom.ts#zoomText.experiment": "5c438b4c9e510ab1",
+  "zoom.ts#zoomText.revoke": "5cc54bc80800fd69",
+  "zoom.ts#zoomText.revokeFailed": "a4c1b8fc1c2585fe",
+  "zoom.ts#zoomText.setup": "f0ec360cec8c40f4",
+  "zoom.ts#zoomText.siteOff": "5325e38e0e226ff5",
+  "zoom.ts#zoomText.invalidID": "137e115cb584dcf4",
+  "zoom.ts#zoomText.replace": "2bc3a8b93057f651"
 }

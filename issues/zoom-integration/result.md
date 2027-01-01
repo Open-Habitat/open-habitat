@@ -13,6 +13,12 @@ Habitat owns the pasted PKCE attempt and the private Zoom adapter in the personâ
 
 Creation records a pending receipt before sending, then stores only the meeting ID and binding digest, not credentials or invitation content. A lost or ambiguous reply is never replayed; a known refusal can be tried again explicitly with the original key and input. Only guest details leave the adapter. There is no calendar invitation, automatic reconciliation of unknown creates, meeting join, or public distribution in this slice.
 
+### Verification
+
+- The Go Zoom stand-in exercises the leased paste and wrong-account renewal, local listing and explicit Check, rotating refresh (including a lost response), guest-only results, host-only reads and deletes, paged listing, and disconnect even when revocation fails. It compares simultaneous creates, replay after reopening the adapter, an explicit retry of a known rate limit, and no retry of an uncertain create. Focused package and race tests passed.
+- The relay and permission-hook tests distinguish a browser conversation from a worker, and exercise an affirmative, negative and unavailable permission reply. The configuration, generated contracts, TypeScript and catalog checks passed. Astra reviewed the credential and write paths; its four findings were addressed and checked locally.
+- The focused Chromium test exercises the shared open, paste, check and disconnect controls with synthetic sign-in replies, including the warning when Zoom does not confirm revocation. The connected card was captured and inspected at 390 and 900 CSS pixels, in light and dark. It fit at both widths and the cardâ€™s accessibility checks passed.
+
 ### Research behind the pilot
 
 **Recommendation (1 January 2027):** pilot a private, user-managed General App. Hosts sign in separately but must belong to the same Zoom account. Guests need no Habitat connection.
