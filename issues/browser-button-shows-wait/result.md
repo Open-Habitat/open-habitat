@@ -1,5 +1,15 @@
 # Miten odotus tavoittaa toista keskustelua lukevan?
 
+## Kierros 3: miten kolme merkkiä syntyvät?
+
+[Kokeilu, tarkat liikkeet ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-3/NOTES.md). Kirjoita viestiä ja paina **Toista**. Katso **Hitaasti ¼×**, sitten **Agentti jatkaa**. Painike, rivi ja otsikko saa kukin erikseen suurena. **Nykyinen** näyttää tuotteen äkillisen vaihdon.
+
+**Viiva** piirtää sinisen reunan ja avaa siitä merkin. **Siirto** nostaa keskustelun uuteen paikkaan samalla kun painike ja otsikko tekevät tilaa. **Leima** leviää lipusta ulospäin. Valitaanko **Siirto**? Siinä näkee, mikä keskustelu siirtyi omalle vuorolle. Kokeile erityisesti Hiljaisista lähtevää riviä ja puhelinta valikko kiinni.
+
+Kierros ei muuta tuotetta. Se käyttää tuotteen yhtä voimassa olevaa pyyntöä. **Toinen pyyntö** näyttää sallitun vaihdon puolen tunnin jälkeen, ei jonoa. Reunan ja otsikon lippu pysyy silloin paikoillaan.
+
+**Tarkistus:** Rakennus ja yhteinen valitsintesti (80 kuvaa) sekä eristetty Habitat-kehys sen sisältöpolitiikalla (90 kuvaa, vaalea ja tumma, 390, 760, 900, 1280 ja 1920 px). Tarkistin liikkeet myös kuvasarjoina ja normaalinopeuden piirtoaskelista. Testi kokeilee suurennoksia, paluuta, toista pyyntöä, ohjausta, näppäimistöä, vähennettyä liikettä sekä tekstin, luonnoksen ja kohdistuksen pysymistä. Synteettiset kuvat ja HTML: `/var/tmp/agent-keep/browser-button-shows-wait/round-3/`. UI-viite ja viisi kohdennettua Vitest-tiedostoa (312 testiä) läpi myös sivupalkkimuutoksen jälkeen. Ennen sivupalkkimuutosta `scripts/test-web-fast.sh` läpäisi tyylit, tyypit ja 3277 testiä.
+
 ## Toteutettu: pysyvä lippu
 
 Selain odottaa -lippu näkyy reunassa, pyytäneen keskustelun rivillä ja luettavan keskustelun otsikossa. Puhelimessa reunan valikkoa ei tarvitse avata. Reuna ja otsikko avaavat odottavan sivun vaihtamatta keskustelua; rivi avaa myös pyytäneen keskustelun. Katsominen ei ota ohjausta, eikä pyynnön saapuminen avaa paneelia tai vie kohdistusta. Lippu ei näytä pyynnön tekstiä tai sivun otsikkoa. Ohjaus ja odotus ovat eri merkkejä.
