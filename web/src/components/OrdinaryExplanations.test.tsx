@@ -258,6 +258,32 @@ describe("the box at the pointer", () => {
     expect(screen.queryByTestId("ordinary-box")).toBeNull();
   });
 
+  it("does not explain a control under active dictation", () => {
+    const row = document.createElement("div");
+    row.className = "ah-crow-dictating";
+    const control = document.createElement("button");
+    control.type = "button";
+    control.dataset.testid = "context-ring";
+    row.append(control);
+    document.body.append(row);
+    expect(partOf(control)).toBeUndefined();
+    row.remove();
+  });
+
+  it("closes help when its control goes under active dictation", async () => {
+    vi.useFakeTimers();
+    const { control } = setup();
+    const row = control.parentElement;
+    if (!row) throw new Error("missing row");
+    row.className = "ah-crow";
+    hover(control);
+    tick(ORDINARY_TIMES.name);
+    expect(screen.getByTestId("ordinary-box")).toBeTruthy();
+    row.className = "ah-crow ah-crow-dictating";
+    await act(async () => {});
+    expect(screen.queryByTestId("ordinary-box")).toBeNull();
+  });
+
   it("does not explain a text field", () => {
     const { control } = setup();
     render(<textarea data-testid="message-input" />);

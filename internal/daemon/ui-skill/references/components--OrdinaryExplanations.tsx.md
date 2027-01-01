@@ -99,7 +99,12 @@ export function partOf(
   );
   const part = disabledTrigger?.querySelector<HTMLElement>(CONTROL);
   const control = disabledTrigger ?? target.closest<HTMLElement>(CONTROL);
-  if (!control || !document.body.contains(control)) return;
+  if (
+    !control ||
+    !document.body.contains(control) ||
+    control.closest(".ah-crow-dictating")
+  )
+    return;
   const start = part ?? control;
   for (
     let n: HTMLElement | null = start;
@@ -780,6 +785,35 @@ function PointerHelp() {
   }, [box]);
 
   useEffect(() => () => setExplainRoom("hover", null), []);
+
+  // A control that goes under active dictation (or is otherwise hidden) takes
+  // its help with it, while its accessible name stays on the control.
+  useEffect(() => {
+    if (!box) return;
+    const check = () => {
+      const el = box.el;
+      const style = getComputedStyle(el);
+      if (
+        !el.isConnected ||
+        style.visibility === "hidden" ||
+        style.display === "none" ||
+        el.closest(".ah-crow-dictating")
+      )
+        api.current.close(true);
+    };
+    const observer = new MutationObserver(check);
+    for (
+      let n: Node | null = box.el;
+      n && n !== document.body;
+      n = n.parentNode
+    )
+      observer.observe(n, {
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden", "inert", "aria-hidden"],
+      });
+    check();
+    return () => observer.disconnect();
+  }, [box]);
 
   // The mode's bar pushes the page down; the box goes with its control until
   // the mode's own card takes its place.

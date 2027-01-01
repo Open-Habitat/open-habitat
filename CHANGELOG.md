@@ -48,6 +48,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A handoff offer in a conversation is announced as a second-level heading under the conversation title, so screen-reader heading navigation finds it in order.
 - With the interface in Japanese or Chinese, a dropped connection no longer says the server was updated and asks you to reload; it says the connection is interrupted and offers to reconnect.
 - On a workspace page, the dictation shortcut no longer writes into the icon wish field; it waits for a conversation’s message field.
+- While you dictate, hovering or focusing the composer’s other controls no longer opens an explanation over the dictation.
 
 <!-- oss-changelog:unreleased-end -->
 
