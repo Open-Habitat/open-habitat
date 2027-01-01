@@ -147,9 +147,6 @@ body {
 	font-size: var(--ah-size-ui);
 }
 
-.product .ah-nav-workspace {
-	display: none;
-}
 .product .ah-nsp-place:focus-visible {
 	outline-offset: -3px;
 }

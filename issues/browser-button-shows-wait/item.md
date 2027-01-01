@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: improvement
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@amazingly-charming-amount', '@server-browser-hard-to-find', '@browser-card-loses-its-button', '@shown-place-goes-unnoticed']
 preparation: ready
