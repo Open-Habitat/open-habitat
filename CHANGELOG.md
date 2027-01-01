@@ -45,6 +45,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Guides, agent skills, error messages and connection notices now point to **Settings › Data for agents** instead of a Settings section that does not exist.
 - Asked how to change a schedule in the browser, your agent now names the model and fallback choices on the Schedules page as well as pause, resume, run now and delete.
 - When your agent sends several messages in one command, every message appears in the conversation history and in the browser, not only the first.
+- A handoff offer in a conversation is announced as a second-level heading under the conversation title, so screen-reader heading navigation finds it in order.
 
 <!-- oss-changelog:unreleased-end -->
 

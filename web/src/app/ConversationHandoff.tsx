@@ -507,7 +507,7 @@ export function HandoffCard({
         <>
           <p className="ah-handoff-label">{t.label}</p>
           <div className="ah-handoff-summary">
-            <h3 className="ah-handoff-title">{offer.title}</h3>
+            <h2 className="ah-handoff-title">{offer.title}</h2>
             <p>{offer.preview}</p>
             {offer.modelName ? <p>{t.continuesOn(offer.modelName)}</p> : null}
           </div>

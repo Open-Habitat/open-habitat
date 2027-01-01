@@ -68,6 +68,24 @@ it("reads an idle handoff on invalidation and polls only until the transition se
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
+it("shows the offer title at heading level 2 under the conversation title", () => {
+  render(
+    <HandoffCard
+      id="pi:33333333-3333-4333-8333-333333333333"
+      csrf="synthetic-csrf"
+      offer={offer("11111111-1111-4111-8111-111111111111")}
+      recheck={() => {}}
+      onStarted={() => {}}
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Next step" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByTestId("handoff-card").querySelectorAll("h3"),
+  ).toHaveLength(0);
+});
+
 it("clears a refused offer's message when a new offer shows working buttons", async () => {
   const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(refused());
   const first = offer("11111111-1111-4111-8111-111111111111");
