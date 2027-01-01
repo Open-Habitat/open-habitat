@@ -43,7 +43,7 @@ gh api --include repos/OWNER/REPO 2>/dev/null |
 ```
 
 Point the person to **Restore GitHub access** in their conversation warning,
-in the refused exact repository lookup, or in [Settings › Code hosts](/settings/code-hosts).
+in the refused exact repository lookup, or in Settings › Code hosts (`<origin>/settings/code-hosts`).
 For the Settings link, prepend `site.origin` from `open-habitat agent environment
 show --json`. The button appears when GitHub identifies either the site's app
 or the supported file-backed GitHub CLI sign-in. It opens the organisation's
