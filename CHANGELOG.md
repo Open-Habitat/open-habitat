@@ -18,7 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - **You see when a worker is waiting for you.** When a worker asks something, finishes or stops and no agent is there to notice, for example behind a new conversation you have not opened, its conversation moves to *Your turn* with one notice that gives the reason and any deadline.
-- When the agent needs you in the browser, a flag appears beside the conversation you’re reading, even on a phone. Press it to open the page without leaving your conversation. The flag also marks the conversation that asked, even after you reload. If your server browser stayed open through the upgrade, close and reopen it once when you’re done with those tabs.
+- When the agent needs you in the browser, a flag appears beside the conversation you’re reading, even on a phone. Press it to open the page without leaving your conversation. The flag also marks the conversation that asked, even after you reload. If the server browser was open during the upgrade, the flag marks the conversation only after you close and reopen the browser.
 
 ### Fixed
 
