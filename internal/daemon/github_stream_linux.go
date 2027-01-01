@@ -177,7 +177,7 @@ func cloneProgressCommand(ctx context.Context, program, home string, child int, 
 		// only the pinned helper receives the native gh home.
 		pre = []string{"-c", "credential.helper=", "-c", `credential.https://github.com.helper=!HOME="$HABITAT_GH_HOME" "$HABITAT_GH_PROGRAM" auth git-credential`, "-c", "http.followRedirects=false", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always"}
 	}
-	args := append(append([]string{}, pre...), "clone", "--progress")
+	args := append(append([]string{}, pre...), "clone", "--progress", "--config", managedCloneConfig)
 	if len(localGH) != 0 {
 		args = append(args, "--template=")
 	}

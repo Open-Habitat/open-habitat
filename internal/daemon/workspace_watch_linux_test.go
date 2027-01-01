@@ -82,29 +82,46 @@ func TestNativeWorkspaceWatchWaitsForCheckoutAndBatchesClones(t *testing.T) {
 	}
 }
 
-func TestNativeWorkspaceWatchEmptyCloneInterruptedFetchAndPlainDirectory(t *testing.T) {
-	g, remote, _, _ := newGitFixture(t)
+func TestNativeWorkspaceWatchUnbornRepositoriesAndInterruptedFetch(t *testing.T) {
+	g, _, _, _ := newGitFixture(t)
 	src := filepath.Join(g.home, "src")
 	journal := newEventJournal()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	startWorkspaceWatch(ctx, transport.Config{Home: g.home, UID: os.Geteuid()}, journal)
+	cfg := transport.Config{Home: g.home, UID: os.Geteuid()}
+	startWorkspaceWatch(ctx, cfg, journal)
 
 	interrupted := filepath.Join(src, "interrupted")
 	g.run(g.home, "init", "-q", "-b", "main", interrupted)
-	g.run(interrupted, "remote", "add", "origin", remote)
+	g.run(interrupted, "remote", "add", "origin", "https://github.com/fixture/interrupted.git")
+	g.run(interrupted, "config", "openhabitat.managedClone", "true")
 	time.Sleep(2 * workspaceSettleDelay)
 	if journal.nativeGeneration() != 0 || nativeWorkspaceListed(g.home, "interrupted") {
-		t.Fatal("clone configuration without fetched refs or an unborn upstream was listed")
+		t.Fatal("an unfinished Habitat clone was listed")
 	}
 
+	fresh := filepath.Join(src, "fresh")
+	g.run(g.home, "init", "-q", "-b", "main", fresh)
+	g.run(fresh, "remote", "add", "origin", "https://github.com/fixture/fresh.git")
+	waitWorkspaceNotice(t, journal, 0)
+	for _, discover := range []func(transport.Config) Discovery{Discover, DiscoverListing, discoverWorkspacePlaces} {
+		found := false
+		for _, ws := range discover(cfg).Entries {
+			found = found || ws.Name == "fresh" && ws.Kind == "git_main_worktree"
+		}
+		if !found {
+			t.Fatal("a native git init with a canonical remote is missing")
+		}
+	}
+
+	before := journal.nativeGeneration()
 	empty := filepath.Join(src, "empty")
 	emptyRemote := filepath.Join(g.home, "empty.git")
 	g.run(g.home, "init", "-q", "--bare", "-b", "main", emptyRemote)
 	const forgeURL = "https://github.com/fixture/empty.git"
 	g.run(g.home, "-c", "url."+emptyRemote+".insteadOf="+forgeURL, "clone", "-q", forgeURL, empty)
 	mkdir(t, filepath.Join(src, "notes"))
-	waitWorkspaceNotice(t, journal, 0)
+	waitWorkspaceNotice(t, journal, before)
 	for _, name := range []string{"empty", "notes"} {
 		if !nativeWorkspaceListed(g.home, name) {
 			t.Fatalf("%s is missing from workspaces", name)
@@ -135,12 +152,13 @@ func TestNativeWorkspaceWatchFindsFirstCloneInNewSourceDirectory(t *testing.T) {
 	startWorkspaceWatch(ctx, transport.Config{Home: g.home, UID: os.Geteuid()}, journal)
 
 	g.run(g.home, "clone", "-q", "--no-checkout", remote, repo)
+	finish := holdWorkspaceCheckout(t, g, repo)
 	waitWorkspaceNotice(t, journal, 0) // src appeared, but checkout is not ready
 	if nativeWorkspaceListed(g.home, filepath.Base(repo)) {
 		t.Fatal("an unfinished checkout in a new source directory was listed")
 	}
 	before := journal.nativeGeneration()
-	g.run(repo, "reset", "-q", "--hard", "HEAD")
+	finish()
 	waitWorkspaceNotice(t, journal, before)
 	if !nativeWorkspaceListed(g.home, filepath.Base(repo)) {
 		t.Fatal("first completed checkout missing")
@@ -151,6 +169,7 @@ func TestNativeWorkspaceWatchTracksCloneStartedBeforeDaemon(t *testing.T) {
 	g, remote, _, repo := newGitFixture(t)
 	dest := filepath.Join(filepath.Dir(repo), "already-started")
 	g.run(g.home, "clone", "-q", "--no-checkout", remote, dest)
+	finish := holdWorkspaceCheckout(t, g, dest)
 	journal := newEventJournal()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -162,7 +181,7 @@ func TestNativeWorkspaceWatchTracksCloneStartedBeforeDaemon(t *testing.T) {
 	// The heuristic covers listings only, not resolution by a known ID.
 	for _, w := range Discover(cfg).Entries {
 		if w.Name == "already-started" {
-			g.run(dest, "reset", "-q", "--hard", "HEAD")
+			finish()
 			waitWorkspaceNotice(t, journal, 0)
 			return
 		}
@@ -181,12 +200,28 @@ func TestNativeWorkspaceWatchLetsGitInitializeDestination(t *testing.T) {
 	mkdir(t, dest)
 	time.Sleep(workspaceSettleDelay + 350*time.Millisecond)
 	g.run(g.home, "clone", "-q", "--no-checkout", remote, dest)
+	finish := holdWorkspaceCheckout(t, g, dest)
 	time.Sleep(workspaceCloneProbe)
 	if journal.nativeGeneration() != 0 || nativeWorkspaceListed(g.home, "initializing") {
 		t.Fatal("announced a destination whose Git configuration took longer than the first batch")
 	}
-	g.run(dest, "reset", "-q", "--hard", "HEAD")
+	finish()
 	waitWorkspaceNotice(t, journal, 0)
+}
+
+// Model the checkout lock separately from a complete clone --no-checkout.
+// The filter-gated test above checks that real Git holds this lock.
+func holdWorkspaceCheckout(t *testing.T, g *gitFixture, dest string) func() {
+	t.Helper()
+	lock := filepath.Join(dest, ".git", "index.lock")
+	put(t, lock, "")
+	return func() {
+		t.Helper()
+		if err := os.Remove(lock); err != nil {
+			t.Fatal(err)
+		}
+		g.run(dest, "reset", "-q", "--hard", "HEAD")
+	}
 }
 
 func nativeWorkspaceListed(home, name string) bool {

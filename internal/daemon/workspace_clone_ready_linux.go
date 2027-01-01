@@ -19,10 +19,12 @@ const (
 	cloneReady
 )
 
-// A normal clone installs its index atomically after checking out files. An
-// unborn clone has no index: Git instead records the unborn HEAD's upstream
-// after talking to the remote. Do not hide an indexless working directory
-// just because the person set a remote before committing their files.
+const managedCloneConfig = "openhabitat.managedClone=true"
+
+// An indexless, unborn native repository may be a completed workspace.
+// Before Git writes refs, only a Habitat-started clone can be distinguished
+// from git init followed by git remote add. With refs but no index, an
+// index lock distinguishes a checkout in progress from clone --no-checkout.
 func observeWorkspaceClone(op openFunction, child int) workspaceCloneState {
 	gd, err := dir(op, child, ".git", true)
 	if err != nil {
@@ -40,26 +42,35 @@ func observeWorkspaceClone(op openFunction, child int) workspaceCloneState {
 		return cloneUndecided
 	}
 	head, _ := readSmall(op, gd, "HEAD", 512)
-	remote, upstream := cloneConfig(config, head)
+	remote, upstream, managed := cloneConfig(config, head)
 	if !remote {
 		return cloneUndecided
-	}
-	if unix.Fstatat(gd, "index.lock", &st, unix.AT_SYMLINK_NOFOLLOW) == nil {
-		return clonePending // a checkout may already have written some files
 	}
 	if !errors.Is(unix.Fstatat(gd, "reftable", &st, unix.AT_SYMLINK_NOFOLLOW), unix.ENOENT) {
 		return cloneUndecided // cannot establish whether the refs are unborn
 	}
-	names, err := readDirNames(child, 2)
-	if err != nil || len(names) != 1 || names[0] != ".git" || upstream && emptyCloneRefs(op, gd) {
+	unborn := emptyCloneRefs(op, gd)
+	if unborn && upstream {
 		return cloneReady
 	}
-	return clonePending
+	if (!unborn || managed) && unix.Fstatat(gd, "index.lock", &st, unix.AT_SYMLINK_NOFOLLOW) == nil {
+		return clonePending // a checkout may already have written some files
+	}
+	names, err := readDirNames(child, 2)
+	if err != nil || len(names) != 1 || names[0] != ".git" {
+		return cloneReady
+	}
+	if unborn && managed {
+		return clonePending
+	}
+	// Visible, but let the watcher briefly keep probing: a native clone can
+	// look the same before it starts a fetch or installs the checkout lock.
+	return cloneUndecided
 }
 
-// Read Git's own local config only. Includes, remote URLs and any commands
-// configured by Git are not followed. Git writes these two sections itself.
-func cloneConfig(config, head []byte) (remote, upstream bool) {
+// Read only the clone settings Git writes into its local config. Do not
+// follow includes, remote URLs or configured commands.
+func cloneConfig(config, head []byte) (remote, upstream, managed bool) {
 	ref, symbolic := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: refs/heads/")
 	branchSection := `[branch "` + ref + `"]`
 	section := ""
@@ -83,6 +94,9 @@ func cloneConfig(config, head []byte) (remote, upstream bool) {
 				remotes[name] = true
 			}
 		}
+		if section == "[openhabitat]" && key == "managedclone" {
+			managed = value == "true"
+		}
 		if symbolic && section == branchSection {
 			switch key {
 			case "remote":
@@ -92,7 +106,7 @@ func cloneConfig(config, head []byte) (remote, upstream bool) {
 			}
 		}
 	}
-	return len(remotes) > 0, merge && remotes[tracking]
+	return len(remotes) > 0, merge && remotes[tracking], scanner.Err() == nil && managed
 }
 
 func emptyCloneRefs(op openFunction, gd int) bool {

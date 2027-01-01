@@ -231,8 +231,8 @@ esac
 const defaultsGit = `#!/bin/sh
 if [ "$1" = -c ]; then shift 2; fi
 case "$1" in
-clone) [ "$2" = --progress ] && [ "$3" = -- ] && [ "$5" = . ] || exit 9
-  mkdir .git && printf '%s\n' "$4" > .git/origin-url || exit 9 ;;
+clone) [ "$2" = --progress ] && [ "$3" = --config ] && [ "$4" = openhabitat.managedClone=true ] && [ "$5" = -- ] && [ "$7" = . ] || exit 9
+  mkdir .git && printf '%s\n' "$6" > .git/origin-url || exit 9 ;;
 rev-parse) if [ "$2" = --verify ]; then printf '0123456789abcdef0123456789abcdef01234567\n'; else printf 'true\n'; fi ;;
 remote|config) cat .git/origin-url ;;
 status) : ;;

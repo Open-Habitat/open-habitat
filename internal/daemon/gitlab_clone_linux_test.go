@@ -336,6 +336,7 @@ func TestGitLabInterruptedCloneIsNamedInFull(t *testing.T) {
 	w.git(w.home, "init", "-q", dest)
 	w.git(dest, "config", "credential."+origin+".username", "ada")
 	w.git(dest, "remote", "add", "origin", origin)
+	w.git(dest, "config", "openhabitat.managedClone", "true")
 	list := w.clones.list()
 	items, _ := list["interrupted"].([]any)
 	if len(items) != 1 {
@@ -363,6 +364,7 @@ func TestGitLabInterruptedCloneIsNamedInFull(t *testing.T) {
 	mob := w.gl.URL + "/pankki-oy/digi/mobiili.git"
 	w.git(other, "config", "credential."+mob+".username", "ada")
 	w.git(other, "remote", "add", "origin", mob)
+	w.git(other, "config", "openhabitat.managedClone", "true")
 	if status, out, _ := w.gitlab("DELETE", `{"action":"disconnect","connection_id":"`+ada+`"}`); status != 200 {
 		t.Fatalf("disconnect: %d %v", status, out)
 	}
@@ -380,6 +382,7 @@ func TestGitLabInterruptedCloneIsNamedInFull(t *testing.T) {
 	deepOrigin := w.gl.URL + "/" + long + "/syva.git"
 	w.git(deep, "config", "credential."+deepOrigin+".username", "ada")
 	w.git(deep, "remote", "add", "origin", deepOrigin)
+	w.git(deep, "config", "openhabitat.managedClone", "true")
 	listed, _ = json.Marshal(w.clones.list())
 	matchesSchema(t, "github-clone.schema.json", string(listed))
 	if !strings.Contains(string(listed), `"provider":"gitlab"`) {
