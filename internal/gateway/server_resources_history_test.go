@@ -746,7 +746,6 @@ func TestSRHistoryMaintenanceExpiresWithoutReadsOrSampling(t *testing.T) {
 	for i := 0; i < 31; i++ {
 		s.history.record(srHistoryTick(base.Add(time.Duration(i)*2*time.Second), 7<<30, 1000, serverResourcesWarning{}), false)
 	}
-	h.clock.Advance(2 * time.Second)
 	data, err := os.ReadFile(s.history.path)
 	if err != nil {
 		t.Fatalf("minute not written: %v", err)
@@ -755,9 +754,23 @@ func TestSRHistoryMaintenanceExpiresWithoutReadsOrSampling(t *testing.T) {
 	if err := json.Unmarshal(data, &disk); err != nil || len(disk.Minutes) != 1 {
 		t.Fatalf("minute before expiry: %s %v", data, err)
 	}
+	// Arm the timer before jumping the fake clock. Otherwise the jump can
+	// land between Now and NewTimer and schedule the old delay after expiry.
+	// The first deadline can be for the run marker rather than the minute.
+	const jump = 25 * time.Hour
+	srWait(t, "maintenance expiry timer", func() bool {
+		h.clock.mu.Lock()
+		defer h.clock.mu.Unlock()
+		for _, ft := range h.clock.timers {
+			if !ft.stopped && !ft.fired && ft.at.After(base) && ft.at.Sub(base) <= jump {
+				return true
+			}
+		}
+		return false
+	})
 	// Collection is off and no reply or restart happens; the independent
 	// retention timer must still prune the file.
-	h.clock.Advance(25 * time.Hour)
+	h.clock.Advance(jump)
 	srWait(t, "day file expired without a read", func() bool {
 		data, err := os.ReadFile(s.history.path)
 		if err != nil {

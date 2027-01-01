@@ -34,6 +34,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When you open Microsoft 365, the button shows that it is opening. The setup guide tells you where to find each Entra setting and what to expect after approving access.
 - Ask your agent to save a new local file to SharePoint or OneDrive. It checks that Microsoft saved the file and tells you if the name is already taken, without replacing anything.
 - When your organisation's sign-in blocks a GitHub repository, restore access in the browser with the site's GitHub sign-in or a file-backed GitHub CLI sign-in. Habitat checks whether that repository opens again.
+- A busy test runner no longer makes the Server history expiry check wrongly report that old history was kept.
 - If you run the web checks after New Year, last year’s test dates no longer cause false failures in the schedule, wake history and server access checks.
 - When you look back at a schedule’s runs, dates from earlier years show the year in both the summary and the run list.
 <!-- oss-changelog:unreleased-end -->
