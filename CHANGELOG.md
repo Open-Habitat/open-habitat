@@ -30,6 +30,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- When your agent lists calendars, events come in time order with all-day events first on their day, and a calendar you deleted no longer appears.
 - You can come back the next day and approve a Teams message that’s still waiting. Your agent sends the message you reviewed, just once.
 - When your agent starts a worker wait from a tool script, it counts just like a wait started directly. Habitat no longer tells the agent to start the same wait again.
 - When your agent retries saving an email, you get one draft, not two. It opens for editing from the right mailbox, and a retry won’t bring back a draft you sent or deleted.

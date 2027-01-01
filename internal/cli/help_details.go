@@ -113,7 +113,7 @@ var helpDetailsByPath = map[string]helpDetail{
 		},
 	},
 	"agent calendar list": {
-		Reply:    []string{"Returns calendar paths and event rows; timed events use --timezone, all-day events remain dates. A recurring row's recurrence_id identifies its original slot, even if it moved.", "When data.complete is false, data.failures identifies the unavailable calendars or connections. Do not treat the results as the person's full agenda. Try a shorter period if the result limit is reached."},
+		Reply:    []string{"Returns calendar paths and event rows in order of start in --timezone, with all-day events first on their day and deleted calendars left out; timed events use --timezone, all-day events remain dates. A recurring row's recurrence_id identifies its original slot, even if it moved.", "When data.complete is false, data.failures identifies the unavailable calendars or connections. Do not treat the results as the person's full agenda. Try a shorter period if the result limit is reached."},
 		Refusals: []string{"If the server does not expand repeats, the command tries to expand the original events locally. Failure to recover them is reported as an incomplete agenda."},
 	},
 	"agent calendar show": {

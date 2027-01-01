@@ -37,6 +37,29 @@ func TestCalendarCommandRejectsAmbiguousDuration(t *testing.T) {
 	}
 }
 
+func TestCalendarEventsSortAcrossCalendarsAndZones(t *testing.T) {
+	zone, err := time.LoadLocation("Europe/Helsinki")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := []CalendarEvent{
+		{Account: "second@example.test", Calendar: "/a/", ID: "/a/z.ics", UID: "z", Start: "2027-03-28T09:00:00+03:00"},
+		{Account: "first@example.test", Calendar: "/b/", ID: "/b/m.ics", UID: "m", Start: "2027-03-28T09:00:00+03:00"},
+		{Account: "first@example.test", Calendar: "/a/", ID: "/a/t.ics", UID: "t", Start: "2027-03-28T09:00:00+03:00"},
+		{Account: "second@example.test", Calendar: "/a/", ID: "/a/all.ics", UID: "all", Start: "2027-03-28", End: "2027-03-29", AllDay: true},
+		{Account: "first@example.test", Calendar: "/a/", ID: "/a/midnight.ics", UID: "midnight", Start: "2027-03-28T00:00:00+02:00"},
+		{Account: "first@example.test", Calendar: "/a/", ID: "/a/next.ics", UID: "next", Start: "2027-03-29T00:00:00+03:00"},
+		{Account: "first@example.test", Calendar: "/a/", ID: "/a/early.ics", UID: "early", Start: "2027-03-27T23:00:00+02:00"},
+	}
+	sortCalendarEvents(rows, zone)
+	want := []string{"early", "all", "midnight", "t", "m", "z", "next"}
+	for i, uid := range want {
+		if rows[i].UID != uid {
+			t.Fatalf("order = %+v, want UIDs %v", rows, want)
+		}
+	}
+}
+
 func TestCalendarCommandDAV(t *testing.T) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
@@ -50,7 +73,7 @@ func TestCalendarCommandDAV(t *testing.T) {
 	const cal = "/calendars/home/"
 	const series = cal + "series.ics"
 	const version = `"version-1"`
-	const xmlStart = `<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">`
+	const xmlStart = `<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:nc="http://nextcloud.com/ns">`
 	resource := func(path, props string) string {
 		return `<d:response><d:href>` + path + `</d:href><d:propstat><d:prop>` + props + `</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`
 	}
@@ -93,6 +116,8 @@ func TestCalendarCommandDAV(t *testing.T) {
 			w.WriteHeader(207)
 			fmt.Fprint(w, xmlStart+resource(cal, calendarProps+`<d:displayname>Home</d:displayname>`)+
 				resource("/calendars/fails/", calendarProps)+resource("/calendars/todos/", calendarProps+`<c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set>`)+
+				resource("/calendars/deleted/", `<d:resourcetype><d:collection/><nc:deleted-calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>`)+
+				resource("/calendars/trashed/", `<d:resourcetype><d:collection/><c:calendar/><c:trash/></d:resourcetype><c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>`)+
 				resource("https://elsewhere.example.test/other/", calendarProps)+`</d:multistatus>`)
 		case "REPORT":
 			if r.URL.Path != cal {
@@ -212,7 +237,7 @@ func TestCalendarCommandDAV(t *testing.T) {
 	if e != nil || list.Complete || len(list.Calendars) != 2 || len(list.Events) != 4 || len(list.Failures) != 3 {
 		t.Fatalf("partial list = %+v, %v", list, e)
 	}
-	if list.Events[0].Start != "2027-03-21T09:00:00+02:00" || list.Events[1].Start != "2027-03-28T12:00:00+03:00" || list.Events[1].RecurrenceID != "2027-03-28T06:00:00Z" || list.Events[1].Version != version || list.Events[2].Start != "2027-03-28" || list.Events[2].End != "2027-03-29" || !list.Events[2].AllDay || list.Events[3].Start != "2027-04-04T23:30:00+03:00" {
+	if list.Events[0].Start != "2027-03-21T09:00:00+02:00" || list.Events[1].Start != "2027-03-28" || list.Events[1].End != "2027-03-29" || !list.Events[1].AllDay || list.Events[2].Start != "2027-03-28T12:00:00+03:00" || list.Events[2].RecurrenceID != "2027-03-28T06:00:00Z" || list.Events[2].Version != version || list.Events[3].Start != "2027-04-04T23:30:00+03:00" {
 		t.Fatalf("bad expansion or dates: %+v", list.Events)
 	}
 	b, _ := json.Marshal(list)
@@ -220,7 +245,7 @@ func TestCalendarCommandDAV(t *testing.T) {
 		t.Fatal("list disclosed credentials or foreign target")
 	}
 	shown, e := ShowCalendarEvent(ctx, env, account, cal, series, zone)
-	if e != nil || len(shown) != 2 || !shown[0].Recurring || len(shown[0].Recurrence) != 2 || shown[0].Recurrence[0].Value != "FREQ=WEEKLY;COUNT=4" || shown[0].Recurrence[1].Parameters.Get("TZID") != "Europe/Helsinki" || shown[1].RecurrenceID != list.Events[1].RecurrenceID {
+	if e != nil || len(shown) != 2 || !shown[0].Recurring || len(shown[0].Recurrence) != 2 || shown[0].Recurrence[0].Value != "FREQ=WEEKLY;COUNT=4" || shown[0].Recurrence[1].Parameters.Get("TZID") != "Europe/Helsinki" || shown[1].RecurrenceID != list.Events[2].RecurrenceID {
 		t.Fatalf("show=%+v error=%v", shown, e)
 	}
 	for _, refuses := range []bool{false, true} {
@@ -229,8 +254,8 @@ func TestCalendarCommandDAV(t *testing.T) {
 		mu.Unlock()
 		list, e = ListCalendars(ctx, env, account, from, to, zone)
 		if e != nil || len(list.Events) != 4 || list.Events[0].RecurrenceID != "2027-03-21T07:00:00Z" ||
-			list.Events[1].Start != "2027-03-28T12:00:00+03:00" || list.Events[1].RecurrenceID != "2027-03-28T06:00:00Z" ||
-			!list.Events[2].AllDay || list.Events[2].End != "2027-03-29" || list.Events[3].Start != "2027-04-04T23:30:00+03:00" {
+			list.Events[2].Start != "2027-03-28T12:00:00+03:00" || list.Events[2].RecurrenceID != "2027-03-28T06:00:00Z" ||
+			!list.Events[1].AllDay || list.Events[1].End != "2027-03-29" || list.Events[3].Start != "2027-04-04T23:30:00+03:00" {
 			t.Fatalf("fallback (refused=%t): %+v, %v", refuses, list, e)
 		}
 		for _, f := range list.Failures {

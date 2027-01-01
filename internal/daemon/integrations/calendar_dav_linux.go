@@ -196,13 +196,35 @@ const calendarNS = "urn:ietf:params:xml:ns:caldav"
 const calendarDiscovery = `<d:propfind xmlns:d="DAV:" xmlns:c="` + calendarNS + `"><d:prop><d:resourcetype/><d:displayname/><c:supported-calendar-component-set/></d:prop></d:propfind>`
 const calendarOriginals = `<c:calendar-query xmlns:d="DAV:" xmlns:c="` + calendarNS + `"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter></c:calendar-query>`
 
+type calendarResourceType struct {
+	Names []xml.Name
+}
+
+func (t *calendarResourceType) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch tok := tok.(type) {
+		case xml.StartElement:
+			t.Names = append(t.Names, tok.Name)
+			if err := d.Skip(); err != nil {
+				return err
+			}
+		case xml.EndElement:
+			if tok.Name == start.Name {
+				return nil
+			}
+		}
+	}
+}
+
 type calendarPropstat struct {
 	Status string `xml:"DAV: status"`
 	Props  struct {
-		Type *struct {
-			Calendar *struct{} `xml:"urn:ietf:params:xml:ns:caldav calendar"`
-		} `xml:"DAV: resourcetype"`
-		Name       string `xml:"DAV: displayname"`
+		Type       *calendarResourceType `xml:"DAV: resourcetype"`
+		Name       string                `xml:"DAV: displayname"`
 		Components *struct {
 			Names []struct {
 				Name string `xml:"name,attr"`
@@ -260,7 +282,7 @@ func (c *calendarDAV) collections(ctx context.Context) ([]CalendarCollection, []
 			failed = append(failed, CalendarFailure{c.account.Address, path, calendarHTTP("PROPFIND", status)})
 			continue
 		}
-		calendar, event, name, refused := false, true, "", 0
+		calendar, event, deleted, name, refused := false, true, false, "", 0
 		for _, p := range r.Properties {
 			if status := davHTTPStatus(p.Status); status != 200 {
 				if p.Props.Type != nil {
@@ -268,8 +290,16 @@ func (c *calendarDAV) collections(ctx context.Context) ([]CalendarCollection, []
 				}
 				continue
 			}
-			if p.Props.Type != nil && p.Props.Type.Calendar != nil {
-				calendar = true
+			if p.Props.Type != nil {
+				for _, kind := range p.Props.Type.Names {
+					local := strings.ToLower(kind.Local)
+					switch {
+					case kind.Space == calendarNS && kind.Local == "calendar":
+						calendar = true
+					case strings.Contains(local, "trash") || strings.Contains(local, "deleted"):
+						deleted = true
+					}
+				}
 			}
 			if p.Props.Name != "" {
 				name = p.Props.Name
@@ -284,7 +314,7 @@ func (c *calendarDAV) collections(ctx context.Context) ([]CalendarCollection, []
 		if refused >= 400 {
 			failed = append(failed, CalendarFailure{c.account.Address, path, calendarHTTP("PROPFIND", refused)})
 		}
-		if !calendar || !event {
+		if !calendar || deleted || !event {
 			continue
 		}
 		if !valid {

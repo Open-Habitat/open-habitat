@@ -194,6 +194,44 @@ func decodeCalendar(data string) (*ical.Calendar, *CalendarError) {
 	return cal, nil
 }
 
+func calendarEventOrder(e CalendarEvent, zone *time.Location) time.Time {
+	if e.AllDay {
+		if t, err := time.ParseInLocation(dateLayout, e.Start, zone); err == nil {
+			return t
+		}
+	}
+	t, _ := time.Parse(time.RFC3339, e.Start)
+	return t
+}
+
+func sortCalendarEvents(events []CalendarEvent, zone *time.Location) {
+	slices.SortFunc(events, func(a, b CalendarEvent) int {
+		at, bt := calendarEventOrder(a, zone), calendarEventOrder(b, zone)
+		if c := at.Compare(bt); c != 0 {
+			return c
+		}
+		if a.AllDay != b.AllDay {
+			if a.AllDay {
+				return -1
+			}
+			return 1
+		}
+		for _, pair := range [][2]string{
+			{a.Account, b.Account},
+			{a.Calendar, b.Calendar},
+			{a.ID, b.ID},
+			{a.RecurrenceID, b.RecurrenceID},
+			{a.UID, b.UID},
+			{a.Title, b.Title},
+		} {
+			if c := strings.Compare(pair[0], pair[1]); c != 0 {
+				return c
+			}
+		}
+		return 0
+	})
+}
+
 func ListCalendars(ctx context.Context, env Env, account string, from, to time.Time, zone *time.Location) (CalendarList, *CalendarError) {
 	result := CalendarList{Calendars: []CalendarCollection{}, Events: []CalendarEvent{}, Failures: []CalendarFailure{}, Complete: true}
 	accounts := []string{account}
@@ -268,6 +306,7 @@ func ListCalendars(ctx context.Context, env Env, account string, from, to time.T
 			}
 		}
 	}
+	sortCalendarEvents(result.Events, zone)
 	result.Complete = len(result.Failures) == 0
 	return result, nil
 }

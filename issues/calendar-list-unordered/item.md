@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: unlaned
@@ -16,5 +16,5 @@ Tried on a real account on 2027-01-01: `agent calendar list` gave the same occur
 
 ## Acceptance Criteria
 
-- [ ] Events come in order of start in the requested time zone, all-day events first on their day, with a stable order for equal starts, across calendars and accounts.
-- [ ] A deleted calendar that the provider keeps in its bin is not listed.
+- [x] Events come in order of start in the requested time zone, all-day events first on their day, with a stable order for equal starts, across calendars and accounts.
+- [x] A deleted calendar that the provider keeps in its bin is not listed.
