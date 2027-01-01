@@ -1,4 +1,18 @@
-# Kierros 2: missä kirjoitan agentin allekirjoituksen?
+# Kierros 3: miten jätän allekirjoituksen pois?
+
+**Suosittelen Kytkintä.** Näen Asetusten Teams-sivulta, onko allekirjoitus käytössä. Kun otan sen takaisin käyttöön, saan omat sanani takaisin. **Kenttä** on pienin, mutta tyhjentäminen hävittää tekstin. **Esimerkki** säilyttää sanat ja näyttää niiden paikan, mutta muokattava kohta pitää tunnistaa.
+
+Vaihda sanat ja paina **Seuraava viesti**. Lupakortissa ei ole allekirjoituksen säätimiä. Hae asetusta sanalla *allekirjoitus* tai viestistä kopioidulla tekstillä. Kokeile myös **Aina mukana**. Valitaanko Kytkin ja oma Teams-sivu? Toteutus tarvitsee tilikohtaisen tekstin ja käyttövalinnan, tiedon poistettavuudesta ja luvan juuri näytetylle viestille. Kierros ei muuta tuotetta eikä lähetä viestejä.
+
+[Rakennus, kokeilu ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-signature-3/NOTES.md)
+
+### Tarkistus, kierros 3
+
+`check-round.mjs` (88 kuvaa) ja `check-view.mjs` (222 kuvaa) läpäisivät tarkistukset. Jälkimmäinen vertasi kortin tekstiä lähetysehdotukseen Habitatin sisältöpolitiikalla eristetyssä kehyksessä ja kokeili myös hakua, näppäimistöä, monirivistä tekstiä, poistamista ja palautusta. Molemmat teemat, leveydet 390, 760, 900, 1280 ja 1920 px. Synteettiset kuvat: `/var/tmp/agent-keep/teams-signature-3-kvvek96gp1/`.
+
+`scripts/test-web-fast.sh` (3 277 testiä) sekä tuotteen `permission-question.spec.ts` ja `settings-search.spec.ts` (17 tapausta) läpäisivät tarkistukset.
+
+## Kierros 2: missä kirjoitan agentin allekirjoituksen?
 
 [Suunnat, kokeiluohjeet, Teamsin muotoilu ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-signature-2/NOTES.md). Rakennus: `node design-system/prototypes/build-round.mjs rounds/2027-01-01-teams-signature-2`.
 
