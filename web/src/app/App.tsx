@@ -182,7 +182,6 @@ import {
   githubOrgFault,
   githubProgress,
   markReconnect,
-  returnedRepository,
   takeReturnRoute,
   useGitHubRecovery,
 } from "./githubConnection";
@@ -4730,10 +4729,6 @@ export function App() {
       />
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
-        initialQuery={returnedRepository(
-          `${route.pathname}${route.search}`,
-          identity,
-        )}
         localSignIn={signInProvider !== "github"}
         github={githubWarning}
         onReconnect={

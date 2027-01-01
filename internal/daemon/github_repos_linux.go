@@ -410,11 +410,7 @@ func lookupRepo(ctx context.Context, run func(context.Context, ...string) ([]byt
 	if err != nil && !(errors.As(err, &exit) && exit.Code == 1) {
 		return repoItem{}, "unavailable", ""
 	}
-	item, state, clientID := repoLookupReply(raw, err != nil)
-	if state == "found" && !strings.EqualFold(name, item.FullName) {
-		return repoItem{}, "unavailable", ""
-	}
-	return item, state, clientID
+	return repoLookupReply(raw, err != nil)
 }
 
 func repoLookupReply(raw []byte, failed bool) (repoItem, string, string) {

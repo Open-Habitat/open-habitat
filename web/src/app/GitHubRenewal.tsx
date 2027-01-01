@@ -23,9 +23,12 @@ import {
 const Renewal = createContext<{
   start?: (repository: string) => void;
   restrictions?: readonly GitHubRestriction[];
+  returnedRepository?: string;
 }>({});
 
 export const useGitHubRestrictions = () => useContext(Renewal).restrictions;
+export const useReturnedGitHubRepository = () =>
+  useContext(Renewal).returnedRepository;
 
 export function GitHubRenewButton({ repository }: { repository: string }) {
   const { start } = useContext(Renewal);
@@ -45,7 +48,12 @@ export function GitHubRenewButton({ repository }: { repository: string }) {
 
 type Flow =
   | { kind: "steps"; repository: string; opened: boolean; checking?: true }
-  | { kind: "result"; repository: string; answer?: Lookup | "unavailable" };
+  | {
+      kind: "result";
+      repository: string;
+      answer?: Lookup | "unavailable";
+      returnedTo?: string;
+    };
 
 /** All entry points share one ordered flow and one exact-repository readback. */
 export function GitHubRenewal({
@@ -80,11 +88,11 @@ export function GitHubRenewal({
     }
     const controller = new AbortController();
     active.current = controller;
-    setFlow({ kind: "result", repository });
+    setFlow({ kind: "result", repository, returnedTo: route });
     const finish = (answer: Lookup | "unavailable") => {
       if (controller.signal.aborted) return;
       takeReturnedRepository(route, identity);
-      setFlow({ kind: "result", repository, answer });
+      setFlow({ kind: "result", repository, answer, returnedTo: route });
     };
     void lookup(repository, controller.signal).then(finish, () =>
       finish("unavailable"),
@@ -120,6 +128,10 @@ export function GitHubRenewal({
     <Renewal.Provider
       value={{
         restrictions,
+        returnedRepository:
+          flow?.kind === "result" && flow.returnedTo === route
+            ? flow.repository
+            : undefined,
         start:
           reconnect &&
           ((repository) => {
@@ -149,7 +161,7 @@ export function GitHubRenewal({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid="github-renew-sign-in"
-                      className={controlClassName({ size: "row", text: true })}
+                      className={`ig-open ${controlClassName({ size: "row", text: true })}`}
                       onClick={() => setFlow({ ...flow, opened: true })}
                     >
                       {t.renewFirst(owner)}
