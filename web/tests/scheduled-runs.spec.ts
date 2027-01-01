@@ -703,6 +703,46 @@ function scheduleReader(page: Page, id: string) {
   };
 }
 
+test.describe("schedule run dates", () => {
+  test.use({ timezoneId: "Europe/Helsinki" });
+
+  test("@schedule-run-year shows the year in the summary and visible run row after New Year", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const id = await agentMakes(page);
+    const due = "2026-12-31T12:00:00Z";
+    await page.route("**/api/v1/schedules", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const schedules = (body.schedules as Schedule[]).map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              run_count: 1,
+              runs: [{ n: 1, due_at: due, started_at: due, state: "done" }],
+            }
+          : s,
+      );
+      await route.fulfill({ response, json: { ...body, schedules } });
+    });
+
+    for (const [now, date] of [
+      ["2026-12-31T18:00:00Z", "to 31.12."],
+      ["2026-12-31T22:30:00Z", "to 31.12.2026"], // Jan 1 in the browser, still Dec 31 UTC.
+    ]) {
+      await page.clock.setFixedTime(new Date(now));
+      await page.goto(`/schedules?schedule=${id}`);
+      const summary = page.getByTestId("schedule-pane-runs").locator("summary");
+      await expect(summary).toContainText(`viimeisin ${date} valmis`);
+      await summary.click();
+      const when = page.getByTestId("schedule-run-1").locator(".sc-run-when");
+      await expect(when).toBeVisible();
+      await expect(when).toHaveText(`${date} 14.00`);
+    }
+  });
+});
+
 test("@schedule-acknowledgment an unknown failure gives a path to the exact conversation", async ({
   page,
 }) => {

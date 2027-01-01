@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resetLanguageForTests } from "../i18n";
+import { loadLanguage, resetLanguageForTests } from "../i18n";
 import {
   failedRunNeedingAttention,
   needsYou,
@@ -16,6 +16,7 @@ import {
   health,
   inlineCause,
   runsSummary,
+  shortDay,
   wallClock,
 } from "./scheduleWords";
 
@@ -97,6 +98,47 @@ describe("a schedule in words", () => {
       /^1 ajo · viimeisin ma 30\.11\. epäonnistui$/,
     );
   });
+
+  it("includes the previous run's year even while a new run is running", () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
+    const failed: ScheduleRun = {
+      n: 1,
+      due_at: new Date(2026, 11, 31, 10).toISOString(),
+      state: "failed",
+    };
+    const running: ScheduleRun = {
+      n: 2,
+      due_at: new Date(2027, 0, 1, 10).toISOString(),
+      state: "running",
+    };
+    expect(runsSummary({ ...base, runs: [failed] })).toBe(
+      "1 ajo · viimeisin to 31.12.2026 epäonnistui",
+    );
+    expect(runsSummary({ ...base, runs: [running, failed] })).toContain(
+      "to 31.12.2026 epäonnistui",
+    );
+  });
+
+  it.each([
+    ["fi", "to 31.12.", "to 31.12.2026"],
+    ["en-GB", "Thu 31/12", "Thu 31/12/2026"],
+    ["en-US", "Thu 12/31", "Thu 12/31/2026"],
+    ["ja", "12/31（木）", "2026/12/31（木）"],
+    ["zh-CN", "12/31（周四）", "2026/12/31（周四）"],
+    ["zh-TW", "12/31（週四）", "2026/12/31（週四）"],
+  ] as const)(
+    "formats abbreviated schedule dates across New Year in %s",
+    async (language, sameYear, previousYear) => {
+      await loadLanguage(language);
+      resetLanguageForTests(language);
+      const at = new Date(2026, 11, 31, 10).toISOString();
+      vi.setSystemTime(new Date(2026, 11, 31, 12));
+      expect(shortDay(at)).toBe(sameYear);
+      vi.setSystemTime(new Date(2027, 0, 1, 12));
+      expect(shortDay(at)).toBe(previousYear);
+    },
+    15_000,
+  );
 
   it("includes the year of the first run only when it differs", () => {
     resetLanguageForTests("fi");

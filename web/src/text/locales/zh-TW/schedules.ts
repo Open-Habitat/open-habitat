@@ -48,7 +48,6 @@ export default locale("zh-TW", schedulesText, {
   monthly: (d, t) => `每月${d}日${t}`,
   clock: (hh, mm) => `${hh}:${mm}`,
   full: (weekday, date, time) => `${date}（${weekday}）${time}`,
-  date: (d, m) => `${m}/${d}`,
   day: (weekday, date) => `${date}（${weekday}）`,
   nextRun: "下次執行",
   noRuns: {

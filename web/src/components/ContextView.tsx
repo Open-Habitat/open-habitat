@@ -7,7 +7,13 @@ import {
 } from "react-aria-components";
 import type { CompactionFailed } from "../app/compaction";
 import type { ContextDetail, ContextItem } from "../app/contextDetail";
-import { formatDate, formatNumber, liveText, useLanguage } from "../i18n";
+import {
+  formatCalendarDate,
+  formatDate,
+  formatNumber,
+  liveText,
+  useLanguage,
+} from "../i18n";
 import { contextViewText, type Moment } from "../text/contextView";
 import { type ContextUsage, contextFacts } from "./ContextRing";
 import { ControlButton, Segmented } from "./ControlElements";
@@ -36,7 +42,7 @@ function clock(at: string | undefined): Moment | undefined {
   const time = formatDate(d, { hour: "2-digit", minute: "2-digit" });
   return new Date().toDateString() === d.toDateString()
     ? { time }
-    : { time, date: formatDate(d, { day: "numeric", month: "numeric" }) };
+    : { time, date: formatCalendarDate(d) };
 }
 
 /** What the agent did with an item and when: "luki klo 10.02 ja 10.20". */

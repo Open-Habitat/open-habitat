@@ -56,7 +56,6 @@ export default locale("ja", schedulesText, {
   monthly: (d, t) => `毎月${d}日の${t}`,
   clock: (hh, mm) => `${hh}:${mm}`,
   full: (weekday, date, time) => `${date}（${weekday}）${time}`,
-  date: (d, m) => `${m}/${d}`,
   day: (weekday, date) => `${date}（${weekday}）`,
   nextRun: "次の実行",
   noRuns: {

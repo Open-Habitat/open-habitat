@@ -27,7 +27,7 @@ import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { WorkspaceSubscriptionSettings } from "../components/WorkspaceSubscriptions";
-import { formatDate, liveText } from "../i18n";
+import { formatCalendarDate, liveText } from "../i18n";
 import { colon } from "../i18n/facts";
 import { accountText } from "../text/account";
 import { aiConnectionsText } from "../text/aiConnections";
@@ -84,9 +84,7 @@ const mask = (
     : undefined;
 const givenDay = (iso: string) => {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? ""
-    : formatDate(date, { day: "numeric", month: "numeric" });
+  return Number.isNaN(date.getTime()) ? "" : formatCalendarDate(date);
 };
 
 function Billing({

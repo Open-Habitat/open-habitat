@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: open
+status: testing
 priority: low
 provenance: other
 provenance_detail: Reproduced with a fixed browser clock and synthetic schedule data
@@ -25,4 +25,4 @@ Use Finnish and a browser clock of January 1, 2027 at noon in Europe/Helsinki. O
 
 ## Acceptance Criteria
 
-- [ ] The Runs summary and visible run rows include the year for dates outside the browser’s current calendar year and omit it for dates within the current year.
+- [x] The Runs summary and visible run rows include the year for dates outside the browser’s current calendar year and omit it for dates within the current year.

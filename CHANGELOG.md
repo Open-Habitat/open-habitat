@@ -31,6 +31,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When you open Microsoft 365, the button shows that it is opening. The setup guide tells you where to find each Entra setting and what to expect after approving access.
 - When your organisation's single sign-on blocks a GitHub repository, Habitat tells you how to renew GitHub CLI access instead of just saying it couldn't look up the repository.
 - If you run the web checks after New Year, last year’s test dates no longer cause false failures in the schedule, wake history and server access checks.
+- When you look back at a schedule’s runs, dates from earlier years show the year in both the summary and the run list.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.6.0] - 2026-12-31

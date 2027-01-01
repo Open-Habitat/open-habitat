@@ -17,7 +17,7 @@ import { StatusMark } from "./Status";
 import { Surface } from "./Surface";
 import "./ServerAccess.css";
 import "./SiteKeySettings.css";
-import { formatDate, liveText } from "../i18n";
+import { formatCalendarDate, liveText } from "../i18n";
 import { fullStop, gapAfter, listComma } from "../i18n/facts";
 import { siteKeyText } from "../text/siteKey";
 
@@ -41,9 +41,7 @@ export const at = (p: JoinedPerson) =>
       : (p.username ?? p.id);
 export const day = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? ""
-    : formatDate(d, { day: "numeric", month: "numeric" });
+  return Number.isNaN(d.getTime()) ? "" : formatCalendarDate(d);
 };
 export const list = (xs: string[]) =>
   xs.length < 2

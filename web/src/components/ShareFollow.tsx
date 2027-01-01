@@ -4,7 +4,7 @@ import {
   type ShareVersion,
   ShareVersionError,
 } from "../app/internalShares";
-import { formatDate, useText } from "../i18n";
+import { formatCalendarDate, formatDate, useText } from "../i18n";
 import { shareFollowText } from "../text/shareFollow";
 import { ControlButton } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
@@ -19,7 +19,7 @@ export function useShareMoment() {
     const time = formatDate(date, { hour: "numeric", minute: "2-digit" });
     if (date.toDateString() === new Date().toDateString())
       return { at: t.at(time), from: t.from(time) };
-    const day = formatDate(date, { day: "numeric", month: "numeric" });
+    const day = formatCalendarDate(date);
     return { at: t.atDay(day, time), from: t.fromDay(day, time) };
   };
 }

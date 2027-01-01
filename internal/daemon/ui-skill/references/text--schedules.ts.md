@@ -75,7 +75,6 @@ const fi = {
   clock: (hh: number, mm: string) => `${hh}.${mm}`,
   full: (weekday: string, date: string, time: string) =>
     `${weekday} ${date} klo ${time}`,
-  date: (d: number, m: number) => `${d}.${m}.`,
   /** The weekday and date of a run, without its time. */
   day: (weekday: string, date: string) => `${weekday} ${date}`,
   // The hero.
@@ -424,7 +423,6 @@ export const schedulesText = catalog(
     monthly: (d, t) => `Day ${d} of every month at ${t}`,
     clock: (hh, mm) => `${hh}:${mm}`,
     full: (weekday, date, time) => `${weekday} ${date} at ${time}`,
-    date: (d, m) => `${m}/${d}`,
     day: (weekday, date) => `${weekday} ${date}`,
     nextRun: "Next run",
     noRuns: {

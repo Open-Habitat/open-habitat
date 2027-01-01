@@ -392,6 +392,17 @@ export function formatDate(
   return dateFormatter(options, language).format(date);
 }
 
+/** Day and month in the browser's zone, with the year outside the current year. */
+export function formatCalendarDate(date: Date, now = Date.now()): string {
+  return formatDate(date, {
+    day: "numeric",
+    month: "numeric",
+    ...(date.getFullYear() === new Date(now).getFullYear()
+      ? {}
+      : { year: "numeric" }),
+  });
+}
+
 /** Resets the module's state between tests. */
 export function resetLanguageForTests(language: Language = "fi") {
   if (!isLoaded(language))

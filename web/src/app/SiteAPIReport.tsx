@@ -6,7 +6,7 @@ import {
   PeopleRow,
   SectionSubhead,
 } from "../components/ServerSection";
-import { formatDate, formatNumber, useText } from "../i18n";
+import { formatCalendarDate, formatDate, formatNumber, useText } from "../i18n";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
 import type { LimitsTable } from "./SiteAPILimits";
 import {
@@ -28,8 +28,7 @@ export const sinceTime = (iso: string) =>
     minute: "2-digit",
   });
 
-const shortDay = (day: string) =>
-  formatDate(dayDate(day), { day: "numeric", month: "numeric" });
+const shortDay = (day: string) => formatCalendarDate(dayDate(day));
 
 /** What the key list says of the last week before the report is opened. */
 export function reportSummary(v: Report, t: Texts): string {

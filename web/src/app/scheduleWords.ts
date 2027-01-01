@@ -1,5 +1,5 @@
 import { wakeFull } from "../components/wakeTime";
-import { formatDate, liveText } from "../i18n";
+import { formatCalendarDate, formatDate, liveText } from "../i18n";
 import { listComma, sentences } from "../i18n/facts";
 import { schedulesText } from "../text/schedules";
 import {
@@ -53,13 +53,10 @@ export const cadenceInline = (c: Cadence) => {
 export const ms = (s: string) => Date.parse(s);
 /** "ma 30.11. klo 6.00" in the browser's zone. */
 export const fullTime = (s: string) => wakeFull(ms(s));
-/** "ma 30.11." */
+/** The weekday and abbreviated date, with the year when needed. */
 export function shortDay(s: string): string {
   const d = new Date(ms(s));
-  return txt.day(
-    txt.weekdaysShort[d.getDay()],
-    txt.date(d.getDate(), d.getMonth() + 1),
-  );
+  return txt.day(txt.weekdaysShort[d.getDay()], formatCalendarDate(d));
 }
 export const clockOf = (s: string) =>
   formatDate(new Date(ms(s)), { hour: "numeric", minute: "2-digit" });

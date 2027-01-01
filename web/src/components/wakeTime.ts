@@ -1,16 +1,10 @@
-import { formatDate, liveText } from "../i18n";
+import { formatCalendarDate, formatDate, liveText } from "../i18n";
 import { scheduledWakeText } from "../text/scheduledWake";
 
 const txt = liveText(scheduledWakeText);
 
 const clock = (d: Date) =>
   formatDate(d, { hour: "numeric", minute: "2-digit" });
-const day = (d: Date, year: boolean) =>
-  formatDate(d, {
-    day: "numeric",
-    month: "numeric",
-    ...(year ? { year: "numeric" } : {}),
-  });
 const dayIndex = (d: Date) =>
   Math.floor(
     new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5,
@@ -24,7 +18,7 @@ export function wakeShort(at: number, now: number): string {
   const days = dayIndex(d) - dayIndex(new Date(now));
   if (days === 0) return clock(d);
   if (days > 0 && days < 7) return `${txt.weekdays[d.getDay()]} ${clock(d)}`;
-  return `${day(d, d.getFullYear() !== new Date(now).getFullYear())} ${clock(d)}`;
+  return `${formatCalendarDate(d, now)} ${clock(d)}`;
 }
 
 /** The full wake time: weekday, date and time, the year when it is not this
@@ -33,7 +27,7 @@ export function wakeFull(at: number, now = Date.now()): string {
   const d = new Date(at);
   return txt.full(
     txt.weekdays[d.getDay()],
-    day(d, d.getFullYear() !== new Date(now).getFullYear()),
+    formatCalendarDate(d, now),
     clock(d),
   );
 }

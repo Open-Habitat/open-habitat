@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContextPage } from "./ContextPage";
 import { claudeAfterCompaction, piReading } from "./ContextPage.fixtures";
 import type { ContextUsage } from "./ContextRing";
@@ -24,6 +24,9 @@ const ready = (over: Partial<CompactionControl> = {}): CompactionControl => ({
 });
 
 describe("ContextView", () => {
+  beforeEach(() => vi.setSystemTime(new Date(2026, 11, 31, 12)));
+  afterEach(() => vi.useRealTimers());
+
   it("lists what the agent sees by size and what is only in the summary", () => {
     render(
       <ContextView detail={piReading} usage={usage} compaction={ready()} />,
@@ -78,6 +81,7 @@ describe("ContextView", () => {
   });
 
   it("confirms by clock time what Pi summarizes and keeps, then compacts with the instruction", () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
     const onCompact = vi.fn();
     render(
       <ContextView
@@ -91,7 +95,7 @@ describe("ContextView", () => {
     expect(text(dialog)).toContain("noin 20 000 tokenia");
     expect(text(dialog)).toContain("61 800");
     expect(text(dialog)).toMatch(
-      /viesteistä 27\.10\. klo \d\d\.\d\d–\d\d\.\d\d yhteenvedon/,
+      /viesteistä 27\.10\.2026 klo \d\d\.\d\d–\d\d\.\d\d yhteenvedon/,
     );
     // Pi keeps the newest test run and the latest edits.
     expect(within(dialog).getByTestId("compact-kept").textContent).toContain(
