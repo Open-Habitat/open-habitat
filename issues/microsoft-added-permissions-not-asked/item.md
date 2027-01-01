@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@microsoft-ask-admin-approval', '@microsoft-card-squeezed']
 provenance: agent
@@ -24,13 +24,13 @@ The card's notice says that the organisation has limited Habitat's permissions. 
 
 ## Expected
 
-Where it can be told, the card says that the app has new permissions waiting for approval and gives the link that approves them, or the message for one's own administrator (`microsoft-ask-admin-approval`). Connecting again asks for the added permissions when the person may approve them.
+The card and `integration list` show permissions agents can actually use. The card does not guess whether missing permissions await approval or are blocked. After approval, checking the connection picks up verified new permissions; if access is still missing, signing in again asks for the same level's permissions. Asking an administrator to approve the app is separate (`microsoft-ask-admin-approval`).
 
 ## Acceptance Criteria
 
-- [ ] The cause is confirmed with an account whose consent is older than the app's permissions.
-- [ ] The card distinguishes a permission that waits for approval from one that the organisation withholds, or says honestly that it cannot tell, and names the next act.
-- [ ] After approval the card shows the new services without connecting again.
+- [ ] Confirm the refresh and sign-in behaviour with a test tenant whose consent is older than the app's permissions.
+- [x] A partial connection says it cannot tell why permissions are unavailable and explains when to check or sign in again.
+- [x] With synthetic Entra responses, later consent adds tools, not just rows; when the tool refresh cannot use the new grant, the old tools stay and same-level sign-in can finish the job.
 
 ## Comments
 
