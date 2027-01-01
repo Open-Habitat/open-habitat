@@ -332,6 +332,7 @@ import {
   guessQuickChoices,
   quickIds,
   resolvePlace,
+  type PlaceWhy,
 } from "./workspaceQuickChoicesState";
 import { choiceForWorkspace } from "./workspaceSubscriptions";
 import {
@@ -740,9 +741,7 @@ export function App() {
     href: string;
     name: string;
   }>();
-  const [newPlaceWhy, setNewPlaceWhy] = useState<"here" | "home" | "usual">(
-    "usual",
-  );
+  const [newPlaceWhy, setNewPlaceWhy] = useState<PlaceWhy | undefined>("usual");
   const [resumedWs, setResumedWs] = useState<string>();
   const [keptDrafts, setKeptDrafts] = useState<Record<string, string[]>>({});
   const [defaultRefresh, setDefaultRefresh] = useState(0);
@@ -2946,18 +2945,11 @@ export function App() {
     }
     const placeVisible = placeWorkspaces.filter((w) => !w.hidden && !w.gone);
     let target = workspaceId;
-    let why: "here" | "home" | "usual" = "usual";
+    let why: PlaceWhy | undefined = "usual";
     let foundDraft = false;
     if (target) {
       if (!placeVisible.some((w) => w.id === target)) return;
-      why =
-        currentWs === target
-          ? "here"
-          : (resolvePlace({
-              choices: quickChoices.choices,
-              visible: placeVisible,
-              contextWs: currentWs,
-            })?.why ?? "usual");
+      why = currentWs === target ? "here" : undefined;
     } else {
       const ordered = [
         ...quickIds(quickChoices.choices, placeVisible),

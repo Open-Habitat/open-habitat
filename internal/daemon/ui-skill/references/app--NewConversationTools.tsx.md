@@ -191,7 +191,7 @@ export function NewConversationTools({
   identity: string;
   draft: ConversationDraft;
   workspaceId: string;
-  why: PlaceWhy;
+  why?: PlaceWhy;
   fromId?: string;
   fromName?: string;
   workspaces: readonly PlaceWorkspace[];
@@ -734,9 +734,9 @@ export function NewConversationTools({
                   ? t.here
                   : why === "usual"
                     ? t.usual
-                    : choices?.list && quick[0]
-                      ? ""
-                      : t.home}
+                    : why === "home" && !(choices?.list && quick[0])
+                      ? t.home
+                      : ""}
               </p>
             )}
             <span className="ncp-key">{t.keys(keyHint)}</span>

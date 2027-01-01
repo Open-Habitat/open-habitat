@@ -15,6 +15,26 @@ async function signIn(page: Page) {
   await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
 }
 
+test("starting in an explicitly chosen unused workspace makes no usage claim", async ({
+  page,
+}) => {
+  await signIn(page);
+  const row = page
+    .getByTestId(/^workspace-row-/)
+    .filter({ hasText: "without-metadata" });
+  const id = (await row.getAttribute("data-testid"))?.replace(
+    "workspace-row-",
+    "",
+  );
+  expect(id).toBeTruthy();
+  await page.getByTestId(`workspace-start-${id}`).click();
+  await expect(page.getByTestId("message-input")).toBeVisible();
+  await expect(page.locator(".ncp-why")).toBeVisible();
+  await expect(
+    page.getByText("Käytät tätä eniten", { exact: true }),
+  ).toHaveCount(0);
+});
+
 test("@new-conversation-plus a failed first quick-choice read still has buttons and recovers", async ({
   page,
 }) => {
