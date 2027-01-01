@@ -6,6 +6,8 @@
 
 **Ikkuna** heilauttaa kuvakkeita yhdessä, **Reuna** kopauttaa koko lippua, **Viesti** kulkee reunasta rivin kautta otsikkoon ja **Lähellä** liikuttaa vain lähintä sinistä viivaa. Valitaanko **Ikkuna**? Siinä sanat eivät liiku ja myös puhelimen ainoa kuvake koputtaa kahdesti. Mikään suunta ei muistuta ajan perusteella. Kahden samanaikaisen pyynnön tiedot ovat edelleen esimerkkejä. Kierros ei muuta tuotetta.
 
+`build-round.mjs` ja `check-round.mjs` läpäisty (108 kuvaa). `check-view.mjs` kokeili neljää suuntaa Habitatin hiekkalaatikossa vaaleana ja tummana leveyksillä 390, 760, 900, 1280 ja 1920 px. Tarkistin myös liikkeen kuvasarjoista. Testi vertaa lukutilan ja kirjoituskentän sijaintia ennen pyyntöä ja sen jälkeen sekä kokeilee kohdistusta, luonnoksen säilymistä, toistoa, ohjausta, vähennettyä liikettä ja kahden pyynnön kulkua. Kuvat ja HTML: `/var/tmp/agent-keep/browser-button-shows-wait/round-2/`. Viisi kohdennettua Vitest-tiedostoa (296 testiä) ja `scripts/test-web-fast.sh` (3274 testiä sekä UI-viite, tyylit ja tyypit) läpäisty.
+
 ## Kierros 1: valittu Lippu
 
 [Kierros 1: kokeilu, toteutuksen ehdot ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-1/NOTES.md). Valitse **Ennen pyyntöä**, aloita viesti ja paina **Pyyntö saapuu**. Avaa sininen painike, ota ohjaus, kirjaudu ja paina **Valmis**. Kokeile seuraavaksi kahta odottajaa 390 ja 900 pikselin leveydellä. **Nykyinen** on vertailutila. Näppäimet 1–3 vaihtavat suuntaa, R aloittaa tilanteen alusta.
