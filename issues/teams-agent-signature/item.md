@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: testing
+status: open
 priority: normal
 related: ['@m365-teams-messages']
 preparation: ready
@@ -18,13 +18,20 @@ A Teams message that an agent writes goes out in the person's name and looks as 
 
 Who may send is already a choice of each person through the connection's level, and each send asks for approval. This adds the line, so that it does not depend on the agent remembering an instruction.
 
+## Decision
+
+After round 1 (1.1.2027) the maintainer wants to continue from *Oma rivi*, changed:
+
+- It is the agent's **signature** (or a better name), not a "line".
+- People write it themselves and shape it as they like. It is added automatically, and it can also be changed right there on the approval card.
+- The interface does not talk about an administrator requiring it. An installation may still be configured so.
+
 ## Next action
 
-Design, with a prototype of the approval card: what the line says, how the person sees it before approving, and who decides about it. No implementation before that is chosen.
+Prototype round 2 on writing and changing the signature. No implementation before a direction is chosen.
 
 ## To settle
 
-- **Who decides:** always on, a rule of the administrator's, or the person's own choice. Suggestion: on by default, and the administrator can require it.
 - **A message the person has rewritten or dictated word for word:** does it still carry the line?
 - **Language:** the recipients' is not known. Suggestion: the language of the message, with a text of the administrator's own if set.
 - **Chats and channels, replies and edits:** the line once in each message, never twice.
