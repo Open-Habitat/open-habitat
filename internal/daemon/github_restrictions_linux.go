@@ -19,13 +19,13 @@ import (
 // keeps the person's OAuth token out: "oauth_app" for the organisation's
 // OAuth App access restrictions, which an owner lifts by approving the app,
 // and "saml" for SAML single sign-on the token is not authorised for, which
-// the person lifts by signing in to the organisation's SSO. GitHub's
-// documented X-GitHub-SSO header and the two messages are the only signals;
-// any other 403 is not one.
+// the person lifts by starting an SSO session and re-authorizing the app.
+// A plain 403 does not identify either restriction.
 func orgRestriction(head, body []byte) string {
 	for _, line := range strings.Split(string(head), "\n") {
 		name, value, ok := strings.Cut(line, ":")
-		if ok && strings.EqualFold(strings.TrimSpace(name), "X-GitHub-SSO") && strings.HasPrefix(strings.TrimSpace(value), "required") {
+		kind, _, _ := strings.Cut(value, ";")
+		if ok && strings.EqualFold(strings.TrimSpace(name), "X-GitHub-SSO") && strings.TrimSpace(kind) == "required" {
 			return "saml"
 		}
 	}
@@ -38,7 +38,8 @@ func orgRestriction(head, body []byte) string {
 	switch {
 	case strings.Contains(reply.Message, "has enabled OAuth App access restrictions"):
 		return "oauth_app"
-	case strings.HasPrefix(reply.Message, "Resource protected by organization SAML enforcement"):
+	case strings.HasPrefix(reply.Message, "Resource protected by organization SAML enforcement"),
+		strings.Contains(reply.Message, "SAML SSO") && strings.Contains(reply.Message, "must re-authorize the OAuth Application"):
 		return "saml"
 	}
 	return ""

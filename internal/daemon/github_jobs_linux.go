@@ -449,7 +449,7 @@ func (c *CloneJobs) resolveLocalGitHub(ctx context.Context, fullName string, res
 		u.Release()
 		return cloneTarget{}, 409, "github_auth_unavailable"
 	}
-	raw, err := u.RepositoryAPI(ctx, "/repos/"+fullName)
+	raw, err := u.RepositoryAPI(ctx, "/repos/"+fullName, false)
 	t, status, code := c.githubTarget(strings.Split(fullName, "/"), fullName, "full", restart, raw, err)
 	if status != 0 {
 		u.Release()

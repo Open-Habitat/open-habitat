@@ -29,6 +29,29 @@ the tool's hint prints the card's path, which follows `site.origin` from
 `open-habitat agent environment show --json`. When neither prints it, `open-habitat
 agent integration list --help` says how the link is built from the account.
 
+## GitHub asks for organisation single sign-on
+
+A working `gh api user` proves the account, not access to a private repo.
+An explicit SAML re-authorization message or `X-GitHub-SSO: required` is
+strong evidence; a bare 403 or 404 is not. A list can omit protected repos.
+If you need to check the header, report only whether it was present; the
+raw response can contain an authorization URL:
+
+```sh
+gh api --include repos/OWNER/REPO 2>/dev/null |
+  awk '/^[[:space:]]*$/ { exit } tolower($0) ~ /^x-github-sso:[[:space:]]*required([;[:space:]]|$)/ { print "X-GitHub-SSO: required"; exit }'
+```
+
+Ask the person to start the organisation's SSO session on GitHub in their
+browser. If the refused app is GitHub CLI, have them run
+`gh auth refresh --hostname github.com` in the Habitat terminal and approve
+it in the browser. The GitHub sign-in button in Settings › Code hosts on a
+GitHub sign-in site authorizes the site's OAuth app, not GitHub CLI. A classic
+personal access token has its own Configure SSO action on GitHub; an SSH key
+has its own authorization too. Do not start a sign-in or swap credentials for
+them. After they finish, retry a read of the affected private repo before
+assuming access is back. `agent code-host check` is not a GitHub check.
+
 ## A refused push to Gitea or GitLab
 
 A push refused with HTTP 403 while fetch works usually means a read-only

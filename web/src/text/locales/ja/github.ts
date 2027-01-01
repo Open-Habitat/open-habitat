@@ -35,11 +35,7 @@ export default locale("ja", githubText, {
     `組織${owner}は外部アプリのアクセスを制限しているため、サーバーからその組織のリポジトリが見えません。GitHubの設定で承認をリクエストしてください。組織の所有者にリクエストが通知されます。`,
   oauthFix: "GitHubで承認をリクエスト",
   samlTitle: (owner) => `組織${owner}はシングルサインオンを必須にしています`,
-  samlText: (owner) =>
-    `組織${owner}はSAMLシングルサインオンを使っており、サーバーのGitHub認可がこの組織に対して承認されていません。そのため、その組織のリポジトリではプッシュ、クローン、ghを使えません。GitHubで組織のシングルサインオンにサインインしてから、再接続してください。`,
-  samlShort: (owner) =>
-    `組織${owner}のシングルサインオンにサインインしてから、再接続してください。`,
-  samlPlace: (owner) =>
-    `組織${owner}はSAMLシングルサインオンを必須にしていますが、サーバーのGitHub認可ではまだ済んでいません。GitHubで組織のシングルサインオンにサインインしてから、再接続してください。`,
-  reconnect: "再接続",
+  samlShort: (owner) => `組織${owner}へのGitHubアクセスを再承認してください。`,
+  samlSteps: (owner) =>
+    `まずGitHubで組織${owner}のシングルサインオンを済ませてください。接続時にGitHub CLIを承認した場合や、エラーにその名前が出ている場合は、Habitatのターミナルで「gh auth refresh --hostname github.com」を実行し、ブラウザで承認してください。エラーにHabitatサイトのアプリ名が出ている場合は、設定 › コードホストからもう一度サインインしてください。その後、操作をやり直してください。`,
 });

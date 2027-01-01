@@ -148,12 +148,19 @@ func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, h
 			return
 		}
 		defer u.Release()
-		raw, err := u.RepositoryAPI(ctx, "/repos/"+name)
-		var repo nativeRepo
-		if err == nil && strictRepoJSON(raw, &repo) == nil && strings.EqualFold(name, repo.FullName) {
-			if item, ok, _ := repo.project(); ok {
-				historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "found", "repository": item, "github_connection": u.Binding()})
+		raw, err := u.RepositoryAPI(ctx, "/repos/"+name, true)
+		var exit *exec.ExitError
+		if err == nil || errors.As(err, &exit) && exit.ExitCode() == 1 {
+			item, state := repoLookupReply(raw, err != nil)
+			switch state {
+			case "restricted_saml", "restricted_oauth_app":
+				historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")})
 				return
+			case "found":
+				if strings.EqualFold(name, item.FullName) {
+					historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "found", "repository": item, "github_connection": u.Binding()})
+					return
+				}
 			}
 		}
 		snapshotError(w, 503, "native_source_unavailable")
@@ -257,7 +264,7 @@ func repoCatalogHandlerAt(cfg transport.Config, trusted func(*http.Request) bool
 			result.Login, result.Connection = u.Account.Login, u.Binding()
 			defaults = nil // local code-host connections never import site defaults
 			read = func(ctx context.Context, args ...string) ([]byte, error) {
-				return u.RepositoryAPI(ctx, args[len(args)-1])
+				return u.RepositoryAPI(ctx, args[len(args)-1], false)
 			}
 		} else {
 			login, bound := boundGitHubUser(ctx, cfg, run)
@@ -399,6 +406,10 @@ func lookupRepo(ctx context.Context, run func(context.Context, ...string) ([]byt
 	if err != nil && !(errors.As(err, &exit) && exit.Code == 1) {
 		return repoItem{}, "unavailable"
 	}
+	return repoLookupReply(raw, err != nil)
+}
+
+func repoLookupReply(raw []byte, failed bool) (repoItem, string) {
 	status := ghStatusLine.FindSubmatch(raw)
 	body := raw
 	if i := bytes.Index(raw, []byte("\r\n\r\n")); i >= 0 {
@@ -411,7 +422,7 @@ func lookupRepo(ctx context.Context, run func(context.Context, ...string) ([]byt
 	switch {
 	case status == nil:
 		return repoItem{}, "unavailable"
-	case err != nil && string(status[1]) == "403":
+	case failed && string(status[1]) == "403":
 		head := raw[:len(raw)-len(body)]
 		// An organisation that keeps this OAuth app out answers 403 for
 		// every repository it owns; the person can have it lifted. Its
@@ -424,9 +435,9 @@ func lookupRepo(ctx context.Context, run func(context.Context, ...string) ([]byt
 			return repoItem{}, "unavailable"
 		}
 		return repoItem{}, "not_found"
-	case err != nil && (string(status[1]) == "404" || string(status[1]) == "451"):
+	case failed && (string(status[1]) == "404" || string(status[1]) == "451"):
 		return repoItem{}, "not_found"
-	case err == nil && string(status[1]) == "200":
+	case !failed && string(status[1]) == "200":
 		var v nativeRepo
 		if strictRepoJSON(body, &v) == nil {
 			if item, ok, skip := v.project(); ok && !skip {

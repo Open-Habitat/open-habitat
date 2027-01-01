@@ -406,9 +406,9 @@ The link to the card is `site.origin` followed by the card path that
 agent integration list --json` has the account and its `--help` says how the
 path is built; a link to Settings alone leaves the person searching.
 
-A `git push` refused with HTTP 403 while fetch works is usually a read-only
-token. `open-habitat agent code-host check --connection ID --json` tells, and
-`open-habitat skill print connections` has what to do about it.
+For a refused push, read `open-habitat skill print connections`. GitHub's
+organisation single sign-on and a read-only Gitea or GitLab token need
+different repairs.
 
 Many settings have an agent command that writes the same native file as the
 browser does: code-host tokens, model-provider keys, the dictation key,

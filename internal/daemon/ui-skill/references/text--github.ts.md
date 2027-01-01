@@ -41,13 +41,10 @@ const fi = {
   oauthFix: "Pyydä hyväksyntää GitHubissa",
   samlTitle: (owner: string) =>
     `Organisaatio ${owner} vaatii kertakirjautumisen`,
-  samlText: (owner: string) =>
-    `Organisaatio ${owner} käyttää SAML-kertakirjautumista, eikä palvelimen GitHub-valtuutusta ole hyväksytty sille, joten push, kloonaus ja gh eivät toimi sen repoissa. Kirjaudu organisaation kertakirjautumiseen GitHubissa ja yhdistä sitten uudelleen.`,
   samlShort: (owner: string) =>
-    `Kirjaudu organisaation ${owner} kertakirjautumiseen ja yhdistä uudelleen.`,
-  samlPlace: (owner: string) =>
-    `Organisaatio ${owner} vaatii SAML-kertakirjautumisen, jota palvelimen GitHub-valtuutukselle ei ole tehty. Kirjaudu organisaation kertakirjautumiseen GitHubissa ja yhdistä sitten uudelleen.`,
-  reconnect: "Yhdistä uudelleen",
+    `Organisaatio ${owner} vaatii GitHub-valtuutuksen uusimista.`,
+  samlSteps: (owner: string) =>
+    `Kirjaudu ensin GitHubissa organisaation ${owner} kertakirjautumisella. Jos hyväksyit yhdistäessäsi GitHub CLI:n tai se lukee virheessä, aja Habitatin päätteessä gh auth refresh --hostname github.com ja hyväksy pyyntö selaimessa. Jos virhe nimeää Habitat-sivuston sovelluksen, käytä Asetukset › Koodipalvelut -sivun uudelleenkirjautumista. Yritä sitten uudelleen.`,
 };
 
 export const githubText = catalog(
@@ -87,13 +84,9 @@ export const githubText = catalog(
       `The organization ${owner} restricts third-party apps' access, so the server does not see its repositories. Request approval in GitHub's settings; an owner of the organization is notified of the request.`,
     oauthFix: "Request approval in GitHub",
     samlTitle: (owner) => `The organization ${owner} requires single sign-on`,
-    samlText: (owner) =>
-      `The organization ${owner} uses SAML single sign-on, and the server's GitHub authorization has not been approved for it, so push, cloning and gh do not work in its repositories. Sign in to the organization's single sign-on on GitHub and then reconnect.`,
-    samlShort: (owner) =>
-      `Sign in to the single sign-on of the organization ${owner} and reconnect.`,
-    samlPlace: (owner) =>
-      `The organization ${owner} requires SAML single sign-on, which has not been done for the server's GitHub authorization. Sign in to the organization's single sign-on on GitHub and then reconnect.`,
-    reconnect: "Reconnect",
+    samlShort: (owner) => `Renew GitHub access for the organization ${owner}.`,
+    samlSteps: (owner) =>
+      `First, use single sign-on for ${owner} on GitHub. If you approved GitHub CLI when connecting or GitHub names it in the error, run gh auth refresh --hostname github.com in Habitat's terminal and approve the request in your browser. If the error names your Habitat site's app, sign in again from Settings › Code hosts. Then try again.`,
   },
   {
     expired: {
@@ -115,12 +108,7 @@ export const githubText = catalog(
     oauthPlace: (owner) =>
       `The organisation ${owner} restricts third-party apps' access, so the server does not see its repositories. Request approval in GitHub's settings; an owner of the organisation is notified of the request.`,
     samlTitle: (owner) => `The organisation ${owner} requires single sign-on`,
-    samlText: (owner) =>
-      `The organisation ${owner} uses SAML single sign-on, and the server's GitHub authorisation has not been approved for it, so push, cloning and gh do not work in its repositories. Sign in to the organisation's single sign-on on GitHub and then reconnect.`,
-    samlShort: (owner) =>
-      `Sign in to the single sign-on of the organisation ${owner} and reconnect.`,
-    samlPlace: (owner) =>
-      `The organisation ${owner} requires SAML single sign-on, which has not been done for the server's GitHub authorisation. Sign in to the organisation's single sign-on on GitHub and then reconnect.`,
+    samlShort: (owner) => `Renew GitHub access for the organisation ${owner}.`,
   },
 );
 

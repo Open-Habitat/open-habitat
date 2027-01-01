@@ -31,10 +31,7 @@ export default locale("zh-TW", githubText, {
     `組織${owner}限制第三方應用程式的存取權，因此伺服器看不到該組織的儲存庫。請在GitHub的設定中申請核准；組織的擁有者會收到申請通知。`,
   oauthFix: "在GitHub申請核准",
   samlTitle: (owner) => `組織${owner}要求單一登入`,
-  samlText: (owner) =>
-    `組織${owner}使用SAML單一登入，但伺服器的GitHub授權尚未通過該組織的核准，因此無法在其儲存庫使用推送、複製和gh。請在GitHub完成該組織的單一登入，然後重新連接。`,
-  samlShort: (owner) => `請完成組織${owner}的單一登入，然後重新連接。`,
-  samlPlace: (owner) =>
-    `組織${owner}要求SAML單一登入，但伺服器的GitHub授權尚未完成這個步驟。請在GitHub完成該組織的單一登入，然後重新連接。`,
-  reconnect: "重新連接",
+  samlShort: (owner) => `請重新授權存取組織${owner}的GitHub資源。`,
+  samlSteps: (owner) =>
+    `請先在GitHub完成組織${owner}的單一登入。如果連線時授權的是GitHub CLI，或錯誤訊息提到它，請在Habitat終端機執行 gh auth refresh --hostname github.com，並在瀏覽器中授權。如果錯誤訊息提到Habitat站台的應用程式，請在設定 › 程式碼託管服務中重新登入。然後再試一次。`,
 });

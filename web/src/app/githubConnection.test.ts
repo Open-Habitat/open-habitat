@@ -1,5 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { loadLanguage, resetLanguageForTests } from "../i18n";
+import { selectableLanguages } from "../i18n/languages";
 import type { NativeState } from "./CodeHostSettings";
 import {
   concerns,
@@ -14,6 +16,7 @@ import {
 
 afterEach(() => {
   sessionStorage.clear();
+  resetLanguageForTests();
   vi.useRealTimers();
 });
 
@@ -91,11 +94,42 @@ it("names an organisation's restriction only for its own repositories, case asid
   const saml = githubOrgFault(restricted, "sso-org/app");
   expect(saml?.fault).toBe("org_saml");
   expect(saml?.href).toBeUndefined();
-  expect(saml?.fix).toBeDefined();
+  expect(saml?.fix).toBeUndefined();
   expect(githubOrgFault(restricted, "other-org/app")).toBeUndefined();
   expect(githubOrgFault(restricted, undefined)).toBeUndefined();
   expect(githubOrgFault(undefined, "example-org/app")).toBeUndefined();
 });
+
+it.each(selectableLanguages.map(({ tag }) => tag))(
+  "explains both SSO re-authorization paths in %s without sending the person into the wrong flow",
+  async (language) => {
+    await loadLanguage(language);
+    resetLanguageForTests(language);
+    const place = {
+      fi: "Asetukset › Koodipalvelut",
+      "en-US": "Settings › Code hosts",
+      "en-GB": "Settings › Code hosts",
+      "zh-CN": "设置 › 代码托管服务",
+      "zh-TW": "設定 › 程式碼託管服務",
+      ja: "設定 › コードホスト",
+    }[language];
+    const warning = githubOrgFault(
+      [{ owner: "example-org", restriction: "saml" }],
+      "example-org/app",
+    );
+    expect(warning?.text).toContain(place);
+    expect(warning?.text).toContain("gh auth refresh --hostname github.com");
+    expect(warning?.fix).toBeUndefined();
+    expect(
+      lookupView("example-org/app", {
+        schema_version: 1,
+        full_name: "example-org/app",
+        state: "restricted",
+        restriction: "saml",
+      }),
+    ).toMatchObject({ state: "restricted", reason: warning?.text });
+  },
+);
 
 it("turns a restricted lookup into a refusal that says why, and a refusal into not found", () => {
   const restricted = lookupView("example-org/app", {

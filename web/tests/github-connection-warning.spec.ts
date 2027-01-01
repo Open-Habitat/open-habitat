@@ -374,7 +374,7 @@ test("@github-connection an organisation's restriction is said in its own reposi
   await alignedWithComposer(page);
   await evidence(page, "org-restricted", ".ah-notice-stack");
 
-  // A SAML organisation is lifted by its sign-on and a reconnect.
+  // SAML needs a browser session and renewal of the app GitHub refused.
   await nativeGitHub(
     page,
     "connected",
@@ -385,12 +385,8 @@ test("@github-connection an organisation's restriction is said in its own reposi
   await page.reload();
   await expect(warning).toHaveAttribute("data-state", "org_saml");
   const conversation = page.url();
-  await holdGitHubStart(page);
-  const started = page.waitForRequest(/\/auth\/github\/start\?/);
-  await warning.getByTestId("github-connection-fix").click();
-  expect(new URL((await started).url()).searchParams.get("reconnect")).toBe(
-    "1",
-  );
+  await expect(warning).toContainText("gh auth refresh --hostname github.com");
+  await expect(warning.getByTestId("github-connection-fix")).toHaveCount(0);
 
   // Another organisation's repository is not told about it.
   await nativeGitHub(

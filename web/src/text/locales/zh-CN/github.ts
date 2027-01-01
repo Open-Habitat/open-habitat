@@ -31,10 +31,7 @@ export default locale("zh-CN", githubText, {
     `组织${owner}限制第三方应用的访问，因此服务器看不到该组织的代码仓库。请在GitHub设置中申请批准；组织的所有者会收到申请通知。`,
   oauthFix: "在GitHub上申请批准",
   samlTitle: (owner) => `组织${owner}要求单点登录`,
-  samlText: (owner) =>
-    `组织${owner}使用SAML单点登录，而服务器的GitHub授权尚未获准用于该组织，因此推送、克隆和gh无法用于该组织的代码仓库。请在GitHub上完成该组织的单点登录，然后重新连接。`,
-  samlShort: (owner) => `请完成组织${owner}的单点登录，然后重新连接。`,
-  samlPlace: (owner) =>
-    `组织${owner}要求SAML单点登录，但服务器的GitHub授权尚未完成此步骤。请在GitHub上完成该组织的单点登录，然后重新连接。`,
-  reconnect: "重新连接",
+  samlShort: (owner) => `请重新授权访问组织${owner}的GitHub资源。`,
+  samlSteps: (owner) =>
+    `请先在GitHub上完成组织${owner}的单点登录。如果连接时授权的是GitHub CLI，或错误消息提到它，请在Habitat终端运行 gh auth refresh --hostname github.com，并在浏览器中授权。如果错误消息提到Habitat站点的应用，请在设置 › 代码托管服务中重新登录。然后重试。`,
 });

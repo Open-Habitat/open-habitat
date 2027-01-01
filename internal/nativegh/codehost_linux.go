@@ -171,11 +171,15 @@ func (u *CodeHostUse) Unchanged(ctx context.Context) bool {
 
 // RepositoryAPI runs only the caller's fixed github.com API reads. Stderr
 // is never returned, and stdout is readable only across an unchanged hold.
-func (u *CodeHostUse) RepositoryAPI(ctx context.Context, endpoint string) ([]byte, error) {
+func (u *CodeHostUse) RepositoryAPI(ctx context.Context, endpoint string, include bool) ([]byte, error) {
 	if !u.Unchanged(ctx) {
 		return nil, denied
 	}
-	cmd := exec.CommandContext(ctx, u.host.program, "api", "--hostname", "github.com", "--method", "GET", endpoint)
+	args := []string{"api", "--hostname", "github.com", "--method", "GET"}
+	if include {
+		args = append(args, "--include")
+	}
+	cmd := exec.CommandContext(ctx, u.host.program, append(args, endpoint)...)
 	cmd.Dir, cmd.Env, cmd.WaitDelay = u.host.home, codeHostEnv(u.host.home), time.Second
 	out := &repositoryOutput{}
 	cmd.Stdout = out

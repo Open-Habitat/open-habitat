@@ -29,6 +29,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Stopping an agent just as it starts no longer leaves the next conversation waiting up to 30 seconds for its model list.
 - In **Server › Programs on the server**, accounts stay put while you read or open them. Small memory readings show in megabytes, and the table explains why a dash is not zero.
 - When you open Microsoft 365, the button shows that it is opening. The setup guide tells you where to find each Entra setting and what to expect after approving access.
+- When your organisation's single sign-on blocks a GitHub repository, Habitat tells you how to renew GitHub CLI access instead of just saying it couldn't look up the repository.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.6.0] - 2026-12-31

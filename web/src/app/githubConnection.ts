@@ -145,10 +145,9 @@ export function orgWarning(
         fault: "org_saml",
         tone: "neutral",
         title: txt.samlTitle(owner),
-        text: txt.samlText(owner),
+        text: txt.samlSteps(owner),
         short: txt.samlShort(owner),
-        place: txt.samlPlace(owner),
-        fix: txt.reconnect,
+        place: txt.samlSteps(owner),
       };
 }
 
