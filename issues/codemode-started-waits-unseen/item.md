@@ -2,7 +2,7 @@
 created: 2027-01-01
 updated: 2027-01-01
 type: bug
-status: open
+status: testing
 priority: normal
 preparation: ready
 lane: unlaned
@@ -20,4 +20,4 @@ The effect is a needless extra turn, and an agent that believes the notice start
 
 ## Acceptance Criteria
 
-- [ ] A process started from a codemode script counts the same as one started directly: for the reminder, the rail section, archiving, a handoff and the notice after a restart.
+- [x] A process started from a codemode script counts the same as one started directly: for the reminder, the rail section, archiving, a handoff and the notice after a restart.
