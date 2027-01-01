@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@m365-teams-messages']
 preparation: ready
