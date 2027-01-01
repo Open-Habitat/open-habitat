@@ -10,6 +10,12 @@
 
 **Kirjoitetaanko allekirjoitus viestin lopussa, erillisessä muokkaimessa vai omasta valikoimasta valiten?** Kaikissa voi jättää sen kerran pois ja kytkeä sen pois Microsoft-tilin asetuksista. Kokeile myös *Aina mukana*. Toteutus tarvitsee tilikohtaisen tekstin ja tiedon poistettavuudesta. Vapaa teksti ei yksin takaa mainintaa agentista. Nykyinen kortti näyttää viestin, mutta lähetykseen tarvitaan vielä samaan lopulliseen sisältöön sidottu kertalupa. Kierros ei muuta tuotetta.
 
+### Tarkistus, kierros 2
+
+`check-round.mjs` (108 kuvaa) ja `check-view.mjs` (180 kuvaa) läpäisivät tarkistukset. Jälkimmäinen vertasi esikatselun tekstiä lähetysehdotukseen, kokeili näppäimistöä, viestikohtaisia ja pysyviä valintoja sekä päätöksiä eristetyssä kehyksessä molemmissa teemoissa vähennetyllä liikkeellä. Leveydet 390, 760, 900, 1280 ja 1920 px. Synteettiset kuvat: `/var/tmp/agent-keep/teams-signature-2-nhe72dadgw/`. Ei Microsoft-lähetyksiä.
+
+`scripts/test-web-fast.sh` läpäisi tarkistukset (3 274 testiä). Tuotteen `permission-question.spec.ts` läpäisi yhden kuormitetun ajon kokonaan. Tavallisessa ajossa ja toisessa kuormitetussa ajossa yksi kahdeksasta tapauksesta jäi viimeisen virkkeen tarkistukseen. Erillinen havainto `@teams-preview-keyboard-scroll-check`; tuotetestiä ei muutettu.
+
 ## Kierros 1: miten agentin osuus näkyy lupaa kysyttäessä?
 
 [Kierros 1: sanamuodot, Microsoftin rajat, toteutustarpeet ja videon ohjaus](../../design-system/prototypes/rounds/2027-01-01-teams-line-1/NOTES.md). Valitse **Pitkä viesti**, vertaa **Nykytilaan** ja vaihda suuntaa näppäimillä 1–3. Kokeile sitten saneltua viestiä ja pakollista riviä. **Sanamuoto** näyttää suomen ja englannin rinnakkain, **Viesti: FI** vaihtaa viestin englanniksi suomenkielisessä Habitatissa.
