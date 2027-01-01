@@ -536,7 +536,7 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
       }
       if (options.method === 'POST') {
         assert.equal(href, `${endpoint}/items/pin:/New%20%25%20%23.txt:/createUploadSession`);
-        assert.deepEqual(JSON.parse(options.body), {item: {name: createRequest.name, '@microsoft.graph.conflictBehavior': 'fail'}});
+        assert.deepEqual(JSON.parse(options.body), {item: {'@microsoft.graph.conflictBehavior': 'fail'}});
         assert.equal(options.headers.Authorization, `Bearer synthetic-access-${state.polls}`);
         return Response.json({uploadUrl: target});
       }

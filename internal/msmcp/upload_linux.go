@@ -55,7 +55,8 @@ func (c *client) upload(id json.RawMessage, b Binding, raw json.RawMessage) any 
 				}
 				return c.s.uploadRPC(ctx, b, "create-upload-session", map[string]any{
 					"driveId": drive, "driveItemId": parent + ":/" + name + ":", "confirm": true,
-					"body": map[string]any{"item": map[string]string{"name": name, "@microsoft.graph.conflictBehavior": "fail"}},
+					// The name is in the address only: SharePoint answers 400 when the item repeats it.
+					"body": map[string]any{"item": map[string]string{"@microsoft.graph.conflictBehavior": "fail"}},
 				})
 			},
 		})

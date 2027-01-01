@@ -588,7 +588,7 @@ export async function pinCreate(request, {handoff, input, commit}, system = {}, 
   const session = await graph(`${drive}/items/${folder_id}:/${encoded}:/createUploadSession`, {
     method: 'POST', redirect: 'error', signal,
     headers: {Authorization: `Bearer ${access.token}`, 'Content-Type': 'application/json'},
-    body: JSON.stringify({item: {name, '@microsoft.graph.conflictBehavior': 'fail'}}),
+    body: JSON.stringify({item: {'@microsoft.graph.conflictBehavior': 'fail'}}), // the name is in the address only; SharePoint refuses it twice
   });
   const answer = await pinJSONResponse(session, 8192);
   const uploadURL = pinTransferURL(answer?.uploadUrl);

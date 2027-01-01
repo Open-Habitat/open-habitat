@@ -12,3 +12,9 @@ The parent chose to ship create-only. `create-upload-session` remains callable w
 - A stand-in using the pinned Microsoft tool handlers and the real files socket created a file, read it back, then tested the same name again: 409, `already_exists`, and no second PUT. The separate TLS transfer fixture checked byte-for-byte ranges and the unchanged request target, a lost final reply, 401, 409, 412, expiry, redirect refusal, cleanup, source changes, cancellation and connection withdrawal.
 - Focused Go tests passed with `-race` for the Microsoft mux, integration and permission-hook cases, including the generated skill checks. One Astra review found no concrete blocker in the inspected source; the pinned stand-in closes the gap it noted between the separate mux and transfer tests.
 - No Microsoft account was used. Run `output/check-upload.py` from the worker's run output against the landed build and a disposable destination. It prints only statuses, checks that a duplicate is refused and reads the first item back again. For a live multi-range check, use a local file larger than 10 MiB. The disposable file remains for inspection and normal cleanup.
+
+## Live check, 2027-01-01
+
+On 0.7.0 the managed upload failed with a real account: Microsoft answered 400 to every session. The request named the file both in the address and in the item, and SharePoint refuses that; the same request without the item's name opened a session at once. The stand-in had accepted both forms, so it now accepts only the address. The protected connection's create had the same body and is repaired with it, untried with a real account.
+
+The repaired transfer code was then run against a real SharePoint library, through the installed relay: an 11.5 MB file was saved in two ranges and read back in five seconds, and the same name again was refused as `already_exists` with nothing replaced.

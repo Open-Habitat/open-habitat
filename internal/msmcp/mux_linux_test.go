@@ -153,7 +153,7 @@ func fakeServer(dir string) {
 					switch {
 					case a.DriveItemID == "existing":
 						status, body = 409, `{"error":{"code":"nameAlreadyExists"}}`
-					case a.DriveID == "drive" && a.DriveItemID == "folder:/file.txt:" && a.Confirm && a.Body.Item["@microsoft.graph.conflictBehavior"] == "fail":
+					case a.DriveID == "drive" && a.DriveItemID == "folder:/file.txt:" && a.Confirm && len(a.Body.Item) == 1 && a.Body.Item["@microsoft.graph.conflictBehavior"] == "fail":
 						body = `{"uploadUrl":"https://tenant.sharepoint.com/secret"}`
 					default:
 						status = 400
