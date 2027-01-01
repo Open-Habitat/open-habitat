@@ -563,6 +563,13 @@ func TestAccountResourcesReadsOwnSmallChildProcess(t *testing.T) {
 	}
 	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
 	pid := cmd.Process.Pid
+	// Start returns when exec closes its pipe, a moment before the kernel
+	// gives the child its new name.
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if name, _ := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pid)); string(name) == "sleep\n" {
+			break
+		}
+	}
 	ticks := readProcStartTicks(pid)
 	if ticks == 0 {
 		t.Fatal("no kernel start ticks for own child")
