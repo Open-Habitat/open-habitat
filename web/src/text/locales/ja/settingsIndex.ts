@@ -452,6 +452,10 @@ export default settingsIndexLocale("ja", {
         label: "Dropbox",
         desc: "このサーバーのユーザーがこのサービスを使えるかどうか。",
       },
+      "server-zoom": {
+        label: "Zoom",
+        desc: "このサーバーのユーザーがこのサービスを使えるかどうか。",
+      },
       "server-brave": {
         label: "Brave（ウェブ検索）",
         desc: "ウェブ検索機能を持たないモデル用の共有検索キー。",

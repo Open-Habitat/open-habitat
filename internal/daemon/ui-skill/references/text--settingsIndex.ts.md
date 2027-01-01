@@ -465,6 +465,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Dropbox",
         desc: "Whether people can use the service on this server.",
       },
+      "server-zoom": {
+        label: "Zoom",
+        desc: "Whether people can use the service on this server.",
+      },
       "server-brave": {
         label: "Brave (web search)",
         desc: "A shared search key for models without web search of their own.",

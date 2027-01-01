@@ -241,6 +241,18 @@ describe("settings search", () => {
     },
   );
 
+  it("finds the Zoom server setting only in administrator search", () => {
+    const zoom = expect.objectContaining({
+      row: "server-zoom",
+      section: "palvelinintegraatiot",
+    });
+    const result = (admin: boolean, scope: "personal" | "server") =>
+      searchSettings("Zoom", { admin, scope, language: "fi" });
+    expect(result(true, "server")).toContainEqual(zoom);
+    expect(result(false, "server")).not.toContainEqual(zoom);
+    expect(result(true, "personal")).not.toContainEqual(zoom);
+  });
+
   it("marks what the query matched in the original text", () => {
     expect(highlight("Sanelu ääni", "aani")).toEqual([
       { text: "Sanelu ", hit: false },
