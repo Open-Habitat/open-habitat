@@ -89,13 +89,9 @@ test("the ring reads the native catalog for the current conversation's model", a
 
   await start("openai", "context-fixture-unknown", "Synthetic unknown window");
   await expectUnknownWindow();
-  await rail
-    .getByRole("link", { name: "Synthetic known window", exact: true })
-    .click();
+  await rail.getByRole("link", { name: /^Synthetic known window\b/ }).click();
   await expectKnownWindow();
-  await rail
-    .getByRole("link", { name: "Synthetic unknown window", exact: true })
-    .click();
+  await rail.getByRole("link", { name: /^Synthetic unknown window\b/ }).click();
   await expectUnknownWindow();
   await page.reload();
   await expectUnknownWindow();
