@@ -26,6 +26,10 @@ const (
 	RequestPath = "/request"
 	ViewerPath  = "/viewer"
 	StopPath    = "/stop"
+
+	// WaitFieldsHeader distinguishes an invalid request from a pre-upgrade
+	// host that cannot decode the new wait fields.
+	WaitFieldsHeader = "Habitat-Browser-Wait-Fields"
 )
 
 // TargetPattern is a Chrome target id as Chrome prints it.
@@ -405,7 +409,7 @@ func (h *host) statusOf(windows []window) Status {
 	for _, w := range windows {
 		st.Windows = append(st.Windows, Window{ID: w.id, Title: clip(w.title, 200), Origin: clip(origin(w.url), 200), Agent: w.id == m.lastWindow, Popup: w.popup})
 	}
-	if r := m.request; r != nil && hasWindow(windows, r.target) {
+	if r := m.liveRequestLocked(now); r != nil && hasWindow(windows, r.target) {
 		st.Request = &Request{Window: r.target, Text: r.text, AgeMS: now.Sub(r.at).Milliseconds(), ID: r.id(), ConversationID: r.conversation}
 	}
 	p := m.pointer
@@ -671,6 +675,7 @@ func (h *host) controlHandler() http.Handler {
 			h.log.Info("browser_control", "outcome", "accepted", "reason", body.Control)
 			controlJSON(w, 200, h.status(r.Context()))
 		case r.URL.Path == RequestPath && r.Method == http.MethodPost:
+			w.Header().Set(WaitFieldsHeader, "1")
 			var body RequestChange
 			if !decodeExact(r, &body) || (body.Window != "" && !TargetPattern.MatchString(body.Window)) {
 				controlJSON(w, 400, map[string]string{"error": "invalid_request"})
@@ -722,6 +727,7 @@ func (h *host) controlHandler() http.Handler {
 			}
 			controlJSON(w, 200, h.status(r.Context()))
 		case r.URL.Path == ViewerPath && r.Method == http.MethodPost:
+			w.Header().Set(WaitFieldsHeader, "1")
 			// The daemon says once when a viewer opens the view: a moment
 			// when nobody looks at what a relaunch would interrupt.
 			var body struct {
@@ -738,7 +744,8 @@ func (h *host) controlHandler() http.Handler {
 				// page forward, and never move it under a person who took over.
 				m.dispatchMu.Lock()
 				m.mu.Lock()
-				waiting := !m.person && m.request != nil && m.request.target == body.Waiting
+				request := m.liveRequestLocked(m.now())
+				waiting := !m.person && request != nil && request.target == body.Waiting
 				m.mu.Unlock()
 				if waiting {
 					_ = h.activateWindow(r.Context(), body.Waiting)

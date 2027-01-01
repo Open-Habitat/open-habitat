@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -46,6 +47,44 @@ func TestBrowserRequestKeepsFirstConversation(t *testing.T) {
 	m.setControl(false)
 	if m.request != nil {
 		t.Fatal("giving control back left the request open")
+	}
+}
+
+func TestBrowserRequestExpiresWithoutItsConversation(t *testing.T) {
+	const target = "0A1B2C3D4E5F60718293A4B5C6D7E8F9"
+	const first, second = "pi:first", "pi:second"
+	for _, poll := range []bool{false, true} {
+		t.Run(fmt.Sprintf("status-poll=%t", poll), func(t *testing.T) {
+			c := newFakeChrome(t)
+			now := time.Date(2027, 1, 1, 10, 0, 0, 0, time.UTC)
+			c.mux.now = func() time.Time { return now }
+			h := &host{mux: c.mux}
+			windows := []window{{id: target}}
+			if !c.mux.setRequest(target, "Sign in", first) {
+				t.Fatal("first request refused")
+			}
+			original := h.statusOf(windows).Request
+			if original == nil || original.ConversationID != first {
+				t.Fatalf("no flag for first request: %+v", original)
+			}
+			now = now.Add(30*time.Minute - time.Millisecond)
+			if !c.mux.setRequest(target, "Sign in", first) || c.mux.setRequest(target, "Confirm", second) {
+				t.Fatal("a competing request preempted the live wait")
+			}
+			now = now.Add(time.Millisecond)
+			if poll && h.statusOf(windows).Request != nil {
+				t.Fatal("the abandoned wait still shows a flag")
+			}
+			if !c.mux.setRequest(target, "Confirm", second) {
+				t.Fatal("the abandoned wait still blocks other conversations")
+			}
+			if !c.mux.clearRequest(first, original.ID) {
+				t.Fatal("a stale conditional clear should be a no-op")
+			}
+			if got := h.statusOf(windows).Request; got == nil || got.ConversationID != second {
+				t.Fatalf("the new request was lost: %+v", got)
+			}
+		})
 	}
 }
 

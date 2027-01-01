@@ -10,7 +10,15 @@ Ennen toinen pyyntö korvasi ensimmäisen ääneti. Nyt toinen pyyntö torjutaan
 
 **Näyttö:** Kohdennetut Go-, sopimus-, tyyppi- ja kielikatalogitarkistukset sekä 286 Vitest-testiä läpäisty. Playwright kokeili näppäimistöavausta, luonnoksen ja kohdistuksen säilymistä, uudelleenlatausta, toista välilehteä, jaetun keskustelun vierasta, ohjausta ja pyynnön poistumista. Saman pyynnön paluu yhteyskatkosta ei tee uutta tilailmoitusta. Aidon Chromen ja Xvnc:n testi varmisti, että katsominen tuo oikean välilehden eteen muuttamatta ohjausta. Tarkistin kuvat leveyksillä 390, 760, 900 ja 1280 px vaaleassa ja tummassa teemassa sekä erikseen lupapyynnön ja osoitetun paikan rinnalla. Synteettiset kuvat ovat hakemistossa `/var/tmp/agent-keep/browser-flag/`.
 
-Astra-katselmuksessa löytyneet näppäinpainalluksen välitysvirhe ja tarkastelun ennenaikainen kuittaus korjattiin. Oikealla ruudunlukijalla tai asennetussa palvelussa ei tehty koetta. Jos selain jäi käyntiin päivityksen yli, vanha selainprosessi ei tunne pyynnön uutta muotoa. Sulje ja avaa selain kerran, kun et enää tarvitse auki olevia välilehtiä. Koputus jätettiin tarkoituksella seuraavaan muutokseen.
+Astra-katselmuksessa löytyneet näppäinpainalluksen välitysvirhe ja tarkastelun ennenaikainen kuittaus korjattiin. Oikealla ruudunlukijalla tai asennetussa palvelussa ei tehty koetta. Koputus jätettiin tarkoituksella seuraavaan muutokseen.
+
+## Päivityksen yli auki jäänyt selain ja vanheneva pyyntö
+
+Selainta ei tarvitse sulkea päivityksen takia. Kun vanha selainprosessi ei tunne uutta muotoa, pyyntö ja sen tavallinen peruutus toimivat kuten ennenkin, mutta pyyntöä ei yhdistetä keskusteluriviin. Katselu avautuu ottamatta ohjausta; vanha prosessi ei osaa nostaa pyydettyä välilehteä eteen. Tiettyyn pyyntötunnisteeseen rajattu peruutus ei tee vanhassa selaimessa mitään: vanha prosessi ei anna tunnisteita, eikä peruutus saa poistaa jotakin muuta pyyntöä. Virheellinen pyyntö hylätään edelleen.
+
+Uudessa selainprosessissa pyyntö vanhenee 30 minuutissa, vaikka keskustelu olisi sillä välin arkistoitu, poistettu tai pysäytetty tai agentti olisi päättänyt vuoronsa. Päättynyt vuoro ei yksin peru pyyntöä: agentti voi päättää vuoronsa pyydettyään kirjautumista. Samaa pyyntöä toistamalla ei saa lisäaikaa. Ennen vanhenemista toinen agentti saa `browser_request_pending`-vastauksen: selaimessa on jo avoin pyyntö. Jos sitä ei enää tarvita, käyttäjä voi ottaa ohjauksen ja painaa **Valmis**; pyyntöä ei tarvitse lähteä etsimään arkistoidusta keskustelusta. Vanhenemisen jälkeen lippu katoaa tilan päivittyessä ja toinen agentti voi pyytää uudelleen. Jonoa ei ole. Vanha selainprosessi toimii elinkaarensa loppuun entiseen tapaan: uusi pyyntö voi korvata edellisen.
+
+**Näyttö:** Edeltävän version tiukka JSON-lukija toisti ennen korjausta sekä kirjautumispyynnön 400-virheen että puuttuvan katselukuittauksen. Kohdennetut Go-testit varmistivat vanhan ja uuden prosessin erot sekä sen, että virheellinen pyyntö pysyy 400-virheenä. Kellolla ohjattu testi varmisti lipun katoamisen, seuraavan pyynnön onnistumisen myös ilman välissä tehtyä tilakyselyä ja sen, ettei myöhäinen peruutus poista uutta pyyntöä. Aidolla Chromella ja Xvnc:llä varmistettiin pyydetyn välilehden avaaminen ottamatta ohjausta uudessa prosessissa; asennettua palvelua ei päivitetty kokeessa.
 
 ## Kierros 2: miten valittu lippu koputtaa?
 

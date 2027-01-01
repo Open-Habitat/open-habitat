@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +34,7 @@ type standInHost struct {
 	status  browserhost.Status
 	picture []byte
 	got     []string
+	legacy  bool // keep the pre-flag control socket's strict input shapes
 }
 
 func (s *standInHost) serve(t *testing.T, dir string) {
@@ -51,6 +53,36 @@ func (s *standInHost) serve(t *testing.T, dir string) {
 		s.got = append(s.got, r.Method+" "+r.URL.RequestURI()+" "+string(body))
 		st, pic := s.status, s.picture
 		s.mu.Unlock()
+		if !s.legacy && r.Method == http.MethodPost && r.URL.Path == browserhost.RequestPath {
+			w.Header().Set(browserhost.WaitFieldsHeader, "1")
+			if bytes.Contains(body, []byte(`\u001b`)) {
+				w.WriteHeader(400)
+				return
+			}
+		}
+		if s.legacy && r.Method == http.MethodPost {
+			dec := json.NewDecoder(bytes.NewReader(body))
+			dec.DisallowUnknownFields()
+			var invalid bool
+			switch r.URL.Path {
+			case browserhost.RequestPath:
+				var old struct {
+					Window string `json:"window,omitempty"`
+					Text   string `json:"text,omitempty"`
+					Clear  bool   `json:"clear,omitempty"`
+				}
+				invalid = dec.Decode(&old) != nil || dec.Decode(new(any)) != io.EOF || (!old.Clear && strings.Trim(old.Text, "\x1b") == "")
+			case browserhost.ViewerPath:
+				var old struct {
+					Opened bool `json:"opened"`
+				}
+				invalid = len(body) != 0 && (dec.Decode(&old) != nil || dec.Decode(new(any)) != io.EOF)
+			}
+			if invalid {
+				w.WriteHeader(400)
+				return
+			}
+		}
 		switch r.URL.Path {
 		case browserhost.WindowPath:
 			if r.Method == http.MethodGet {
@@ -277,9 +309,16 @@ func TestBrowserWindowPictureMustBeAJPEG(t *testing.T) {
 }
 
 func TestBrowserViewRelaysBinaryFramesToTheDisplay(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		t.Run(fmt.Sprintf("legacy=%t", legacy), func(t *testing.T) { testBrowserViewRelay(t, legacy) })
+	}
+}
+
+func testBrowserViewRelay(t *testing.T, legacy bool) {
+	t.Helper()
 	h, handler, dir := browserTestHost(t, true)
 	h.start = func(string) error { return nil }
-	host := &standInHost{}
+	host := &standInHost{legacy: legacy}
 	host.serve(t, dir)
 	srv := httptest.NewUnstartedServer(handler)
 	srv.Config.ConnContext = nil
@@ -315,14 +354,12 @@ func TestBrowserViewRelaysBinaryFramesToTheDisplay(t *testing.T) {
 	}
 	// Opening the view tells the host once, so an updated Chrome may be
 	// relaunched before the person uses it.
-	opened := 0
-	for _, r := range host.requests() {
-		if r == "POST "+browserhost.ViewerPath+` {"opened":true,"waiting":"`+waiting+`"}` {
-			opened++
-		}
+	want := []string{`POST /viewer {"opened":true,"waiting":"` + waiting + `"}`}
+	if legacy {
+		want = append(want, `POST /viewer {"opened":true}`)
 	}
-	if opened != 1 {
-		t.Fatalf("viewer touches %q", host.requests())
+	if got := host.requests(); !slices.Equal(got, want) {
+		t.Fatalf("viewer touches %q, want %q", got, want)
 	}
 }
 
@@ -396,6 +433,49 @@ func TestBrowserRequestUsesLiveLaunch(t *testing.T) {
 	var view browserView
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &view) != nil || view.Request == nil || view.Request.ConversationID != "pi:"+id || view.Request.ID != requestID {
 		t.Fatalf("fresh browser status: %d %q", w.Code, w.Body)
+	}
+	before := len(host.requests())
+	if w := browserGet(t, route, "POST", path+generation, `{"text":"\u001b"}`); w.Code != 400 || len(host.requests()) != before+1 {
+		t.Fatalf("modern host's 400 was not passed through: %d %s %q", w.Code, w.Body, host.requests()[before:])
+	}
+}
+
+func TestBrowserRequestWorksThroughUpgrade(t *testing.T) {
+	h, _, dir := browserTestHost(t, true)
+	const id = "00000000-0000-4000-8000-000000000001"
+	const generation = "00000000-0000-4000-8000-000000000002"
+	const window = "0A1B2C3D4E5F60718293A4B5C6D7E8F9"
+	c := &ConversationController{sessions: map[string]*conversation{id: {id: id, workspace: "ws_example123", rpc: &piRPC{processGeneration: generation, exited: make(chan struct{})}}}}
+	host := &standInHost{legacy: true, status: browserhost.Status{
+		Control: "agent", Windows: []browserhost.Window{{ID: window}},
+		Request: &browserhost.Request{Window: window, Text: "Sign in"},
+	}}
+	host.serve(t, dir)
+	route := h.agentRoutes(c)[AgentBrowserRequestPath]
+	path := AgentBrowserRequestPath + "?current=true&id=pi:" + id + "&workspace_id=ws_example123&generation=" + generation
+	var view struct{ Request *browserhost.Request }
+	if w := browserGet(t, route, "POST", path, `{"text":"Sign in"}`); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &view) != nil || view.Request == nil || view.Request.ConversationID != "" {
+		t.Fatalf("legacy request: %d %s; host calls %q", w.Code, w.Body, host.requests())
+	}
+	if w := browserGet(t, route, "POST", path, `{"clear":true,"if_request":"2027-01-01T10:00:00Z"}`); w.Code != 200 {
+		t.Fatalf("legacy conditional clear: %d %s", w.Code, w.Body)
+	}
+	// The legacy host cannot have emitted the ID, so a conditional clear
+	// must not clear its anonymous request.
+	if w := browserGet(t, route, "POST", path, `{"text":"\u001b"}`); w.Code != 400 {
+		t.Fatalf("bad text: want 400 from legacy host, got %d %s", w.Code, w.Body)
+	}
+	if w := browserGet(t, route, "POST", path, `{"clear":true}`); w.Code != 200 {
+		t.Fatalf("legacy explicit clear: %d %s", w.Code, w.Body)
+	}
+	want := []string{
+		`POST /request {"text":"Sign in","conversation_id":"pi:` + id + `"}`, `POST /request {"text":"Sign in"}`, "GET /status ",
+		`POST /request {"clear":true,"if_request":"2027-01-01T10:00:00Z","conversation_id":"pi:` + id + `"}`, "GET /status ",
+		`POST /request {"text":"\u001b","conversation_id":"pi:` + id + `"}`, `POST /request {"text":"\u001b"}`,
+		`POST /request {"clear":true,"conversation_id":"pi:` + id + `"}`, `POST /request {"clear":true}`, "GET /status ",
+	}
+	if got := host.requests(); !slices.Equal(got, want) {
+		t.Fatalf("host calls %q, want %q", got, want)
 	}
 }
 

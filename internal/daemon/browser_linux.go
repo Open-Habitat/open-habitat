@@ -231,13 +231,26 @@ func browserStatusAt(ctx context.Context, dir string) (browserhost.Status, error
 	return st, nil
 }
 
+func postBrowserControl(ctx context.Context, client *http.Client, path string, body any) (*http.Response, error) {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+path, rd)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return client.Do(req)
+}
+
 // hostPost sends one request to the host and decodes its status reply.
 func (h *browserHost) hostPost(ctx context.Context, path string, body any) (browserhost.Status, int, error) {
+	return browserPostStatus(postBrowserControl(ctx, h.control(), path, body))
+}
+
+func browserPostStatus(res *http.Response, err error) (browserhost.Status, int, error) {
 	var st browserhost.Status
-	b, _ := json.Marshal(body)
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+path, bytes.NewReader(b))
-	req.Header.Set("Content-Type", "application/json")
-	res, err := h.control().Do(req)
 	if err != nil {
 		return st, 0, err
 	}
@@ -246,6 +259,28 @@ func (h *browserHost) hostPost(ctx context.Context, path string, body any) (brow
 		return st, res.StatusCode, errors.New("browser refused")
 	}
 	return st, 200, json.NewDecoder(io.LimitReader(res.Body, 256<<10)).Decode(&st)
+}
+
+func legacyBrowserWaitFields(res *http.Response) bool {
+	return res != nil && res.StatusCode == http.StatusBadRequest && res.Header.Get(browserhost.WaitFieldsHeader) == ""
+}
+
+func (h *browserHost) hostRequest(ctx context.Context, change browserhost.RequestChange) (int, error) {
+	dir := h.dir()
+	client := browserControl(dir)
+	res, err := postBrowserControl(ctx, client, browserhost.RequestPath, change)
+	if err == nil && change.ConversationID != "" && legacyBrowserWaitFields(res) && dir == h.dir() {
+		res.Body.Close()
+		// An old host has no request IDs, so a conditional clear cannot
+		// match anything there. Never turn it into an unconditional clear.
+		if change.IfRequest != "" {
+			return http.StatusOK, nil
+		}
+		change.ConversationID = ""
+		res, err = postBrowserControl(ctx, client, browserhost.RequestPath, change)
+	}
+	_, code, err := browserPostStatus(res, err)
+	return code, err
 }
 
 func (h *browserHost) running(ctx context.Context) bool {
@@ -785,19 +820,23 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 	touch := func(opened bool) {
 		ctx, cancel := context.WithTimeout(h.ctx, 2*time.Second)
 		defer cancel()
-		var body io.Reader
+		var body any
+		opening := struct {
+			Opened  bool   `json:"opened"`
+			Waiting string `json:"waiting,omitempty"`
+		}{true, waiting}
 		if opened {
-			payload, _ := json.Marshal(struct {
-				Opened  bool   `json:"opened"`
-				Waiting string `json:"waiting,omitempty"`
-			}{true, waiting})
-			body = bytes.NewReader(payload)
+			body = opening
 		}
-		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+browserhost.ViewerPath, body)
-		if opened {
-			req.Header.Set("Content-Type", "application/json")
+		dir := h.dir()
+		client := browserControl(dir)
+		res, err := postBrowserControl(ctx, client, browserhost.ViewerPath, body)
+		if err == nil && opened && waiting != "" && legacyBrowserWaitFields(res) && dir == h.dir() {
+			res.Body.Close()
+			opening.Waiting = ""
+			res, err = postBrowserControl(ctx, client, browserhost.ViewerPath, opening)
 		}
-		if res, err := h.control().Do(req); err == nil {
+		if err == nil {
 			res.Body.Close()
 		}
 	}
@@ -993,7 +1032,7 @@ func (h *browserHost) agentRoutes(controller *ConversationController) map[string
 				writeSnapshotProblem(w, 404, chromeruntime.Code, chromeruntime.Hint, nil)
 				return
 			}
-			_, code, err := h.hostPost(ctx, browserhost.RequestPath, browserhost.RequestChange{
+			code, err := h.hostRequest(ctx, browserhost.RequestChange{
 				Window: body.Window, Text: body.Text, Clear: body.Clear, IfRequest: body.IfRequest, ConversationID: conversation,
 			})
 			switch {
