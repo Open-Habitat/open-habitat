@@ -79,38 +79,15 @@ func interruptedCloneOwner(op openFunction, child int, name string) (cloneOrigin
 		return cloneOrigin{}, false
 	}
 	var st unix.Stat_t
-	for _, absent := range []string{"reftable", "index"} {
-		if e := unix.Fstatat(gd, absent, &st, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(e, unix.ENOENT) {
-			return cloneOrigin{}, false
-		}
-	}
-	packed, state := readSmall(op, gd, "packed-refs", 64<<10)
-	if state == "valid" {
-		for _, line := range bytes.Split(packed, []byte("\n")) {
-			if len(line) > 0 && line[0] != '#' {
-				return cloneOrigin{}, false
-			}
-		}
-	} else if state != "missing" {
+	if !errors.Is(unix.Fstatat(gd, "index", &st, unix.AT_SYMLINK_NOFOLLOW), unix.ENOENT) || !emptyCloneRefs(op, gd) {
 		return cloneOrigin{}, false
-	}
-	refs, e := dir(op, gd, "refs", true)
-	if errors.Is(e, unix.ENOENT) {
-		refs = -1
-	} else if e != nil {
-		return cloneOrigin{}, false
-	}
-	if refs >= 0 {
-		budget := 256
-		empty := noRefFiles(refs, 0, &budget)
-		unix.Close(refs)
-		if !empty {
-			return cloneOrigin{}, false
-		}
 	}
 	config, state := readSmall(op, gd, "config", 64<<10)
 	if state != "valid" {
 		return cloneOrigin{}, false
+	}
+	if _, upstream := cloneConfig(config, head); upstream {
+		return cloneOrigin{}, false // a successful clone of an empty remote
 	}
 	return originOf(config, name)
 }

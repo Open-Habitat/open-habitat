@@ -124,6 +124,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	journal := newEventJournal()
 	controller := newConversationController(ctx, cfg, runtime, server.TrustedPeer, piStatus)
 	controller.journal = journal
+	startWorkspaceWatch(ctx, cfg, journal)
 	controller.siteText = installedSiteText
 	controller.restoreUnsent()
 	controller.recoverHandoffs(ctx)

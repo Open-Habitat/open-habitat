@@ -55,13 +55,19 @@ func Discover(cfg transport.Config) Discovery {
 // DiscoverListing is Discover plus each workspace's icon, for the snapshot
 // alone: the many handlers that only resolve a workspace do not pay for it.
 func DiscoverListing(cfg transport.Config) Discovery {
-	return scan(cfg.Home, cfg.UID, unix.Openat2, true)
+	return scanWorkspaceIndex(cfg.Home, cfg.UID, unix.Openat2, true, true, true)
+}
+
+// discoverWorkspacePlaces observes the same readiness as the snapshot,
+// without paying to read icons for the quick-choice endpoint.
+func discoverWorkspacePlaces(cfg transport.Config) Discovery {
+	return scanWorkspaceIndex(cfg.Home, cfg.UID, unix.Openat2, false, true, true)
 }
 
 // DiscoverFixtureRoot is only for test/browser-host: it scans a synthetic
 // native root that is not the account's passwd home.
 func DiscoverFixtureRoot(root string, uid int) Discovery {
-	return scan(root, uid, unix.Openat2, true)
+	return scanWorkspaceIndex(root, uid, unix.Openat2, true, true, true)
 }
 
 type openFunction func(int, string, *unix.OpenHow) (int, error)
@@ -99,30 +105,40 @@ func scan(home string, uid int, op openFunction, icons bool) Discovery {
 }
 
 func scanWorkspaces(home string, uid int, op openFunction, icons, includeDotDirs bool) Discovery {
-	result := Discovery{State: "error", Entries: []Workspace{}}
-	// Home is trusted configuration. Open from / without crossing symlinks; home
-	// itself may legitimately be on a separate filesystem. Below home, no mounts.
+	return scanWorkspaceIndex(home, uid, op, icons, includeDotDirs, false)
+}
+
+// Home is trusted configuration. Open from / without crossing symlinks; home
+// itself may legitimately be on a separate filesystem.
+func openWorkspaceHome(home string, uid int, op openFunction) (int, string) {
 	root, e := unix.Open("/", unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if e != nil {
-		result.Error = reason(e)
-		return result
+		return -1, reason(e)
 	}
 	defer unix.Close(root)
 	if !strings.HasPrefix(home, "/") || home == "/" || strings.ContainsRune(home, 0) || strings.Contains(home, "..") {
-		result.Error = "invalid_identity"
-		return result
+		return -1, "invalid_identity"
 	}
 	h, e := dir(op, root, strings.TrimPrefix(home, "/"), false)
 	if e != nil {
-		result.Error = reason(e)
+		return -1, reason(e)
+	}
+	owner, e := stat(h)
+	if e != nil || (uid >= 0 && owner.Uid != uint32(uid)) {
+		unix.Close(h)
+		return -1, "invalid_identity"
+	}
+	return h, ""
+}
+
+func scanWorkspaceIndex(home string, uid int, op openFunction, icons, includeDotDirs, waitForCheckout bool) Discovery {
+	result := Discovery{State: "error", Entries: []Workspace{}}
+	h, why := openWorkspaceHome(home, uid, op)
+	if why != "" {
+		result.Error = why
 		return result
 	}
 	defer unix.Close(h)
-	owner, e := stat(h)
-	if e != nil || (uid >= 0 && owner.Uid != uint32(uid)) {
-		result.Error = "invalid_identity"
-		return result
-	}
 	src, e := dir(op, h, "src", false)
 	if e != nil {
 		if errors.Is(e, unix.ENOENT) {
@@ -188,16 +204,24 @@ func scanWorkspaces(home string, uid int, op openFunction, icons, includeDotDirs
 			continue
 		}
 		w.dev, w.ino = uint64(initial.Dev), initial.Ino
+		w.Kind = gitKind(op, src, child, home, name)
+		if w.Kind == "git_main_worktree" {
+			pending := false
+			if waitForCheckout {
+				pending = observeWorkspaceClone(op, child) == clonePending
+			} else {
+				// An ambiguous indexless checkout must not take away existing
+				// access to an otherwise valid path by its workspace ID.
+				_, pending = interruptedCloneOwner(op, child, name)
+			}
+			if pending {
+				unix.Close(child)
+				continue
+			}
+		}
 		w.Metadata, w.WorkspaceID, w.DisplayName = metadata(op, child)
 		if icons {
 			w.Icon = readWorkspaceIcon(op, child)
-		}
-		w.Kind = gitKind(op, src, child, home, name)
-		// A clone that is running or was interrupted is not a workspace yet;
-		// the clone page shows it and offers its explicit actions.
-		if _, cloning := interruptedCloneOwner(op, child, name); w.Kind == "git_main_worktree" && cloning {
-			unix.Close(child)
-			continue
 		}
 		after, err := dir(op, src, name, true)
 		if err != nil {

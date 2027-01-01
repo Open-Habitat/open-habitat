@@ -240,7 +240,7 @@ func newWorkspaceQuickChoicesHandler(ctx context.Context, cfg transport.Config, 
 	} else {
 		facts = &sessionFileFacts{files: map[string]*sessionFile{}, procs: map[string]*sessionProcesses{}}
 	}
-	return newQuickChoicesHandlerWithScan(ctx, cfg, trusted, Discover, facts.read, facts.branch, facts.branchContext, time.Now)
+	return newQuickChoicesHandlerWithScan(ctx, cfg, trusted, discoverWorkspacePlaces, facts.read, facts.branch, facts.branchContext, time.Now)
 }
 
 func newQuickChoicesHandler(ctx context.Context, cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, readSessions func(transport.Config) ([]nativeSession, error), branch func(string, int) (branchScan, bool), now func() time.Time) *quickChoicesHandler {

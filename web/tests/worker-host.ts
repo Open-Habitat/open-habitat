@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as base } from "@playwright/test";
@@ -15,7 +16,12 @@ export function createHostTest(
   lab = false,
   extraEnv: Record<string, string> = {},
 ) {
-  return base.extend<{ hostProcess: { hardRestart: () => Promise<void> } }>({
+  return base.extend<{
+    hostProcess: {
+      hardRestart: () => Promise<void>;
+      nativeRoot: () => Promise<string>;
+    };
+  }>({
     // A route handler still between route.fetch() and its body when the
     // case ends (a poll that fired after the last assertion) would read a
     // response the closing context has disposed and fail a passing case.
@@ -136,6 +142,7 @@ export function createHostTest(
         try {
           await host.ready;
           await use({
+            nativeRoot: () => readFile(marker, "utf8"),
             hardRestart: async () => {
               if (!lab) throw new Error("Hard restart needs a lab host");
               const child = host.child;

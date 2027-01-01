@@ -426,6 +426,7 @@ func ConversationHandlerWithFixtureRuntime(ctx context.Context, cfg transport.Co
 	c.recoverHandoffs(ctx)
 	go c.watchWaitingRests(ctx)
 	watchCfg := c.nativeCfg()
+	startWorkspaceWatch(ctx, watchCfg, c.journal)
 	go watchNativeHistory(ctx, watchCfg, c.journal, nil)
 	return c
 }
