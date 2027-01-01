@@ -1,6 +1,6 @@
 ---
 created: 2026-11-16
-updated: 2026-12-24
+updated: 2027-01-01
 type: feature
 reporter: jari
 status: in-progress
@@ -39,6 +39,10 @@ Jari 24.11.2026: a person on another installation could not connect a second per
 ### 2026-12-24T03:20:30Z · @audit
 
 fe15d9881 and 09a31f81e deliver External setup and administrator guidance, but web/src/assets/google/crops.ts still sets googlePlaceholders=true. Finish the approved illustrations using synthetic examples, verify the warning labels and exercise personal consent, cancellation and reduced grants. No new audience selector is needed.
+
+### 2027-01-01T06:22:58Z · @conductor
+
+1.1.2027: one Google app for the whole site is not enough when people of several Workspace organisations use the same installation and each organisation has its own Internal app. An External app is the present way round it. Not scheduled; decide when a second organisation really needs its own app.
 
 ## Decisions
 

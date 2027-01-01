@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-24
+updated: 2027-01-01
 type: task
 reporter: jari
 status: open
@@ -68,3 +68,7 @@ Kierroksen 3 Asetuksissa-suunta on toteutettu: päättyneen kirjautumisen ohje l
 ### 2026-12-24T03:20:31Z · @audit
 
 241c66d39 registers remote MCP providers as data; 47a386bc4 routes expired sign-ins to Settings. Neither replaces all provider-specific cards and contracts. Finish common agent references, connection identity and sign-in facts, card and dialog migration, local-only status reads, explicit checks and provider-specific revocation. Keep renewal in Settings.
+
+### 2027-01-01T06:22:58Z · @conductor
+
+1.1.2027: the maintainer moves his agents' own mail, calendar and Zoom tools to Habitat's connections so that gaps show in his own use first. Filed from it: @zoom-integration, @microsoft-ask-admin-approval, @microsoft-app-unverified. Still to be compared with real accounts before anything is filed: reply drafts with the quoted history, drafts not doubled on a retry, the From header, editing a draft in place, moving by ID, attachments, all inboxes in one call and recurring events; and using connections from scheduled runs, workers and the person's other machines.

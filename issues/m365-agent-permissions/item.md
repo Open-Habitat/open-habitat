@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-updated: 2026-12-24
+updated: 2027-01-01
 type: feature
 status: in-progress
 priority: normal
@@ -53,3 +53,7 @@ Jari 23.12.2026: option 1. Ordinary owner sessions plus the shipped server-brows
 ### 2026-12-24T04:27:30Z · @conductor
 
 24.12.2026: the live trial waits until the customer's administrator is back from the holidays. Nothing is requested before that, and the protected connection stays off. trial.md has the order and the open mailbox question.
+
+### 2027-01-01T06:22:58Z · @conductor
+
+1.1.2027, from the maintainer's own connections: the guide's Drafts level also asks for files, sites, contacts and Teams, while an organisation often needs mail and calendar only. The documentation says a narrower consent works, but the guided setup does not offer it as a choice. Offer mail and calendar alone when this issue's permissions reach the setup guide.
