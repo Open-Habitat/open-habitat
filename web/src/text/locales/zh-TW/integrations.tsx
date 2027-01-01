@@ -184,7 +184,8 @@ locale("zh-TW", integrationsText, {
   calendarFull: "可以讀取和編輯。有參與者的活動會寄出邀請。",
   full: "可以讀取和編輯。",
   custom: "自訂",
-  without: (level, services) => `${level}，不含：${services}`,
+  limited: "受限",
+  oneDrive: "OneDrive",
   missingSend: (name) => `${name}：傳送`,
   missingEdit: (name) => `${name}：編輯`,
   readFolder: (folder) => (

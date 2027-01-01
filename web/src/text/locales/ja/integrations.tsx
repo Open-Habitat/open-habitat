@@ -193,7 +193,8 @@ export default locale("ja", integrationsText, {
     "読み取りと編集ができます。参加者のいる予定では招待が送信されます。",
   full: "読み取りと編集ができます。",
   custom: "カスタム",
-  without: (level, services) => `${level}、対象外：${services}`,
+  limited: "制限あり",
+  oneDrive: "OneDrive",
   missingSend: (name) => `${name}：送信`,
   missingEdit: (name) => `${name}：編集`,
   readFolder: (folder) => (

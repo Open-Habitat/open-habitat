@@ -68,6 +68,38 @@ describe("Integraatiot overview", () => {
     expect(view.queryByTestId("integration-change-level")).toBeNull();
   });
 
+  it("keeps OneDrive's old sync separate from SharePoint", () => {
+    const view = render(
+      <AccountCard
+        account={{
+          provider: "microsoft",
+          address: "person@example.test",
+          checked_at: "2027-01-01T08:30:00Z",
+          services: [
+            {
+              id: "onedrive",
+              state: "ok",
+              access: "read",
+              directory: "~/cloud/onedrive/example",
+            },
+            { id: "sharepoint", state: "ok", access: "read" },
+          ],
+        }}
+        checking={false}
+        onCheck={noop}
+        onRemove={noop}
+      />,
+    );
+    const oneDrive = view.getByTestId("integration-service-onedrive");
+    expect(
+      within(oneDrive).getByText("OneDrive", { exact: true }),
+    ).toBeTruthy();
+    expect(oneDrive.textContent).toContain("~/cloud/onedrive/example");
+    expect(
+      view.getByTestId("integration-service-sharepoint").textContent,
+    ).toContain("SharePoint");
+  });
+
   it("shows a narrower grant: what is missing, who narrowed it and the grant in the provider's names", async () => {
     const onSignInAgain = vi.fn();
     const account = (provider: "microsoft" | "google") => ({
@@ -1240,7 +1272,7 @@ describe("account levels", () => {
     const googleCard = view.getByTestId("integration-account-google");
     expect(
       within(googleCard).getByTestId("integration-account-level").textContent,
-    ).toBe("Täysi, ilman: Google Drive");
+    ).toBe("Rajattu");
     // The Google provider here lists no levels, so there is no change.
     expect(
       within(googleCard).queryByTestId("integration-change-level"),

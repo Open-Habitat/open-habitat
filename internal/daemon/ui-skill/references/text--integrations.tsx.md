@@ -200,7 +200,8 @@ const fi = {
   calendarFull: "Lukee ja muokkaa. Tapahtuma osallistujineen lähettää kutsut.",
   full: "Lukee ja muokkaa.",
   custom: "Mukautettu",
-  without: (level: string, services: string) => `${level}, ilman: ${services}`,
+  limited: "Rajattu",
+  oneDrive: "OneDrive",
   missingSend: (name: string) => `${name}: lähetys`,
   missingEdit: (name: string) => `${name}: muokkaus`,
   readFolder: (folder: ReactNode): ReactNode => (
@@ -909,7 +910,8 @@ export const integrationsText = catalog(
     calendarFull: "Reads and edits. An event with attendees sends invitations.",
     full: "Reads and edits.",
     custom: "Custom",
-    without: (level, services) => `${level}, without: ${services}`,
+    limited: "Limited",
+    oneDrive: "OneDrive",
     missingSend: (name) => `${name}: sending`,
     missingEdit: (name) => `${name}: editing`,
     readFolder: (folder) => (

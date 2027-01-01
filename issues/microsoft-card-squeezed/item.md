@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: high
 provenance: user
 source_ref: bb-20270101-0837
@@ -27,4 +27,8 @@ The notice directly below lists the same missing services again, and each has it
 
 - [ ] The card's top is readable and its actions inside the card with the longest combination of missing services, at every width and in every language.
 - [ ] The mark is short; what is missing is said once in the notice.
-- [ ] The names of the two file services tell them apart.
+- [ ] The two file services are distinguishable when their states differ and share one row when they are the same.
+
+## Result
+
+[What changed and how it was tested](result.md).

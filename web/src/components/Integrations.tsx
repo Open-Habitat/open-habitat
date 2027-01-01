@@ -280,13 +280,14 @@ function levelAbility(
   return narrower({ id: service, state: "ok", access }) ?? txt.readOnly;
 }
 
-/** The account card's level: the level the grant amounts to, or the one it
- * would be without the services left out, or a custom grant. Null when the
- * grant cannot be read. */
+/** The level the grant amounts to. A limited grant leaves out whole services;
+ * the grant notice has the details. Null when the grant cannot be read. */
 export function accountLevel(
   account: Account,
 ): { text: string; full: boolean } | null {
   if (!levelCopy[account.provider]) return null;
+  if (account.services.some((s) => s.access === "none"))
+    return { text: txt.limited, full: false };
   if (account.level)
     return {
       text: levelName(account.provider, account.level),
@@ -294,25 +295,15 @@ export function accountLevel(
     };
   const shown = account.services.filter((s) => s.access);
   if (!shown.length) return null;
-  const without = shown.filter((s) => s.access === "none");
-  const rest = shown.filter((s) => s.access !== "none");
   const levels = Object.keys(levelCopy[account.provider] ?? {}) as Level[];
   const match = levels.find(
     (l) =>
       l !== "app_folder" &&
-      rest.length > 0 &&
-      rest.every((s) => s.access === levelAccess(l, s.id)),
+      shown.every((s) => s.access === levelAccess(l, s.id)),
   );
-  if (!match) return { text: txt.custom, full: false };
-  if (!without.length)
-    return { text: levelName(account.provider, match), full: match === "full" };
-  return {
-    text: txt.without(
-      levelName(account.provider, match),
-      without.map((s) => serviceName(account.provider, s.id)).join(listComma()),
-    ),
-    full: false,
-  };
+  return match
+    ? { text: levelName(account.provider, match), full: match === "full" }
+    : { text: txt.custom, full: false };
 }
 
 /** The account's level as a pill: a full grant in the warning tone, a
@@ -333,8 +324,7 @@ function LevelPill({ account }: { account: Account }) {
 }
 
 /** What a narrower grant leaves out of a service, as a phrase. */
-function missingOf(provider: ProviderId, service: Service): string | null {
-  const name = serviceName(provider, service.id);
+function missingOf({ service, name }: AccountServiceRow): string | null {
   switch (service.access) {
     case "none":
       return name;
@@ -459,12 +449,45 @@ export function GrantLimits() {
   );
 }
 
+type AccountServiceRow = { service: Service; name: string };
+
+function accountServiceRows(account: Account): AccountServiceRow[] {
+  const oneDrive =
+    account.provider === "microsoft" &&
+    account.services.find((s) => s.id === "onedrive");
+  const sharePoint =
+    oneDrive && account.services.find((s) => s.id === "sharepoint");
+  // One on-demand file tool serves both. Keep distinct rows when an old sync
+  // or a different status gives the person something separate to act on.
+  const merged =
+    oneDrive &&
+    sharePoint &&
+    oneDrive.access === sharePoint.access &&
+    oneDrive.state === sharePoint.state &&
+    ![oneDrive, sharePoint].some(
+      (s) => s.directory || s.progress || s.last_synced_at || s.failure,
+    );
+  return account.services
+    .filter((s) => !merged || s.id !== "sharepoint")
+    .map((service) => ({
+      service,
+      name:
+        service === oneDrive && sharePoint && !merged
+          ? txt.oneDrive
+          : serviceName(account.provider, service.id),
+    }));
+}
+
 /** Why an account's grant is narrower than the catalog asked, and where it
  * is changed. Only the grant is read; who narrowed it is known by provider. */
-function GrantNotice({ account }: { account: Account }) {
-  const missing = account.services
-    .map((s) => missingOf(account.provider, s))
-    .filter((m): m is string => !!m);
+function GrantNotice({
+  account,
+  rows,
+}: {
+  account: Account;
+  rows: AccountServiceRow[];
+}) {
+  const missing = rows.map(missingOf).filter((m): m is string => !!m);
   if (!account.grant?.not_granted.length || missing.length === 0) return null;
   return (
     <p
@@ -821,9 +844,10 @@ export function AccountCard({
   onRemove: () => void;
 }) {
   const copy = providerCopy[account.provider];
+  const rows = accountServiceRows(account);
   const pin =
     pinCSRF && account.provider === "microsoft" && account.tenant_id
-      ? account.services.some((s) => s.id === "sharepoint")
+      ? rows.some(({ service }) => service.id === "sharepoint")
         ? "sharepoint"
         : "onedrive"
       : undefined;
@@ -968,9 +992,11 @@ export function AccountCard({
           {txt.dropboxIdentityPending}
         </p>
       )}
-      {!cloudSitePaused(account) && <GrantNotice account={account} />}
+      {!cloudSitePaused(account) && (
+        <GrantNotice account={account} rows={rows} />
+      )}
       <SignInLine account={account} />
-      {account.services.map((s) => (
+      {rows.map(({ service: s, name }) => (
         <Fragment key={s.id}>
           <div
             data-testid={`integration-service-${s.id}`}
@@ -985,9 +1011,7 @@ export function AccountCard({
               <Icon name={serviceIcons[s.id]} />
             </span>
             <div>
-              <span className="ig-rn">
-                {serviceName(account.provider, s.id)}
-              </span>
+              <span className="ig-rn">{name}</span>
               <span className="ig-meta">
                 {gets(account.provider, s, account.grant)}
               </span>
