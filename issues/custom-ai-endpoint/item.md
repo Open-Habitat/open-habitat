@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2027-01-01
 type: feature
 reporter: jari
 status: open
@@ -36,3 +36,9 @@ Start with a prototype round for the Settings flow. It builds on the provider de
 - [ ] How a person's own hosts reach the key proxy is decided and recorded, including the limits above.
 - [ ] A model from a custom address works in the picker, conversations, scheduled runs and workers.
 - [ ] The same can be done with the agent CLI.
+
+## Comments
+
+### 2027-01-01T04:40:24Z · @conductor
+
+A pilot installation is trying a compact open model for coding on a server of its own, and would like to offer it in Habitat as one more model (an idea of its administrator's, 31.12.2026, not a decision). That is a model on the installation's own network, which this issue leaves out of its first version. If it comes up again, the likely answer is an endpoint that the administrator defines for everyone, not an address that a person types.
