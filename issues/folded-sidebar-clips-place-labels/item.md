@@ -1,14 +1,16 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed in the synthetic browser lab
 source_ref: taskfleet:01maw50wc208n5w7cqp91b3se4/observation:folded-sidebar-clips-place-labels
 originating_run: 01maw50wc208n5w7cqp91b3se4
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Folded sidebar clips the names of its places

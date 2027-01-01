@@ -1,14 +1,16 @@
 ---
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2027-01-02
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: found while fixing agent-message-quote-not-found
 source_ref: taskfleet:01mamwv9h60t23gg9zc2hbtwnb/intake:history-multiple-sent-messages
 originating_run: 01mamwv9h60t23gg9zc2hbtwnb
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # History shows only the first of several agent messages sent in one command

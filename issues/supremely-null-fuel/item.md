@@ -1,14 +1,16 @@
 ---
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: integration browser case reproduced on main
 source_ref: taskfleet:01mavjscj6zpd6gthjstjjbe9f/dictation-hover-help
 originating_run: 01mavjscj6zpd6gthjstjjbe9f
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Attachment hover help appears over the active dictation controls

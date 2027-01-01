@@ -1,8 +1,8 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01max25gd4x9a1ht23mj9erv1x/review-finding:returned-draft-two-tabs-send
@@ -12,6 +12,8 @@ originating_run_kind: spinoff
 assessment_classification: CONFIRMED
 assessment_outcome: SPIN_OFF
 review_target: 9aa47b24e^..d6d671ab8
+lane: unlaned
+preparation: ready
 ---
 
 # Two tabs can send the same returned first-message draft

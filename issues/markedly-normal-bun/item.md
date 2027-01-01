@@ -1,8 +1,8 @@
 ---
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01maxj3d6vzg0pcvyb9x3cxfj8/review-finding:stop-returned-delivered-answer-question-closed
@@ -16,6 +16,8 @@ assessment_outcome: SPIN_OFF
 review_confidence: high
 review_severity: medium
 review_target: 08f9ef6ae..38546607d
+lane: unlaned
+preparation: ready
 ---
 
 # Stop returns a delivered answer whose question stays closed

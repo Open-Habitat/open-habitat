@@ -1,13 +1,15 @@
 ---
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01marj7awj8pjzhg1rhv9698nw/finding:rail-tiles-narrow
 originating_run: 01marj7awj8pjzhg1rhv9698nw
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # The rail's labelled place tiles are cut off in a narrow window

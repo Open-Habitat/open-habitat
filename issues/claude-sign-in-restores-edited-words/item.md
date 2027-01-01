@@ -1,14 +1,16 @@
 ---
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Synthetic browser reproduction and native history
 source_ref: taskfleet:01mb2mby1wtnyr3jm8ds994j57/observed:claude-sign-in-restores-edited-words
 originating_run: 01mb2mby1wtnyr3jm8ds994j57
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Claude sign-in recovery can resend words the person removed

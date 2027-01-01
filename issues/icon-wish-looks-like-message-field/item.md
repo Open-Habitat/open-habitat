@@ -1,14 +1,16 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01map06f5tevdn4sgvagw7z477/icon-wish-looks-like-message-field
 originating_run: 01map06f5tevdn4sgvagw7z477
 originating_run_kind: spinoff
 related: ['@first-conversation-hard-to-find']
+lane: unlaned
+preparation: ready
 ---
 
 # The workspace page's first text field asks for an icon but looks like the message field

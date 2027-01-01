@@ -1,14 +1,16 @@
 ---
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed while writing a synthetic lab browser regression
 source_ref: taskfleet:01mb01db6ny5k4cnwszep8bgck/observation:lazy-language-bundle-check-newer
 originating_run: 01mb01db6ny5k4cnwszep8bgck
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # A connection failure offers a server update in the lazily loaded languages

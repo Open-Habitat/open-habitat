@@ -1,13 +1,15 @@
 ---
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01mansez8tz74zajh2tmydmhrs/settings-integrations-name
 originating_run: 01mansez8tz74zajh2tmydmhrs
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Agent texts send people to a Settings section that does not exist (Integrations)

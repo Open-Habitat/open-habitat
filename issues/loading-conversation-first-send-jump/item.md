@@ -1,13 +1,15 @@
 ---
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: browser-test
 source_ref: taskfleet:01mb5yb3e5g7j4mkvc8a9fgvdy/browser-finding:loading-conversation-first-send-jump
 originating_run: 01mb5yb3e5g7j4mkvc8a9fgvdy
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # First send while a conversation is still opening can jump from the bottom to the top

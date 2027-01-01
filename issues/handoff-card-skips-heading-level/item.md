@@ -1,14 +1,16 @@
 ---
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: low
 provenance: other
 provenance_detail: Observed in the synthetic browser lab
 source_ref: taskfleet:01mb54r9qj8c3caf4m2a12wwsx/lab-observation:handoff-heading-level
 originating_run: 01mb54r9qj8c3caf4m2a12wwsx
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # The handoff card skips a heading level in a conversation
