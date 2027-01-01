@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- Your agent can read connected CalDAV calendars together, see repeating events in your time zone, and add events without guests. If a reply is lost, it can retry the same creation without adding the event twice.
+
 ### Changed
 
 - The Microsoft 365 setup guide explains why you may see “Unverified” and how to check the app and its permissions before you approve it.

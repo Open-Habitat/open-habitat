@@ -90,6 +90,18 @@ provider acceptance.
 `TestAgentCredentialsAndIntegrationRoutes`, `TestAgentPasswordAccountsNoBrowserLease`
 and the extended distinct-UID probe cover this batch's changed boundaries.
 
+## CalDAV calendar commands
+
+`agent calendar list|show|create` uses strict per-verb inputs, shared JSON
+and drill-down help, and the person's existing native connection from their
+Unix account (§§1–10,14,22). `TestCalendarCommandDAV` proves no-write create
+preview, same-key recovery after a lost reply and conditional creation that
+leaves a later edit intact (§11). The command uses bounded synchronous calls
+and bounded inline results, not progress streams or large-result exports
+(§§12–13 partial); incomplete lists identify the failed calendars. No new
+credential/configuration store, setup, or clock selector; the writer takes
+its timestamp from the CLI boundary. No live provider coverage is claimed.
+
 ## Whole agent surface review — history/auxiliary completion inventory
 
 Canon **v4**, §§1–24, reviewed across environment/context/notices/models,

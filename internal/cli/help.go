@@ -39,6 +39,9 @@ var helpSpecs = []helpSpec{
 	{"agent attachment create", "Register bytes in the native attachments directory (1..20 MiB)", "agent attachment create --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent attachment show", "Download registered bytes into a private new file, never inline", "agent attachment show --attachment 00000000-0000-4000-8000-000000000001 --output image.png --json", []string{"--attachment", "--output"}},
 
+	{"agent calendar list", "Read a period across connected CalDAV calendars, with recurring occurrences expanded by the server", "agent calendar list --from 2027-03-01 --to 2027-04-01 --timezone Europe/Helsinki --json", []string{"--from", "--to", "--timezone", "--account"}},
+	{"agent calendar show", "Read a CalDAV event or unexpanded series, including its current version", "agent calendar show --account person@example.test --calendar /calendars/home/ --event /calendars/home/example.ics --timezone Europe/Helsinki --json", []string{"--account", "--calendar", "--event", "--timezone"}},
+	{"agent calendar create", "Create one CalDAV event without attendees, with a replay key and no replacement of existing data", "agent calendar create --account person@example.test --calendar /calendars/home/ --title Example --start 2027-03-15 --end 2027-03-16 --idempotency-key example-123 --dry-run --json", []string{"--account", "--calendar", "--title", "--start", "--end", "--description", "--location", "--idempotency-key", "--dry-run"}},
 	{"agent integration list", "Read native accounts and sync state; no login tokens", "agent integration list --json", nil},
 	{"agent site-api list", "List the site's shared API services with the proxy address, CA file and each service's routing facts", "agent site-api list --json", nil},
 	{"agent question answer", "Answer the observed pending native question in a conversation", "agent question answer --conversation pi:00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--conversation", "--input-file", "--dry-run"}},
@@ -400,6 +403,11 @@ func commandHelp(args []string) (any, error) {
 			if f == "--provider" && strings.HasPrefix(key, "admin integrations ") {
 				flag["description"] = "Required provider whose app credentials change; microsoft_nosend, microsoft_drafts, microsoft_read and dropbox_app_folder are the applications of a narrower account level, and microsoft_shared and its levels the multi-tenant applications for the allowed organisations"
 				flag["possible_values"] = integrationapps.Providers
+			}
+			if strings.HasPrefix(key, "agent calendar ") {
+				if description, ok := calendarFlagDescriptions[f]; ok {
+					flag["description"] = description
+				}
 			}
 			if f == "--idempotency-key" && key == "agent message create" {
 				// The key must outlive the shell that made it: a retry with a

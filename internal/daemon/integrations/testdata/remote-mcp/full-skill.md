@@ -92,39 +92,21 @@ Settings card: `/settings/agent-data#connection/imap/person%40icloud.com`
 
 ### person@icloud.com — calendars (CalDAV)
 
-Calendars over CalDAV with curl. Nothing is synced or cached locally: every read
-is a request to the server. Every command starts
+Use open-habitat agent calendar (no password or URL needed). List a period
+across all CalDAV accounts, or add --account person@icloud.com for this one:
 
-    curl --disable --config ~/.config/curl/open-habitat/caldav/person@icloud.com.conf --globoff --silent --show-error
+    open-habitat agent calendar list --from YYYY-MM-DD --to YYYY-MM-DD --timezone IANA_ZONE --json
 
-The config file holds the account's URL and password, which is why the command
-names no URL and why the file is not for printing. The URL is the account's
-calendar home set where the provider announced one, so a PROPFIND with
-Depth: 1 lists the collections:
-
-    curl --disable --config ~/.config/curl/open-habitat/caldav/person@icloud.com.conf --globoff --silent --show-error --request PROPFIND --header 'Depth: 1' --header 'Content-Type: application/xml' --data-binary '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/></d:prop></d:propfind>'
-
-If that lists none, ask for DAV:current-user-principal and the
-calendar-home-set by name, since an allprop response may omit them. To
-address a principal, home set, collection or item found in an href, add
-`--request-target '/absolute/path/from/href'`: it changes the path of the
-request and leaves the server and credentials as configured. From there it is
-ordinary CalDAV (namespace urn:ietf:params:xml:ns:caldav): REPORT with
-calendar-query or calendar-multiget and calendar-data, GET with --include to see
-the ETag, PUT of text/calendar with If-Match: <ETag> (If-None-Match: * for a
-new UID), and DELETE with If-Match.
-
-The password goes wherever curl sends the request and shows in whatever curl
-prints about it. So requests stay on the configured host: an href or redirect
-that points to another host is not followed (the person reconnects the account
-instead), and --location, --verbose, --trace, --insecure or another --url have
-no place with this config.
-
-A change lands in the person's real data at once. Sending the ETag you read
-as If-Match makes a change made elsewhere in the meantime come back as 412
-instead of being overwritten; after a 412, read again rather than force.
-Saving an event that has attendees can make the server send them invitations,
-which is the person's call just as sending mail is.
+Use the person's time zone. The end is exclusive and all-day events stay dates.
+Check data.failures before treating the agenda as complete. Use the account,
+calendar and event identifiers from list with calendar show. To add an event,
+select the intended account and calendar, keep a unique key, and preview with
+calendar create --idempotency-key KEY --dry-run. For command inputs see
+open-habitat agent calendar --help. After a lost reply repeat only with the
+same key, calendar and event
+fields. This command does not edit or delete events or send invitations; do
+not fall back to raw requests. If sign-in fails, ask the person to renew it in
+Settings.
 
 Settings card: `/settings/agent-data#connection/caldav/person%40icloud.com`
 

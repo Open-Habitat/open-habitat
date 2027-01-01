@@ -145,7 +145,9 @@ func TestFullPersonalDataSkill(t *testing.T) {
 	for _, want := range []string{
 		// What reaches each account.
 		"himalaya -c ~/.config/himalaya/open-habitat/person@icloud.com.toml message compose --to … --subject … --body … --save <Drafts mailbox>",
-		"curl --disable --config ~/.config/curl/open-habitat/caldav/person@icloud.com.conf --globoff --silent --show-error --request PROPFIND",
+		"open-habitat agent calendar list --from YYYY-MM-DD --to YYYY-MM-DD --timezone IANA_ZONE --json",
+		"or add --account person@icloud.com for this one",
+		"calendar create --idempotency-key KEY --dry-run",
 		"curl --disable --config ~/.config/curl/open-habitat/carddav/person@icloud.com.conf --globoff --silent --show-error --request PROPFIND",
 		"`--request-target '/absolute/path/from/href'`",
 		"`~/cloud/dropbox/person@example.test/`, synced both ways",
@@ -180,6 +182,9 @@ func TestFullPersonalDataSkill(t *testing.T) {
 		if !strings.Contains(skill, want) {
 			t.Errorf("full skill lacks %q", want)
 		}
+	}
+	if strings.Contains(skill, "/curl/open-habitat/caldav/") {
+		t.Error("CalDAV skill still points at raw credential config")
 	}
 	// Nobody here has a one-way mirror, so the skill does not explain one.
 	if strings.Contains(skill, "one-way mirror only follows") {

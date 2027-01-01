@@ -263,39 +263,48 @@ func (d *dav) Remove(ctx context.Context, env Env, address string) error {
 }
 
 func (d *dav) Skill(env Env, address string) SkillAccount {
+	if d.provider == CalDAV {
+		return SkillAccount{Label: "calendars (CalDAV)", Kinds: d.Services(), Body: fmt.Sprintf(`Use open-habitat agent calendar (no password or URL needed). List a period
+across all CalDAV accounts, or add --account %[1]s for this one:
+
+    open-habitat agent calendar list --from YYYY-MM-DD --to YYYY-MM-DD --timezone IANA_ZONE --json
+
+Use the person's time zone. The end is exclusive and all-day events stay dates.
+Check data.failures before treating the agenda as complete. Use the account,
+calendar and event identifiers from list with calendar show. To add an event,
+select the intended account and calendar, keep a unique key, and preview with
+calendar create --idempotency-key KEY --dry-run. For command inputs see
+open-habitat agent calendar --help. After a lost reply repeat only with the
+same key, calendar and event
+fields. This command does not edit or delete events or send invitations; do
+not fall back to raw requests. If sign-in fails, ask the person to renew it in
+Settings.`, address)}
+	}
 	tool, ok := env.Tool("curl")
 	if !ok {
 		tool = "curl"
 	}
 	cmd := fmt.Sprintf("%s --disable --config ~/%s/%s.conf --globoff --silent --show-error", tool, d.dir(), address)
-	// what is the kind of thing; resource and data are CalDAV's or CardDAV's
-	// own names for the collection and its report payload.
-	label, what, namespace, resource, mime, data := "calendars (CalDAV)", "Calendars", "urn:ietf:params:xml:ns:caldav", "calendar", "text/calendar", "calendar-data"
-	invitations := "\nSaving an event that has attendees can make the server send them invitations,\nwhich is the person's call just as sending mail is."
-	if d.provider == CardDAV {
-		label, what, namespace, resource, mime, data = "contacts (CardDAV)", "Contacts", "urn:ietf:params:xml:ns:carddav", "addressbook", "text/vcard", "address-data"
-		invitations = ""
-	}
-	return SkillAccount{Label: label, Kinds: d.Services(), Body: fmt.Sprintf(`%[1]s over %[2]s with curl. Nothing is synced or cached locally: every read
+	return SkillAccount{Label: "contacts (CardDAV)", Kinds: d.Services(), Body: fmt.Sprintf(`Contacts over CardDAV with curl. Nothing is synced or cached locally: every read
 is a request to the server. Every command starts
 
-    %[3]s
+    %[1]s
 
 The config file holds the account's URL and password, which is why the command
 names no URL and why the file is not for printing. The URL is the account's
-%[5]s home set where the provider announced one, so a PROPFIND with
+addressbook home set where the provider announced one, so a PROPFIND with
 Depth: 1 lists the collections:
 
-    %[3]s --request PROPFIND --header 'Depth: 1' --header 'Content-Type: application/xml' --data-binary '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/></d:prop></d:propfind>'
+    %[1]s --request PROPFIND --header 'Depth: 1' --header 'Content-Type: application/xml' --data-binary '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/></d:prop></d:propfind>'
 
 If that lists none, ask for DAV:current-user-principal and the
-%[5]s-home-set by name, since an allprop response may omit them. To
+addressbook-home-set by name, since an allprop response may omit them. To
 address a principal, home set, collection or item found in an href, add
 `+"`--request-target '/absolute/path/from/href'`"+`: it changes the path of the
 request and leaves the server and credentials as configured. From there it is
-ordinary %[2]s (namespace %[4]s): REPORT with
-%[5]s-query or %[5]s-multiget and %[7]s, GET with --include to see
-the ETag, PUT of %[6]s with If-Match: <ETag> (If-None-Match: * for a
+ordinary CardDAV (namespace urn:ietf:params:xml:ns:carddav): REPORT with
+addressbook-query or addressbook-multiget and address-data, GET with --include to see
+the ETag, PUT of text/vcard with If-Match: <ETag> (If-None-Match: * for a
 new UID), and DELETE with If-Match.
 
 The password goes wherever curl sends the request and shows in whatever curl
@@ -306,5 +315,5 @@ no place with this config.
 
 A change lands in the person's real data at once. Sending the ETag you read
 as If-Match makes a change made elsewhere in the meantime come back as 412
-instead of being overwritten; after a 412, read again rather than force.%[8]s`, what, map[Provider]string{CalDAV: "CalDAV", CardDAV: "CardDAV"}[d.provider], cmd, namespace, resource, mime, data, invitations)}
+instead of being overwritten; after a 412, read again rather than force.`, cmd)}
 }

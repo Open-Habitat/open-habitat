@@ -12,6 +12,7 @@ type helpDetail struct {
 // Group descriptions stand in for a resource path that has no helpSpec of its
 // own, so `agent code-host --help` says what the family is for.
 var helpGroupDescriptions = map[string]string{
+	"agent calendar":            "Read connected CalDAV calendars and add personal events without invitations",
 	"agent site-api":            "Inspect the site's shared API services through the local discovery socket",
 	"agent code-host":           "Connect, check and remove Gitea and GitLab code host accounts and their Git credential helper",
 	"agent slack":               "Read the connected Slack account read-only",
@@ -49,6 +50,7 @@ var dryRunPreviewPaths = map[string]bool{
 	"maintenance enter":                 true,
 	"maintenance leave":                 true,
 	"skill install":                     true,
+	"agent calendar create":             true,
 	"agent notice create":               true,
 	"agent view offer":                  true,
 	"agent view remove":                 true,
@@ -62,6 +64,21 @@ func dryRunHelpDescription(path string) string {
 		return "Preview only: report what this command would do (or whether it would be admitted) without writing anything"
 	}
 	return "Refused with dry_run_unsupported: this action cannot be previewed without reserving native state; inspect current state, then run without --dry-run"
+}
+
+var calendarFlagDescriptions = map[string]string{
+	"--account":         "Connected CalDAV account address; optional on list, which otherwise reads every connection",
+	"--calendar":        "Exact calendar path from data.calendars[].calendar in list, on the selected account",
+	"--event":           "Exact event path from data.events[].event in list (use with its account and calendar)",
+	"--timezone":        "Required IANA time zone of the person, or UTC",
+	"--from":            "Inclusive period start: YYYY-MM-DD in --timezone, or RFC3339 with offset and whole seconds",
+	"--to":              "Exclusive period end in the same formats, no more than 366 days after --from",
+	"--start":           "YYYY-MM-DD for an all-day event, or RFC3339 with offset and whole seconds for a timed event",
+	"--end":             "End, exclusive, in the same format as --start; must be later than --start",
+	"--title":           "Nonempty title, up to 512 UTF-8 bytes, on one line",
+	"--description":     "Optional plain text, up to 8192 UTF-8 bytes",
+	"--location":        "Optional location, up to 1024 UTF-8 bytes, on one line",
+	"--idempotency-key": "Choose and keep a unique key before creating (e.g. a UUID); retry only with the same account, calendar, key and event fields",
 }
 
 // helpDetailsByPath holds the optional details per command path. Only the
@@ -85,6 +102,18 @@ var helpDetailsByPath = map[string]helpDetail{
 		Refusals: []string{
 			"An answer carrying the header X-Open-Habitat-Refusal comes from this server, not from the service, and its body says what happened. site-api-daily-limit (HTTP 429): the person's daily request limit for the service is used up and renews at the server's midnight, as Retry-After says; a retry before then cannot succeed, and only the administrator can change the limit. site-api-credential: the request did not carry the placeholder exactly as described above, alone in its header. site-api-removed (403): the service is not available to this person (the administrator took it away or set its limit to zero); a retry does not help. site-api-paused: the administrator has paused site API keys for everyone, and a retry does not help. site-api-unavailable (503): site API keys cannot be used right now; retry after Retry-After says. site-api-answer-not-relayed (503): an earlier answer from this service could not be passed on, so calls with its site key are refused for a while as Retry-After says; this call was not sent, but the earlier one may have been carried out, so look at the service for its effect before repeating it.",
 		},
+	},
+	"agent calendar list": {
+		Reply:    []string{"Returns calendar paths and event rows; timed events use --timezone, all-day events remain dates. A recurring row's recurrence_id identifies its original slot, even if it moved.", "When data.complete is false, data.failures identifies the unavailable calendars or connections. Do not treat the results as the person's full agenda. Try a shorter period if the result limit is reached."},
+		Refusals: []string{"A calendar that refuses or ignores server-side expansion is reported as incomplete; the command does not guess the missing occurrences."},
+	},
+	"agent calendar show": {
+		Reply: []string{"Returns the stored event or the unexpanded master and overrides, with status and recurrence properties as stored. version is the strong server ETag, when available."},
+	},
+	"agent calendar create": {
+		Reply:    []string{"On a repeat, replayed is true if the saved event still matches the creation intent. Cancellation or different event fields cause a conflict, not a replacement. A dry run performs read-only checks; it does not reserve anything or prove write permission."},
+		Lost:     []string{"Use the same account, calendar, key and event fields; a new key makes a second event. If the event was edited after creation, inspect it instead of creating another."},
+		Refusals: []string{"Creation accepts no attendees or recurrence rule and sends no invitations."},
 	},
 	"agent notice create": {
 		Input: []string{

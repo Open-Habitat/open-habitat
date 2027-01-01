@@ -3,7 +3,7 @@ created: 2027-01-01
 updated: 2027-01-01
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@integrations-unification']
 provenance: agent
@@ -22,7 +22,10 @@ A command should list, show, create, change and delete events, with a trial run 
 
 ## Acceptance Criteria
 
-- [ ] An agent lists a period across the connected calendars, recurring events expanded in the person's time zone.
-- [ ] Creating the same event again with its key changes nothing.
+- [x] An agent lists a period across the connected calendars, recurring events expanded in the person's time zone.
+- [x] Creating the same event again with its key changes nothing.
 - [ ] Changing one occurrence or a whole series is an explicit choice, and an event changed meanwhile is not overwritten.
-- [ ] The agent's guide uses the command instead of raw requests.
+- [x] The agent's guide uses the command instead of raw requests.
+
+The read-and-create slice is ready for testing. Editing and deletion remain
+open; see [result.md](result.md).

@@ -117,11 +117,15 @@ func TestDAVNativeConnectUseRenewRemove(t *testing.T) {
 				t.Fatal("config not private", err)
 			}
 			skill, err := os.ReadFile(filepath.Join(home, SkillDir, "SKILL.md"))
-			if err != nil || !strings.Contains(string(skill), "REPORT") || strings.Contains(string(skill), secret) {
+			guidance := "REPORT"
+			if provider == CalDAV {
+				guidance = "open-habitat agent calendar list"
+			}
+			if err != nil || !strings.Contains(string(skill), guidance) || strings.Contains(string(skill), secret) {
 				t.Fatal("agent skill missing or leaks credential")
 			}
-			// Native config + commands from the skill actually perform discovery,
-			// queries and explicit writes. Credentials never appear in argv.
+			// Both generated configs are still native, usable curl configs; the
+			// calendar command's own behavior is covered in TestCalendarCommandDAV.
 			for _, args := range [][]string{
 				{"--request", "PROPFIND", "--header", "Depth: 1"},
 				{"--request-target", "/collection/", "--request", "REPORT", "--data-binary", `<calendar-query/>`},
