@@ -37,6 +37,17 @@ Where SAML is already enabled, members can link and renew now. Owners should con
 
 These are live checks still to do. The fixture cannot establish how GitHub authorises an existing app in this organisation, whether the organisation permits the site app or the CLI app, or whether the reported SSO error URL works for every credential. A per-organisation readiness check on Code hosts, detection of omissions in catalog/onboarding, or an in-browser refresh of an already-connected CLI account would require broader credential/UX work and is not built here.
 
+### Live check, 2027-01-01
+
+One person's account on two machines, outside Habitat's own terminal and before the organisation required SSO:
+
+- **Linking the identity was enough to lose access.** `gh`, Git over HTTPS and SSH keys were refused for the organisation's repositories at once, not on the day of enforcement. Link and renew in one sitting.
+- Opening the `authorization_request` link from the 403 did not restore access for `gh`.
+- `gh auth refresh --hostname github.com` with the device code did, on both machines, and kept the scopes. The code expires in 15 minutes.
+- SSH keys needed *Configure SSO* and *Authorize* separately in GitHub's key settings.
+
+Still open: the same from the Habitat terminal as an ordinary member, and the site app's own sign-in.
+
 ### Primary sources
 
 - GitHub: [SSO sessions, linked identities and reauthorising existing apps](https://docs.github.com/en/enterprise-cloud@latest/authentication/authenticating-with-single-sign-on/about-authentication-with-single-sign-on), [OAuth app authorisation and org approval](https://docs.github.com/en/apps/oauth-apps/using-oauth-apps/authorizing-oauth-apps).
