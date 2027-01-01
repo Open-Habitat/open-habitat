@@ -102,7 +102,7 @@ export default locale("ja", integrationsText, {
   onDemandFiles:
     "エージェントはMicrosoftの検索でファイルを探し、必要なものをホームディレクトリに取得します。読み取り専用のため、ローカルでの変更はサービスに反映されません。書き込むには「フルアクセス」または「メッセージの送信以外すべて」が必要です。",
   onDemandFilesWrite:
-    "エージェントはMicrosoftの検索でファイルを探し、必要なものを取得します。OneDriveとSharePointへのファイルの保存、フォルダの作成、ファイルの移動、名前の変更、コピーができます。削除と共有では、事前に許可を求めます。取得したコピーを編集しただけでは元の場所に保存されません。ライブラリ全体は同期しません。管理者が権限を追加した場合は、エージェントがそれを使えるように、この接続でもう一度サインインしてください。",
+    "エージェントはMicrosoftの検索でファイルを探し、必要なものを取得します。OneDriveとSharePointへのファイルの保存、フォルダの作成、ファイルの移動、名前の変更、コピーができます。削除と共有では、事前に許可を求めます。取得したコピーを編集しただけでは元の場所に保存されません。ライブラリ全体は同期しません。",
   notGranted: "許可されていません。エージェントはアクセスできません。",
   drafts: "読み取り、整理、下書きの作成ができます。送信はできません。",
   readFiles:
@@ -113,10 +113,9 @@ export default locale("ja", integrationsText, {
   teamsFull:
     "チャットとチャネルのメッセージの読み取り、検索、送信ができます。送信のたびに、事前に許可を求めます。",
   teamsRead: "読み取り専用。メッセージは送信できません。",
-  teamsChatsOnly: "チャットのみ：チャネルのメッセージは承認されていません。",
-  teamsChannelsOnly: "チャネルのみ：チャットは承認されていません。",
-  teamsNotGranted:
-    "承認されていません。エージェントがアクセスするには、組織の管理者がTeamsのメッセージの権限を承認する必要があります。",
+  teamsChatsOnly: "チャットのみ：チャネルのメッセージは利用できません。",
+  teamsChannelsOnly: "チャネルのみ：チャットは利用できません。",
+  teamsNotGranted: "エージェントはTeamsのメッセージにアクセスできません。",
   levels: {
     atlassian: {
       read: {
@@ -222,14 +221,19 @@ export default locale("ja", integrationsText, {
     "エージェントは、読み取れる内容をすべてほかに伝える可能性があります。「読み取り専用」でも、読み取りは防げません。",
   limitModes:
     "エージェントのツールが備える「セーフモード」は指示であり、制限ではありません。制限になるのは、サービスが許可した範囲です。",
-  narrowedOrg: (missing) => (
+  narrowedMicrosoft: (missing, reconnect) => (
     <>
-      <strong>組織がHabitatの権限を制限しています。</strong>
-      不足している権限：{missing}
-      。接続は、許可された権限で動作します。この制限は、ここではなく、組織のMicrosoft
-      Entraの管理画面で変更します。
+      <strong>
+        {missing
+          ? `利用できない権限：${missing}。`
+          : "一部のMicrosoftの権限は利用できません。"}
+      </strong>
+      Habitatでは、承認待ちなのか、組織がアクセスを許可していないのかはわかりません。
+      {reconnect &&
+        "承認後に接続を確認してください。まだ利用できない場合は、再度サインインしてください。"}
     </>
   ),
+  permissionUnavailable: "利用不可",
   narrowedSelf: (missing) => (
     <>
       <strong>サインイン時に許可されなかった権限：</strong>

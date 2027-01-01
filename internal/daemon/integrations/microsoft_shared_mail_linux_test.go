@@ -4,6 +4,7 @@ package integrations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,7 +21,7 @@ func TestMicrosoftSharedMailReconnectUsesObservedGrant(t *testing.T) {
 	base := m.client.Transport
 	const personal = "User.Read Mail.Read Files.Read.All Sites.Read.All"
 	scopes := personal
-	mailbox := true
+	mailbox, sharedWasRegistered := true, false
 	m.client.Transport = dropboxTransport(func(r *http.Request) (*http.Response, error) {
 		res, err := base.RoundTrip(r)
 		if err != nil {
@@ -28,8 +29,8 @@ func TestMicrosoftSharedMailReconnectUsesObservedGrant(t *testing.T) {
 		}
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/devicecode"):
-			if got := r.Form.Get("scope"); got != microsoftRequest || strings.Contains(got, msmcp.SharedMailScope) {
-				t.Errorf("device request asked for optional permission: %q", got)
+			if got := r.Form.Get("scope"); strings.Contains(got, msmcp.SharedMailScope) != sharedWasRegistered {
+				t.Errorf("device request did not preserve the previously selected shared access: %q", got)
 			}
 		case strings.HasSuffix(r.URL.Path, "/token"):
 			res.Body.Close()
@@ -67,6 +68,7 @@ func TestMicrosoftSharedMailReconnectUsesObservedGrant(t *testing.T) {
 		if strings.Contains(body, "`list-shared-mailbox-folders`") != wantShared || (!filesOnly && !strings.Contains(body, "personal mail")) {
 			t.Fatal("skill gave wrong shared-mail routing")
 		}
+		sharedWasRegistered = wantShared
 		return key
 	}
 	key := connect("", personal, false, false)
@@ -74,13 +76,24 @@ func TestMicrosoftSharedMailReconnectUsesObservedGrant(t *testing.T) {
 	connect(key, personal, false, false)
 	scopes = personal + " https://graph.microsoft.com/" + msmcp.SharedMailScope
 	connect(key, personal+" "+msmcp.SharedMailScope, true, false)
+	// A provider returning only some of the named consent request must
+	// not cause a successful renewal to drop previously working tools.
+	scopes = personal + " Contacts.ReadWrite"
+	if _, err := msLogin(t, m, env, key).WaitWithPrompt(t.Context(), nil); !errors.Is(err, CredentialsRejected) {
+		t.Fatalf("accepted a response without its existing shared scope: %v", err)
+	}
+	if b, err := microsoftBinding(env, key); err != nil || !b.SharedMail {
+		t.Fatal("partial renewal replaced the old grant", err)
+	}
 	mailbox = false
+	scopes = personal + " " + msmcp.SharedMailScope
 	connect(key, personal, false, true)
 	mailbox = true
 	scopes = personal
 	connect(key, personal, false, false)
 	scopes = "User.Read " + msmcp.SharedMailScope
-	connect(key, scopes, true, false)
+	env = microsoftEnv(t)
+	connect("", scopes, true, false)
 	if microsoftRules.access("mail", microsoftGranted(strings.Fields(scopes))) != AccessNone {
 		t.Fatal("shared-only grant was treated as personal mail access")
 	}

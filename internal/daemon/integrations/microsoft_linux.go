@@ -203,31 +203,48 @@ func microsoftTeamsAllowed(granted map[string]bool) []string {
 	return out
 }
 
-// microsoftWidenTeams is the registration's --allowed-scopes with the Teams
-// scopes of the tenant's current grant added, or "" when the grant reads or
-// sends nothing in Teams that the registration does not already allow. An
-// organisation whose administrator consents to Teams after its people
-// connected brings their agents Teams at the next check, without a sign-in;
-// nothing else of the registration widens or narrows here.
-func microsoftWidenTeams(registered string, granted map[string]bool) string {
-	have := microsoftGranted(strings.Fields(registered))
-	teams := microsoftTeamsAllowed(granted)
-	gains := false
-	for _, s := range teams {
-		if !have[s] && s != "Team.ReadBasic.All" && s != "Channel.ReadBasic.All" {
-			gains = true
-		}
-	}
-	if !gains || registered == "" {
+// microsoftWiden adds only tool scopes a refresh actually returned at the
+// connection's chosen level. Never drop an existing scope here: a discovery
+// token does not replace the independently verified tool login or sync grant.
+func microsoftWiden(n microsoftNative, granted map[string]bool, level Level) string {
+	if n.mcpAllowed == "" || !granted["User.Read"] {
 		return ""
 	}
-	out := strings.Fields(registered)
-	for _, s := range teams {
-		if !have[s] {
-			out = append(out, s)
+	have := microsoftGranted(strings.Fields(n.mcpAllowed))
+	out := strings.Fields(n.mcpAllowed)
+	before := len(out)
+	eligible := map[string]bool{}
+	for s := range granted {
+		if microsoftPermitsGrant(siterules.MicrosoftLevel(level), map[string]bool{s: true}) {
+			eligible[s] = true
 		}
 	}
+	for _, s := range strings.Fields(microsoftAllowed(eligible)) {
+		if have[s] || s == msmcp.SharedMailScope ||
+			(n.mcpFilesOnly && !microsoftGuestWideningScope(s, n.mcpGuestTeams)) {
+			continue
+		}
+		// A read/write scope already supplies the read tools. Adding its
+		// read-only counterpart would make the next refresh request both.
+		if microsoftScopeCovers(have, s) {
+			continue
+		}
+		out = append(out, s)
+	}
+	if len(out) == before {
+		return ""
+	}
 	return strings.Join(out, " ")
+}
+
+func microsoftScopeCovers(granted map[string]bool, s string) bool {
+	return granted[s] || (strings.HasSuffix(s, ".Read") || strings.HasSuffix(s, ".Read.All")) &&
+		granted[strings.Replace(s, ".Read", ".ReadWrite", 1)]
+}
+
+func microsoftGuestWideningScope(s string, teams bool) bool {
+	return strings.HasPrefix(s, "Files.") || strings.HasPrefix(s, "Sites.") ||
+		(teams && slices.Contains(microsoftTeamsScopeNames, s))
 }
 
 type microsoft struct {
@@ -239,22 +256,22 @@ type microsoft struct {
 	muxMu sync.Mutex
 	mux   *msmcp.Server
 
-	// widen is, by connection, the registration's scopes with the Teams
-	// scopes a check found the tenant now grants (microsoftWidenTeams),
-	// waiting for Align, beside the registration it was computed from.
+	// widen holds the verified additions waiting for Align, beside the
+	// registration they were computed from.
 	// Kept in memory only: the next check after a restart finds the same
 	// grant again.
 	widenMu sync.Mutex
 	widen   map[string]microsoftWidening
 }
 
-// microsoftWidening is a waiting Teams widening: from is the registration's
-// --allowed-scopes the check saw, to the same with the Teams scopes added.
-type microsoftWidening struct{ from, to string }
+type microsoftWidening struct {
+	app      MicrosoftApp
+	pin      microsoftPin
+	from, to string
+}
 
-// noteGrant records whether a check's grant widens the connection's Teams.
-func (m *microsoft) noteGrant(key, registered string, granted map[string]bool) {
-	w := microsoftWidenTeams(registered, granted)
+func (m *microsoft) noteGrant(key string, n microsoftNative, granted map[string]bool, level Level) {
+	w := microsoftWiden(n, granted, level)
 	m.widenMu.Lock()
 	defer m.widenMu.Unlock()
 	if w == "" {
@@ -264,25 +281,32 @@ func (m *microsoft) noteGrant(key, registered string, granted map[string]bool) {
 	if m.widen == nil {
 		m.widen = map[string]microsoftWidening{}
 	}
-	m.widen[key] = microsoftWidening{from: registered, to: w}
+	m.widen[key] = microsoftWidening{app: MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, pin: n.pin(key), from: n.mcpAllowed, to: w}
 }
 
-// widened is the connection's waiting Teams widening, "" when none waits
+// widened is the connection's waiting scope update, "" when none waits
 // or the registration has changed since the check that found it: a sign-in
 // at another level, or a removal, replaces what the grant was read against,
 // and the next check reads the new one.
-func (m *microsoft) widened(key, registered string) string {
+func (m *microsoft) widened(key string, n microsoftNative) string {
 	m.widenMu.Lock()
 	defer m.widenMu.Unlock()
 	w, ok := m.widen[key]
 	if !ok {
 		return ""
 	}
-	if w.from != registered {
+	if w.from != n.mcpAllowed || w.app.ClientID != n.mcpClient || w.app.TenantID != n.mcpTenant || w.pin != n.pin(key) {
 		delete(m.widen, key)
 		return ""
 	}
 	return w.to
+}
+
+func (m *microsoft) scopeUpdatePending(key string) bool {
+	m.widenMu.Lock()
+	defer m.widenMu.Unlock()
+	_, ok := m.widen[key]
+	return ok
 }
 
 // release makes the shared Microsoft process let go of a removed connection.
@@ -668,6 +692,9 @@ type microsoftLogin struct {
 	// homeAccountId MSAL recorded for the sign-in, its new pin.
 	address, name, home string
 	staging             string
+	// preserve are the working scopes a same-level consent renewal asked
+	// to retain. A partial response must not replace their registration.
+	preserve []string
 	// allowed is the Outlook server's --allowed-scopes for this grant.
 	allowed string
 	// granted is the token's Graph permissions, kept with each cloud root.
@@ -817,6 +844,8 @@ func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, te
 	table := env.microsoftOffers()
 	var app MicrosoftApp
 	var pin microsoftPin
+	requestScopes := microsoftRequest
+	var preserve []string
 	ok := false
 	if key != "" {
 		if !validMicrosoftAccount(key) {
@@ -826,7 +855,8 @@ func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, te
 		if err != nil {
 			return nil, err
 		}
-		_, own, _, found := microsoftAccountApp(env, key, n)
+		_, own, reason, found := microsoftAccountApp(env, key, n)
+		renew := level == "" && found && reason == "" && n.mcpAllowed != ""
 		if level == "" && found {
 			if microsoftRulePauses(env, key) {
 				return nil, microsoftRuleFailure
@@ -841,6 +871,24 @@ func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, te
 				level = firstLevel(table.levels())
 			}
 			app, ok = table.cell(table.defaultTenant(level), level)
+		}
+		if renew && microsoftMissingConsent(n, own) {
+			// With existing consent .default cannot prompt for new scopes.
+			// An explicit renewal can ask for the chosen level's permissions;
+			// a refusal leaves the old connection untouched.
+			requestScopes = microsoftLevelScopes[own]
+			asked := microsoftGranted(strings.Fields(requestScopes))
+			for _, s := range n.mcpScopes() {
+				if (n.mcpFilesOnly && !microsoftGuestWideningScope(s, n.mcpGuestTeams) && s != "User.Read") ||
+					!microsoftPermitsGrant(siterules.MicrosoftLevel(own), map[string]bool{s: true}) ||
+					!microsoftPermitsGrant(env.microsoftCeiling(), map[string]bool{s: true}) {
+					continue
+				}
+				preserve = append(preserve, s)
+				if !microsoftScopeCovers(asked, s) {
+					requestScopes += " " + s
+				}
+			}
 		}
 	} else {
 		switch {
@@ -869,7 +917,7 @@ func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, te
 		Error      string `json:"error"`
 		Codes      []int  `json:"error_codes"`
 	}
-	if err := m.request(ctx, microsoftAuthority(app)+"devicecode", url.Values{"client_id": {app.ClientID}, "scope": {microsoftRequest}}, "", &d); err != nil {
+	if err := m.request(ctx, microsoftAuthority(app)+"devicecode", url.Values{"client_id": {app.ClientID}, "scope": {requestScopes}}, "", &d); err != nil {
 		return nil, err
 	}
 	if d.Error != "" {
@@ -888,7 +936,18 @@ func (m *microsoft) StartOrganisationLogin(ctx context.Context, env Env, key, te
 	if !validPrompt(DeviceCode, p) || (d.URI != "https://microsoft.com/devicelogin" && d.URI != "https://login.microsoftonline.com/common/oauth2/deviceauth" && d.URI != "https://login.microsoft.com/device") {
 		return nil, ToolFailed
 	}
-	return &microsoftLogin{started: time.Now(), entry: m, env: env, app: app, level: level, expected: key, pin: pin, device: d.DeviceCode, prompt: p, interval: time.Duration(d.Interval) * time.Second}, nil
+	return &microsoftLogin{started: time.Now(), entry: m, env: env, app: app, level: level, expected: key, pin: pin, device: d.DeviceCode, prompt: p, preserve: preserve, interval: time.Duration(d.Interval) * time.Second}, nil
+}
+
+// Guests do not renew for the mailbox their tenant cannot give them.
+func microsoftMissingConsent(n microsoftNative, level Level) bool {
+	grant := microsoftGrantOf(microsoftGranted(n.mcpScopes()), level)
+	for _, s := range grant.NotGranted {
+		if !n.mcpFilesOnly || microsoftGuestWideningScope(s, n.mcpGuestTeams) {
+			return true
+		}
+	}
+	return false
 }
 
 // transition emits only fixed vocabulary and counters, never provider output.
@@ -976,6 +1035,11 @@ func (l *microsoftLogin) WaitWithPrompt(ctx context.Context, show func(Prompt) e
 	}
 	if !scopes["User.Read"] {
 		return "", MicrosoftIdentityPermissionMissing
+	}
+	for _, s := range l.preserve {
+		if !microsoftScopeCovers(scopes, s) {
+			return "", CredentialsRejected
+		}
 	}
 	// Shared read is useful in its own right; it does not count as a
 	// personal mail grant or raise any of the account's levels.
@@ -1260,7 +1324,7 @@ func microsoftRemoveFiles(env Env, rel string) error {
 }
 func (l *microsoftLogin) checkRule(granted map[string]bool) error {
 	limit := l.env.microsoftCeiling()
-	if !limit.Allows(siterules.MicrosoftLevel(l.level)) || !microsoftPermitsGrant(limit, granted) {
+	if !limit.Allows(siterules.MicrosoftLevel(l.level)) || !microsoftPermitsGrant(limit, granted) || !microsoftPermitsGrant(siterules.MicrosoftLevel(l.level), granted) {
 		return microsoftRuleFailure
 	}
 	// Check current eligibility as well, not the table the device code used.
@@ -1486,7 +1550,7 @@ func (l *microsoftLogin) Commit(ctx context.Context, address string) (result err
 
 	// A widening a check found for the registration this sign-in replaces
 	// no longer applies.
-	l.entry.noteGrant(address, "", nil)
+	l.entry.noteGrant(address, microsoftNative{}, nil, l.level)
 	if err := microsoftRegister(ctx, l.env, l.app, address, l.allowed, microsoftPin{home: l.home}, filesOnly, guestTeams); err != nil {
 		return err
 	}
@@ -1528,7 +1592,7 @@ func (m *microsoft) Remove(ctx context.Context, env Env, address string) error {
 			receiptAccount = microsoftName(address, tenant)
 		}
 	}
-	m.noteGrant(address, "", nil)
+	m.noteGrant(address, microsoftNative{}, nil, "")
 	resume, err := m.pause(ctx)
 	if err != nil {
 		return ToolFailed
@@ -1625,7 +1689,7 @@ func (m *microsoft) CheckGrant(ctx context.Context, env Env, address string) ([]
 	// The two native stores refresh independently. A slow file endpoint must
 	// not consume Outlook's entire status deadline as library counts grow.
 	var probes sync.WaitGroup
-	var granted map[string]bool
+	var scopes microsoftProbeResult
 	probes.Add(1)
 	go func() {
 		defer probes.Done()
@@ -1636,7 +1700,7 @@ func (m *microsoft) CheckGrant(ctx context.Context, env Env, address string) ([]
 			// Busy or not serving is not a response from the tenant.
 			state = StateUnknown
 		} else {
-			state, failure, granted = microsoftMCPState(ctx, env, address)
+			state, failure, scopes = microsoftMCPState(ctx, env, address)
 			resume()
 		}
 		for i := 2; i < len(out); i++ {
@@ -1697,12 +1761,38 @@ func (m *microsoft) CheckGrant(ctx context.Context, env Env, address string) ([]
 	m.alignedView(env, address, out)
 	n, nerr := microsoftReadNative(env, address)
 	var grant *Grant
-	if granted != nil {
-		applyAccess(microsoftRules, granted, out)
-		_, level, _, _ := microsoftAppOf(env, address)
-		grant = microsoftGrantOf(granted, level)
-		if nerr == nil && n.mcpArgs == nil {
-			m.noteGrant(address, n.mcpAllowed, granted)
+	if nerr == nil {
+		server, _, _ := microsoftServerOf(env, address)
+		_, level, reason, found := microsoftAccountApp(env, address, n)
+		if n.mcpArgs == nil && reason == "" && found {
+			m.noteGrant(address, n, microsoftGranted(scopes.Scopes), level)
+		}
+		usable := scopes.ToolScopes
+		if usable == nil {
+			usable = scopes.Scopes // older native adapter
+		}
+		if len(usable) > 0 {
+			toolGrant := microsoftGranted(usable)
+			// Discovery can see scopes that Pi does not offer yet. Use
+			// only those its registration actually lets the agent reach.
+			effective := microsoftGranted(n.mcpScopes())
+			for s := range effective {
+				if !microsoftScopeCovers(toolGrant, s) {
+					delete(effective, s)
+				}
+			}
+			if n.mcpArgs == nil && server.areas["teams"] == "" {
+				for _, s := range microsoftTeamsScopeNames {
+					delete(effective, s)
+				}
+			}
+			applyAccess(microsoftRules, effective, out)
+			grant = microsoftGrantOf(effective, level)
+			if n.mcpFilesOnly {
+				grant.NotGranted = slices.DeleteFunc(grant.NotGranted, func(s string) bool {
+					return !microsoftGuestWideningScope(s, n.mcpGuestTeams)
+				})
+			}
 		}
 	}
 	// OneDrive's row ("OneDrive and SharePoint") stands for the files agents
@@ -1730,27 +1820,33 @@ func (m *microsoft) CheckGrant(ctx context.Context, env Env, address string) ([]
 	}
 	return kept, grant
 }
-func microsoftMCPState(ctx context.Context, env Env, address string) (ServiceState, string, map[string]bool) {
-	state, scopes := microsoftVerify(ctx, env, address, true)
-	switch state {
+func microsoftMCPState(ctx context.Context, env Env, address string) (ServiceState, string, microsoftProbeResult) {
+	result := microsoftProbe(ctx, env, address, true, "")
+	switch result.State {
 	case "ok":
-		// The tenant's answer names the grant only while it accepts it.
-		var granted map[string]bool
-		if len(scopes) > 0 {
-			granted = microsoftGranted(scopes)
-		}
-		return StateOK, "", granted
+		return StateOK, "", result
 	case "refused":
-		return StateLoginExpired, "", nil
+		return StateLoginExpired, "", result
 	case "outside_tenant":
-		return StateLoginExpired, OutsideTenant, nil
+		return StateLoginExpired, OutsideTenant, result
 	case "":
-		return StateUnknown, "", nil
+		return StateUnknown, "", result
 	}
-	return StateUnreachable, "", nil
+	return StateUnreachable, "", result
 }
 
-// microsoftVerify asks the native adapter whether the Outlook tool's MSAL
+type microsoftProbeResult struct {
+	State      string   `json:"state"`
+	Scopes     []string `json:"scopes"`
+	ToolScopes []string `json:"tool_scopes"`
+}
+
+func microsoftVerify(ctx context.Context, env Env, address string, checkTools bool) (string, []string) {
+	result := microsoftProbe(ctx, env, address, checkTools, "")
+	return result.State, result.Scopes
+}
+
+// microsoftProbe asks the native adapter whether the Outlook tool's MSAL
 // grant still works at the connection's tenant. The pinned tool's own
 // --verify-login reports a refused grant and an outage with the same text;
 // the adapter decides from MSAL's error codes and answers ok, refused,
@@ -1759,28 +1855,31 @@ func microsoftMCPState(ctx context.Context, env Env, address string) (ServiceSta
 // connection's pin, by which it finds the account in the cache. It returns
 // "" when the app or tools are not configured, or the operator has no
 // application at the connection's tenant now.
-func microsoftVerify(ctx context.Context, env Env, address string, checkTools bool) (string, []string) {
+func microsoftProbe(ctx context.Context, env Env, address string, checkTools bool, candidate string) microsoftProbeResult {
 	if microsoftRulePauses(env, address) {
-		return "", nil
+		return microsoftProbeResult{}
 	}
 	n, err := microsoftReadNative(env, address)
 	if err != nil {
-		return "unreachable", nil
+		return microsoftProbeResult{State: "unreachable"}
 	}
 	app, _, reason, ok := microsoftAccountApp(env, address, n)
 	if !ok || reason != "" {
 		// A connection that cannot run is not redeemed with another
 		// application; alignedView says why.
-		return "", nil
+		return microsoftProbeResult{}
 	}
 	pin := n.pin(address)
 	cmd, ok := microsoftMCPCommand(env, app, microsoftMCPDir+"/"+address, microsoftMCPScopes, pin)
 	adapter, found := env.Tool("microsoft-native")
 	if !ok || !found {
-		return "", nil
+		return microsoftProbeResult{}
 	}
 	cmd.Path, cmd.Args = adapter, []string{"verify"}
-	allowed := n.mcpAllowed
+	allowed := candidate
+	if allowed == "" {
+		allowed = n.mcpAllowed
+	}
 	if allowed == "" {
 		allowed = microsoftMCPScopes
 	}
@@ -1795,26 +1894,23 @@ func microsoftVerify(ctx context.Context, env Env, address string, checkTools bo
 	}
 	payload, _ := json.Marshal(request)
 	data, err := env.run(ctx, cmd, bytes.NewReader(payload))
-	var result struct {
-		State  string   `json:"state"`
-		Scopes []string `json:"scopes"`
-	}
+	var result microsoftProbeResult
 	if err != nil || json.Unmarshal(data, &result) != nil {
 		if ctx.Err() != nil {
-			return "", nil // caller's budget expired; no provider conclusion
+			return microsoftProbeResult{} // caller's budget expired; no provider conclusion
 		}
-		return "unreachable", nil
+		return microsoftProbeResult{State: "unreachable"}
 	}
 	switch result.State {
 	case "ok":
-		if len(result.Scopes) > 64 {
-			result.Scopes = nil
+		if len(result.Scopes) > 64 || len(result.ToolScopes) > 64 {
+			return microsoftProbeResult{State: "unreachable"}
 		}
-		return "ok", result.Scopes
+		return result
 	case "refused", "outside_tenant":
-		return result.State, nil
+		return microsoftProbeResult{State: result.State}
 	}
-	return "unreachable", nil
+	return microsoftProbeResult{State: "unreachable"}
 }
 
 func (m *microsoft) Skill(env Env, key string) SkillAccount {
@@ -1863,12 +1959,17 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 			search = "\n\n" + microsoftSearchSkill(address, syncs, microsoftWritable("sharepoint", allowed))
 		}
 	} else if nerr == nil && n.mcpAllowed != "" {
-		// The Outlook server's scopes were derived from the grant at sign-in.
+		// The native registration is what the agent can actually use.
 		allowed := microsoftGranted(strings.Fields(n.mcpAllowed))
 		for _, id := range []string{"mail", "calendar", "contacts"} {
 			services = append(services, Service{ID: id, Access: microsoftRules.access(id, allowed)})
 		}
-		if !n.mcpOutdated() && microsoftRules.access("onedrive", allowed) != AccessNone {
+		filesAccess := AccessNone
+		if !n.mcpOutdated() {
+			filesAccess = microsoftRules.access("onedrive", allowed)
+		}
+		services = append(services, Service{ID: "onedrive", Access: filesAccess})
+		if filesAccess != AccessNone {
 			uses = "Outlook mail, calendars, contacts and Microsoft 365 files"
 			search = "\n\n" + microsoftSearchSkill(address, syncs, microsoftWritable("sharepoint", allowed))
 		}
@@ -1881,9 +1982,21 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 		teams = server.areas["teams"] != ""
 		mailArea = server.areas["mail"] != ""
 	}
-	areas, kinds := microsoftAreasSkill(uses, index), []string{"mail", "calendar", "contacts", "files"}
+	kinds := []string{"mail", "calendar", "contacts", "files"}
+	var areas string
 	if filesOnly {
 		areas, kinds = microsoftFilesAreaSkill(index), []string{"files"}
+	} else {
+		for _, s := range services {
+			if s.Access == AccessNone {
+				kind := s.ID
+				if kind == "onedrive" {
+					kind = "files"
+				}
+				kinds = slices.DeleteFunc(kinds, func(k string) bool { return k == kind })
+			}
+		}
+		areas = microsoftAreasSkill(uses, index, kinds)
 	}
 	if mailArea && nerr == nil {
 		if microsoftGranted(strings.Fields(n.mcpAllowed))["Mail.ReadWrite"] {
@@ -1904,7 +2017,7 @@ func (m *microsoft) Skill(env Env, key string) SkillAccount {
 	}
 	body := areas + files + search + list +
 		"\n\nIf a tool reports that the site's Microsoft 365 limit has paused it, tell the person and point them to Settings → Integrations. Do not retry through a shell, another connection or another client to get around that limit." +
-		accessSummary(services, map[string]string{"mail": "Outlook mail", "calendar": "Outlook calendar", "contacts": "Outlook contacts", "teams": "Teams chats and channels"})
+		accessSummary(services, map[string]string{"mail": "Outlook mail", "calendar": "Outlook calendar", "contacts": "Outlook contacts", "onedrive": "OneDrive and SharePoint files", "teams": "Teams chats and channels"})
 	// The same address may be connected in several organisations; the
 	// allowed list's name tells the agent which one this is.
 	label := "Microsoft"
@@ -1929,11 +2042,29 @@ func microsoftFilesAreaSkill(index int) string {
 // still ranks mail-folder deletion high for a file-folder query, a search
 // inside the files area never shows it. It also names the one trap the
 // mail tools' names hide: the reply and forward tools send at once.
-func microsoftAreasSkill(uses string, index int) string {
-	name := func(area string) string { return "`" + microsoftAreaEntryName(index, area) + "`" }
-	return fmt.Sprintf("%s are reached through five Pi MCP areas, each signed in as this account only: %s for mail, %s for the calendar, %s for contacts, %s for OneDrive and SharePoint files, and %s for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. ", uses, name("mail"), name("calendar"), name("contacts"), name("files"), name("admin")) +
-		fmt.Sprintf("Pick the area first: `describeNamespace(%q)` lists its tools and `searchTools(query, {namespace: %q})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. ", microsoftAreaEntryName(index, "files"), microsoftAreaEntryName(index, "files")) +
-		"For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft`; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
+func microsoftAreasSkill(uses string, index int, kinds []string) string {
+	area := func(kind string) string { return microsoftAreaEntryName(index, kind) }
+	intro := "Use only the areas the grant below allows. "
+	if len(kinds) == 4 {
+		intro = fmt.Sprintf("%s are reached through five Pi MCP areas, each signed in as this account only: `%s` for mail, `%s` for the calendar, `%s` for contacts, `%s` for OneDrive and SharePoint files, and `%s` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. ", uses, area("mail"), area("calendar"), area("contacts"), area("files"), area("admin"))
+	} else if len(kinds) > 0 {
+		var names []string
+		for _, kind := range kinds {
+			names = append(names, "`"+area(kind)+"` for "+kind)
+		}
+		intro += "These areas are signed in as this account only: " + strings.Join(names, ", ") + ". "
+	}
+	if len(kinds) > 0 {
+		example := area(kinds[0])
+		if slices.Contains(kinds, "files") {
+			example = area("files")
+		}
+		intro += fmt.Sprintf("Pick the area first: `describeNamespace(%q)` lists its tools and `searchTools(query, {namespace: %q})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. ", example, example)
+	}
+	if slices.Contains(kinds, "mail") {
+		intro += "For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft` where available; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. "
+	}
+	return intro + "Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
 		"Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Integrations. Connecting an account from another organisation may first need that organisation's administrator to approve the app."
 }
 
@@ -2019,7 +2150,7 @@ func microsoftSearchSkill(address string, syncs, writable bool) string {
 	if !syncs {
 		grep = "Grep and read within what you fetched. A recursive grep or find over `~/cloud/` as a whole is the thing to avoid: it sees only what happens to be local, so finding nothing there says nothing about the cloud."
 	}
-	write := "This account's files grant is read-only. To enable file writes, first have the administrator consent to the Full application's delegated Graph Files.ReadWrite.All and Sites.ReadWrite.All permissions in Entra if they are missing. Then the person changes the Microsoft account to Full (or Everything but sending messages, whose application also needs those permissions) in Settings → Integrations and signs in again. After an administrator changes consent, sign in again even if Settings already shows Full: the agent's tools use the grant recorded at sign-in. Do not promise that a local edit has been uploaded."
+	write := "This account's files grant is read-only. To enable file writes, first have the administrator consent to the Full application's delegated Graph Files.ReadWrite.All and Sites.ReadWrite.All permissions in Entra if they are missing. Then the person changes the Microsoft account to Full (or Everything but sending messages, whose application also needs those permissions) in Settings → Integrations and signs in again. After consent changes, check the connection in Settings → Integrations; if access is still missing, sign in again. Do not promise that a local edit has been uploaded."
 	if writable {
 		write = "Use `upload-file-from-path` for a new file (1 byte to 64 MiB). Pass its absolute local path, the driveId, the parent folder's item ID as parentId, the new name and confirm: true. Resolve the IDs by searching or browsing, not from a local path. This never replaces a file. If the name exists, ask the person what to do. If the outcome is unknown or cancellation is unconfirmed, check the exact destination before trying again; an unfinished session can hold a name. " +
 			"For an explicitly requested replacement under 2 MiB only, `upload-file-content` takes the existing item's driveItemId, its read ETag as If-Match, and the base64 body. Never use it to create a file or as a fallback for a name conflict. " +

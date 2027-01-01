@@ -18,6 +18,24 @@ const levels = ["full", "nosend", "drafts", "read"].map((id) => ({
   available: true,
 }));
 const tenant_id = "00000000-0000-4000-8000-0000000000aa";
+const initialScopes = ["Mail.ReadWrite", "Mail.Send"];
+const addedScopes = [
+  "Calendars.ReadWrite",
+  "Contacts.ReadWrite",
+  "Files.ReadWrite.All",
+  "Sites.ReadWrite.All",
+  "Chat.Read",
+  "ChannelMessage.Read.All",
+];
+const readScopes = [
+  "Mail.Read",
+  "Calendars.Read",
+  "Contacts.Read",
+  "Files.Read.All",
+  "Sites.Read.All",
+  "Chat.Read",
+  "ChannelMessage.Read.All",
+];
 
 for (const language of languages) {
   test.describe(language.tag, () => {
@@ -31,6 +49,7 @@ for (const language of languages) {
           language.tag,
         );
       }
+      let state: "missing" | "approved" | "refused" | "read" = "missing";
       await page.route("**/api/v1/integrations", (route) =>
         route.fulfill({
           json: {
@@ -60,22 +79,41 @@ for (const language of languages) {
                 tenant_id,
                 organisation,
                 checked_at: "2027-01-01T08:30:00Z",
+                level:
+                  state === "approved"
+                    ? "full"
+                    : state === "read"
+                      ? "read"
+                      : undefined,
                 services: services.map((id) => ({
                   id,
-                  access: id === "mail" ? "full" : "none",
-                  state: id === "mail" ? "ok" : "unknown",
+                  access:
+                    state === "refused"
+                      ? undefined
+                      : state === "read"
+                        ? "read"
+                        : state === "approved" || id === "mail"
+                          ? "full"
+                          : "none",
+                  state:
+                    state === "refused"
+                      ? "login_expired"
+                      : state !== "missing" || id === "mail"
+                        ? "ok"
+                        : "unknown",
                 })),
-                grant: {
-                  granted: ["Mail.ReadWrite", "Mail.Send"],
-                  not_granted: [
-                    "Calendars.ReadWrite",
-                    "Contacts.ReadWrite",
-                    "Files.ReadWrite.All",
-                    "Sites.ReadWrite.All",
-                    "Chat.Read",
-                    "ChannelMessage.Read.All",
-                  ],
-                },
+                grant:
+                  state === "refused"
+                    ? undefined
+                    : {
+                        granted:
+                          state === "approved"
+                            ? [...initialScopes, ...addedScopes]
+                            : state === "read"
+                              ? readScopes
+                              : initialScopes,
+                        not_granted: state === "missing" ? addedScopes : [],
+                      },
               },
             ],
             skill: "current",
@@ -94,7 +132,7 @@ for (const language of languages) {
       await expect(org).toHaveText(organisation);
       const notice = card.getByTestId("integration-account-narrowed");
       await expect(notice).toBeVisible();
-      await expect(head.getByRole("button")).toHaveCount(3);
+      await expect(head.getByRole("button")).toHaveCount(4);
 
       for (const width of [390, 760, 900, 1280]) {
         await page.setViewportSize({ width, height: 900 });
@@ -158,6 +196,37 @@ for (const language of languages) {
       expect(
         (await notice.innerText()).split(await files.innerText()),
       ).toHaveLength(2);
+
+      const captures = process.env.OH_MS_PERMISSIONS_CAPTURE;
+      if (!captures || language.tag !== "en-US") return;
+      for (const current of [
+        "missing",
+        "approved",
+        "refused",
+        "read",
+      ] as const) {
+        state = current;
+        for (const theme of ["light", "dark"] as const) {
+          await page.evaluate(
+            (choice) => localStorage.setItem("nah:theme", choice),
+            theme,
+          );
+          await page.reload();
+          await expect(card).toBeVisible();
+          await expect(notice).toHaveCount(current === "missing" ? 1 : 0);
+          await expect(card.getByTestId("integration-reauth")).toHaveCount(
+            current === "missing" || current === "refused" ? 1 : 0,
+          );
+          for (const width of [390, 900]) {
+            // Keep the entire card clear of the sticky phone header.
+            await page.setViewportSize({ width, height: 1400 });
+            await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+            await card.screenshot({
+              path: join(captures, `${current}-${theme}-${width}.png`),
+            });
+          }
+        }
+      }
     });
   });
 }

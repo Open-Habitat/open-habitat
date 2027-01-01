@@ -110,7 +110,7 @@ const fi = {
   onDemandFiles:
     "Agentit etsivät tiedostoja Microsoftin haulla ja noutavat tarvitsemansa kotihakemistoosi. Vain luku: paikalliset muutokset eivät palaa palveluun. Kirjoittaminen vaatii tason Täysi tai Kaikki paitsi viestien lähetys.",
   onDemandFilesWrite:
-    "Agentit etsivät tiedostoja Microsoftin haulla ja noutavat tarvitsemansa. Ne voivat tallentaa tiedostoja OneDriveen ja SharePointiin, luoda kansioita sekä siirtää, nimetä ja kopioida tiedostoja. Poistaminen ja jakaminen kysyvät ensin luvan. Noudetun kopion muokkaus ei yksin tallenna sitä takaisin, eikä kokonaisia kirjastoja synkronoida. Jos ylläpitäjä lisäsi oikeuksia, kirjaudu yhteyteen uudelleen, jotta agentti saa ne käyttöönsä.",
+    "Agentit etsivät tiedostoja Microsoftin haulla ja noutavat tarvitsemansa. Ne voivat tallentaa tiedostoja OneDriveen ja SharePointiin, luoda kansioita sekä siirtää, nimetä ja kopioida tiedostoja. Poistaminen ja jakaminen kysyvät ensin luvan. Noudetun kopion muokkaus ei yksin tallenna sitä takaisin, eikä kokonaisia kirjastoja synkronoida.",
   notGranted: "Ei myönnetty. Agentit eivät pääse tähän.",
   drafts: "Lukee, järjestelee ja kirjoittaa luonnoksia. Ei voi lähettää.",
   readFiles:
@@ -121,10 +121,9 @@ const fi = {
   teamsFull:
     "Lukee, hakee ja lähettää viestejä keskusteluihin ja kanaville. Jokainen lähetys kysyy ensin luvan.",
   teamsRead: "Vain luku. Ei voi lähettää viestejä.",
-  teamsChatsOnly: "Vain keskustelut: kanavaviestejä ei ole hyväksytty.",
-  teamsChannelsOnly: "Vain kanavat: keskusteluja ei ole hyväksytty.",
-  teamsNotGranted:
-    "Ei hyväksytty. Organisaation pääkäyttäjän täytyy hyväksyä Teams-viestien luvat, ennen kuin agentit pääsevät niihin.",
+  teamsChatsOnly: "Vain keskustelut: kanavaviestit eivät ole käytössä.",
+  teamsChannelsOnly: "Vain kanavat: keskustelut eivät ole käytössä.",
+  teamsNotGranted: "Teams-viestit eivät ole agenttien käytössä.",
   levels: {
     atlassian: {
       read: {
@@ -234,13 +233,20 @@ const fi = {
     "Agentti voi kertoa eteenpäin kaiken, mitä se saa lukea. Vain luku ei estä lukemista.",
   limitModes:
     "Agentin työkalujen omat ”turvatilat” ovat ohjeita, eivät rajoja. Raja on se, minkä palvelu myönsi.",
-  narrowedOrg: (missing: string): ReactNode => (
+  narrowedMicrosoft: (missing: string, reconnect: boolean): ReactNode => (
     <>
-      <strong>Organisaatiosi on rajannut Habitatin oikeuksia.</strong> Puuttuu:{" "}
-      {missing}. Yhteys toimii myönnetyillä oikeuksilla. Rajaus muutetaan
-      organisaation Microsoft Entra -hallinnassa, ei täällä.
+      <strong>
+        {missing
+          ? `Puuttuu: ${missing}.`
+          : "Osa Microsoft-oikeuksista ei ole käytössä."}
+      </strong>{" "}
+      Habitat ei näe, odottavatko oikeudet hyväksyntää vai estääkö organisaatio
+      ne.{" "}
+      {reconnect &&
+        "Hyväksynnän jälkeen tarkista yhteys. Jos oikeuksia yhä puuttuu, kirjaudu uudelleen."}
     </>
   ),
+  permissionUnavailable: "ei käytössä",
   narrowedSelf: (missing: string): ReactNode => (
     <>
       <strong>Kirjautuessa jäi myöntämättä:</strong> {missing}. Agentit eivät
@@ -820,7 +826,7 @@ export const integrationsText = catalog(
     onDemandFiles:
       "Agents find files with Microsoft's search and fetch the ones they need into your home directory. Read only: local edits do not go back to the service. Writing requires Full or Everything but sending messages.",
     onDemandFilesWrite:
-      "Agents find files with Microsoft's search and fetch what they need. They can save files to OneDrive and SharePoint, create folders, and move, rename and copy files. Deleting and sharing ask permission first. Editing a fetched copy does not itself save it back, and whole libraries are not synchronized. If an administrator added permissions, sign in to the connection again so the agent can use them.",
+      "Agents find files with Microsoft's search and fetch what they need. They can save files to OneDrive and SharePoint, create folders, and move, rename and copy files. Deleting and sharing ask permission first. Editing a fetched copy does not itself save it back, and whole libraries are not synchronized.",
     notGranted: "Not granted. Agents cannot reach this.",
     drafts: "Reads, organizes and writes drafts. Cannot send.",
     readFiles:
@@ -831,10 +837,9 @@ export const integrationsText = catalog(
     teamsFull:
       "Reads, searches and sends messages to chats and channels. Every send asks permission first.",
     teamsRead: "Read only. Cannot send messages.",
-    teamsChatsOnly: "Chats only: channel messages are not approved.",
-    teamsChannelsOnly: "Channels only: chats are not approved.",
-    teamsNotGranted:
-      "Not approved. The organization's administrator has to approve the Teams message permissions before agents can reach them.",
+    teamsChatsOnly: "Chats only: channel messages are unavailable.",
+    teamsChannelsOnly: "Channels only: chats are unavailable.",
+    teamsNotGranted: "Agents cannot access Teams messages.",
     levels: {
       atlassian: {
         read: {
@@ -939,14 +944,20 @@ export const integrationsText = catalog(
       "An agent can pass on everything it may read. Read only does not prevent reading.",
     limitModes:
       "The agent tools' own “safe modes” are instructions, not limits. The limit is what the service granted.",
-    narrowedOrg: (missing) => (
+    narrowedMicrosoft: (missing, reconnect) => (
       <>
-        <strong>Your organization has limited Habitat's permissions.</strong>{" "}
-        Missing: {missing}. The connection works with the granted permissions.
-        The limit is changed in the organization's Microsoft Entra
-        administration, not here.
+        <strong>
+          {missing
+            ? `Unavailable: ${missing}.`
+            : "Some Microsoft permissions are unavailable."}
+        </strong>{" "}
+        Habitat can't tell whether approval is pending or your organization
+        blocks access.{" "}
+        {reconnect &&
+          "Check the connection after approval. If access is still missing, sign in again."}
       </>
     ),
+    permissionUnavailable: "unavailable",
     narrowedSelf: (missing) => (
       <>
         <strong>Not granted when signing in:</strong> {missing}. Agents cannot
@@ -1413,8 +1424,6 @@ export const integrationsText = catalog(
     },
   },
   {
-    teamsNotGranted:
-      "Not approved. The organisation's administrator has to approve the Teams message permissions before agents can reach them.",
     org: {
       stepLead: "Which organisation's data do you connect?",
       guestHint:
@@ -1424,12 +1433,17 @@ export const integrationsText = catalog(
       unnamed: (id) => `Organisation ${id}`,
       notInHere: "You have no account in this organisation.",
     },
-    narrowedOrg: (missing) => (
+    narrowedMicrosoft: (missing, reconnect) => (
       <>
-        <strong>Your organisation has limited Habitat's permissions.</strong>{" "}
-        Missing: {missing}. The connection works with the granted permissions.
-        The limit is changed in the organisation's Microsoft Entra
-        administration, not here.
+        <strong>
+          {missing
+            ? `Unavailable: ${missing}.`
+            : "Some Microsoft permissions are unavailable."}
+        </strong>{" "}
+        Habitat can't tell whether approval is pending or your organisation
+        blocks access.{" "}
+        {reconnect &&
+          "Check the connection after approval. If access is still missing, sign in again."}
       </>
     ),
     failure: {

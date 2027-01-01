@@ -299,7 +299,7 @@ func TestMicrosoftNativeStoresSelectionAndRemoval(t *testing.T) {
 		t.Fatal("native MCP setup", raw)
 	}
 	skill := m.Skill(env, address)
-	if !skill.Synced || skill.Mirrored || strings.Contains(skill.Body, "`open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json`") {
+	if !skill.Synced || skill.Mirrored || strings.Contains(skill.Body, "`open-habitat agent mail draft --idempotency-key <UUID> --input-file - --json`") || !strings.Contains(skill.Body, "`ms-files`") {
 		t.Fatal(skill)
 	}
 	if err := m.Remove(context.Background(), env, address); err != nil {
@@ -791,7 +791,7 @@ func TestMicrosoftConnectOffersNoFolderStepAndSyncsNothing(t *testing.T) {
 	for _, s := range services {
 		ids = append(ids, s.ID)
 	}
-	if !slices.Equal(ids, []string{"onedrive", "mail", "calendar", "contacts", "teams"}) || services[0].State != services[1].State || services[0].Failure != "" {
+	if !slices.Equal(ids, []string{"onedrive", "mail", "calendar", "contacts", "teams"}) || services[0].State != StateOK || services[0].Failure != "" || services[1].Access != AccessNone {
 		t.Fatalf("%+v", services)
 	}
 	skill := m.Skill(env, address)

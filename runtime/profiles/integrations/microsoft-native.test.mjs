@@ -100,6 +100,14 @@ const { DefaultTokenCacheStorage, resetCacheKeyForTests } = await import('@softe
   for (const scope of ['User.Read', 'Mail.Send']) assert.ok(verified.scopes.includes(scope), JSON.stringify(verified));
   assert.equal((await verifyGrant(request, {networkClient}, graph(200))).state, 'ok');
   assert.equal(state.polls, polls + 4, 'verify did not ask the tenant for both discovery and tool scopes');
+  // The tenant adds consent after this cache was written. An ordinary
+  // refresh of the same stored login can discover it without a device code.
+  assert.ok(!verified.scopes.includes('Files.Read.All'));
+  state.scopes = [...verified.scopes, 'Files.Read.All'];
+  const added = await verifyGrant(request, {networkClient}, graph(200));
+  assert.equal(added.state, 'ok');
+  assert.ok(added.scopes.includes('Files.Read.All') && added.tool_scopes.includes('Mail.ReadWrite'));
+  delete state.scopes;
   // A narrower grant is named as the tenant answered it.
   state.omitScope = 'Mail.Send';
   assert.equal((await verifyGrant({...request, tool_options: undefined}, {networkClient}, graph(200))).state, 'ok', 'alignment discovery must not require obsolete named scopes');

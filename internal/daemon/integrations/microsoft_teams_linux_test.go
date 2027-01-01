@@ -187,7 +187,7 @@ func TestMicrosoftConsentToTeamsWidensWithoutSignIn(t *testing.T) {
 	}
 	m := &microsoft{}
 	verify := func(scopes string) []Service {
-		reply, _ := json.Marshal(map[string]any{"state": "ok", "scopes": strings.Fields(scopes)})
+		reply, _ := json.Marshal(microsoftProbeResult{State: "ok", Scopes: strings.Fields(scopes), ToolScopes: strings.Fields(scopes)})
 		if err := os.WriteFile(filepath.Join(env.Home, "mcp-status-result"), reply, 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +204,7 @@ func TestMicrosoftConsentToTeamsWidensWithoutSignIn(t *testing.T) {
 	}
 	// After it: the next check finds Teams, alignment registers it.
 	services = verify(old + " " + teamsFull)
-	if accessOf(services)["teams"] != AccessFull || m.Level(env, address, services) != LevelFull || !m.Misaligned(env, address) {
+	if accessOf(services)["teams"] != AccessNone || m.Level(env, address, services) != LevelFull || !m.Misaligned(env, address) {
 		t.Fatal(accessOf(services), m.Misaligned(env, address))
 	}
 	if err := m.Align(context.Background(), env, address, func() {}); err != nil {
@@ -312,16 +312,16 @@ func TestMicrosoftStaleTeamsWideningIsDropped(t *testing.T) {
 	_, entry := registeredEntry(t, env, address)
 	full := entry[microsoftAllowedEnv]
 	m := &microsoft{}
-	m.noteGrant(address, full, microsoftGranted(strings.Fields(full+" "+teamsFull)))
-	if m.widened(address, full) == "" {
-		t.Fatal("no widening noted")
-	}
-	// The connection is registered again at the read level.
-	read := "User.Read Mail.Read Calendars.Read Contacts.Read Files.Read.All Sites.Read.All"
 	n, err := microsoftReadNative(env, address)
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.noteGrant(address, n, microsoftGranted(strings.Fields(full+" "+teamsFull)), LevelFull)
+	if m.widened(address, n) == "" {
+		t.Fatal("no widening noted")
+	}
+	// The connection is registered again at the read level.
+	read := "User.Read Mail.Read Calendars.Read Contacts.Read Files.Read.All Sites.Read.All"
 	if err := microsoftRegister(context.Background(), env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, address, read, n.pin(address), false, false); err != nil {
 		t.Fatal(err)
 	}

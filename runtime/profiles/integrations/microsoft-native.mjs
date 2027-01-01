@@ -148,7 +148,8 @@ export async function verifyGrant({client_id, tenant_id, home_account_id, addres
     result = await manager.msalApp.acquireTokenSilent({account, scopes: granted, forceRefresh: true});
     // .default discovers the grant, but the running tool requests named scopes.
     // Prove that acquisition too: the two requests can receive different answers.
-    // Keep the discovery scopes for access reporting, not the narrower tool set.
+    // Keep the two answers separate: discovery can suggest additions, but
+    // only the installed tool set and its own token can establish access.
     // An alignment probe omits tool_options: it discovers the grant before
     // repairing an obsolete tool registration, not health for that old surface.
     toolResult = tool_options
@@ -164,8 +165,8 @@ export async function verifyGrant({client_id, tenant_id, home_account_id, addres
   } catch {
     return {state: 'unreachable'};
   }
-  const names = (result.scopes ?? []).map(graphName).filter(scope => /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(scope)).slice(0, 64);
-  return {state: 'ok', scopes: names};
+  const names = token => (token.scopes ?? []).map(graphName).filter(scope => /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(scope)).slice(0, 64);
+  return {state: 'ok', scopes: names(result), tool_scopes: tool_options ? names(toolResult) : undefined};
 }
 
 const graphOrigin = 'https://graph.microsoft.com';

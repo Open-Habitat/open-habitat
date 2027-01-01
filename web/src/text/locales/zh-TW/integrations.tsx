@@ -97,7 +97,7 @@ locale("zh-TW", integrationsText, {
   onDemandFiles:
     "代理使用Microsoft的搜尋功能尋找檔案，並將需要的檔案下載到你的家目錄。唯讀：在本機所做的修改不會傳回服務。若要寫入，需要「完整」或「傳送訊息以外的所有操作」等級。",
   onDemandFilesWrite:
-    "代理使用Microsoft的搜尋功能尋找檔案，並下載需要的檔案。它們可以將檔案儲存到OneDrive和SharePoint、建立資料夾，以及移動、重新命名和複製檔案。刪除和共用前會先徵求許可。編輯下載的副本並不會自動存回去，也不會同步整個文件庫。如果管理員新增了權限，請重新登入此連線，代理才能使用。",
+    "代理使用Microsoft的搜尋功能尋找檔案，並下載需要的檔案。它們可以將檔案儲存到OneDrive和SharePoint、建立資料夾，以及移動、重新命名和複製檔案。刪除和共用前會先徵求許可。編輯下載的副本並不會自動存回去，也不會同步整個文件庫。",
   notGranted: "未授予。代理無法存取這個項目。",
   drafts: "可以讀取、整理和撰寫草稿，無法寄出。",
   readFiles: "唯讀。這個資料夾是鏡像：變更不會傳回服務，下次同步時會遭到覆寫。",
@@ -107,10 +107,9 @@ locale("zh-TW", integrationsText, {
   teamsFull:
     "可以讀取、搜尋訊息，並傳送訊息到聊天和頻道。每次傳送前都會先徵求許可。",
   teamsRead: "唯讀。無法傳送訊息。",
-  teamsChatsOnly: "只限聊天：頻道訊息未獲核准。",
-  teamsChannelsOnly: "只限頻道：聊天未獲核准。",
-  teamsNotGranted:
-    "未獲核准。組織的管理員必須先核准Teams訊息權限，代理才能存取。",
+  teamsChatsOnly: "只限聊天：無法存取頻道訊息。",
+  teamsChannelsOnly: "只限頻道：無法存取聊天。",
+  teamsNotGranted: "代理無法存取Teams訊息。",
   levels: {
     atlassian: {
       read: {
@@ -204,13 +203,16 @@ locale("zh-TW", integrationsText, {
   limitTell: "代理可以把它有權讀取的一切轉告出去。唯讀無法防止讀取。",
   limitModes:
     "代理工具自己的「安全模式」只是指示，不是限制。真正的限制在於服務授予了什麼。",
-  narrowedOrg: (missing) => (
+  narrowedMicrosoft: (missing, reconnect) => (
     <>
-      <strong>你的組織限制了Habitat的權限。</strong>缺少：{missing}
-      。連線會以已授予的權限運作。這項限制要在組織的Microsoft
-      Entra管理介面變更，不是在這裡。
+      <strong>
+        {missing ? `無法使用：${missing}。` : "有些Microsoft權限無法使用。"}
+      </strong>
+      Habitat無法判斷權限是在等待核准，還是你的組織不允許存取。
+      {reconnect && "核准後請檢查連線。若權限仍然不足，請重新登入。"}
     </>
   ),
+  permissionUnavailable: "無法使用",
   narrowedSelf: (missing) => (
     <>
       <strong>登入時未授予：</strong>

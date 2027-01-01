@@ -97,7 +97,7 @@ locale("zh-CN", integrationsText, {
   onDemandFiles:
     "智能体通过Microsoft的搜索功能查找文件，并将需要的文件获取到你的主目录中。只读：本地修改不会传回该服务。写入需要“完全”或“除发送消息外的全部操作”级别。",
   onDemandFilesWrite:
-    "智能体通过Microsoft的搜索功能查找文件，并获取需要的文件。它们可以将文件保存到OneDrive和SharePoint、创建文件夹，以及移动、重命名和复制文件。删除和共享前会先请求许可。编辑获取的副本并不会自动将其保存回去，也不会同步整个文档库。如果管理员添加了权限，请重新登录此连接，让智能体可以使用这些权限。",
+    "智能体通过Microsoft的搜索功能查找文件，并获取需要的文件。它们可以将文件保存到OneDrive和SharePoint、创建文件夹，以及移动、重命名和复制文件。删除和共享前会先请求许可。编辑获取的副本并不会自动将其保存回去，也不会同步整个文档库。",
   notGranted: "未授予。智能体无法访问此项。",
   drafts: "可以读取、整理和撰写草稿。无法发送。",
   readFiles: "只读。此文件夹是镜像：更改不会传回该服务，下次同步时会被覆盖。",
@@ -107,10 +107,9 @@ locale("zh-CN", integrationsText, {
   teamsFull:
     "可以读取、搜索消息，并向聊天和频道发送消息。每次发送前都会先请求许可。",
   teamsRead: "只读。无法发送消息。",
-  teamsChatsOnly: "仅限聊天：频道消息权限未获批准。",
-  teamsChannelsOnly: "仅限频道：聊天权限未获批准。",
-  teamsNotGranted:
-    "未获批准。组织的管理员必须先批准Teams消息权限，智能体才能访问这些消息。",
+  teamsChatsOnly: "仅限聊天：无法访问频道消息。",
+  teamsChannelsOnly: "仅限频道：无法访问聊天。",
+  teamsNotGranted: "智能体无法访问Teams消息。",
   levels: {
     atlassian: {
       read: {
@@ -204,14 +203,16 @@ locale("zh-CN", integrationsText, {
   limitTell: "智能体可以把它有权读取的一切内容转告他人。只读并不能阻止读取。",
   limitModes:
     "智能体工具自带的“安全模式”只是指令，并非边界。真正的边界是服务授予的权限。",
-  narrowedOrg: (missing) => (
+  narrowedMicrosoft: (missing, reconnect) => (
     <>
-      <strong>你的组织限制了Habitat的权限。</strong>
-      缺少：{missing}
-      。连接会以已授予的权限工作。如需更改限制，请在组织的Microsoft
-      Entra管理中操作，而不是在此处。
+      <strong>
+        {missing ? `不可用：${missing}。` : "部分Microsoft权限不可用。"}
+      </strong>
+      Habitat无法判断权限是在等待批准，还是被你的组织禁止。
+      {reconnect && "批准后请检查连接。如果仍缺少权限，请重新登录。"}
     </>
   ),
+  permissionUnavailable: "不可用",
   narrowedSelf: (missing) => (
     <>
       <strong>登录时未授予：</strong>

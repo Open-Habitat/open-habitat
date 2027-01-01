@@ -293,7 +293,7 @@ const microsoftReadGrant = "User.Read Files.Read.All Sites.Read.All Mail.Read Ca
 func TestMicrosoftReadLevelIsItsApplicationAndMirrors(t *testing.T) {
 	env := microsoftLevelEnv(t)
 	m := syntheticMicrosoft(t, "person@example.test", "")
-	microsoftGrantToken(t, m, microsoftReadGrant, true)
+	microsoftGrantToken(t, m, microsoftReadGrant+" "+microsoftTeamsScopes+" "+integrationapps.MicrosoftTeamsReadScopes, true)
 	var asked []string
 	base := m.client.Transport
 	m.client.Transport = dropboxTransport(func(r *http.Request) (*http.Response, error) {
@@ -366,13 +366,9 @@ func TestMicrosoftReadLevelIsItsApplicationAndMirrors(t *testing.T) {
 	if m.Level(env, address, services) != LevelRead || grant == nil || !slices.Contains(grant.NotGranted, "Mail.Send") {
 		t.Fatal(services, grant)
 	}
-	services, _ = verify("User.Read Files.Read.All Mail.ReadWrite Calendars.Read Contacts.Read")
-	if m.Level(env, address, services) != LevelDrafts {
-		t.Fatal(accessOf(services))
-	}
 	services, _ = verify("User.Read Files.Read.All Mail.ReadWrite Calendars.ReadWrite Contacts.Read")
-	if m.Level(env, address, services) != "" {
-		t.Fatal("a narrowed grant named a level", accessOf(services))
+	if m.Level(env, address, services) != LevelRead {
+		t.Fatal("the card advertised broader access before alignment", accessOf(services))
 	}
 }
 
@@ -385,7 +381,7 @@ func TestMicrosoftNoSendLevelIsItsApplicationAndNeverSends(t *testing.T) {
 	env := microsoftEnv(t)
 	env.Config.MicrosoftNoSend = &MicrosoftApp{ClientID: "00000000-0000-0000-0000-000000000003", TenantID: testTenant}
 	m := syntheticMicrosoft(t, "person@example.test", "")
-	microsoftGrantToken(t, m, microsoftNoSendGrant, true)
+	microsoftGrantToken(t, m, microsoftNoSendGrant+" "+microsoftTeamsScopes+" "+integrationapps.MicrosoftTeamsReadScopes, true)
 	var asked []string
 	base := m.client.Transport
 	m.client.Transport = dropboxTransport(func(r *http.Request) (*http.Response, error) {

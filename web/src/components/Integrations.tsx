@@ -362,6 +362,12 @@ function gets(
     return service.directory
       ? txt.folder(<code>{service.directory}</code>)
       : null;
+  if (
+    provider === "microsoft" &&
+    service.access === "none" &&
+    service.id !== "teams"
+  )
+    return null; // The row already says "Not in use"; do not guess why.
   if (service.id === "teams" && service.access && service.access !== "none") {
     const half = teamsHalf(grant);
     const what = service.access === "full" ? txt.teamsFull : txt.teamsRead;
@@ -478,17 +484,41 @@ function accountServiceRows(account: Account): AccountServiceRow[] {
     }));
 }
 
-/** Why an account's grant is narrower than the catalog asked, and where it
- * is changed. Only the grant is read; who narrowed it is known by provider. */
+const microsoftScopeFamilies: Partial<Record<ServiceId, string[]>> = {
+  onedrive: ["Files.", "Sites."],
+  sharepoint: ["Files.", "Sites."],
+  mail: ["Mail."],
+  calendar: ["Calendars."],
+  contacts: ["Contacts."],
+  teams: ["Chat.", "ChatMessage.", "ChannelMessage."],
+};
+
+/** Which permissions are unavailable and what the person can do next. */
 function GrantNotice({
   account,
   rows,
+  canReconnect,
 }: {
   account: Account;
   rows: AccountServiceRow[];
+  canReconnect: boolean;
 }) {
-  const missing = rows.map(missingOf).filter((m): m is string => !!m);
-  if (!account.grant?.not_granted.length || missing.length === 0) return null;
+  const scopes = account.grant?.not_granted;
+  if (!scopes?.length) return null;
+  const microsoft = account.provider === "microsoft";
+  const missing = rows
+    .filter(
+      ({ service }) =>
+        !microsoft ||
+        scopes.some((scope) =>
+          (microsoftScopeFamilies[service.id] ?? []).some((prefix) =>
+            scope.startsWith(prefix),
+          ),
+        ),
+    )
+    .map(missingOf)
+    .filter((m): m is string => !!m);
+  if (missing.length === 0 && !microsoft) return null;
   return (
     <p
       className="ig-notice"
@@ -497,8 +527,8 @@ function GrantNotice({
     >
       <Icon name="info" />
       <span>
-        {account.provider === "microsoft"
-          ? txt.narrowedOrg(missing.join(listComma()))
+        {microsoft
+          ? txt.narrowedMicrosoft(missing.join(listComma()), canReconnect)
           : txt.narrowedSelf(missing.join(listComma()))}
       </span>
     </p>
@@ -506,7 +536,7 @@ function GrantNotice({
 }
 
 /** The grant in the provider's own names, for IT and for checking. */
-function GrantList({ grant }: { grant: Grant }) {
+function GrantList({ grant, microsoft }: { grant: Grant; microsoft: boolean }) {
   return (
     <details className="ig-grant" data-testid="integration-grant">
       <summary>{txt.granted(grant.granted.length)}</summary>
@@ -521,7 +551,9 @@ function GrantList({ grant }: { grant: Grant }) {
           <li key={s} className="miss" data-testid="integration-not-granted">
             <span aria-hidden="true">–</span>
             <code title={s}>{scopeName(s)}</code>
-            <span>{txt.askedNotGranted}</span>
+            <span>
+              {microsoft ? txt.permissionUnavailable : txt.askedNotGranted}
+            </span>
           </li>
         ))}
       </ul>
@@ -890,8 +922,9 @@ export function AccountCard({
           // next use; the sign-in refreshes it without a browser step when
           // the provider still accepts the refresh token.
           renewsOnUse(account) ||
-          // Google lets the person grant what was left out by signing in again.
-          (account.provider === "google" &&
+          // A new sign-in can request permissions missing from this connection.
+          ((account.provider === "google" ||
+            account.provider === "microsoft") &&
             !!account.grant?.not_granted.length)) &&
         onSignInAgain &&
         !account.identity_pending ? (
@@ -992,8 +1025,12 @@ export function AccountCard({
           {txt.dropboxIdentityPending}
         </p>
       )}
-      {!cloudSitePaused(account) && (
-        <GrantNotice account={account} rows={rows} />
+      {!cloudSitePaused(account) && !microsoftSitePaused(account) && (
+        <GrantNotice
+          account={account}
+          rows={rows}
+          canReconnect={!!onSignInAgain}
+        />
       )}
       <SignInLine account={account} />
       {rows.map(({ service: s, name }) => (
@@ -1108,7 +1145,12 @@ export function AccountCard({
             : txt.org.guestOffTeams}
         </p>
       ) : null}
-      {account.grant ? <GrantList grant={account.grant} /> : null}
+      {account.grant ? (
+        <GrantList
+          grant={account.grant}
+          microsoft={account.provider === "microsoft"}
+        />
+      ) : null}
     </Surface>
   );
 }
@@ -1641,7 +1683,7 @@ export function IntegrationsOverview({
                         !microsoftSitePaused(a) &&
                         !cloudSitePaused(a) &&
                         (!allowed ||
-                          (a.level
+                          (a.level && a.provider !== "microsoft"
                             ? allowed.some((level) => level.id === a.level)
                             : allowed.length > 0))
                           ? () => onSignInAgain(a)

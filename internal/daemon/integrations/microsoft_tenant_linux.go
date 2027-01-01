@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/open-habitat/open-habitat/internal/msmcp"
+	"github.com/open-habitat/open-habitat/internal/siterules"
 )
 
 // A connection's native configs name the application and tenant they were
@@ -331,7 +332,7 @@ func (m *microsoft) Misaligned(env Env, key string) bool {
 		return true
 	}
 	_, _, reason, ok := microsoftAccountApp(env, key, n)
-	if ok && reason == "" && n.mcpClient != "" && n.mcpArgs == nil && env.Relay != "" && m.widened(key, n.mcpAllowed) != "" {
+	if ok && reason == "" && n.mcpClient != "" && n.mcpArgs == nil && env.Relay != "" && m.widened(key, n) != "" {
 		return true
 	}
 	return ok && reason == "" && n.mcpOutdated()
@@ -377,19 +378,39 @@ func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func())
 		}
 		return microsoftRegister(ctx, env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, key, allowed, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams)
 	}
-	app, _, reason, ok := microsoftAccountApp(env, key, n)
-	// The tenant has consented to Teams since the connection registered: the
-	// registration gains the Teams scopes, and with a read scope the teams
-	// area, from the grant a check read. The application and tenant are the
-	// connection's own (n's), never moved here.
-	if w := m.widened(key, n.mcpAllowed); ok && reason == "" && n.mcpClient != "" && n.mcpArgs == nil && env.Relay != "" && w != "" {
-		if !microsoftPermitsGrant(env.microsoftCeiling(), microsoftGranted(strings.Fields(w))) {
+	app, level, reason, ok := microsoftAccountApp(env, key, n)
+	// Install only scopes a refresh actually returned, without moving the
+	// connection or changing its syncs.
+	if w := m.widened(key, n); ok && reason == "" && n.mcpClient != "" && n.mcpArgs == nil && env.Relay != "" && w != "" {
+		grant := microsoftGranted(strings.Fields(w))
+		if !microsoftPermitsGrant(siterules.MicrosoftLevel(level), grant) || !microsoftPermitsGrant(env.microsoftCeiling(), grant) {
 			return errMicrosoftRule
 		}
-		if err := microsoftRegister(ctx, env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, key, w, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams); err != nil {
+		// A .default token can list permissions even when acquiring the
+		// tools' named scopes together fails. Keep the working registration
+		// unless the candidate tool login actually obtains those scopes.
+		probe := microsoftProbe(ctx, env, key, true, w)
+		if probe.State != "ok" {
+			return ServerUnreachable
+		}
+		usable := microsoftGranted(probe.ToolScopes)
+		for s := range grant {
+			if !microsoftScopeCovers(usable, s) {
+				return ServerUnreachable
+			}
+		}
+		if current, ok := microsoftCell(env, app.TenantID, level); !ok || current != app ||
+			!microsoftPermitsGrant(env.microsoftCeiling(), usable) || !microsoftPermitsGrant(siterules.MicrosoftLevel(level), usable) {
+			return errMicrosoftRule
+		}
+		latest, err := microsoftReadNative(env, key)
+		if err != nil || m.widened(key, latest) != w || n.mcpFilesOnly != latest.mcpFilesOnly || n.mcpGuestTeams != latest.mcpGuestTeams {
+			return ToolFailed
+		}
+		if err := microsoftRegister(ctx, env, app, key, w, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams); err != nil {
 			return err
 		}
-		m.noteGrant(key, w, nil)
+		m.noteGrant(key, n, nil, level)
 		return nil
 	}
 	if !ok || reason != "" || !n.mcpOutdated() {
@@ -419,7 +440,8 @@ func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func())
 	default:
 		return ServerUnreachable
 	}
-	if !microsoftPermitsGrant(env.microsoftCeiling(), microsoftGranted(strings.Fields(allowed))) {
+	grant := microsoftGranted(strings.Fields(allowed))
+	if !microsoftPermitsGrant(env.microsoftCeiling(), grant) || !microsoftPermitsGrant(siterules.MicrosoftLevel(level), grant) {
 		return errMicrosoftRule
 	}
 	return microsoftRegister(ctx, env, app, key, allowed, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams)

@@ -30,6 +30,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When your agent retries saving an email, you get one draft, not two. It opens for editing from the right mailbox, and a retry won’t bring back a draft you sent or deleted.
 - When you clone, move, or remove a repository in the terminal, Workspaces and the new-conversation workspace picker update without reloading the page.
 - Starting a conversation from a workspace’s plus no longer calls it your most-used workspace when it isn’t.
+- The Microsoft 365 connection card shows which permissions agents can use. After approval, **Check** brings in new permissions if Microsoft returns them; if access is still missing, the card offers **Sign in again**.
 
 <!-- oss-changelog:unreleased-end -->
 

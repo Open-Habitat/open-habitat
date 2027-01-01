@@ -475,8 +475,7 @@ test("a device code relays to the browser and Microsoft connects with no folder 
     card.getByTestId("integration-service-state").first(),
   ).toBeVisible();
 
-  // A grant the organisation narrowed is shown as granted, not refused: the
-  // card says what is missing and lists the grant in Microsoft's own names.
+  // A partial grant remains connected and the card says what is missing.
   await expect(page.getByTestId("integration-limits")).toContainText(
     "Se ei estä tätä",
   );
@@ -486,7 +485,7 @@ test("a device code relays to the browser and Microsoft connects with no folder 
     .and(card.getByTestId("integration-recheck"))
     .click();
   await expect(card.getByTestId("integration-account-narrowed")).toContainText(
-    "Organisaatiosi on rajannut",
+    "odottavatko oikeudet hyväksyntää vai estääkö organisaatio ne",
   );
   await expect(
     card.getByTestId("integration-service-onedrive"),
@@ -494,7 +493,7 @@ test("a device code relays to the browser and Microsoft connects with no folder 
   await expect(card.getByTestId("integration-service-mail")).toContainText(
     "Ei voi lähettää",
   );
-  await expect(card.getByTestId("integration-reauth")).toHaveCount(0);
+  await expect(card.getByTestId("integration-reauth")).toBeVisible();
   await card
     .getByTestId("integration-grant")
     .getByText("Myönnetyt oikeudet (4)")
@@ -519,7 +518,17 @@ test("a device code relays to the browser and Microsoft connects with no folder 
       () => document.documentElement.scrollWidth - window.innerWidth,
     ),
   ).toBeLessThanOrEqual(0);
+  await card.getByTestId("integration-reauth").click();
+  await expect(dialog.getByTestId("integration-device-code")).toBeVisible();
+  await expect(dialog.getByTestId("integration-steps")).toHaveCount(0);
   await fixture(page, "action=reset");
+  await fixture(page, "action=approve");
+  await expect(dialog.getByTestId("integration-connected")).toBeVisible();
+  await dialog.getByTestId("integration-done").click();
+  await expect(card.getByTestId("integration-account-narrowed")).toHaveCount(0);
+  await expect(
+    card.getByTestId("integration-service-onedrive"),
+  ).toHaveAttribute("data-access", "full");
 });
 
 test("an account level is chosen when connecting and changed later by signing in again", async ({

@@ -1077,6 +1077,22 @@ func (c *Catalog) align(ctx context.Context, e AlignEntry, address string) {
 	c.log.Info("integration_align", "provider", string(e.Provider()), "outcome", outcome)
 }
 
+func (c *Catalog) tryAlign(ctx context.Context, e AlignEntry, address string) bool {
+	if !e.Misaligned(c.env, address) || !c.write.TryLock() {
+		return false
+	}
+	defer c.write.Unlock()
+	c.relay.mu.Lock()
+	a := c.relay.attempts[e.Provider()]
+	busy := a != nil && !finished(a.state)
+	c.relay.mu.Unlock()
+	if busy || c.stopping || ctx.Err() != nil {
+		return false
+	}
+	c.align(ctx, e, address)
+	return !e.Misaligned(c.env, address)
+}
+
 // check reads one account's state live. Sync supervision and a full quota
 // override what the tool says about its files, since the client is not
 // running then whatever the tool last recorded.
@@ -1084,15 +1100,12 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 	// A configuration left on an earlier application follows the current
 	// one first. A busy catalog, or a sign-in or first pass of the same
 	// provider that runs without c.write, leaves that to the next check.
-	if al, ok := e.(AlignEntry); ok && al.Misaligned(c.env, address) && c.write.TryLock() {
-		c.relay.mu.Lock()
-		a := c.relay.attempts[e.Provider()]
-		busy := a != nil && !finished(a.state)
-		c.relay.mu.Unlock()
-		if !busy {
-			c.align(ctx, al, address)
+	if al, ok := e.(AlignEntry); ok {
+		// Use this check's Microsoft discovery, not a pending expansion
+		// whose last attempt may have failed or whose consent may be gone.
+		if m, microsoft := e.(*microsoft); !microsoft || !m.scopeUpdatePending(address) {
+			c.tryAlign(ctx, al, address)
 		}
-		c.write.Unlock()
 	}
 	if e.Provider() == Microsoft && !microsoftServed(c.env, address) {
 		// A sync started while the organisation was served stops at the
@@ -1154,6 +1167,12 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 		}
 	} else if g, ok := e.(GrantEntry); ok {
 		services, grant = g.CheckGrant(ctx, c.env, address)
+		// The refresh can find newly consented Microsoft permissions. Give
+		// the native registration and guide a chance to catch up in this
+		// check, then confirm the named scopes the agent will actually use.
+		if m, ok := e.(*microsoft); ok && grant != nil && m.scopeUpdatePending(address) && c.tryAlign(ctx, m, address) {
+			services, grant = g.CheckGrant(ctx, c.env, address)
+		}
 		resumeView(resume, services)
 	} else {
 		services = e.Check(ctx, c.env, address)

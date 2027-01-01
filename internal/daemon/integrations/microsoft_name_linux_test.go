@@ -234,6 +234,7 @@ func TestMicrosoftAnotherOrganisationIsAnotherConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := syntheticMicrosoft(t, "person@example.test", "")
+	microsoftGrantToken(t, m, microsoftReadGrant, true)
 	base := m.client.Transport
 	m.client.Transport = dropboxTransport(func(r *http.Request) (*http.Response, error) {
 		r.URL.Path = strings.Replace(r.URL.Path, "/"+other+"/", "/"+testTenant+"/", 1)

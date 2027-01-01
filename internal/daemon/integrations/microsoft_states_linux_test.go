@@ -18,6 +18,7 @@ import (
 func TestMicrosoftFilesNeverChosenAreReachedOnDemand(t *testing.T) {
 	env := microsoftEnv(t)
 	m := syntheticMicrosoft(t, "person@example.test", "")
+	microsoftGrantToken(t, m, microsoftMailGrant, true)
 	l := msLogin(t, m, env, "")
 	address, err := l.WaitWithPrompt(context.Background(), func(Prompt) error { return nil })
 	if err != nil {
@@ -62,8 +63,11 @@ func TestMicrosoftFilesNeverChosenAreReachedOnDemand(t *testing.T) {
 	if _, ok := got["sharepoint"]; ok {
 		t.Fatal("an unchosen library shown", got)
 	}
-	// A read grant names SharePoint's access; its row is the sign-in's too.
-	reply, _ = json.Marshal(map[string]any{"state": "ok", "scopes": strings.Fields("User.Read Files.Read.All Sites.Read.All Mail.Read Calendars.Read Contacts.Read")})
+	// A read registration names SharePoint's access; its row is the sign-in's too.
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, microsoftReadGrant, microsoftPin{home: testHome}, false, false); err != nil {
+		t.Fatal(err)
+	}
+	reply, _ = json.Marshal(map[string]any{"state": "ok", "scopes": strings.Fields(microsoftReadGrant)})
 	os.WriteFile(filepath.Join(env.Home, "mcp-status-result"), reply, 0600)
 	if s, ok := states()["sharepoint"]; !ok || s.State != StateOK || s.Access != AccessRead {
 		t.Fatalf("read sharepoint %+v", s)

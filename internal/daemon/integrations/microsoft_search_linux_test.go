@@ -147,7 +147,7 @@ func TestMicrosoftSearchSkill(t *testing.T) {
 			if strings.Contains(body, "Synced directories:") || strings.Contains(body, "~/cloud/onedrive") {
 				t.Error(body)
 			}
-			if !tc.search && !strings.Contains(body, "Outlook mail, calendars and contacts are reached") {
+			if !tc.search && (!strings.Contains(body, "`ms-mail`") || strings.Contains(body, "`ms-files`")) {
 				t.Error(body)
 			}
 			rendered := string(renderSkill([]SkillAccount{(&microsoft{}).Skill(env, address)}))
