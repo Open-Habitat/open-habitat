@@ -92,6 +92,7 @@ async function refreshConversation(
   await expect(check).toBeVisible();
   await beforeCheck?.();
   await check.click();
+  return check;
 }
 /** Whether the explicit check has been pressed. Its read is issued after
  * the press, so a route can tell it from background status reads, which
@@ -734,22 +735,33 @@ for (const outcome of ["pending", "rejected", "uncertain"] as const) {
     // this case is about the opened conversation's own send.
     await readyConversation(page);
     let lookups = 0;
-    // Pi's history showing the message would prove it arrived, so the
-    // uncertain message never reaches the host; its status names it.
-    let held = "";
-    if (outcome === "uncertain")
-      await page.route("**/api/v1/conversations/*/send", (route) => {
-        held = (route.request().postDataJSON() as { command_id: string })
-          .command_id;
-        return route.fulfill({
-          json: { schema_version: 1, command_id: held, state: "pending" },
-        });
+    let command = "";
+    // Do not admit this send to Pi. Once Pi records it, either the journal
+    // or the history read could correctly supersede the injected receipt.
+    await page.route("**/api/v1/conversations/*/send", (route) => {
+      command ||= (route.request().postDataJSON() as { command_id: string })
+        .command_id;
+      return route.fulfill({
+        json: { schema_version: 1, command_id: command, state: "pending" },
       });
+    });
+    let holdCheck = false;
+    let checkReads = 0;
+    let releaseCheck!: () => void;
+    const checkHeld = new Promise<void>((resolve) => {
+      releaseCheck = resolve;
+    });
     await page.route("**/api/v1/conversations/*/status", async (route) => {
+      if (holdCheck) {
+        checkReads++;
+        await checkHeld;
+      }
       const response = await route.fetch();
       const body = await response.json();
-      if (held) body.command_id = held;
-      if (body.command_id) body.send_receipt = outcome;
+      if (command) {
+        body.command_id = command;
+        body.send_receipt = outcome;
+      }
       await route.fulfill({ response, json: body });
     });
     await page.route(
@@ -772,7 +784,8 @@ for (const outcome of ["pending", "rejected", "uncertain"] as const) {
     );
     let sends = 0;
     page.on("request", (request) => {
-      if (request.url().endsWith("/send")) sends++;
+      if (request.method() === "POST" && request.url().endsWith("/send"))
+        sends++;
     });
     await page.getByTestId("message-input").fill(`Synteettinen ${outcome}`);
     await page
@@ -804,16 +817,30 @@ for (const outcome of ["pending", "rejected", "uncertain"] as const) {
     }
     expect(sends).toBe(1);
     const before = lookups;
-    await refreshConversation(page);
-    if (outcome === "pending")
-      // Pi's history may show it by now; either way it is drawn once.
+    // A click is not the end of the read. Observe the recheck with its
+    // status held, then check for reposts only after it has consumed the reply.
+    let check: Awaited<ReturnType<typeof refreshConversation>>;
+    try {
+      check = await refreshConversation(page, async () => {
+        holdCheck = true;
+      });
+      await expect(check).toHaveAttribute("data-pending", "true");
+      await expect.poll(() => checkReads).toBeGreaterThan(0);
+    } finally {
+      holdCheck = false;
+      releaseCheck();
+    }
+    await expect(check).toBeEnabled();
+    await expect(observation).toBeVisible();
+    if (outcome === "pending") {
       await expect(
         page
           .getByTestId("conversation-timeline")
           .getByTestId("user-content")
           .filter({ hasText: "Synteettinen pending" }),
       ).toHaveCount(1);
-    else await expect(observation).toBeVisible();
+    }
+    expect(sends).toBe(1);
     expect(lookups).toBe(before); // matching status receipt avoids an extra request
     // The page still polls status. Let intercepted fetches finish before
     // Playwright disposes their responses during page teardown.
