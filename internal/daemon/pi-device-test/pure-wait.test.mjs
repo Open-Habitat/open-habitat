@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import companion, { liveWaitRuns, uncoveredRuns } from '../process-extension.mjs';
 
 const ownID = '01m531x6y92ggdqcmb1exzmn10';
@@ -101,7 +101,12 @@ test('a live wait tree stops without agreement, and live argv still covers its r
       try {
         records = [started.record()];
         kills = [];
-        const entry = (await request(path, { op: 'list', for_archive: true })).data.records[0];
+        let entry;
+        for (let n = 0; n < 200; n++) {
+          entry = (await request(path, { op: 'list', for_archive: true })).data.records[0];
+          if (entry.auto_wait === automatic && entry.run_ids.length === 1) break;
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
         assert.equal(entry.auto_wait, automatic, command);
         assert.deepEqual(entry.run_ids, [observed], command);
         const uncovered = await uncoveredRuns({ sessionId: sessionID, cwd: dir, waits: records, read: async () => ({ runs }) });
@@ -208,6 +213,31 @@ test('a real process tree decides which wrappers stop without agreement', async 
     };
     check();
   });
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const treeHas = (pid, needle) => {
+    const queue = [pid], seen = new Set();
+    while (queue.length) {
+      const current = queue.shift();
+      if (seen.has(current)) continue;
+      seen.add(current);
+      try {
+        if (readFileSync(`/proc/${current}/cmdline`, 'utf8').includes(needle)) return true;
+        const children = readFileSync(`/proc/${current}/task/${current}/children`, 'utf8').trim().split(/\s+/).filter(Boolean);
+        for (const child of children) queue.push(Number(child));
+      } catch { /* exited */ }
+    }
+    return false;
+  };
+  const settleList = async (record, wanted, message) => {
+    let entry;
+    for (let n = 0; n < 200; n++) {
+      const listed = await request(path, { op: 'list', for_archive: true });
+      entry = listed.data.records.find(r => r.id === record.id);
+      if (entry && entry.auto_wait === wanted) return entry;
+      await sleep(10);
+    }
+    assert.fail(`${message}: ${JSON.stringify(entry)}`);
+  };
   const writeScript = async (name, body) => {
     const file = join(dir, name);
     await writeFile(file, `#!/bin/sh\n${body}\n`);
@@ -215,8 +245,9 @@ test('a real process tree decides which wrappers stop without agreement', async 
     return file;
   };
   await writeScript('wait-then-build.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json\necho done > "${join(dir, 'after-wait-marker')}"\nsleep 60\n`);
-  await writeScript('wait-and-build.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json &\npython3 -c 'import time; time.sleep(60)'\n`);
+  await writeScript('wait-and-build.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json &\npython3 -c 'import time,pathlib; pathlib.Path("${join(dir, 'build-ready')}").write_text("ready"); time.sleep(60)'\n`);
   await writeScript('wait-then-work.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json\npython3 -c 'import time; time.sleep(60)'\n`);
+  await writeScript('wait-then-change.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json\necho built > "${join(dir, 'race-marker')}"\npython3 -c 'import time; time.sleep(60)'\n`);
   const stopGroup = async child => {
     if (child?.exitCode !== null && child?.signalCode !== null) return;
     if (child && groupAlive(child.pid)) { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }
@@ -249,8 +280,7 @@ test('a real process tree decides which wrappers stop without agreement', async 
     for (const [name, command] of automatic) {
       const started = await start(command);
       try {
-        const listed = await request(path, { op: 'list', for_archive: true });
-        assert.equal(listed.data.records[0].auto_wait, true, `${name} was not read as only waiting`);
+        await settleList(started.record, true, `${name} was not read as only waiting`);
         const stopped = await request(path, { op: 'archive_stop', processes: [] });
         assert.equal(stopped.data.result, 'stopped', name);
         assert.equal(stopped.data.stopped[0].auto_wait, true, name);
@@ -266,8 +296,8 @@ test('a real process tree decides which wrappers stop without agreement', async 
     // A wait beside a running build is not a tree that only waits.
     const build = await start('./wait-and-build.sh');
     try {
-      const listed = await request(path, { op: 'list', for_archive: true });
-      assert.equal(listed.data.records[0].auto_wait, false, 'running build was read as only waiting');
+      for (let n = 0; n < 200 && !existsSync(join(dir, 'build-ready')); n++) await sleep(10);
+      await settleList(build.record, false, 'running build was read as only waiting');
       const refused = await request(path, { op: 'archive_stop', processes: [] });
       assert.equal(refused.data.result, 'refused');
       assert.deepEqual(refused.data.processes.map(p => p.id), ['proc_aaaa']);
@@ -285,8 +315,7 @@ test('a real process tree decides which wrappers stop without agreement', async 
     // reads it again and asks instead of killing the new work.
     const changing = await start('./wait-then-work.sh', releaseEnv);
     try {
-      const listed = await request(path, { op: 'list', for_archive: true });
-      assert.equal(listed.data.records[0].auto_wait, true);
+      await settleList(changing.record, true, 'wait before release was not read as waiting');
       await writeFile(join(dir, 'release'), 'go');
       let changed = false;
       for (let n = 0; n < 200; n++) {
@@ -306,6 +335,82 @@ test('a real process tree decides which wrappers stop without agreement', async 
       assert.equal(await groupGone(changing.child.pid), true, 'changed tree left a process behind');
       await request(path, { op: 'archive_release' });
     } finally { await stopGroup(changing.child); }
+
+    // A shell doing builtin work beside a background wait is still work.
+    const builtin = await start(`taskfleet run wait ${ownID} --ignore-context-notices & i=0; while true; do i=$((i+1)); done`);
+    try {
+      await sleep(20);
+      await settleList(builtin.record, false, 'shell builtin work was read as only waiting');
+      const refused = await request(path, { op: 'archive_stop', processes: [] });
+      assert.equal(refused.data.result, 'refused');
+      assert.deepEqual(kills, []);
+      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: builtin.record.id, token: `pt_${builtin.record.startTime}` }] });
+      assert.equal(agreed.data.result, 'stopped');
+      assert.equal(await groupGone(builtin.child.pid), true, 'builtin work tree was left behind');
+      await request(path, { op: 'archive_release' });
+    } finally { await stopGroup(builtin.child); }
+
+    // An orphaned same-group job is inside what the managed group kill ends.
+    const hidden = await start(`(python3 -c 'import time,pathlib; pathlib.Path("${join(dir, 'hidden-ready')}").write_text("ready"); time.sleep(60)' >/dev/null 2>&1 &) ; taskfleet run wait ${ownID} --ignore-context-notices --output json`, env);
+    try {
+      for (let n = 0; n < 200 && !existsSync(join(dir, 'hidden-ready')); n++) await sleep(10);
+      await settleList(hidden.record, false, 'hidden group member was read as only waiting');
+      const refused = await request(path, { op: 'archive_stop', processes: [] });
+      assert.equal(refused.data.result, 'refused');
+      assert.deepEqual(kills, []);
+      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: hidden.record.id, token: `pt_${hidden.record.startTime}` }] });
+      assert.equal(agreed.data.result, 'stopped');
+      assert.equal(await groupGone(hidden.child.pid), true, 'hidden group member was left behind');
+      await request(path, { op: 'archive_release' });
+    } finally { await stopGroup(hidden.child); }
+
+    // A jq reading an independent file is not a reader of the wait's output.
+    const fifo = join(dir, 'jq-input.fifo');
+    execFileSync('mkfifo', [fifo]);
+    const jqWork = await start(`taskfleet run wait ${ownID} --ignore-context-notices --output json | jq -s 'sort_by(.id)' "${fifo}" > "${join(dir, 'jq-out')}"`);
+    try {
+      for (let n = 0; n < 200 && !treeHas(jqWork.child.pid, 'jq'); n++) await sleep(10);
+      await settleList(jqWork.record, false, 'jq reading an independent file was read as only waiting');
+      const refused = await request(path, { op: 'archive_stop', processes: [] });
+      assert.equal(refused.data.result, 'refused');
+      assert.deepEqual(kills, []);
+      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: jqWork.record.id, token: `pt_${jqWork.record.startTime}` }] });
+      assert.equal(agreed.data.result, 'stopped');
+      assert.equal(await groupGone(jqWork.child.pid), true, 'jq work tree was left behind');
+      await request(path, { op: 'archive_release' });
+    } finally { await stopGroup(jqWork.child); }
+
+    // The first wait is released while a second process is still being
+    // classified. It stays stopped until the stop decision is complete, so
+    // its following command never starts.
+    const router = join(dir, 'slow-router');
+    await writeFile(router, `#!/bin/sh\nsleep 0.08\nprintf '%s\\n' '{"schema_version":1,"data":{"run_id":"${ownID}"}}'\n`);
+    await chmod(router, 0o700);
+    const raceEnv = { ...releaseEnv, OH_WAIT_RELEASE: join(dir, 'release-race') };
+    const first = await start('./wait-then-change.sh', raceEnv);
+    const secondChild = spawn('/bin/bash', ['-c', 'taskfleet run wait helper --ignore-context-notices'], { cwd: dir, env, detached: true, stdio: 'ignore' });
+    const secondRecord = { id: 'proc_bbbb', name: 'wait', command: 'taskfleet run wait helper --ignore-context-notices', startTime: Date.now() + 1, status: 'running', pid: secondChild.pid, cwd: dir, wakes: true };
+    try {
+      for (let n = 0; n < 200 && !treeHas(secondChild.pid, '\0run\0wait\0'); n++) await sleep(10);
+      records = [first.record, secondRecord];
+      kills = [];
+      process.env.OH_TASKFLEET_ROUTER = router;
+      const pending = request(path, { op: 'archive_stop', processes: [] });
+      const releaseLater = sleep(20).then(() => writeFile(join(dir, 'release-race'), 'go'));
+      const stopped = await pending;
+      await releaseLater;
+      assert.equal(stopped.data.result, 'stopped');
+      assert.deepEqual(stopped.data.stopped.map(p => p.id).sort(), [first.record.id, secondRecord.id].sort());
+      assert.deepEqual(kills.map(k => k.signal), ['SIGKILL', 'SIGKILL']);
+      assert.equal(existsSync(join(dir, 'race-marker')), false, 'a wait changed into work while another tree was classified');
+      assert.equal(await groupGone(first.child.pid), true);
+      assert.equal(await groupGone(secondChild.pid), true);
+      await request(path, { op: 'archive_release' });
+    } finally {
+      delete process.env.OH_TASKFLEET_ROUTER;
+      await stopGroup(first.child);
+      await stopGroup(secondChild);
+    }
 
   } finally {
     hooks.get('session_shutdown')?.();

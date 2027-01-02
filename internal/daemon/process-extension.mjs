@@ -1,4 +1,5 @@
-// Product companion. pi-processes remains the sole registry, log and signal owner.
+// Product companion. pi-processes owns the registry, logs and final stops; the
+// companion only quiesces a managed group while it decides its stop.
 import net from 'node:net';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { open, opendir, readlink } from 'node:fs/promises';
@@ -82,14 +83,21 @@ function waitArgvOperands(words) {
   }
   return ids;
 }
-// Inspect only this process tree, never a host-wide process inventory.
-// Pin each proc directory before checking its UID: PID reuse must not redirect
-// the subsequent argv read to another person's process. No argv is persisted.
-// A tree is only waiting when every live node is a shell, a harmless reader of
-// the wait's output, a short sleep, or a Taskfleet wait, at least one wait is
-// live, and every node is in the managed process group pi-processes kills.
+// Inspect only this process tree (and, for a stop decision, its own managed
+// process group), never a host-wide process inventory. Pin each proc directory
+// before checking its UID: PID reuse must not redirect the subsequent argv read
+// to another person's process. No argv is persisted.
+// A tree is only waiting when every live node is a Taskfleet wait, a shell
+// blocked waiting on its children, a short sleep, or a reader actually fed by
+// the wait's pipe; at least one wait is live and every group member stays in
+// the managed process group pi-processes kills.
 const waitShells = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'ash', 'fish']);
-const waitReaders = new Set(['tee', 'jq', 'grep', 'egrep', 'fgrep', 'cat', 'head', 'tail', 'tr', 'cut', 'uniq', 'wc']);
+const waitShellWaitChannels = new Set(['do_wait', 'kernel_wait4', 'sys_wait4', 'wait4', 'waitpid', 'do_waitpid']);
+const waitShellPipeChannels = new Set(['pipe_read', 'pipe_wait']);
+const waitShellWaitSyscalls = process.arch === 'x64' ? new Set(['61', '247']) : process.arch === 'arm64' ? new Set(['260', '95']) : new Set();
+const waitShellReadSyscalls = process.arch === 'x64' ? new Set(['0', '19', '295']) : process.arch === 'arm64' ? new Set(['63', '65', '69']) : new Set();
+const waitReaders = new Set(['tee', 'jq']);
+const waitJqFlags = new Set(['-r', '--raw-output', '-c', '--compact-output', '-s', '--slurp', '-S', '--sort-keys', '-e', '--exit-status', '-M', '--monochrome-output', '--unbuffered', '-a', '--ascii-output', '-j', '--join-output']);
 function procTreeStat(raw) {
   const line = raw.endsWith('\n') ? raw.slice(0, -1) : raw;
   const end = line.lastIndexOf(')');
@@ -100,10 +108,48 @@ function procTreeStat(raw) {
   if (!state || !Number.isInteger(pgrp) || pgrp < 1) return null;
   return { state, pgrp };
 }
-async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100 } = {}) {
+function jqReadsOnlyItsInput(argv) {
+  let filters = 0;
+  for (let i = 1; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--') return false;
+    if (arg.startsWith('-') && arg !== '-') {
+      if (!waitJqFlags.has(arg)) return false;
+      continue;
+    }
+    if (++filters > 1) return false; // a second positional argument is a file
+  }
+  return filters === 1;
+}
+function groupMemberPids(procRoot, pgid, deadline) {
+  let entries;
+  try { entries = readdirSync(procRoot); } catch { return null; }
+  const members = [];
+  let count = 0;
+  for (const entry of entries) {
+    if (!/^[1-9][0-9]*$/.test(entry)) continue;
+    if (++count > 8192) return null;
+    if ((count & 127) === 0 && Date.now() > deadline) return null;
+    const pid = Number(entry);
+    if (pid === pgid) continue;
+    try {
+      const stat = procTreeStat(readFileSync(`${procRoot}/${entry}/stat`, 'utf8'));
+      if (stat && stat.pgrp === pgid) members.push(pid);
+    } catch { /* another process exited or is not readable */ }
+  }
+  return members;
+}
+async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100, includeGroup = false } = {}) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || uid === undefined) return null;
-  const queue = [pid], seen = new Set(), ids = new Set();
+  const queue = [pid];
+  if (includeGroup) {
+    const members = groupMemberPids(procRoot, pid, deadline);
+    if (!members) return null;
+    for (const member of members) if (member !== pid) queue.push(member);
+  }
+  const seen = new Set(), ids = new Set(), waitPipes = new Set(), outputs = [];
   let tasks = 0, waits = 0, unresolved = false, onlyWait = true;
+  const readers = [], pipeWaitingShells = [];
   const bounded = async (path, limit) => {
     const file = await open(path, 'r');
     try {
@@ -113,6 +159,29 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
       if (bytesRead > limit) throw new Error('read_limit');
       return buffer.subarray(0, bytesRead).toString('utf8');
     } finally { await file.close(); }
+  };
+  const nodePipes = async base => {
+    const readable = new Set(), writable = new Set();
+    const dir = await opendir(`${base}/fd`);
+    try {
+      let count = 0;
+      for await (const entry of dir) {
+        if (!/^[0-9]+$/.test(entry.name)) continue;
+        const fd = Number(entry.name);
+        if (fd > 64 || ++count > 128) continue;
+        let target;
+        try { target = await readlink(`${base}/fd/${fd}`); } catch { continue; }
+        const match = /^pipe:\[(\d+)\]$/.exec(target);
+        if (!match) continue;
+        const info = await bounded(`${base}/fdinfo/${fd}`, 1024);
+        const flagsMatch = /^flags:\s*([0-7]+)$/m.exec(info);
+        if (!flagsMatch) throw new Error('no_flags');
+        const access = parseInt(flagsMatch[1], 8) & 3;
+        if (access !== 1) readable.add(match[1]);
+        if (access !== 0) writable.add(match[1]);
+      }
+    } finally { await dir.close().catch(() => {}); }
+    return { readable, writable };
   };
   try {
     while (queue.length) {
@@ -139,6 +208,9 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           const operands = waitArgvOperands(argv);
           if (!operands.length) return null;
           waits++;
+          const pipes = await nodePipes(base);
+          for (const inode of pipes.writable) waitPipes.add(inode);
+          outputs.push({ pid: current, inodes: pipes.writable });
           for (const op of operands) {
             let id = op;
             if (!runPattern.test(op)) {
@@ -152,7 +224,32 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           // operands to this wait, so their exits need not spoil the scan.
           continue;
         }
-        if (!waitShells.has(name) && !waitReaders.has(name) && name !== 'sleep') onlyWait = false;
+        const pipes = await nodePipes(base);
+        outputs.push({ pid: current, inodes: pipes.writable });
+        if (waitShells.has(name)) {
+          // A shell qualifies only while blocked waiting for a child or for a
+          // pipe fed by one: a stopped shell keeps its syscall, others name
+          // their wait channel. Builtin work beside a wait stays work.
+          const stopped = stat.state === 'T' || stat.state === 't';
+          let pipeWaiting = false;
+          if (stopped) {
+            const call = (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/)[0];
+            if (waitShellWaitSyscalls.has(call)) pipeWaiting = false;
+            else if (waitShellReadSyscalls.has(call)) pipeWaiting = true;
+            else onlyWait = false;
+          } else {
+            const wchan = (await bounded(`${base}/wchan`, 128)).trim();
+            if (waitShellWaitChannels.has(wchan)) pipeWaiting = false;
+            else if (waitShellPipeChannels.has(wchan)) pipeWaiting = true;
+            else onlyWait = false;
+          }
+          if (pipeWaiting) pipeWaitingShells.push({ pid: current, readable: pipes.readable });
+        } else if (waitReaders.has(name)) {
+          if (name === 'jq' && !jqReadsOnlyItsInput(argv)) onlyWait = false;
+          readers.push({ readable: pipes.readable, writable: pipes.writable });
+        } else if (name !== 'sleep') {
+          onlyWait = false;
+        }
         const threads = await opendir(`${base}/task`);
         for await (const thread of threads) {
           if (++tasks > 128 || Date.now() > deadline) return null;
@@ -165,11 +262,32 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
         }
       } finally { await dir.close(); }
     }
+    const fedByAnother = (pidWanted, readable) => outputs.some(out =>
+      out.pid !== pidWanted && [...readable].some(inode => out.inodes.has(inode)));
+    for (const shell of pipeWaitingShells) {
+      if (!fedByAnother(shell.pid, shell.readable)) onlyWait = false;
+    }
+    // Reader processes qualify only when their input is a pipe fed by the
+    // wait (directly or through another qualified reader).
+    const connected = new Set(waitPipes);
+    let pending = readers;
+    for (let progress = true; progress && pending.length;) {
+      progress = false;
+      const next = [];
+      for (const reader of pending) {
+        if ([...reader.readable].some(inode => connected.has(inode))) {
+          for (const inode of reader.writable) connected.add(inode);
+          progress = true;
+        } else next.push(reader);
+      }
+      pending = next;
+    }
+    if (pending.length) onlyWait = false;
     return { ids: [...ids], unresolved, onlyWait: onlyWait && waits > 0 };
   } catch { return null; } // exits, permissions and exhausted bounds are unknown
 }
-async function scanWaitTreeRetry(pid, deadline = Date.now() + 100) {
-  const scan = () => scanWaitTree(pid, { deadline });
+async function scanWaitTreeRetry(pid, deadline = Date.now() + 100, options = {}) {
+  const scan = () => scanWaitTree(pid, { ...options, deadline });
   // An unrelated child can disappear during the walk. Retry once within the
   // same budget, without waiting for a script to start another wait.
   return await scan() ?? (Date.now() < deadline ? await scan() : null);
@@ -190,13 +308,13 @@ async function processWaitRuns(wait, deadline = Date.now() + 100) {
   const scan = await scanWaitTreeRetry(wait.pid, deadline);
   return scan && !scan.unresolved ? scan.ids : null;
 }
-async function inventoryWaitDetails(records) {
+async function inventoryWaitDetails(records, options = {}) {
   const deadline = Date.now() + 200;
   const result = [];
   for (const p of records) {
     let ids = null, known = false, onlyWait = false;
     if (live(p)) {
-      const scan = await scanWaitTreeRetry(p.pid, Math.min(deadline, Date.now() + 100));
+      const scan = await scanWaitTreeRetry(p.pid, Math.min(deadline, Date.now() + 100), options);
       if (scan) {
         onlyWait = scan.onlyWait;
         known = !scan.unresolved && scan.ids.length <= 200;
@@ -2883,82 +3001,102 @@ export default function (pi) {
       const waitsOnly = q.waits_only === true;
       let targets = liveRecords;
       let workIDs = new Set();
-      if (waitsOnly) {
-        const mismatched = [];
-        targets = [];
-        for (const p of liveRecords) {
-          if (agreed.get(p.id) !== token(p)) continue;
-          // Takeover proves the direct operands against ownership before and
-          // after the move in Go. They are no longer ours by this point.
-          if (directWait(p)) targets.push(p);
-          else mismatched.push(p);
+      const quiesced = [];
+      const resumeGroup = pid => { try { process.kill(-pid, 'SIGCONT'); } catch { /* already gone */ } };
+      const resumeAll = () => { for (const pid of quiesced.splice(0)) resumeGroup(pid); };
+      try {
+        if (waitsOnly) {
+          const mismatched = [];
+          targets = [];
+          for (const p of liveRecords) {
+            if (agreed.get(p.id) !== token(p)) continue;
+            // Takeover proves the direct operands against ownership before and
+            // after the move in Go. They are no longer ours by this point.
+            if (directWait(p)) targets.push(p);
+            else mismatched.push(p);
+          }
+          if (mismatched.length) return { result: 'refused', processes: mismatched.map(processBrief) };
+        } else {
+          // Freeze each managed group first so the tree and every same-group
+          // member stay unchanged while the stop decision is read. Work groups
+          // resume before SIGTERM; waits stay stopped until SIGKILL. Every exit
+          // resumes anything left stopped.
+          let quiesceFailed = false;
+          for (const p of liveRecords) {
+            if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
+            try {
+              process.kill(-p.pid, 'SIGSTOP');
+              quiesced.push(p.pid);
+            } catch (e) {
+              if (e?.code !== 'ESRCH') { quiesceFailed = true; break; }
+            }
+          }
+          if (quiesceFailed) return { result: 'refused', processes: liveRecords.map(processBrief) };
+          const classificationDeadline = Date.now() + 250;
+          const waitOnly = new Set();
+          for (const p of liveRecords) {
+            if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
+            const scan = await scanWaitTreeRetry(p.pid, Math.min(classificationDeadline, Date.now() + 100), { includeGroup: true });
+            if (scan?.onlyWait) waitOnly.add(p.id);
+          }
+          const work = liveRecords.filter(p => !waitOnly.has(p.id) || agreed.get(p.id) === token(p));
+          if (work.some(p => agreed.get(p.id) !== token(p))) {
+            return { result: 'refused', processes: work.map(processBrief) };
+          }
+          archiving = true;
+          workIDs = new Set(work.map(p => p.id));
+          for (const p of work) if (Number.isSafeInteger(p.pid) && p.pid > 0) resumeGroup(p.pid);
         }
-        if (mismatched.length) return { result: 'refused', processes: mismatched.map(processBrief) };
-      } else {
-        // Read the live tree at the moment of the stop, not only when the
-        // person saw the dialog: a wait that has begun work by now needs
-        // agreement like any other work.
-        const classificationDeadline = Date.now() + 250;
-        const waitOnly = new Set();
-        for (const p of liveRecords) {
-          if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
-          const scan = await scanWaitTreeRetry(p.pid, Math.min(classificationDeadline, Date.now() + 100));
-          if (scan?.onlyWait) waitOnly.add(p.id);
+        // As the person's own stop button does, ask each work process to end
+        // with SIGTERM and verify it ended; an ignored request stays in the
+        // archive refusal rather than being killed outright. Automatic waits
+        // have no in-memory work to lose and stop with SIGKILL. A work process
+        // gets about ten seconds, while a quick exit ends the wait at once:
+        // pi-processes reports a kill only after its whole grace period, so the
+        // companion watches the process groups and returns as soon as they end.
+        const graceMs = workIDs.size ? 10000 : 250;
+        const killReplies = new Map(), killSettled = new Map();
+        for (const p of targets) {
+          const work = workIDs.has(p.id);
+          const signal = work ? 'SIGTERM' : 'SIGKILL';
+          const timeoutMs = work ? graceMs : 250;
+          killReplies.set(p.id, ask('command:kill', { id: p.id, signal, timeoutMs }).then(r => r).catch(() => null));
+          void killReplies.get(p.id).then(r => { killSettled.set(p.id, r); });
         }
-        const work = liveRecords.filter(p => !waitOnly.has(p.id) || agreed.get(p.id) === token(p));
-        if (work.some(p => agreed.get(p.id) !== token(p))) {
-          return { result: 'refused', processes: work.map(processBrief) };
+        const aliveForStop = p => recordAlive(p) && groupAlive(p);
+        const deadline = Date.now() + graceMs + 300;
+        let after = inventories;
+        while (true) {
+          await new Promise(r => setTimeout(r, 25));
+          try { after = await ask('request:list'); } catch { if (!waitsOnly) archiving = false; throw new Error('inventory_unavailable'); }
+          if (!Array.isArray(after) || after.length > 200) { if (!waitsOnly) archiving = false; throw new Error('inventory_unavailable'); }
+          const still = new Map(after.filter(aliveForStop).map(p => [p.id, p]));
+          const stillTargets = targets.filter(p => {
+            const now = still.get(p.id);
+            return now && token(now) === token(p);
+          });
+          if (!stillTargets.length) break;
+          // A bridge that answered the kill without the record changing (a
+          // timeout or an error) has already decided; do not wait the grace.
+          if (stillTargets.every(p => killSettled.has(p.id))) break;
+          if (Date.now() >= deadline) break;
         }
-        archiving = true;
-        workIDs = new Set(work.map(p => p.id));
-      }
-      // As the person's own stop button does, ask each work process to end
-      // with SIGTERM and verify it ended; an ignored request stays in the
-      // archive refusal rather than being killed outright. Automatic waits
-      // have no in-memory work to lose and stop with SIGKILL. A work process
-      // gets about ten seconds, while a quick exit ends the wait at once:
-      // pi-processes reports a kill only after its whole grace period, so the
-      // companion watches the process groups and returns as soon as they end.
-      const graceMs = workIDs.size ? 10000 : 250;
-      const killReplies = new Map(), killSettled = new Map();
-      for (const p of targets) {
-        const work = workIDs.has(p.id);
-        const signal = work ? 'SIGTERM' : 'SIGKILL';
-        const timeoutMs = work ? graceMs : 250;
-        killReplies.set(p.id, ask('command:kill', { id: p.id, signal, timeoutMs }).then(r => r).catch(() => null));
-        void killReplies.get(p.id).then(r => { killSettled.set(p.id, r); });
-      }
-      const aliveForStop = p => recordAlive(p) && groupAlive(p);
-      const deadline = Date.now() + graceMs + 300;
-      let after = inventories;
-      while (true) {
-        await new Promise(r => setTimeout(r, 25));
-        try { after = await ask('request:list'); } catch { if (!waitsOnly) archiving = false; throw new Error('inventory_unavailable'); }
-        if (!Array.isArray(after) || after.length > 200) { if (!waitsOnly) archiving = false; throw new Error('inventory_unavailable'); }
         const still = new Map(after.filter(aliveForStop).map(p => [p.id, p]));
-        const stillTargets = targets.filter(p => {
+        const stopped = [], remaining = [];
+        for (const p of targets) {
           const now = still.get(p.id);
-          return now && token(now) === token(p);
-        });
-        if (!stillTargets.length) break;
-        // A bridge that answered the kill without the record changing (a
-        // timeout or an error) has already decided; do not wait the grace.
-        if (stillTargets.every(p => killSettled.has(p.id))) break;
-        if (Date.now() >= deadline) break;
+          if (now && token(now) === token(p) && aliveForStop(now)) remaining.push(p);
+          else stopped.push(p);
+        }
+        const stoppedBriefs = stopped.map(p => ({ ...processBrief(p), auto_wait: !workIDs.has(p.id) }));
+        if (remaining.length) {
+          if (!waitsOnly) archiving = false;
+          return { result: 'failed', stopped: stoppedBriefs, remaining: remaining.map(processBrief) };
+        }
+        return { result: 'stopped', stopped: stoppedBriefs };
+      } finally {
+        resumeAll();
       }
-      const still = new Map(after.filter(aliveForStop).map(p => [p.id, p]));
-      const stopped = [], remaining = [];
-      for (const p of targets) {
-        const now = still.get(p.id);
-        if (now && token(now) === token(p) && aliveForStop(now)) remaining.push(p);
-        else stopped.push(p);
-      }
-      const stoppedBriefs = stopped.map(p => ({ ...processBrief(p), auto_wait: !workIDs.has(p.id) }));
-      if (remaining.length) {
-        if (!waitsOnly) archiving = false;
-        return { result: 'failed', stopped: stoppedBriefs, remaining: remaining.map(processBrief) };
-      }
-      return { result: 'stopped', stopped: stoppedBriefs };
     }
     if (q.op === 'resource_identities') {
       // Only verified live process-group launch identities for the daemon's
@@ -2978,7 +3116,7 @@ export default function (pi) {
         : inventories;
       if (!Array.isArray(records) || records.length > 200) throw new Error('inventory_unavailable');
       const branch = context.sessionManager.getBranch();
-      const waits = await inventoryWaitDetails(records);
+      const waits = await inventoryWaitDetails(records, { includeGroup: q.for_archive === true });
       const runIDsKnown = waits.map(w => w.known);
       const runIDs = waits.map(w => w.ids);
 
