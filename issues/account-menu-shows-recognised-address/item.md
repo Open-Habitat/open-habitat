@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 related: ['@prefer-organisation-email']
 lane: unlaned
