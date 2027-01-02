@@ -149,6 +149,20 @@
           "minLength": 1,
           "maxLength": 100
         },
+        "claude_sign_in_end": {
+          "description": "Claude Code's own text status, for clients that request X-Open-Habitat-Claude-End: 1. The last sure day is the UTC calendar day before the CLI's earlier UTC date, not a timestamp. A client finds its own last sure day from the local calendar day containing the start of that earlier UTC date. The two undated forms are warnings, not evidence that Claude refused a sign-in. Absent for unknown status or when the site pauses Claude.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "recently_used"],
+          "properties": {
+            "state": {"enum": ["dated", "any_day", "may_have_ended"]},
+            "last_sure_day": {"type": "string", "format": "date"},
+            "recently_used": {"type": "boolean"}
+          },
+          "if": {"properties": {"state": {"const": "dated"}}},
+          "then": {"required": ["last_sure_day"]},
+          "else": {"not": {"required": ["last_sure_day"]}}
+        },
         "ai_refused": {
           "description": "AI providers that refuse the person's sign-in or API key now: a reply on a branch of a running or resting conversation ended in the provider's authentication failure, and since then no reply came from that provider and its native credential store (Claude Code's own, or Pi's auth.json) did not change. since is the time of the latest refusal. Read from native histories on each snapshot; nothing is stored.",
           "type": "array",

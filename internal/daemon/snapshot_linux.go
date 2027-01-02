@@ -976,6 +976,18 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			return "confirmed"
 		}()), fact("daemon_owner", "unknown")}, "workspaces": workspaces, "agents": agents, "operations": []any{}, "command_ledger": map[string]any{"epoch": instance, "max_entries": 10000, "max_age_seconds": 86400, "entries": []any{}}, "auth": map[string]any{"provider": cfg.Provider, "provider_account_id": cfg.Subject, "native_github": nativeGitHub, "ai_refused": aiRefusals(nativeHome, scans)}}
 		if controller != nil {
+			if controller.claudeEnd != nil && r.Header.Get(claudeEndHeader) == "1" {
+				now := time.Now()
+				end := controller.claudeEnd.observe(controller.life, false, false)
+				if end.State != "" {
+					var sessionFacts *sessionFileFacts
+					if facts != nil {
+						sessionFacts = facts.sessions
+					}
+					recent := recentClaudeUse(r.Context(), now, scans, sessions, nativeHome, cfg.UID, sessionFacts)
+					body["auth"].(map[string]any)["claude_sign_in_end"] = claudeEndView{end, recent}
+				}
+			}
 			if u := controller.upgradeView(); u != nil {
 				body["upgrade"] = u
 			}
@@ -1010,6 +1022,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Add("Vary", workerAttentionHeader)
 		w.Header().Add("Vary", wireAdditionsHeader)
 		w.Header().Add("Vary", workspaceBirthHeader)
+		w.Header().Add("Vary", claudeEndHeader)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(200)
 		_, _ = w.Write(b)

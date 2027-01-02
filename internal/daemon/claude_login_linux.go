@@ -306,9 +306,11 @@ func (a *claudeLogin) start(owner string) error {
 		err := cmd.Wait()
 		_ = input.Close()
 		state := "unknown"
+		nativeSignedIn := false
 		if err == nil && ctx.Err() == nil {
 			state = a.status(ctx)
-			if state == "completed" {
+			nativeSignedIn = state == "completed"
+			if nativeSignedIn {
 				if _, err := a.device.modelSettings(ctx, "initialize-claude", ""); err != nil {
 					state = "unknown"
 				}
@@ -319,17 +321,18 @@ func (a *claudeLogin) start(owner string) error {
 				}
 			}
 		}
+		// Refresh account facts before the attempt can answer completed.
+		// Do not hold the lease mutex during a native observation.
+		if nativeSignedIn && a.onSignedIn != nil {
+			a.onSignedIn()
+		}
 		a.mu.Lock()
-		signedIn := a.onSignedIn
 		if a.id == id && a.state != "unknown" {
 			a.state = state
 			a.uri = ""
 			a.input = nil
 		}
 		a.mu.Unlock()
-		if state == "completed" && signedIn != nil {
-			signedIn()
-		}
 		cancel()
 	}()
 	return nil

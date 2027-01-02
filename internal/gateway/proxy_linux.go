@@ -255,6 +255,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/snapshot" && r.Header.Get(workspaceBirthHeader) == "1" {
 		req.Header.Set(workspaceBirthHeader, "1")
 	}
+	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/snapshot" && r.Header.Get(claudeEndHeader) == "1" {
+		req.Header.Set(claudeEndHeader, "1")
+	}
 	if r.Method == http.MethodGet && r.Header.Get(wireAdditionsHeader) == "1" {
 		req.Header.Set(wireAdditionsHeader, "1")
 	}

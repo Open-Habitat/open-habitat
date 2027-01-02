@@ -86,7 +86,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle("/api/v1/pi/models", models)
 	mux.Handle(PiModelListPath, PiModelListHandler(cfg, server.TrustedPeer, pi))
 	mux.Handle(RecapSettingsPath, RecapSettingsHandler(cfg, server.TrustedPeer, pi))
-	claude := &claudeLogin{device: pi, onSignedIn: func() { signedIn() }}
+	claude := &claudeLogin{device: pi}
 	mux.Handle("/api/v1/pi/claude-login", claude.handler(cfg, server.TrustedPeer))
 	google := &googleLogin{device: pi, onSignedIn: func() { signedIn() }}
 	mux.Handle(googleLoginPath, google.handler(cfg, server.TrustedPeer))
@@ -124,6 +124,17 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	journal := newEventJournal()
 	controller := newConversationController(ctx, cfg, runtime, server.TrustedPeer, piStatus)
 	controller.journal = journal
+	controller.claudeEnd = &claudeEndObservation{
+		read:    func(ctx context.Context) claudeEnd { return claude.signInEnd(ctx, claudeEndTimeout) },
+		allowed: func() bool { return pi.aiLimits().Off(claudeProvider, false) == "" },
+		changed: journal.appendSnapshotNotice,
+		now:     time.Now,
+	}
+	go controller.claudeEnd.watch(ctx)
+	claude.onSignedIn = func() {
+		controller.claudeEnd.observe(ctx, true, false)
+		signedIn()
+	}
 	startWorkspaceWatch(ctx, cfg, journal)
 	controller.siteText = installedSiteText
 	controller.restoreUnsent()

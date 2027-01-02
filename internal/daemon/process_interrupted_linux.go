@@ -145,6 +145,9 @@ type branchScan struct {
 	// provider's credential store to tell whether a sign-in is refused now.
 	refused map[string]int64
 	works   map[string]int64
+	// Newest reply from the personal Claude route, including an attempted
+	// turn that failed. Whether it worked is a separate observation.
+	claudeAt int64
 }
 
 func scanBranchProcesses(b []byte) []branchProcess {
@@ -649,6 +652,9 @@ func scanBranchStreamForSchedule(r io.Reader, runEvidence bool, admission *sched
 			restarted = false
 			scan.restartCut = false
 			scan.turnPerson = false
+		}
+		if f.provider == claudeProvider {
+			scan.claudeAt = max(scan.claudeAt, f.at)
 		}
 		if f.refused {
 			scan.refused[f.provider] = max(scan.refused[f.provider], f.at)

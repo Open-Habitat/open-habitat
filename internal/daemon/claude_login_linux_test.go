@@ -170,7 +170,16 @@ func TestClaudeNativeLoginLeaseAndStore(t *testing.T) {
 [ -z "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKEN$NODE_OPTIONS" ] || exit 7
 [ "$DISABLE_TELEMETRY" = 1 ] && [ "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1 ] || exit 8
 case "$2" in
-status) if [ -f "$HOME/.claude/.credentials.json" ]; then printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai"}'; else printf '%s\n' '{"loggedIn":false,"authMethod":"none"}'; exit 1; fi ;;
+status)
+if [ ! -f "$HOME/.claude/.credentials.json" ]; then
+  printf '%s\n' '{"loggedIn":false,"authMethod":"none"}'; exit 1
+fi
+case "$3" in
+--text) printf '%s\n' 'Sign-in ends: between 2027-01-26 and 2027-01-29 (2027-01-29T15:00:00.000Z)' ;;
+--json) printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai"}' ;;
+*) exit 7 ;;
+esac
+;;
 login) printf '%s\n' 'If the browser did not open, visit: ` + link + `'
 read -r code
 [ "$code" = 'synthetic-code#state' ] || exit 9
@@ -187,6 +196,8 @@ esac
 	t.Setenv("ANTHROPIC_API_KEY", "must-not-inherit")
 	p.FixtureHome = true
 	a := &claudeLogin{device: p, executable: binary}
+	renewed := make(chan claudeEnd, 1)
+	a.onSignedIn = func() { renewed <- a.signInEnd(t.Context(), claudeEndTimeout) }
 	u, _ := user.Current()
 	cfg := transport.Config{GatewayUID: os.Geteuid(), UID: os.Geteuid(), Username: u.Username, Home: u.HomeDir, Provider: "github", Subject: "123", Socket: "/run/open-habitat/users/" + u.Username + "/daemon.sock"}
 	h := a.handler(cfg, func(*http.Request) bool { return true })
@@ -292,6 +303,14 @@ esac
 			t.Fatal("native login incomplete", w.Body)
 		}
 		time.Sleep(time.Millisecond)
+	}
+	select {
+	case got := <-renewed:
+		if got != (claudeEnd{"dated", "2027-01-25"}) {
+			t.Fatalf("completed sign-in did not establish the next observation: %+v", got)
+		}
+	default:
+		t.Fatal("completion escaped before the sign-in observer")
 	}
 	if strings.Contains(w.Body.String(), "SYNTHETIC-ONLY") {
 		t.Fatal("credential exposed")

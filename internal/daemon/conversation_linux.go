@@ -117,7 +117,8 @@ type ConversationController struct {
 	lateHandoffs map[string]*lateHandoff
 	// github follows the person's GitHub connection after a failed agent
 	// command (github_restrictions_linux.go); nil in fixtures without one.
-	github *githubWatch
+	github    *githubWatch
+	claudeEnd *claudeEndObservation
 	// A short-lived per-daemon gate prevents continuation probes from presenting
 	// each other's temporary flock as an external writer. Never hold mu across I/O.
 	proofGate      chan struct{}
