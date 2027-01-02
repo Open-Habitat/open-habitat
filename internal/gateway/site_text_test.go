@@ -30,7 +30,7 @@ func TestSiteTextSnapshotOutageDoesNotEraseFirstLoginEligibilityOrPlan(t *testin
 	p.access["fixture/example"] = "readable"
 	policy := &firstLoginTextPolicy{Broker: a.broker, failure: siterules.ErrUnavailable}
 	a.broker = policy
-	a.startAudit(t.TempDir())
+	enableTestAudit(t, a)
 	w, cookie := login(t, h)
 	if w.Code != 303 || cookie == nil {
 		t.Fatal(w.Code)

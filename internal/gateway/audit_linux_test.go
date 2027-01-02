@@ -21,18 +21,24 @@ func enableTestAudit(t *testing.T, a *Auth) {
 	t.Helper()
 	a.startAudit(t.TempDir())
 	t.Cleanup(func() {
-		close(a.audit.security.pending)
-		close(a.audit.unattributed.pending)
-		close(a.audit.public.pending)
+		// Closing a queue does not wait for writes to the test's TempDir.
+		for _, q := range []*auditQueue{&a.audit.security, &a.audit.unattributed, &a.audit.public} {
+			drainTestAuditQueue(q)
+			close(q.pending)
+		}
 	})
+}
+
+func drainTestAuditQueue(q *auditQueue) {
+	done := make(chan struct{})
+	q.pending <- func() error { close(done); return nil }
+	<-done
 }
 
 func auditReport(t *testing.T, a *Auth) securityaudit.Report {
 	t.Helper()
 	for _, q := range []*auditQueue{&a.audit.security, &a.audit.unattributed, &a.audit.public} {
-		done := make(chan struct{})
-		q.pending <- func() error { close(done); return nil }
-		<-done
+		drainTestAuditQueue(q)
 	}
 	r, err := a.audit.store.Read()
 	if err != nil {
