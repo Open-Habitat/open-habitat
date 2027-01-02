@@ -664,6 +664,9 @@ test("@handoff keeps predecessor questions readable while their move is held", a
   const pendingPanel = page.getByTestId("open-questions-panel");
   await expect(pendingPanel).toContainText("Which day should we meet?");
   await expect(pendingPanel.getByTestId("open-question-reply")).toHaveCount(0);
+  await expect(
+    pendingPanel.getByTestId("open-question-inline-answer"),
+  ).toHaveCount(0);
 });
 
 test("@handoff moves open questions to the successor and archives the source", async ({

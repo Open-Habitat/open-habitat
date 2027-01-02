@@ -2956,8 +2956,7 @@ function BrowserConversationContent({
     handoff.previousState !== "source_kept" &&
     predecessor?.archive !== "archived" &&
     (predecessor || !archive)
-      ? ((predecessor ? predecessor.open_questions : localHandoff.questions) ??
-        [])
+      ? (predecessor?.open_questions ?? localHandoff.questions ?? [])
       : [];
   const openQuestions = carriedQuestions.length
     ? [
@@ -3257,9 +3256,10 @@ function BrowserConversationContent({
         priorRecommendation: q.prior_recommendation,
         askDraft: draft(draftKey),
         askObserved,
-        changeAskDraft: controlled && ownQuestion
-          ? (text) => changeDraft(draftKey, text)
-          : undefined,
+        changeAskDraft:
+          controlled && ownQuestion
+            ? (text) => changeDraft(draftKey, text)
+            : undefined,
         ask:
           canRespond && !pendingClarify
             ? (text, origin) => {
@@ -7520,7 +7520,7 @@ function BrowserConversationContent({
                                   title: successorTitle,
                                   identity,
                                   csrf,
-                                  questions: archive?.open_questions,
+                                  questions: ownQuestions,
                                   workers: spinoffs?.data?.runs,
                                   selection:
                                     field === document.activeElement &&
