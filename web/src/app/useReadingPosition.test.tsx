@@ -508,14 +508,20 @@ it.each([
 });
 
 it.each([
-  ["a busy page dispatches the reader's scroll late", 0, 47],
-  ["a scroll after the gesture has passed is not the reader's", 50, 1400],
-])("%s", (_, later, top) => {
+  ["a busy page dispatches the reader's scroll late", 0, false, 47],
+  ["the page's own clamp to the end comes first", 0, true, 47],
+  [
+    "a scroll after the gesture has passed is not the reader's",
+    50,
+    false,
+    1400,
+  ],
+])("%s", (_, later, clamped, top) => {
   const resizes: (() => void)[] = [];
   const restore = geometry(resizes);
   vi.useFakeTimers();
   try {
-    const store = new ConversationStore(`reader-late-${later}`);
+    const store = new ConversationStore(`reader-late-${later}-${clamped}`);
     const pages = Array.from({ length: 10 }, (_, i) => entry(`reply-${i}`));
     const view = render(
       <Reader id="controlled" entries={pages} store={store} />,
@@ -528,6 +534,7 @@ it.each([
     // The gesture's own time has run out, but no frame has been drawn since.
     vi.advanceTimersByTime(600);
     vi.advanceTimersByTime(later);
+    if (clamped) fireEvent.scroll(viewport); // the page's own, at the end
     viewport.scrollTop = 47;
     fireEvent.scroll(viewport);
     Object.defineProperty(viewport, "scrollHeight", { get: () => 1400 });

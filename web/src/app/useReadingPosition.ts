@@ -737,7 +737,7 @@ export function useFollowLatest({
   clearLayoutSpace?: () => void;
   retainedLayoutSpace?: () => number;
 }) {
-  const userScrollIntent = useRef(false);
+  const userScrollIntent = useRef<false | "up" | "other">(false);
   // Growth that arrived during a reader gesture and still has to be followed.
   const missedFollow = useRef(false);
   const lastTop = useRef(0);
@@ -773,8 +773,8 @@ export function useFollowLatest({
       window.clearTimeout(intentTimer);
       window.cancelAnimationFrame(intentFrame);
     };
-    const intent = () => {
-      userScrollIntent.current = true;
+    const intent = (up: boolean) => {
+      userScrollIntent.current = up ? "up" : "other";
       stopExpiry();
       const expire = () => {
         userScrollIntent.current = false;
@@ -801,7 +801,7 @@ export function useFollowLatest({
     const atEnd = () =>
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 1;
     const wheel = (event: WheelEvent) => {
-      if (event.deltaY < 0 || !atEnd()) intent();
+      if (event.deltaY < 0 || !atEnd()) intent(event.deltaY < 0);
       if (event.deltaY) clearLayoutSpace?.();
     };
     let touchY = 0;
@@ -810,7 +810,7 @@ export function useFollowLatest({
     };
     const touchmove = (event: TouchEvent) => {
       const y = event.touches[0]?.clientY ?? 0;
-      if (y > touchY || !atEnd()) intent();
+      if (y > touchY || !atEnd()) intent(y > touchY);
       if (y !== touchY) clearLayoutSpace?.();
       touchY = y;
     };
@@ -821,7 +821,7 @@ export function useFollowLatest({
         (event.key === " " && event.shiftKey);
       const down =
         !up && ["ArrowDown", "PageDown", "End", " "].includes(event.key);
-      if (up || (down && !atEnd())) intent();
+      if (up || (down && !atEnd())) intent(up);
       if (up || down) clearLayoutSpace?.();
     };
     const toggle = () => {
@@ -834,7 +834,7 @@ export function useFollowLatest({
     };
     const scrollbar = (event: PointerEvent) => {
       if (event.target !== viewport) return;
-      intent();
+      intent(false);
       clearLayoutSpace?.();
     };
     viewport.addEventListener("wheel", wheel, { passive: true });
@@ -1050,10 +1050,12 @@ export function useFollowLatest({
         top <= (readingAnchor.current?.scrollTop ?? previousTop)
       )
         return "layout-end";
-      const reader = userScrollIntent.current;
+      const reader = userScrollIntent.current !== false;
       const down = top >= previousTop;
       if (gap < 2 || (reader && gap < 60 && down)) {
-        userScrollIntent.current = false;
+        // A shrinking page can clamp the view to its end before it dispatches
+        // the reader's own move upwards, which is then still to come.
+        if (userScrollIntent.current !== "up") userScrollIntent.current = false;
         return "end";
       }
       if (reader) return "left";
