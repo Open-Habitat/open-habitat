@@ -20,3 +20,5 @@ The gesture now lasts until two frames have been drawn after its time, so the sc
 
 - [x] A scroll dispatched late after the reader's gesture counts as the reader's.
 - [x] A scroll that comes after the gesture has passed does not.
+
+A page that shrinks during the delay can clamp the view to its new end first. That scroll no longer uses up a gesture upwards.
