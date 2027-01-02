@@ -223,8 +223,28 @@ esac`)
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, 3000); err != nil || n != 1 {
-		t.Fatal("device process survived the daemon's death")
+	deadline := time.Now().Add(3 * time.Second)
+	poll := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
+	for {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			t.Fatal("device process survived the daemon's death")
+		}
+		n, err := unix.Poll(poll, int((remaining+time.Millisecond-1)/time.Millisecond))
+		if errors.Is(err, unix.EINTR) {
+			// An interrupted observation is not a timeout. Keep the same deadline.
+			continue
+		}
+		if err != nil {
+			t.Fatalf("observe device process exit: %v", err)
+		}
+		if n == 0 {
+			t.Fatal("device process survived the daemon's death")
+		}
+		if n != 1 || poll[0].Revents&unix.POLLIN == 0 {
+			t.Fatalf("unexpected device process poll result: n=%d revents=%#x", n, poll[0].Revents)
+		}
+		break
 	}
 	if _, err := os.Stat(filepath.Join(dir, "hosts.yml")); err != nil {
 		t.Fatal("hard stop did not leave the staged fixture to clean")
