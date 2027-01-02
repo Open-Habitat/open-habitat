@@ -134,8 +134,9 @@ Kierros ei muuta tuotetta.
   `scripts/check-generated.sh`, `scripts/validate-project-view.py` and the
   focused Vitest set (catalogs, `newShellText`, `workspaceFolds`,
   `workspacesPageState`, `HomeWorkspaces`: 285 tests) passed. After the
-  conductor's picture review, `scripts/test-web-fast.sh` and the page specs
-  were rerun on the rebased tree.
+  conductor's picture review, `scripts/test-web-fast.sh` passed on the rebased
+  tree and the page and screenshot specs passed (26 passed, 1 skipped; the 48
+  pictures were retaken).
 - **Browser specs:** the changed page specs were run with
   `OH_BROWSER_WORKERS=2` and focused reply jitter. `lab-workspaces-page` passed
   11 tests (the gated screenshot test ran separately and wrote the 48 pictures);
