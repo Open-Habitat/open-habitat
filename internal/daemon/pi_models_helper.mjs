@@ -368,7 +368,7 @@ async function defaultSettings(SettingsManager, models, levels, catalogStatus, b
 }
 
 async function main() {
-  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw Error('version');
+  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.12.0') throw Error('version');
   if (action === 'probe-default') {
     const supported = sameClaudeCredential() && await claudeSupportedModels();
     process.stdout.write(JSON.stringify({ schema_version: 1, models: [],

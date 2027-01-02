@@ -46,7 +46,7 @@ const reportStorage = error => {
 };
 try {
   if (!['login', 'status', 'subscription-login', 'subscription-account'].includes(action)) throw new Error('invalid action');
-  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.11.0') throw new Error('unsupported Pi version');
+  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.12.0') throw new Error('unsupported Pi version');
   const { ModelRuntime, readStoredCredential } = await import(pathToFileURL(entry).href);
   const accountId = credential => {
     const id = credential?.type === 'oauth' ? credential.accountId : null;

@@ -8,7 +8,7 @@ command -v podman >/dev/null
 [[ $(podman info --format '{{.Host.Security.Rootless}}') == true ]]
 # From the built amd64 core payload/runtime: tar --sort=name --mtime=@0
 # --owner=0 --group=0 --numeric-owner -cf - node_modules | gzip -1n
-for spec in 'd97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 node-v22.24.0-linux-x64.tar.xz' 'e389393a23180c9889bf647c1ede59c9be634535806250b2e18e9364b4b3b289 pi-node-modules.tar.gz'; do
+for spec in 'd97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 node-v22.24.0-linux-x64.tar.xz' '6101544824075241c8c24f45ea6fe0b7d0b36efbb5a861aeb838296e5a4a0821 pi-node-modules.tar.gz'; do
   read -r digest name <<< "$spec"
   [[ $(sha256sum "$art/$name" | cut -d' ' -f1) == "$digest" ]] || { echo 'pinned artifact missing or changed' >&2; exit 1; }
 done

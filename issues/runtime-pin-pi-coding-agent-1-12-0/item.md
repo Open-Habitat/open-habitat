@@ -3,7 +3,7 @@ created: 2026-12-25
 updated: 2027-01-02
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: testing
 priority: normal
 labels: [runtime-pin]
 provenance: other
