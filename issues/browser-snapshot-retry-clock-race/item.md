@@ -2,7 +2,7 @@
 created: 2026-12-24
 updated: 2027-01-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: release-gate
 source_ref: taskfleet:01majx3kacfvacvn5zhkt9bkpk/gate4:browser-snapshot-retry-clock-race
@@ -10,6 +10,10 @@ originating_run: 01majx3kacfvacvn5zhkt9bkpk
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2027-01-02
+commits:
+- hash: e33b6a02d
+  summary: 'test: give the snapshot retry clock room to pause'
 ---
 
 # Snapshot retry browser test can pause its clock in the past
@@ -27,3 +31,9 @@ Use a common explicit time anchor: install with the clock 30 seconds behind the 
 ### 2026-12-24T06:05:58Z · @release-driver
 
 Held VM: the unmodified test passed 3/3 on the release candidate. With only the clock fixture changed, it passed 20/20 alongside six CPU load processes. The test still asserts draft preservation, successful snapshot and event-stream reads on Retry, and a cleared notice. Eight existing connection cases, the controlled reconnect with its next status reply held, and six status/reconnect unit tests passed as well. The original gate receipt was not changed.
+
+## Resolution
+
+### 2027-01-02T00:06:16Z · @issuectl
+
+Already fixed on main by e33b6a02d, which anchors the snapshot retry clock instead of sampling wall time.
