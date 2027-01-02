@@ -71,3 +71,7 @@ Today's behaviour and the handoff round's *same row* are comparison states. The 
 ### Evidence
 
 Outside git in the conductor's prototype store, `proto/sidebar-motion-1`: `view/` (the video and the live directions on one page), `lahde/` (the video's sources and checks) and `offline.html` (the round alone).
+
+Checked: `check-round.mjs` (all directions, both themes, 1440 and 390 px); the round's `check-view.mjs` with a real mouse, touch and keyboard at 390, 760, 900, 1280 and 1920 px, again with the CPU slowed to a sixth; the joined page in a sandboxed frame under the host's content policy at 1280, 900 and 390 px in both themes; the video's pace against the clock.
+
+No changelog line: nothing in the product changed.
