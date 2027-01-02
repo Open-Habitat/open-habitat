@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 lane: unlaned
 preparation: ready
@@ -23,6 +23,6 @@ Today arrow up in an empty field recalls earlier messages as copies. While a mes
 
 ## Acceptance Criteria
 
-- [ ] Arrow up in an empty field takes waiting messages back with their attachments and the question they answer; the card goes, and Enter sends the corrected text once.
-- [ ] A message that the agent has just received is not offered as if it still waited: nothing is sent twice, and arrow up does not put its copy in the field in the same press.
-- [ ] With text in the field, in an open list, while composing and with modifier keys nothing changes.
+- [x] Arrow up in an empty field takes waiting messages back with their attachments and the question they answer; the card goes, and Enter sends the corrected text once.
+- [x] A message that the agent has just received is not offered as if it still waited: nothing is sent twice, and arrow up does not put its copy in the field in the same press.
+- [x] With text in the field, in an open list, while composing and with modifier keys nothing changes.
