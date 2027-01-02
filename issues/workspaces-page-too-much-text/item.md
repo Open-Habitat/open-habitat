@@ -28,3 +28,9 @@ A prototype round with its video: how little the page can show first, and how th
 
 - [ ] The round shows the page with a realistic large account (ten waiting, twenty workspaces, hundreds archived) and with a small one.
 - [ ] A direction is chosen.
+
+## Decisions
+
+### 2027-01-02T08:21:20Z · @jari
+
+(via conductor) 2.1.2027 on round 1: **Osat**. Translated: "The archive could still be riffed on. It could for example be the recent past by week, then by month, then by year and so on." Next: Osat is built with its closed archive part as in the round; a second round is only about what opens inside the archive.
