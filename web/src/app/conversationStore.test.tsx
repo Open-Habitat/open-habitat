@@ -2,7 +2,11 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useRowPeople } from "../components/rowPeople";
 import type { ConversationPager } from "./conversationPager";
-import { ConversationStore, unreadableHistory } from "./conversationStore";
+import {
+  ConversationStore,
+  isBehindJournal,
+  unreadableHistory,
+} from "./conversationStore";
 import type { HistoryEntry, HistoryPage } from "./history";
 import { rowIndexOf, visibleEntryKeys } from "./useReadingPosition";
 import { markWindowUsed } from "./windowUse";
@@ -29,6 +33,16 @@ describe("history state in a controlled conversation", () => {
     ).toBe(false);
     expect(unreadableHistory({ history: "corrupt" } as never, true)).toBe(true);
   });
+});
+
+it("only puts an earlier snapshot behind a frontier in the same journal", () => {
+  const one = "ev1:11111111-1111-4111-8111-111111111111";
+  const another = "ev1:22222222-2222-4222-8222-222222222222";
+  expect(isBehindJournal(`${one}:7`, `${one}:8`)).toBe(true);
+  expect(isBehindJournal(`${one}:8`, `${one}:8`)).toBe(false);
+  expect(isBehindJournal(`${one}:9`, `${one}:8`)).toBe(false);
+  expect(isBehindJournal(`${one}:7`, `${another}:8`)).toBe(false);
+  expect(isBehindJournal(`${one}:7`, `${one}:9007199254740992`)).toBe(false);
 });
 
 const id = (n: number) =>

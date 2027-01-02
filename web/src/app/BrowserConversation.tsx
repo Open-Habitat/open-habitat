@@ -189,7 +189,7 @@ import {
 } from "./composerReads";
 import { useContextDetail } from "./contextDetail";
 import { contextUsage } from "./contextUsage";
-import { cursorParts, provisionalItems } from "./conversationEvents";
+import { provisionalItems } from "./conversationEvents";
 import {
   appendLinkMessage,
   linkMessageLimit,
@@ -197,7 +197,11 @@ import {
   useLinkArrival,
 } from "./conversationLink";
 import type { ConversationStore } from "./conversationStore";
-import { useAgentNotices, useConversationMetadata } from "./conversationStore";
+import {
+  isBehindJournal,
+  useAgentNotices,
+  useConversationMetadata,
+} from "./conversationStore";
 import {
   abortBash,
   currentRecap,
@@ -2922,14 +2926,9 @@ function BrowserConversationContent({
     // Do not reopen from the same projection or one behind the journal
     // that was already known at acceptance. A newer projection decides,
     // including a question reopened by Stop or by taking back a queue item.
-    let waiting = !!fence.snapshot && questionSnapshot === fence.snapshot;
-    if (!waiting && fence.frontier && questionSnapshot) {
-      const fenceAt = cursorParts(fence.frontier);
-      const snapshotAt = cursorParts(questionSnapshot);
-      waiting =
-        fenceAt.instance === snapshotAt.instance &&
-        snapshotAt.sequence < fenceAt.sequence;
-    }
+    const waiting =
+      (!!fence.snapshot && questionSnapshot === fence.snapshot) ||
+      isBehindJournal(questionSnapshot, fence.frontier);
     if (waiting) localAnswers.set(entryKey, "");
     else caughtUp.push(entryKey);
   }

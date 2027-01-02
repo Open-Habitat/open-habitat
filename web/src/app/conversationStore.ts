@@ -282,6 +282,16 @@ const journalPosition = (cursor: string | undefined) => {
     ? { instance: match[1], sequence }
     : undefined;
 };
+export function isBehindJournal(cursor?: string, frontier?: string): boolean {
+  const at = journalPosition(cursor);
+  const latest = journalPosition(frontier);
+  return (
+    !!at &&
+    !!latest &&
+    at.instance === latest.instance &&
+    at.sequence < latest.sequence
+  );
+}
 /**
  * The conversation's status when it is the newest observation of its turn
  * this tab holds, else undefined and the snapshot's facts apply. A status the
