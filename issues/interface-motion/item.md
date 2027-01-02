@@ -15,3 +15,9 @@ The maintainer wants the interface to feel livelier where something appears, dis
 First step: go through the whole product for such places, and show the best of them, numbered, in one longer video made on the real interface. No trial pages and no separate card per animation: the maintainer picks by number from the video. Implementation waits for that choice.
 
 The chosen movements should feel like one family, never delay a press or move what someone is reading, and have a calm form under `prefers-reduced-motion`.
+
+## Decisions
+
+### 2027-01-02T08:26:57Z · @jari
+
+(via conductor) 2.1.2027 on the survey video, translated: "Let us go through these one at a time. My thought is that we keep riffing on all of these, and as we make them we get better ideas from them. Let us keep this as the work list as it is presented here, and riff on it more closely. The ones we do more closely now, with several prototypes, are 3, 4, 5, 6 and 7: the whole that turns around writing a message and the transitions that belong to it." So the eighteen ideas are a work list, not yet choices. First whole: 3 sending, 4 Stop, 5 attachment, 6 card arrives, 7 answer is ready. Waiting: 1, 2, 8-18.
