@@ -1,5 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Load the lazy preview frame and Markdown renderer with the test file, not
+// inside a findBy wait while the machine is loaded.
+import "./DocumentPreviewFrame";
+import "./MarkdownRenderer";
 import { BrowserEditor } from "./BrowserEditor";
 import { FileLinkContext } from "./fileRefs";
 
