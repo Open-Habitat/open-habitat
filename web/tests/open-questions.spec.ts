@@ -2779,12 +2779,28 @@ for (const width of [390, 900, 1280]) {
       const height = () =>
         field.evaluate((el) => el.getBoundingClientRect().height);
       const restHeight = await height();
+      const row = card.locator(".ah-question-inline");
+      const rowHeight = await row.evaluate((el, phone) => {
+        const style = getComputedStyle(el);
+        const token = (name: string) =>
+          Number.parseFloat(style.getPropertyValue(name));
+        return {
+          actual: el.getBoundingClientRect().height,
+          expected: phone
+            ? token("--ah-touch")
+            : token("--ah-control-row") + token("--ah-s2"),
+        };
+      }, width === 390);
+      expect(rowHeight.actual).toBeCloseTo(rowHeight.expected, 0);
       await capture("rest");
       await field.click();
       if (width === 390) await page.setViewportSize({ width, height: 560 });
       await expect(field).toBeFocused();
       await expect(field).toBeInViewport();
       await expect(card.getByTestId("attach-file")).toBeVisible();
+      await expect(
+        card.getByTestId("open-question-send-answer"),
+      ).toBeInViewport();
       await capture("focus");
       const text =
         "Keep a separate copy of the sample index.\n\nCheck it against the retained inventory.\nLeave the source files untouched.";
