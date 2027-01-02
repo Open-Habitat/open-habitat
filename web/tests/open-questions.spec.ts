@@ -2994,9 +2994,8 @@ test("@own-answer-order a snapshot without a stable branch read does not close t
     }
     delete agent.open_questions;
     await route.fulfill({
-      response,
       json: snapshot,
-      headers: { ...response.headers(), "x-fixture-branch-read": "omitted" },
+      headers: { "x-fixture-branch-read": "omitted" },
     });
   });
   const omitted = page.waitForResponse(
