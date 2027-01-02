@@ -5,7 +5,7 @@ The browser reuses GitHub CLI's device authorization; there is no second sign-in
 ## Verification
 
 - Go race checks passed for the gateway, native `gh`, integration relay, and daemon lookup/snapshot paths. These cover cancellation, expiry, an unchanged live credential after refusal, and the session and disconnect gates.
-- The 64 focused Chromium cases passed across GitHub sign-in and warnings, local passkeys, OIDC sign-in and OIDC Code hosts. The separate repeated CPU/reply-jitter check of the reorganized OIDC cases is pending its browser slot.
+- The 64 focused Chromium cases passed across GitHub sign-in and warnings, local passkeys, OIDC sign-in and OIDC Code hosts. The three final OIDC cases also passed three repeats each at 4× Chromium CPU throttling and up to 250 ms reply jitter, with the original assertion and test deadlines. The first stress run hit repeated page-start costs; the tests now wait for the OIDC callback and separate failed consent from cross-tab recovery without changing product code.
 - The fast web check passed (3,331 tests), as did the contracts, catalog, and generated UI reference checks. Astra and then Fable independently checked the final authentication-boundary implementation; no material finding remained after the fixes.
 
 ## Before moving a real organization
