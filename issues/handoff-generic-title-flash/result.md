@@ -1,0 +1,3 @@
+The loading header was separate from the opened heading and did not consult the prepared opening. The opened heading could also lose the prepared title when the prompt was replaced by its native history entry, before a named snapshot arrived. Both now use the same prepared-name fallback, without overriding a real catalogue title.
+
+The host-backed regression test rewrites the successor's snapshot title to an unnamed placeholder while the real native opening arrives. It samples the rendered successor frames rather than assuming that a URL change has already committed the new view. The test reproduced `Keskustelu` in the loading branch before that branch used the prepared name.
