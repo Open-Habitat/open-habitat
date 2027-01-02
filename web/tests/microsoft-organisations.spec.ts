@@ -357,16 +357,30 @@ test("@m365-orgs a person connects one address in two organisations, a guest's f
   await integrations(page, "action=reset");
   await integrations(page, `action=guest&tenant=${one}`);
 
-  // Refusals in the second client name it; each offers a fresh start.
+  // Refusals in the second client name it. Missing consent offers approval
+  // help instead of the ordinary refusal and restart.
   const offerTwo = page.getByTestId(`integration-org-${two}`);
   for (const outcome of ["consent", "not_in_organisation", "blocked"]) {
     await integrations(page, `action=outcome&value=${outcome}`);
     await offerTwo.getByTestId("integration-org-connect").click();
     await dialog.getByTestId("integration-continue").click();
-    await expect(dialog.getByTestId("integration-org-refusal")).toBeVisible();
+    if (outcome === "consent") {
+      const approval = dialog.getByTestId("integration-approval-line");
+      await expect(approval).toBeVisible();
+      for (const id of ["integration-agent-take", "integration-show-message"]) {
+        const action = approval
+          .getByRole("button")
+          .and(approval.getByTestId(id));
+        await expect(action).toBeVisible();
+        await expect(action).toBeEnabled();
+      }
+      await expect(dialog.getByTestId("integration-org-refusal")).toHaveCount(
+        0,
+      );
+    } else {
+      await expect(dialog.getByTestId("integration-org-refusal")).toBeVisible();
+    }
     await expect(dialog.getByTestId("integration-orgline")).toBeVisible();
-    if (outcome === "consent")
-      await expect(dialog.getByTestId("integration-org-ask")).toBeVisible();
     await axe(page, '[data-testid="integration-dialog"]');
     await spacing(dialog, `refusal ${outcome}`);
     await dialog.getByTestId("dialog-close").first().click();
