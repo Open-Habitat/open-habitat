@@ -183,13 +183,11 @@ test("Archive again while a confirmed restore is returning cancels the return an
           // conversation's route is still changing.
           queueMicrotask(() => {
             openParts();
-            requestAnimationFrame(() => {
-              const archive = document.querySelector<HTMLButtonElement>(
-                `[data-matter="${agentId}"] [data-testid="archive-conversation"]`,
-              );
-              if (!archive) throw new Error("missing conversation card");
-              archive.click();
-            });
+            const archive = document.querySelector<HTMLButtonElement>(
+              `[data-matter="${agentId}"] [data-testid="archive-conversation"]`,
+            );
+            if (!archive) throw new Error("missing conversation card");
+            archive.click();
           });
         }
       };
