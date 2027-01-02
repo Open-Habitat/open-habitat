@@ -34,3 +34,7 @@ A prototype round with its video: how little the page can show first, and how th
 ### 2027-01-02T08:21:20Z · @jari
 
 (via conductor) 2.1.2027 on round 1: **Osat**. Translated: "The archive could still be riffed on. It could for example be the recent past by week, then by month, then by year and so on." Next: Osat is built with its closed archive part as in the round; a second round is only about what opens inside the archive.
+
+### 2027-01-02T12:09:37Z · @jari
+
+(via conductor) 2.1.2027 on the archive round: no direction chosen. Something simple, and built from the viewpoint of browsing and filtering in general, with time only as a part of it: @browse-and-filter.
