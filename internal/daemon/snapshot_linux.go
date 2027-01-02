@@ -753,6 +753,11 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				if !insidePath(session.path, filepath.Join(nativeHome, subscriptionHistoryRoot)) {
 					scans = append(scans, scan)
 				}
+				if agent["archive"] == "active" {
+					// An empty result from a complete scan closes the list. An
+					// omitted projection cannot close it: Pi may be appending.
+					agent["open_questions"] = []openQuestion{}
+				}
 				if len(scan.questions) > 0 && agent["archive"] == "active" {
 					var pending map[string]string
 					if controller != nil {

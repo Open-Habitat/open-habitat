@@ -1822,7 +1822,39 @@ function BrowserConversationContent({
     },
     [waitingWindow.outcome, sendLayoutOutcome],
   );
-  const questionSnapshot = store.readMetadata().snapshotCursor;
+  const snapshotCursor = store.readMetadata().snapshotCursor;
+  const questionsNow = archive?.open_questions;
+  const priorQuestions = useRef<{
+    scope: string;
+    cursor: string;
+    questions: NonNullable<Agent["open_questions"]>;
+  }>(undefined);
+  const prior = priorQuestions.current;
+  // While Pi appends, a snapshot can lack a stable branch scan. Keep the
+  // last complete projection (and its cursor), not a newly empty list.
+  const readableLiveBranch =
+    archive?.archive === "active" &&
+    archive.workspace_id === workspace.workspace_id &&
+    archive.history === "readable" &&
+    (archive.process === "daemon_managed_live" ||
+      archive.process === "terminal_observed_live");
+  const retainedQuestions =
+    questionsNow === undefined &&
+    readableLiveBranch &&
+    prior?.scope === questionDraftScope &&
+    snapshotCursor?.split(":")[1] === prior.cursor.split(":")[1]
+      ? prior
+      : undefined;
+  useLayoutEffect(() => {
+    if (questionsNow && snapshotCursor)
+      priorQuestions.current = {
+        scope: questionDraftScope,
+        cursor: snapshotCursor,
+        questions: questionsNow,
+      };
+    else if (!retainedQuestions) priorQuestions.current = undefined;
+  }, [questionDraftScope, questionsNow, retainedQuestions, snapshotCursor]);
+  const questionSnapshot = retainedQuestions?.cursor ?? snapshotCursor;
   const {
     start,
     submit: submitDirect,
@@ -2916,7 +2948,7 @@ function BrowserConversationContent({
     recoverySnapshot?.agents.find(
       (agent) => agent.agent_id === localHandoff.from,
     );
-  const ownQuestions = archive?.open_questions ?? [];
+  const ownQuestions = questionsNow ?? retainedQuestions?.questions ?? [];
   // Before the native move, these are still the predecessor's questions.
   // Keep them readable, but don't send against an unconfirmed projection.
   const carriedQuestions =

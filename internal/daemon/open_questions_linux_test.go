@@ -463,6 +463,9 @@ func TestSnapshotQuestionBeforeTurnNeedsOptIn(t *testing.T) {
 	id := h.create(c)
 	h.converse(c, id, "Eka", activityCommand(1))
 	h.quiescent(c, id)
+	if questions, ok := h.snapshotAgentWithHeaders(c, id, nil)["open_questions"].([]any); !ok || len(questions) != 0 {
+		t.Fatalf("complete scan without questions must publish an empty list, got %#v", questions)
+	}
 
 	// Append an older question, then the person's next message and the open
 	// turn it began.
