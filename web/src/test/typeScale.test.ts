@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { parse } from "postcss";
+import { parse, type Root } from "postcss";
 import { parseSync } from "vite";
 import { describe, expect, it } from "vitest";
 
@@ -149,9 +149,13 @@ function size(value: string, shorthand: boolean): string {
 // A context stylesheet can override a primitive's size variable without
 // declaring font-size itself. Seed every file (and inline style) from the
 // complete set of size dependencies, following cross-file aliases as well.
-const roots = [...files("src"), ...files("../design-system/tokens")]
-  .filter((path) => path.endsWith(".css"))
-  .map((path) => parse(readFileSync(path, "utf8"), { from: path }));
+const sourcePaths = [...files("src"), ...files("../design-system/tokens")];
+const cssRoots = new Map(
+  sourcePaths
+    .filter((path) => path.endsWith(".css"))
+    .map((path) => [path, parse(readFileSync(path, "utf8"), { from: path })] as const),
+);
+const roots = [...cssRoots.values()];
 const globalSizeVars = new Set<string>();
 function references(value: string, names: Set<string>) {
   for (const match of value.matchAll(/var\((--[\w-]+)/g)) names.add(match[1]);
@@ -173,7 +177,10 @@ for (const name of globalSizeVars) {
 }
 
 function cssViolations(source: string, file: string, vars = tokens): string[] {
-  const root = parse(source);
+  return rootViolations(parse(source), file, vars);
+}
+
+function rootViolations(root: Root, file: string, vars = tokens): string[] {
   const local = { ...vars };
   root.walkDecls(/^--/, (decl) => {
     local[decl.prop] = decl.value;
@@ -281,18 +288,24 @@ function inlineViolations(source: string, file: string): string[] {
 describe("type scale minimum", () => {
   it("keeps production text at least meta, except the enumerated drawn marks", () => {
     expect(meta).toBeGreaterThanOrEqual(12.5);
-    const errors = [
-      ...files("src"),
-      ...files("../design-system/tokens"),
-    ].flatMap((path) => {
+    const sizeNames = [...globalSizeVars];
+    const errors = sourcePaths.flatMap((path) => {
       if (path.endsWith(".css"))
-        return cssViolations(readFileSync(path, "utf8"), relative("src", path));
+        return rootViolations(cssRoots.get(path)!, relative("src", path));
       if (
         /\.[jt]sx?$/.test(path) &&
         !/\.(test|stories)\./.test(path) &&
         !path.startsWith("src/test/")
       ) {
-        return inlineViolations(readFileSync(path, "utf8"), path);
+        const source = readFileSync(path, "utf8");
+        // Parsing every source file is the expensive part of this scan; only a
+        // file naming a font declaration or a size variable can violate it.
+        if (
+          !source.includes("font") &&
+          !sizeNames.some((name) => source.includes(name))
+        )
+          return [];
+        return inlineViolations(source, path);
       }
       return [];
     });
