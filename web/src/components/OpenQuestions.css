@@ -231,57 +231,11 @@
   font-weight: 600;
   line-height: 1.35;
 }
-.ah-question-done {
-  display: flex;
-  gap: 9px;
-  margin: 2px var(--ah-s5) 12px;
-  border-radius: var(--ah-r-sm);
-  line-height: 1.35;
-}
-.ah-question-done:focus-visible {
-  outline: var(--ah-focus-width) solid var(--ah-focus);
-  outline-offset: var(--ah-focus-offset);
-}
-.ah-question-done svg {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 2px;
-  color: var(--ah-accent-ink);
-}
-/* biome-ignore lint/style/noDescendingSpecificity: The done note nests inside its own selector context. */
-.ah-question-done > span > span {
-  display: block;
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
-}
-.ah-question-done strong {
-  font-weight: 600;
-}
 .ah-question-draft {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* An answered card settles to its chosen answer; cards below follow as the
-   open list folds and the done state unfolds. */
-.ah-question-swap {
-  display: block;
-  min-width: 0;
-}
-.ah-question-swap-pane {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--ah-expand);
-}
-.ah-question-swap-pane[data-open] {
-  grid-template-rows: 1fr;
-}
-.ah-question-swap-inner {
-  min-height: 0;
-  overflow: hidden;
 }
 
 /* One list of answer rows on the card and on the question's own page. */
@@ -570,6 +524,33 @@
   border-radius: 0;
   background: none;
 }
+.ah-question-inline {
+  border-top: 1px solid var(--ah-line);
+  border-radius: 0 0 calc(var(--ah-r-lg) - 1px) calc(var(--ah-r-lg) - 1px);
+  --ah-answer-row: calc(var(--ah-control-row) + var(--ah-s2) - 1px);
+}
+.ah-question-inline:first-child {
+  border-top: 0;
+  --ah-answer-row: calc(var(--ah-control-row) + var(--ah-s2));
+}
+.ah-question-inline .ah-cbox-field {
+  min-height: var(--ah-answer-row);
+  padding-inline: var(--ah-s5);
+  padding-block: 9px;
+  border-radius: inherit;
+}
+.ah-question-inline:not(:focus-within, :has(.ah-cbox-dictating))
+  .ah-cbox-field {
+  height: var(--ah-answer-row);
+  max-height: var(--ah-answer-row);
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ah-question-inline:not(:focus-within, :has(.ah-cbox-dictating))
+  :is(.ah-crow, .ah-attachment-chips) {
+  display: none;
+}
 .ah-question-field .ah-cbox:has(> .ah-cbox-field:focus) {
   outline: none;
 }
@@ -632,9 +613,6 @@
   background: var(--ah-surface);
   overflow: hidden;
 }
-.ah-question-answer-box .ah-question-done {
-  margin: 8px var(--ah-s5);
-}
 .ah-question-pending {
   display: grid;
   gap: 4px;
@@ -694,7 +672,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ah-question-swap-pane,
   .ah-question-choices button.ah-question-choice,
   .ah-question-swap-inner .ah-question-own {
     transition: none;
@@ -703,6 +680,7 @@
 
 @media (forced-colors: active) {
   .ah-question-link:focus-visible,
+  .ah-question-inline:has(.ah-cbox-field:focus),
   .ah-question-choices
     button.ah-question-choice:is(:focus-visible, [data-focus-visible]),
   .ah-question-swap-inner

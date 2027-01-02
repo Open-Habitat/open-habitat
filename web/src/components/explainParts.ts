@@ -1101,6 +1101,7 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="open-question-thread-entry"]',
     opens: true,
   },
+  P39: { kind: "input", sel: '[data-testid="open-question-inline-answer"]' },
   R01: {
     kind: "panel",
     sel: '[data-testid="terminal-panel"] .xterm, [data-testid="terminal-panel"] [class*="screen"]',

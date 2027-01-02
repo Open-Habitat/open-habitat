@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { workerHostPort } from "../test-ports.mjs";
 import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
 import { holdResponse } from "./held-response";
@@ -149,17 +151,19 @@ for (const viewport of [
     if (phone) await page.getByTestId("slot-conversation").click();
 
     await notice(page).click();
-    await panel(page).getByTestId("open-question-reply").first().click();
-    await expect(page.getByTestId("message-input")).toBeFocused();
-    await expect(page.getByTestId("composer-quote")).toContainText(
-      "Which day should we meet?",
-    );
-    await send(page, "Tuesday works.");
+    const firstAnswer = panel(page)
+      .getByTestId("open-question-inline-answer")
+      .first();
+    await firstAnswer.fill("Tuesday works.");
+    await firstAnswer.press("Control+Enter");
     await expect(notice(page)).toContainText(/1 (avoin|open)/);
-    if (phone) await notice(page).click();
     await expect(panel(page)).not.toContainText("Which day should we meet?");
-    await panel(page).getByTestId("open-question-reply").click();
-    await send(page, "Use the smaller budget.");
+    const nextAnswer = panel(page).getByTestId("open-question-inline-answer");
+    await nextAnswer.fill("Use the smaller budget.");
+    await expect(
+      panel(page).getByTestId("open-question-send-answer"),
+    ).toBeEnabled();
+    await nextAnswer.press("Control+Enter");
     await expect(notice(page)).toHaveCount(0);
   });
 }
@@ -589,9 +593,6 @@ test("@question-writing a preset leaves its unsent draft when native history clo
   );
   await expect(question.getByTestId("attachment-progress")).toHaveCount(0);
   await question.getByTestId("open-question-choice").first().click();
-  await expect(
-    question.getByTestId("open-question-pending-answer"),
-  ).toContainText("Keep the backups");
   await expect(question).toHaveCount(0);
   await panel(page).getByTestId("open-question-move-draft").click();
   await expect(message).toHaveValue(
@@ -826,20 +827,11 @@ for (const width of [1440, 390]) {
     await details(page).first().click();
     await questionPage.getByTestId("open-question-choice").first().click();
     await expect(questionPage).toHaveCount(0);
-    await expect(pending(page)).toHaveCount(1);
-    await expect(pending(page)).toContainText("Keep the backups");
-    await expect(pending(page)).toContainText(
-      width === 390 ? "Jos muutat mielesi" : "If you change your mind",
+    await expect(pending(page)).toHaveCount(0);
+    await expect(panel(page)).not.toContainText(
+      "May I delete the old backups?",
     );
-    const answeredCard = panel(page)
-      .locator(".ah-question-item")
-      .filter({ hasText: "May I delete the old backups?" });
-    await expect(answeredCard.getByTestId("open-question-choice")).toHaveCount(
-      0,
-    );
-    await expect(
-      answeredCard.getByTestId("open-question-pending-answer"),
-    ).toBeVisible();
+    await expect(panel(page)).toContainText("Should I check the new backup?");
     await expect(panel(page).getByTestId("open-question-own")).toHaveCount(0);
     await expect(
       panel(page).getByTestId("open-question-answer-input"),
@@ -848,7 +840,9 @@ for (const width of [1440, 390]) {
       path: info.outputPath(`pending-answer-${width}.png`),
     });
     await details(page).last().click();
-    await questionPage.getByTestId("open-question-choice").first().click();
+    const nextChoice = questionPage.getByTestId("open-question-choice").first();
+    await expect(nextChoice).toBeEnabled();
+    await nextChoice.click();
     await expect(panel(page)).toHaveCount(0);
     await expect(notice(page)).toHaveCount(0);
 
@@ -1048,9 +1042,11 @@ for (const language of ["fi", "en-US"] as const) {
         path: info.outputPath(`notice-${language}-${width}.png`),
       });
       await notice(page).press("Enter");
-      const reply = panel(page).getByTestId("open-question-reply").first();
+      const reply = panel(page)
+        .getByTestId("open-question-inline-answer")
+        .first();
       await reply.hover();
-      await expect(card).toHaveAttribute("data-card", "P23");
+      await expect(card).toHaveAttribute("data-card", "P39");
       await expect(card).toBeInViewport();
       await page.screenshot({
         path: info.outputPath(`panel-${language}-${width}.png`),
@@ -1990,37 +1986,26 @@ for (const mode of ["idle", "working"] as const) {
     await panel(page).getByTestId("open-question-details").first().click();
     const choice = panel(page).getByTestId("open-question-choice").first();
     await choice.click();
-    const pending = panel(page).getByTestId("open-question-pending-answer");
-    if (mode === "idle") {
-      await expect(panel(page)).toHaveCount(0);
-      await expect(notice(page)).toHaveCount(0);
-    } else {
-      await expect(pending.first()).toBeVisible();
-      const answeredCard = panel(page)
-        .locator(".ah-question-item")
-        .filter({ hasText: "May I delete the old backups?" });
-      await expect(
-        answeredCard.getByTestId("open-question-choice"),
-      ).toHaveCount(0);
-      await expect(notice(page)).toContainText(/1 (avoin|open)/);
-    }
+    const expectGone = async () => {
+      if (mode === "idle") {
+        await expect(panel(page)).toHaveCount(0);
+        await expect(notice(page)).toHaveCount(0);
+      } else {
+        await expect(panel(page)).not.toContainText(
+          "May I delete the old backups?",
+        );
+        await expect(panel(page)).toContainText(
+          "Should I check the new backup?",
+        );
+        await expect(notice(page)).toContainText(/1 (avoin|open)/);
+      }
+    };
+    await expectGone();
     release();
     await expect.poll(() => posted).toBe(1);
     await expect.poll(() => staleReads).toBeGreaterThan(0);
     // A slow or stale history read does not offer the question again.
-    if (mode === "idle") {
-      await expect(panel(page)).toHaveCount(0);
-      await expect(notice(page)).toHaveCount(0);
-    } else {
-      await expect(pending.first()).toBeVisible();
-      const answeredCard = panel(page)
-        .locator(".ah-question-item")
-        .filter({ hasText: "May I delete the old backups?" });
-      await expect(
-        answeredCard.getByTestId("open-question-choice"),
-      ).toHaveCount(0);
-      await expect(notice(page)).toContainText(/1 (avoin|open)/);
-    }
+    await expectGone();
     await page.unroute(`**/api/v1/agents/pi:${id}/history*`);
     await page.unroute("**/api/v1/snapshot");
     if (mode === "working")
@@ -2572,10 +2557,8 @@ for (const width of [1440, 390]) {
     expect(stacked).toBe(true);
 
     await expect(own.getByTestId("open-question-choice")).toHaveCount(0);
-    const ownButton = own.getByTestId("open-question-own");
-    await expect(ownButton).toBeVisible();
-    await ownButton.click();
-    const field = panel(page).getByTestId("open-question-answer-input");
+    const field = own.getByTestId("open-question-inline-answer");
+    await field.click();
     await expect(field).toBeVisible();
     await expect(field).toBeFocused();
   });
@@ -2604,11 +2587,11 @@ for (const [width, language] of [
     await page.screenshot({
       path: info.outputPath(`explain-choice-${language}-${width}.png`),
     });
-    const own = panel(page).getByTestId("open-question-own");
+    const own = panel(page).getByTestId("open-question-inline-answer").first();
     await own.hover();
-    await expect(explain).toHaveAttribute("data-card", "P28");
+    await expect(explain).toHaveAttribute("data-card", "P39");
     await expect(explain).toContainText(
-      language === "fi" ? "jatkaa" : "continue",
+      language === "fi" ? "Kenttä kasvaa" : "field grows",
     );
     await expect(explain).toBeInViewport();
     await page.screenshot({
@@ -2617,61 +2600,82 @@ for (const [width, language] of [
   });
 }
 
-// Sample the browser's real CSS transition at known positions. A slowed
-// browser can miss an entire 180 ms transition between two paint callbacks.
-async function recordCardSettle(page: Page) {
-  await page.evaluate(() => {
-    const card = document.querySelector<HTMLElement>(".ah-question-item");
-    const next = card?.nextElementSibling;
-    if (!card || !next) throw new Error("Expected two question cards");
-    const view = window as Window & {
-      cardSettle?: { h: number; next: number }[];
-    };
-    delete view.cardSettle;
-    function sample(event: TransitionEvent) {
-      if (event.propertyName !== "grid-template-rows") return;
-      card?.removeEventListener("transitionrun", sample);
-      const motions = card
-        ?.getAnimations({ subtree: true })
-        .filter(
-          (animation): animation is CSSTransition =>
-            animation instanceof CSSTransition &&
-            animation.transitionProperty === "grid-template-rows",
-        );
-      if (!motions?.length) throw new Error("Expected a card transition");
-      const clocks = motions.map((animation) => animation.currentTime);
-      view.cardSettle = [0, 0.25, 0.5, 0.75, 0.99].map((progress) => {
-        for (const animation of motions) {
-          animation.currentTime =
-            Number(animation.effect?.getTiming().duration) * progress;
-        }
-        return {
-          h: card?.getBoundingClientRect().height ?? 0,
-          next: next?.getBoundingClientRect().top ?? 0,
-        };
+for (const width of [390, 900, 1280]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`@own-answer-card writes and sends from the card (${width}, ${theme})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme });
+      await open(page);
+      await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+      const { conversation } = await openQuestion(page);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await notice(page).click();
+      const card = panel(page).locator(".ah-question-item").filter({
+        hasText: "May I delete the old backups?",
       });
-      for (const [index, animation] of motions.entries())
-        animation.currentTime = clocks[index];
-    }
-    card.addEventListener("transitionrun", sample);
-  });
-  return async () => {
-    const frames = () =>
-      page.evaluate(
-        () =>
-          (window as Window & { cardSettle?: { h: number; next: number }[] })
-            .cardSettle ?? [],
+      const field = card.getByTestId("open-question-inline-answer");
+      const next = panel(page).locator(".ah-question-item").filter({
+        hasText: "Should I check the new backup?",
+      });
+      const pictures = process.env.OH_CAPTURE_DIR;
+      if (pictures) await mkdir(pictures, { recursive: true });
+      const capture = async (state: string) => {
+        if (pictures)
+          await page.screenshot({
+            path: join(pictures, `${width}-${theme}-${state}.png`),
+          });
+      };
+      await expect(field).toBeVisible();
+      await expect(card.getByTestId("open-question-send-answer")).toBeHidden();
+      const height = () =>
+        field.evaluate((el) => el.getBoundingClientRect().height);
+      const restHeight = await height();
+      await capture("rest");
+      await field.click();
+      if (width === 390) await page.setViewportSize({ width, height: 560 });
+      await expect(field).toBeFocused();
+      await expect(field).toBeInViewport();
+      await expect(card.getByTestId("attach-file")).toBeVisible();
+      await capture("focus");
+      const text =
+        "Keep a separate copy of the sample index.\n\nCheck it against the retained inventory.\nLeave the source files untouched.";
+      await field.fill(text);
+      await expect.poll(height).toBeGreaterThan(restHeight);
+      await expect(field).toHaveValue(text);
+      await capture("long");
+      await field.press("Tab");
+      await card.getByTestId("open-question-details").click();
+      const detail = panel(page).getByTestId("open-question-page");
+      await expect(
+        detail.getByTestId("open-question-answer-input"),
+      ).toHaveValue(text);
+      await detail.getByTestId("open-question-list-back").click();
+      await expect(field).toHaveValue(text);
+      await expect.poll(height).toBe(restHeight);
+      await field.click();
+      const held = await holdResponse(page, recoverySendRoute, "POST");
+      await field.press("Control+Enter");
+      await expect(card).toHaveCount(0);
+      await expect(
+        next.getByTestId("open-question-inline-answer"),
+      ).toBeEditable();
+      await expect(panel(page).getByTestId("open-question-page")).toHaveCount(
+        0,
       );
-    await expect.poll(async () => (await frames()).length).toBe(5);
-    return frames();
-  };
+      await capture("sent");
+      const receipt = await held.reply;
+      expect(receipt.status).toBe(200);
+      await receipt.release();
+      await expectOneNativeSend(page, conversation, text);
+    });
+  }
 }
 
-test("@open-question-look the answer row and the card settle to the chosen answer and the cards below follow", async ({
+test("@open-question-look a preset leaves at the press and a refusal returns it", async ({
   page,
 }) => {
-  test.setTimeout(90000);
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await open(page);
   await openQuestionsAndSettle(page, "Fixture: open two backup questions");
@@ -2679,7 +2683,7 @@ test("@open-question-look the answer row and the card settle to the chosen answe
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/v1/conversations/*/send", async (route) => {
+  await page.route(recoverySendRoute, async (route) => {
     await gate;
     await route.fulfill({
       status: 409,
@@ -2687,211 +2691,19 @@ test("@open-question-look the answer row and the card settle to the chosen answe
     });
   });
   await notice(page).click();
-  const item = panel(page).locator(".ah-question-item").first();
-  const choice = item.getByTestId("open-question-choice").first();
-  await expect(choice).toBeEnabled();
-  const outside = () =>
-    page.evaluate(() => {
-      const stream = document
-        .querySelector(".ah-conversation-stream")
-        ?.getBoundingClientRect();
-      const composer = document
-        .querySelector(".ah-composer")
-        ?.getBoundingClientRect();
-      return {
-        stream: stream && {
-          top: stream.top,
-          left: stream.left,
-          width: stream.width,
-          height: stream.height,
-        },
-        composer: composer && {
-          top: composer.top,
-          left: composer.left,
-          width: composer.width,
-          height: composer.height,
-        },
-      };
-    });
-  const beforeOutside = await outside();
-  const colorAfterTransition = () =>
-    choice.evaluate(async (el) => {
-      // Hover and press each start a CSS transition. Sample the outcome, not
-      // its first frame, and do not mistake an unfinished hover for a press.
-      void getComputedStyle(el).backgroundColor;
-      await Promise.allSettled(
-        el
-          .getAnimations()
-          .filter(
-            (animation) =>
-              animation instanceof CSSTransition &&
-              animation.transitionProperty === "background-color",
-          )
-          .map((animation) => animation.finished),
-      );
-      return getComputedStyle(el).backgroundColor;
-    });
-  const base = await colorAfterTransition();
-  await choice.hover();
-  await expect.poll(colorAfterTransition).not.toBe(base);
-  const hover = await colorAfterTransition();
-  const box = await choice.boundingBox();
-  expect(box).not.toBeNull();
-  await page.mouse.move(
-    (box?.x ?? 0) + (box?.width ?? 0) / 2,
-    (box?.y ?? 0) + (box?.height ?? 0) / 2,
-  );
-  await page.mouse.down();
-  await expect.poll(colorAfterTransition).not.toBe(hover);
-  const readFrames = await recordCardSettle(page);
-  await page.mouse.up();
-  const done = item.getByTestId("open-question-pending-answer");
-  await expect(done).toBeVisible();
-  await expect(done).toBeFocused();
-  await expect(done.locator("svg")).toBeVisible();
-  const frames = await readFrames();
-  await expect(item.locator(".ah-question-choice")).toHaveCount(0);
-  const oldHeight = frames[0].h;
-  const newHeight = frames.at(-1)?.h ?? oldHeight;
-  expect(newHeight).toBeLessThan(oldHeight - 20);
-  expect(
-    frames.filter((f) => f.h < oldHeight - 0.5 && f.h > newHeight + 0.5),
-  ).not.toHaveLength(0);
-  const oldNext = frames[0].next ?? 0;
-  const newNext = frames.at(-1)?.next ?? oldNext;
-  expect(newNext).toBeLessThan(oldNext - 20);
-  expect(
-    frames.filter(
-      (f) => (f.next ?? 0) < oldNext - 0.5 && (f.next ?? 0) > newNext + 0.5,
-    ),
-  ).not.toHaveLength(0);
-  for (let i = 1; i < frames.length; i++) {
-    expect(frames[i].h).toBeLessThanOrEqual(frames[i - 1].h + 0.75);
-    expect(frames[i].next ?? 0).toBeLessThanOrEqual(
-      (frames[i - 1].next ?? 0) + 0.75,
-    );
-  }
-  expect(await outside()).toEqual(beforeOutside);
-  const refusal = page.waitForResponse(
-    (response) => response.url().endsWith("/send") && response.status() === 409,
-  );
+  const first = panel(page).locator(".ah-question-item").filter({
+    hasText: "May I delete the old backups?",
+  });
+  const second = panel(page).locator(".ah-question-item").filter({
+    hasText: "Should I check the new backup?",
+  });
+  await first.getByTestId("open-question-choice").first().click();
+  await expect(first).toHaveCount(0);
+  await expect(
+    second.getByTestId("open-question-inline-answer"),
+  ).toBeEditable();
   release();
-  await refusal;
-});
-
-test("@open-question-look the last card is seen answered before the panel closes", async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await open(page);
-  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
-  await notice(page).click();
-  await panel(page).getByTestId("open-question-details").click();
-  const choice = panel(page).getByTestId("open-question-choice").first();
-  await expect(choice).toBeEnabled();
-  await page.evaluate(() => {
-    const times = { done: 0, gone: 0 };
-    const started = performance.now();
-    const panelNode = document.querySelector(
-      '[data-testid="open-questions-panel"]',
-    );
-    const observer = new MutationObserver(() => {
-      if (
-        !times.done &&
-        document.querySelector('[data-testid="open-question-pending-answer"]')
-      )
-        times.done = performance.now() - started;
-      if (!panelNode?.isConnected && !times.gone)
-        times.gone = performance.now() - started;
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    (window as unknown as { __closeTimes: typeof times }).__closeTimes = times;
-  });
-  const started = Date.now();
-  await choice.click();
-  await expect(panel(page)).toHaveCount(0);
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () =>
-            (
-              window as unknown as {
-                __closeTimes: { done: number; gone: number };
-              }
-            ).__closeTimes.gone,
-        ),
-      { timeout: 1000 },
-    )
-    .toBeGreaterThan(0);
-  const times = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __closeTimes: { done: number; gone: number };
-        }
-      ).__closeTimes,
-  );
-  expect(times.done).toBeGreaterThan(0);
-  // A page deliberately gives the answer about a second to be read,
-  // including the card's much shorter collapse transition.
-  expect(times.gone - times.done).toBeGreaterThan(850);
-  expect(times.gone - times.done).toBeLessThan(1600);
-  expect(Date.now() - started).toBeLessThan(5000);
-  await expect(page.getByTestId("message-input")).toBeFocused();
-});
-
-test("@open-question-look a refused answer opens the list again with the same settle", async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await open(page);
-  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let entered!: () => void;
-  const hit = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  await page.route("**/api/v1/conversations/*/send", async (route) => {
-    entered();
-    await gate;
-    await route.fulfill({
-      status: 409,
-      json: { error: { code: "reply_target_gone" } },
-    });
-  });
-  await notice(page).click();
-  const item = panel(page).locator(".ah-question-item").first();
-  const choice = item.getByTestId("open-question-choice").first();
-  await expect(choice).toBeEnabled();
-  await choice.click();
-  await hit;
-  await expect(item.getByTestId("open-question-pending-answer")).toBeVisible();
-  await expect(choice).toHaveCount(0);
-  const answeredHeight = await item.evaluate(
-    (el) => el.getBoundingClientRect().height,
-  );
-  const readFrames = await recordCardSettle(page);
-  release();
-  await expect(item.getByTestId("open-question-choice")).toHaveCount(2);
-  await expect(item.getByTestId("open-question-pending-answer")).toHaveCount(0);
-  const frames = await readFrames();
-  const openedHeight = frames.at(-1)?.h ?? answeredHeight;
-  expect(openedHeight).toBeGreaterThan(answeredHeight + 20);
-  expect(
-    frames.filter(
-      (f) => f.h > answeredHeight + 0.5 && f.h < openedHeight - 0.5,
-    ),
-  ).not.toHaveLength(0);
-  for (let i = 1; i < frames.length; i++)
-    expect(frames[i].h).toBeGreaterThanOrEqual(frames[i - 1].h - 0.75);
+  await expect(first.getByTestId("open-question-choice")).toHaveCount(2);
 });
 
 test("@open-question-look forced colours keep the answer focus and chosen answer visible", async ({
@@ -2936,9 +2748,10 @@ test("@open-question-look forced colours keep the answer focus and chosen answer
   expect(ring.row).toBeGreaterThanOrEqual(32);
   const first = panel(page).locator(".ah-question-item").first();
   await first.getByTestId("open-question-choice").first().click();
-  const done = first.getByTestId("open-question-pending-answer");
-  await expect(done).toBeVisible();
-  await expect(done.locator("svg")).toBeVisible();
+  await expect(panel(page)).not.toContainText("May I delete the old backups?");
+  await expect(
+    panel(page).getByTestId("open-question-inline-answer"),
+  ).toBeVisible();
 });
 
 test("@open-question-look a real double press answers only the first question", async ({
@@ -2957,6 +2770,7 @@ test("@open-question-look a real double press answers only the first question", 
   await notice(page).click();
   const first = panel(page).locator(".ah-question-item").first();
   const second = panel(page).locator(".ah-question-item").nth(1);
+  const secondText = await second.locator(".ah-question-text").innerText();
   const choice = first.getByTestId("open-question-choice").last();
   await expect(choice).toBeEnabled();
   const box = await choice.boundingBox();
@@ -2967,8 +2781,11 @@ test("@open-question-look a real double press answers only the first question", 
   await page.clock.install({ time: now });
   await page.clock.pauseAt(new Date(now.getTime() + 1000));
   await page.mouse.click(x, y);
-  await expect(first.getByTestId("open-question-pending-answer")).toBeVisible();
-  const underPointer = second.getByTestId("open-question-choice");
+  await expect(panel(page).locator(".ah-question-item")).toHaveCount(1);
+  const next = panel(page)
+    .locator(".ah-question-item")
+    .filter({ hasText: secondText });
+  const underPointer = next.getByTestId("open-question-choice");
   const target = await underPointer.evaluateAll(
     (rows, { x, y }) =>
       rows.findIndex((row) => row.contains(document.elementFromPoint(x, y))),
@@ -2982,9 +2799,7 @@ test("@open-question-look a real double press answers only the first question", 
   await page.clock.runFor(250);
   await page.mouse.down({ clickCount: 2 });
   await page.mouse.up({ clickCount: 2 });
-  await expect(second.getByTestId("open-question-pending-answer")).toHaveCount(
-    0,
-  );
+  await expect(next).toBeVisible();
   await expect(targetRow).toBeEnabled();
   // The same coordinates do send that answer once the guard expires. The
   // last answer closes the panel, so look for it in the native queue.

@@ -86,7 +86,6 @@ import {
   OpenQuestionsList,
   OpenQuestionsNotice,
   type PanelQuestion,
-  questionMotionMs,
 } from "../components/OpenQuestions";
 import { PhoneWaitingRow } from "../components/PhoneWaitingRow";
 import {
@@ -3049,123 +3048,117 @@ function BrowserConversationContent({
       source: "agent",
       linkText: true,
       pendingAnswer,
-      page:
-        q.details ||
-        q.effects?.length ||
-        q.recommended !== undefined ||
-        q.ready?.length ||
-        q.offers?.length ||
-        q.thread?.length ||
-        q.withdrawn ||
-        draft(q.entry_key) ||
-        draft(draftKey)
-          ? {
-              details: q.details,
-              effects: q.effects,
-              recommended: q.recommended,
-              ready: q.ready,
-              offline,
-              draft: draft(q.entry_key),
-              sendNotice: sendUnknown ? (
-                <WarningBannerView
-                  data-testid="send-uncertain"
-                  data-reason={sendUnknown}
-                  data-state={recheckState}
-                  tone="neutral"
-                  title={txt.sendUncertain}
-                  actions={
-                    !connectionQuiet && csrf ? conversationRecheck : undefined
-                  }
-                >
-                  {receipt}
-                </WarningBannerView>
-              ) : questionSend?.state === "rejected" && receipt ? (
-                <p className="ah-question-thread-status" role="status">
-                  {receipt}
-                </p>
-              ) : undefined,
-              moveDraft: (kind) =>
-                moveQuestionDraft(kind === "answer" ? q.entry_key : draftKey),
-              changeDraft: (text) => {
-                typed(text);
-                changeDraft(q.entry_key, text);
-              },
-              thread: q.thread,
-              withdrawn: q.withdrawn,
-              recommendationChanged: q.recommendation_changed,
-              priorRecommendation: q.prior_recommendation,
-              askDraft: draft(draftKey),
-              askObserved,
-              changeAskDraft: controlled
-                ? (text) => changeDraft(draftKey, text)
-                : undefined,
-              ask:
-                canRespond && !pendingClarify
-                  ? (text, origin) => {
-                      const replyTo: ReplyTo = {
-                        entry_key: q.entry_key,
-                        clarify: true,
-                      };
-                      const command = nextMessageCommand(text, replyTo);
-                      updateQuestionPanel((memory) =>
-                        withPending(memory, {
-                          command,
-                          entryKey: q.entry_key,
-                          draftKey:
-                            origin === "answer" ? q.entry_key : draftKey,
-                          text,
-                          kind: "clarify",
-                        }),
-                      );
-                      tell(text, replyTo, command, "follow_up");
-                    }
-                  : undefined,
-              offers:
-                id &&
-                ownQuestion &&
-                q.offers?.map((offer) => (
-                  <QuestionOffer
-                    key={`${id}:${offer}`}
-                    id={offer}
-                    conversation={id}
-                    conversations={questionConversations}
-                  />
-                )),
-              send: canRespond
-                ? (answer, origin) => {
-                    const replyTo = { entry_key: q.entry_key };
-                    const command = nextMessageCommand(answer, replyTo);
-                    tell(
-                      answer,
-                      replyTo,
-                      command,
-                      origin === "own" ? "follow_up" : undefined,
-                    );
-                    if (origin === "own" && handedOver(command))
-                      updateQuestionPanel((memory) =>
-                        withPending(memory, {
-                          command,
-                          entryKey: q.entry_key,
-                          draftKey: q.entry_key,
-                          text: answer.trim(),
-                          kind: "answer",
-                        }),
-                      );
-                  }
-                : undefined,
-              field,
-              changeField: (next) =>
+      page: {
+        detailsAvailable: !!(
+          q.details ||
+          q.effects?.length ||
+          q.recommended !== undefined ||
+          q.ready?.length ||
+          q.offers?.length ||
+          q.thread?.length ||
+          q.withdrawn
+        ),
+        details: q.details,
+        effects: q.effects,
+        recommended: q.recommended,
+        ready: q.ready,
+        offline,
+        readOnly: !ownQuestion,
+        draft: draft(q.entry_key),
+        sendNotice: sendUnknown ? (
+          <WarningBannerView
+            data-testid="send-uncertain"
+            data-reason={sendUnknown}
+            data-state={recheckState}
+            tone="neutral"
+            title={txt.sendUncertain}
+            actions={!connectionQuiet && csrf ? conversationRecheck : undefined}
+          >
+            {receipt}
+          </WarningBannerView>
+        ) : questionSend?.state === "rejected" && receipt ? (
+          <p className="ah-question-thread-status" role="status">
+            {receipt}
+          </p>
+        ) : undefined,
+        moveDraft: (kind) =>
+          moveQuestionDraft(kind === "answer" ? q.entry_key : draftKey),
+        changeDraft: (text) => {
+          typed(text);
+          changeDraft(q.entry_key, text);
+        },
+        thread: q.thread,
+        withdrawn: q.withdrawn,
+        recommendationChanged: q.recommendation_changed,
+        priorRecommendation: q.prior_recommendation,
+        askDraft: draft(draftKey),
+        askObserved,
+        changeAskDraft: controlled && ownQuestion
+          ? (text) => changeDraft(draftKey, text)
+          : undefined,
+        ask:
+          canRespond && !pendingClarify
+            ? (text, origin) => {
+                const replyTo: ReplyTo = {
+                  entry_key: q.entry_key,
+                  clarify: true,
+                };
+                const command = nextMessageCommand(text, replyTo);
                 updateQuestionPanel((memory) =>
-                  withField(memory, questionId, next),
-                ),
-              scrollTop: questionPanelMemory.scrolls[questionId],
-              onScroll: (top) =>
-                updateQuestionPanel(
-                  (memory) => withScroll(memory, questionId, top),
-                  false,
-                ),
+                  withPending(memory, {
+                    command,
+                    entryKey: q.entry_key,
+                    draftKey: origin === "answer" ? q.entry_key : draftKey,
+                    text,
+                    kind: "clarify",
+                  }),
+                );
+                tell(text, replyTo, command, "follow_up");
+              }
+            : undefined,
+        offers:
+          id &&
+          ownQuestion &&
+          q.offers?.map((offer) => (
+            <QuestionOffer
+              key={`${id}:${offer}`}
+              id={offer}
+              conversation={id}
+              conversations={questionConversations}
+            />
+          )),
+        send: canRespond
+          ? (answer, origin) => {
+              const replyTo = { entry_key: q.entry_key };
+              const command = nextMessageCommand(answer, replyTo);
+              tell(
+                answer,
+                replyTo,
+                command,
+                origin === "own" ? "follow_up" : undefined,
+              );
+              if (origin === "own" && handedOver(command))
+                updateQuestionPanel((memory) =>
+                  withPending(memory, {
+                    command,
+                    entryKey: q.entry_key,
+                    draftKey: q.entry_key,
+                    text: answer.trim(),
+                    kind: "answer",
+                  }),
+                );
             }
           : undefined,
+        field,
+        changeField: (next) =>
+          updateQuestionPanel((memory) => withField(memory, questionId, next)),
+        scrollTop: questionPanelMemory.scrolls[questionId],
+        onScroll: (top) =>
+          updateQuestionPanel(
+            (memory) => withScroll(memory, questionId, top),
+            false,
+          ),
+      },
       act:
         id &&
         controlled &&
@@ -3417,9 +3410,6 @@ function BrowserConversationContent({
     held.local,
     updateQuestionPanel,
   ]);
-  const answeredPending = panelQuestions.some(
-    (q) => q.pendingAnswer !== undefined && q.page && !q.page.withdrawn,
-  );
   const closeQuestions =
     questionsSlot?.active &&
     questionsSettled &&
@@ -3444,26 +3434,8 @@ function BrowserConversationContent({
       closeQuestions();
       return;
     }
-    // Preserve the choice settle for the existing preset path.
-    const wait = selectedQuestion
-      ? 1000
-      : answeredPending
-        ? questionMotionMs()
-        : 0;
-    if (wait === 0) {
-      closeQuestions();
-      return;
-    }
-    const timer = setTimeout(closeQuestions, wait);
-    return () => clearTimeout(timer);
-  }, [
-    id,
-    closeQuestions,
-    answeredPending,
-    selectedQuestion,
-    lastOwnAnswer,
-    questionDraftScope,
-  ]);
+    closeQuestions();
+  }, [id, closeQuestions, selectedQuestion, lastOwnAnswer, questionDraftScope]);
   const questionsOpener = useRef<HTMLButtonElement>(null);
   const reopenQuestions = questionsSlot?.reopen;
   const recoveredOwnAnswer = closedForOwnAnswer.current;

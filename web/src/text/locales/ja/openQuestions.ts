@@ -21,8 +21,6 @@ export default locale("ja", openQuestionsText, {
   prepared: "エージェントがあらかじめ答えた項目",
   clarifications: "エージェントへの確認",
   askClarification: "詳しく質問",
-  clarificationMeaning:
-    "エージェントに質問しています。元の質問は未回答のままです。",
   clarificationTooLong: "質問が長すぎます。",
   clarificationSlash: "コマンドではなく、質問を入力してください。",
   ask: "質問する",
@@ -40,7 +38,6 @@ export default locale("ja", openQuestionsText, {
   ownerAnswers: "会話の所有者だけが回答できます",
   ownAnswer: "自分の言葉で回答",
   continueOwn: "自分の回答を続ける",
-  answerMeaning: "回答として送信します。この質問は回答済みになります。",
   sendAnswer: "回答を送信",
   checkQuestion:
     "エージェントへの質問ではありませんか？回答として送信すると、この質問は回答済みになります。",
@@ -49,10 +46,6 @@ export default locale("ja", openQuestionsText, {
   clarificationFor: (question) => `確認したい質問：${question}`,
   answerPlaceholder: "自分の言葉で答える",
   askPlaceholder: "エージェントに聞く",
-  answerHint: "回答を送ると質問は閉じます。Enterで改行します。",
-  answerAttachmentHint:
-    "回答を送ると質問は閉じます。Enterで改行します。添付は回答と一緒に送信されます。",
-  clarificationHint: "元の質問は閉じません。Enterで送信します。",
   continueClarification: "確認の続きを書く",
   skills: "スキル",
   mentionSkill: "回答にスキル名を入れる",
@@ -64,8 +57,6 @@ export default locale("ja", openQuestionsText, {
   writeMessage: "メッセージを書く",
   notAvailable: "今は送信できません。",
   offline: "オフラインです。回答を送信できません。",
-  answerPending:
-    "回答しました。考えが変わった場合は、メッセージを送信してください。",
   offerTab: (title) => `新しいタブで開く：${title}`,
   offerStatus: {
     loading: "成果物を確認しています…",

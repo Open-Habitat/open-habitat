@@ -29,7 +29,6 @@ const fi = {
   prepared: "Agentti vastasi näihin valmiiksi",
   clarifications: "Selvennykset",
   askClarification: "Kysy selvennystä",
-  clarificationMeaning: "Kysyt agentilta. Avoin kysymys jää auki.",
   clarificationTooLong: "Kysymys on liian pitkä.",
   clarificationSlash: "Kirjoita kysymys, ei komentoa.",
   ask: "Kysy",
@@ -46,7 +45,6 @@ const fi = {
   ownerAnswers: "Vain keskustelun omistaja voi vastata",
   ownAnswer: "Oma vastaus",
   continueOwn: "Jatka omaa vastausta",
-  answerMeaning: "Vastaat. Avoin kysymys sulkeutuu.",
   sendAnswer: "Lähetä vastaus",
   checkQuestion:
     "Oliko tämä kysymys agentille? Vastauksen lähettäminen sulkee avoimen kysymyksen.",
@@ -56,10 +54,6 @@ const fi = {
     `Selvennyspyyntö kysymykseen: ${question}`,
   answerPlaceholder: "Vastaa omin sanoin",
   askPlaceholder: "Kysy agentilta",
-  answerHint: "Vastaus sulkee kysymyksen. Enter vaihtaa riviä.",
-  answerAttachmentHint:
-    "Vastaus sulkee kysymyksen. Enter vaihtaa riviä. Liite lähtee vastauksen mukana.",
-  clarificationHint: "Kysymys jää auki. Enter lähettää.",
   continueClarification: "Jatka selvennyspyyntöä",
   skills: "Taidot",
   mentionSkill: "Mainitse taito vastauksessa",
@@ -71,7 +65,6 @@ const fi = {
   writeMessage: "Kirjoita viesti",
   notAvailable: "Lähettäminen ei onnistu juuri nyt.",
   offline: "Yhteys on poikki. Vastausta ei voi lähettää.",
-  answerPending: "Vastattu. Jos muutat mielesi, lähetä viesti.",
   offerTab: (title: string) => `Avaa uudessa välilehdessä: ${title}`,
   offerStatus: {
     loading: "Tarkistetaan tuotosta…",
@@ -104,7 +97,6 @@ export const openQuestionsText = catalog(fi, {
   prepared: "The agent answered these in advance",
   clarifications: "Clarifications",
   askClarification: "Ask for clarification",
-  clarificationMeaning: "You’re asking the agent. The question stays open.",
   clarificationTooLong: "The question is too long.",
   clarificationSlash: "Write a question, not a command.",
   ask: "Ask",
@@ -121,7 +113,6 @@ export const openQuestionsText = catalog(fi, {
   ownerAnswers: "Only the conversation owner can answer",
   ownAnswer: "Answer in your own words",
   continueOwn: "Continue your own answer",
-  answerMeaning: "You’re answering. This closes the open question.",
   sendAnswer: "Send answer",
   checkQuestion:
     "Did you mean to ask the agent something? Sending this as an answer closes the open question.",
@@ -130,10 +121,6 @@ export const openQuestionsText = catalog(fi, {
   clarificationFor: (question) => `Clarification about: ${question}`,
   answerPlaceholder: "Answer in your own words",
   askPlaceholder: "Ask the agent",
-  answerHint: "Your answer closes the question. Enter starts a new line.",
-  answerAttachmentHint:
-    "Your answer closes the question. Enter starts a new line. Attachments go with your answer.",
-  clarificationHint: "The question stays open. Enter sends.",
   continueClarification: "Continue asking for clarification",
   skills: "Skills",
   mentionSkill: "Mention a skill in your answer",
@@ -145,7 +132,6 @@ export const openQuestionsText = catalog(fi, {
   writeMessage: "Write a message",
   notAvailable: "You can’t send this right now.",
   offline: "You’re offline. You can’t send an answer yet.",
-  answerPending: "Answered. If you change your mind, send a message.",
   offerTab: (title) => `Open in a new tab: ${title}`,
   offerStatus: {
     loading: "Checking the output…",

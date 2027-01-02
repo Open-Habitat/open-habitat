@@ -2499,6 +2499,11 @@ export default locale("zh-CN", explainModeText, {
       name: "追问回复",
       lead: "展开或收起智能体对该追问的回复。",
     },
+    P39: {
+      name: "用自己的话回答",
+      lead: "在这里写下你的回答。输入时，输入框会随文字增多而展开。",
+      know: "按 Enter 换行，按 Ctrl/⌘+Enter 发送。",
+    },
     R01: {
       name: "终端",
       lead: "工作区文件夹中的普通命令行，以你自己的用户身份运行。",

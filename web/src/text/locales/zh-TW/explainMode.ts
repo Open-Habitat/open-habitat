@@ -2499,6 +2499,11 @@ export default locale("zh-TW", explainModeText, {
       name: "追問回覆",
       lead: "展開或收合代理程式對這則追問的回覆。",
     },
+    P39: {
+      name: "用自己的話回答",
+      lead: "在這裡寫下你的回答。輸入時，輸入欄會隨文字增加而展開。",
+      know: "按 Enter 換行，按 Ctrl/⌘+Enter 送出。",
+    },
     R01: {
       name: "終端機",
       lead: "在工作區資料夾中的一般命令列，以你自己的使用者身分執行。",

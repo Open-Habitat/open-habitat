@@ -2605,6 +2605,11 @@ const fi = {
       name: "Selvennys",
       lead: "Avaa tai sulje agentin vastaus tähän selvennyspyyntöön.",
     },
+    P39: {
+      name: "Oma vastaus",
+      lead: "Kirjoita vastauksesi tähän. Kenttä kasvaa kirjoittaessasi.",
+      know: "Enter vaihtaa riviä. Ctrl/⌘+Enter lähettää.",
+    },
     R01: {
       name: "Pääte",
       lead: "Tavallinen komentorivi työtilan kansiossa omana käyttäjänäsi.",
@@ -6444,6 +6449,11 @@ export const explainModeText = catalog(
       P38: {
         name: "Clarification",
         lead: "Opens or closes the agent’s reply to this clarification request.",
+      },
+      P39: {
+        name: "Answer in your own words",
+        lead: "Write your answer here. The field grows as you type.",
+        know: "Enter starts a new line. Ctrl/⌘+Enter sends.",
       },
       R01: {
         name: "Terminal",
