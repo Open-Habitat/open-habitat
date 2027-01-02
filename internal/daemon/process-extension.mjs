@@ -153,6 +153,7 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
   let tasks = 0, waits = 0, unresolved = false, onlyWait = true;
   const readers = [], shellPipeWaits = [];
   const evidenceOut = reportShells ? new Map() : null;
+  let earlyWaitOutput = false, sawShell = false;
   const bounded = async (path, limit) => {
     const file = await open(path, 'r');
     try {
@@ -214,6 +215,7 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           const operands = waitArgvOperands(argv);
           if (!operands.length) return null;
           waits++;
+          if (!argv.includes('--ignore-context-notices') || argv.includes('--progress')) earlyWaitOutput = true;
           if (resolveWaits) {
             const pipes = await nodePipes(base);
             for (const inode of pipes.writable) waitPipes.add(inode);
@@ -248,6 +250,7 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           }
         }
         if (waitShells.has(name)) {
+          sawShell = true;
           if (shellEvidence) {
             const call = (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/);
             shellChecks.push({ pid: current, stat, pipes, ev: shellEvidence.get(current), call });
@@ -319,6 +322,10 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
     }
     const fedByAnother = (pidWanted, inode) => outputs.some(out =>
       out.pid !== pidWanted && out.inodes.has(inode));
+    if (earlyWaitOutput && sawShell) {
+      onlyWait = false;
+      if (evidenceOut) evidenceOut.clear();
+    }
     for (const shell of shellPipeWaits) {
       if (!fedByAnother(shell.pid, shell.inode)) onlyWait = false;
     }

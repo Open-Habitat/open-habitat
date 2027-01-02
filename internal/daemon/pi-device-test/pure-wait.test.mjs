@@ -311,6 +311,21 @@ test('a real process tree decides which wrappers stop without agreement', async 
       await request(path, { op: 'archive_release' });
     } finally { await stopGroup(build.child); }
 
+    // A shell around a wait that can print progress before exiting is not
+    // treated as a harmless reader, because it may already have processed
+    // progress lines with shell builtins.
+    const progress = await start(`taskfleet run wait ${ownID} --progress --ignore-context-notices; true`);
+    try {
+      await settleList(progress.record, false, 'shell around a progress wait was read as only waiting');
+      const refused = await request(path, { op: 'archive_stop', processes: [] });
+      assert.equal(refused.data.result, 'refused');
+      assert.deepEqual(kills, []);
+      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: progress.record.id, token: `pt_${progress.record.startTime}` }] });
+      assert.equal(agreed.data.result, 'stopped');
+      assert.equal(await groupGone(progress.child.pid), true, 'progress wrapper tree was left behind');
+      await request(path, { op: 'archive_release' });
+    } finally { await stopGroup(progress.child); }
+
     // The tree changes between the dialog reading and the stop: the stop
     // reads it again and asks instead of killing the new work.
     const changing = await start('./wait-then-work.sh', releaseEnv);
