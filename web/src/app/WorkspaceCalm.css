@@ -34,6 +34,9 @@
   height: 15px;
   color: var(--ah-muted);
 }
+.cw-line-archive {
+  margin-inline-start: 4px;
+}
 .cw-line-archive svg {
   width: 15px;
   height: 15px;

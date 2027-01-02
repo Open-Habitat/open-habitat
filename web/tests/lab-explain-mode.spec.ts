@@ -347,7 +347,9 @@ for (const width of [1440, 390]) {
 }
 
 async function pointAt(page: Page, testId: string) {
-  const box = await page.getByTestId(testId).last().boundingBox();
+  const target = page.getByTestId(testId).last();
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
   if (!box) throw new Error(`${testId} has no box`);
   await page.mouse.move(
     box.x + Math.min(24, box.width / 2),

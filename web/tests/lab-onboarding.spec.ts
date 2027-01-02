@@ -223,7 +223,7 @@ test("@lab cloned GitHub checkout hides publication; local Git checkout keeps it
       page.getByRole("heading").and(page.getByTestId("workspace-title")),
     ).toBeVisible();
     await openWorkspaceChanges(page, "last");
-    await page.locator(".ah-workspace-git").getByRole("button").click();
+    await page.getByTestId("workspace-git").click();
     await expect(
       page.getByRole("heading").and(page.getByTestId("publish-title")),
     ).toHaveCount(0);
@@ -240,7 +240,7 @@ test("@lab cloned GitHub checkout hides publication; local Git checkout keeps it
     ).toHaveCount(0);
     await page.goto(`/workspaces/${local.workspace_id}`);
     await openWorkspaceChanges(page, "tilastoharjoitus");
-    await page.locator(".ah-workspace-git").getByRole("button").click();
+    await page.getByTestId("workspace-git").click();
     await expect(
       page.getByRole("heading").and(page.getByTestId("publish-title")),
     ).toBeVisible();

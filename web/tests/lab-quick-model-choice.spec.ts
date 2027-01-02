@@ -731,8 +731,14 @@ test("@quick-model-choice a new version swaps in place with undo, and keeping ol
   await expect(
     modelsPage.getByTestId(`quick-news-keep-${tid(OLD_SOL)}`),
   ).toHaveCount(0);
-  const list = await (await page.request.get("/api/v1/pi/model-list")).json();
-  expect(list.kept_old).toContain(OLD_SOL);
+  await expect
+    .poll(async () => {
+      const list = await (
+        await page.request.get("/api/v1/pi/model-list")
+      ).json();
+      return list.kept_old;
+    })
+    .toContain(OLD_SOL);
 });
 
 test("@quick-model-choice a schedule keeps its own and fallback level", async ({

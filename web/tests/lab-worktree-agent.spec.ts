@@ -287,12 +287,10 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
   // Archiving names the conversation's place, whose directory the daemon
   // checks against the native history.
   await openWorkspaceConversations(page, "aurinkokello");
-  const row = main
-    .locator("[data-matter]")
-    .filter({
-      has: page.getByTestId("archive-conversation"),
-    })
-    .first();
+  const row = main.locator("[data-matter]").filter({
+    hasText: firstMessage,
+    has: page.getByTestId("archive-conversation"),
+  });
   await archiveFromConfirmedView(page, () =>
     row.getByRole("button").and(page.getByTestId("archive-conversation")),
   );

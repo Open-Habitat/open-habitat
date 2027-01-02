@@ -186,6 +186,7 @@ test("@workspace-trash delete, undo, restore, purge and empty from the UI", asyn
     .getByRole("button")
     .and(page.getByTestId("trash-workspace"))
     .click();
+  await expect(page).toHaveURL(/\/workspaces$/);
   await page.goto("/settings/storage");
   await trashRow(page, "muistiinpanot")
     .getByRole("button")
