@@ -48,6 +48,7 @@ Ensimmäinen osa ei animoi reittiä. Se pitää tarjotun nimen, luonnoksen ja ko
 - Kysymystestissä pidetään siirtoa, avataan vanhat kysymykset ilman vastauspainiketta ja vapautetaan siirto. Vanhan tunnisteen kautta lähetetty vastaus menee edelleen uudelle agentille. Koko testin 30 sekunnin budjetti loppui 4×-hidastuksessa; budjettia muuttamatta kaikki kolme 2×-toistoa läpäisivät samalla 0–250 ms:n viivealueella.
 - Astra löysi tavallisen kysymysrivin vastauspainikkeesta puuttuneen omistustarkistuksen. Korjattu ja katettu pidetyn siirron testissä.
 - Laajassa selaintarkistuksessa (2×, 0–250 ms) tavallisen sarjan tulos oli 273 läpi, 1 ohitettu ja 2 epäonnistumista. Kaikki handoff-tapaukset läpäisivät. Kaksi muuta tapausta läpäisivät kohdennetun uusinnan: välilehden sulkeminen Stop-painalluksen kohdalla (`stop-returned-text-only-in-tab`) ja puhelimen kysymyspaneelitesti, joka jäi ensimmäisellä kerralla selaimen verkkovirheeseen jo sisäänkirjautumisen jälkeen. Stop-tapaus läpäisi myös vertailun ilman tätä muutosta.
+- Lab-sarjassa 25 tapausta läpäisi ennen koko ajon ulkoista aikarajaa. Loput ajettiin uudelleen: 14 läpäisi, mukana yksi jo läpäissyt. Uudelleenpohjauksen jälkeen pidetty kysymyssiirto ja valmistuneen siirron vastaus/jono-tarkistus erotettiin omiksi tapauksikseen testiaikaa kasvattamatta. Molemmat läpäisivät kolme 2×-toistoa. Uudelleenpohjattu nopea web-tarkistus läpäisi myös.
 
 ## Changelog
 
