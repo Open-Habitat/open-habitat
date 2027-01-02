@@ -99,12 +99,70 @@ stays for the next worker. No experiment switch was added.
 ## Changelog
 
 - Your agent can ask your organisation's Microsoft 365 administrator to approve the connection: it reads the exact link, app ID and permissions, shows the whole message before asking, and sends nothing until you say so.
+- In the Microsoft sign-in dialog, one press can give the approval to an agent; otherwise the ready message and approval link are there to copy.
 
 ## Remaining
 
-- The sign-in dialog button and failed-step line (part 2) are not part of this
-  worker's task.
+- The sign-in dialog button and failed-step line (part 2) are recorded below.
 - No real Microsoft organisation was tried; the device-code refusal remains
   unobserved live and the issue's original acceptance criteria stay open for
   that verification. The whole browser/Go suites and full gate are left for
+  the conductor.
+
+
+---
+
+# The approval is handed to an agent from the sign-in dialog (part 2)
+
+The sign-in dialog now offers the administrator-approval help in both the
+waiting and failed steps. The button shows only while an agent is available;
+its wording asks whether Microsoft is asking for administrator approval and
+claims nothing. Pressing it first cancels the browser's sign-in attempt and
+only then opens a conversation and sends the task, with the level and the name
+of the conversation interrupted under Settings. The conversation opens in that
+conversation's workspace, otherwise in the note workspace, through the
+existing note starter. If the workspace, conversation or message cannot be
+started, the dialog stays where the person is and shows the reason. A lost
+reply records its intent (level, workspace, conversation, language) so a later
+different handoff does not inherit its receipt, and a late cancellation or
+result cannot overwrite a replacement sign-in dialog. The ready message in the
+dialog uses `CopyMessageBox` and the daemon's approval facts for the link, app
+ID and current level, with the level abilities and Unverified explanation
+worded in every interface language, and it follows a changed level. A failed
+copy now shows an alert in the message box wherever it is used. Received agent
+letters keep their inner padding, and Settings cards keep adjacent paragraphs
+apart.
+
+## Evidence
+
+- Go: `internal/daemon/integrations` passed, including
+  `TestLoginViewCarriesCurrentLevelApprovalFacts` and the existing approval
+  command tests; `./internal/daemon/integrations` focused package passed.
+  Contracts focused check passed (161 schemas, 261 fixtures, 62 scenarios).
+- Web: `scripts/test-web-fast.sh` passed with `OH_WEB_WORKERS=2` (369 files,
+  3,329 tests), including generated UI reference, Biome, typecheck, catalog
+  parity and locale scans.
+- Browser: `web/tests/ask-admin-approval.spec.ts` passed all 7 tests in one
+  run after rebasing onto main: waiting, ready message and failed copy, level
+  change, failed step, site rule, no agent, and the cancel-before-handover
+  order with workspace and conversation name, across 1280 and 390 px in
+  light, dark and contrast; axe included.
+- `web/tests/agent-messages.spec.ts` layout cases passed (6 tests) with the
+  received-letter padding assertion.
+- Pictures of waiting, ready message, failed, failed message, site rule and
+  no-agent states, light and dark, at 1280 and 390 px, are in
+  `~/.local/state/oh-conductor/day-0102/ask-admin/`.
+- Independent review: `/llm-review` with `gpt-6-astra` finder
+  (`e0c53a1097e84283a12f5bdb9c2f75e9`) and verifier
+  (`9aebb1f162ba4f3a8190bb7ecf036e73`), receipt
+  `2027-01-02-llm-review-ask-admin-approval-dialog`. It found three fixes:
+  localized message wording, per-intent recovery, and flow-scoped late
+  results; the verifier caught missing App wiring for the latter two, fixed in
+  `13fe3deaa`.
+
+## Remaining
+
+- No real Microsoft organisation or account was tried; the device-code
+  refusal on a real organisation and the issue's original acceptance criteria
+  stay open for live verification. Whole suites and the full gate remain for
   the conductor.
