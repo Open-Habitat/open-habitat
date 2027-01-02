@@ -258,6 +258,8 @@ export function Talk({ s, way, explain, width, onTitle }: Props & { width: numbe
 	const card = s.mode === "offer" || ((way === 0 || way === 3) && s.mode === "wait");
 	const isNew = s.mode === "open";
 	const paper = way === 4;
+	// Today what moves along is gone at the switch and comes back piece by piece, as measured.
+	const lost = way === 0 && isNew;
 	// The offer's own room, kept so that the text being read stays where it is.
 	useLayoutEffect(() => {
 		const el = talk.current?.querySelector<HTMLElement>(".hm-card");
@@ -368,10 +370,12 @@ export function Talk({ s, way, explain, width, onTitle }: Props & { width: numbe
 								beforeField={
 									<>
 										{card ? <Card s={s} explain={explain} /> : null}
-										<SpinoffContext.Provider value={spinoffs}>
-											<BackgroundStrip agentIdle />
-										</SpinoffContext.Provider>
-										<OpenQuestionsNotice questions={questions} pressed={false} onToggle={explain} />
+										{lost && s.turn < 2 ? null : (
+											<SpinoffContext.Provider value={spinoffs}>
+												<BackgroundStrip agentIdle />
+											</SpinoffContext.Provider>
+										)}
+										{lost && !s.stored ? null : <OpenQuestionsNotice questions={questions} pressed={false} onToggle={explain} />}
 									</>
 								}
 							/>

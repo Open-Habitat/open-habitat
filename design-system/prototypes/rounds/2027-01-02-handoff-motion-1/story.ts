@@ -94,7 +94,7 @@ export function press() {
 	if (scene.case === "refused") return after(420, () => fail(refused));
 	after(patience, () => scene.mode === "wait" && set({ long: true }));
 	if (scene.case === "fails") return after(d, () => fail(failed));
-	after(d * 0.6, () => set({ made: true }));
+	after(Math.min(260, d * 0.6), () => set({ made: true }));
 	after(d, start);
 }
 export function confirm() {

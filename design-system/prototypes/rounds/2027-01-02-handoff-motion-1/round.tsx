@@ -77,6 +77,8 @@ function draw(act?: Act) {
 		inProduct = !!from?.closest(".product") || from === document.body;
 	moving(commit, act);
 	if (!act || !inProduct) return;
+	// Today the focus is lost with the button until the new one is open.
+	if (act === "press" && !way()) return from?.blur();
 	// The pressed button is gone: the field is the one thing that stays.
 	const field = q(".product [data-testid=message-input]");
 	const start = q("[data-testid=handoff-start]");

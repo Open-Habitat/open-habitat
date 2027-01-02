@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: improvement
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@interface-motion', '@handoff-opening-intermediate-states']
 lane: unlaned
