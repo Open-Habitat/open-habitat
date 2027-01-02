@@ -159,7 +159,10 @@ for (const width of [1280, 390]) {
     await settings.getByRole("textbox", { name: "Tilauksen nimi" }).fill(label);
     await capture("03-add-sign-in", add);
     await add.click();
-    await expect(assigned.getByRole("heading", { name: label })).toBeVisible();
+    // Cold device sign-in starts Pi and verifies the saved and personal accounts before showing the card.
+    await expect(assigned.getByRole("heading", { name: label })).toBeVisible({
+      timeout: 20_000,
+    });
     await settings.getByRole("button", { name: "Siirrä työtila…" }).click();
     await settings.getByTestId("workspace-subscription-move-workspace").click();
     await page
@@ -177,9 +180,10 @@ for (const width of [1280, 390]) {
     await newConversation();
     await expect(chip).toHaveText(label);
     await send(page, "Check the sundial alignment");
+    // Match the live-turn lab's first-answer budget: this starts the real Pi cold under load.
     await expect(
       page.getByText("Reply from fixture-atelier", { exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
     await capture("05-assigned-conversation", chip);
     const oldConversation = page.url();
 

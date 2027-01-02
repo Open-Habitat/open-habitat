@@ -15,12 +15,37 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Fixed
+
+- The browser check for wrapping code now scrolls up like a reader before pressing **Wrap**, so it checks the button without the conversation jumping back to the latest reply.
+- The dictation shortcut works again when you’re answering an agent’s open question. The workspace icon field still doesn’t take over the shortcut.
+- When you run the browser tests after a Pi update, an old Pi test install is now reported up front instead of making settings and sign-in tests fail.
+- When a shell command times out just as it exits, Pi reports how long it actually ran. An expired Google AI Ultra sign-in also asks you to sign in again without naming a terminal command.
+- When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.
+- Google Calendar availability checks now tell you when a calendar couldn’t be read, instead of treating it as free. Gmail thread search includes labels from replies as well as the first message.
+- If an upgrade interrupts your agent, its next reply also addresses messages that were queued and saved before the restart, without sending them again.
+- Your agent now schedules archiving when you ask it to archive this conversation, and tells you if it couldn’t schedule it.
+- A first message that came back to the draft is sent only once, even if you press Send in two tabs.
+- If you press Stop before the agent responds to your answer, you can reopen the question and choose a different answer.
+- The reading area no longer jumps when you send the first message while a conversation is still opening on your phone.
+- Guides, agent skills, error messages and connection notices now point to **Settings › Data for agents** instead of a Settings section that does not exist.
+- Asked how to change a schedule in the browser, your agent now names the model and fallback choices on the Schedules page as well as pause, resume, run now and delete.
+- When your agent sends several messages in one command, every message appears in the conversation history and in the browser, not only the first.
+- A handoff offer in a conversation is announced as a second-level heading under the conversation title, so screen-reader heading navigation finds it in order.
+- With the interface in Japanese or Chinese, a dropped connection no longer says the server was updated and asks you to reload; it says the connection is interrupted and offers to reconnect.
+- On a workspace page, the dictation shortcut no longer writes into the icon wish field; it waits for a conversation’s message field.
+- While you dictate, hovering or focusing the composer’s other controls no longer opens an explanation over the dictation.
+
+<!-- oss-changelog:unreleased-end -->
+
+## [0.8.0] - 2027-01-02
+
 ### Added
 
 - Your agent can read connected CalDAV calendars together, see repeating events in your time zone, and add events without duplicating them after a lost reply.
 - Your agent can change or delete a CalDAV event, just one occurrence or the whole series, without overwriting a newer edit. It can preview the change without saving and must explicitly opt in to an invitation or change that could notify guests.
-- Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them.
-- If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you.
+- Teams messages sent by your agent end with a signature you can review before sending. In **Settings → Teams**, change the words or turn the signature off without losing them. If you turn on explanations in Settings, the Teams row and page explain what they do.
+- If your server offers the Zoom experiment, connect your account in **Settings › Data for agents**. Your agent can create and show your meetings, give you the guest link and invitation text, list upcoming meetings, and delete one after asking you. Administrators can find the Zoom setup row through Settings search.
 - Ask your agent to archive this conversation when it’s done. Habitat waits until the reply is saved; if you send another message first, the conversation stays open.
 - Ask your agent to take back a message it sent to another conversation. If Habitat is still holding it, it won’t be delivered and the sent message is marked **Withdrawn**.
 - If you send and receive mail through different services, give each its own login in Settings. You can add or change the sending login without reconnecting the mailbox, and checking it doesn’t send a message.
@@ -32,38 +57,20 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- The browser check for wrapping code now scrolls up like a reader before pressing **Wrap**, so it checks the button without the conversation jumping back to the latest reply.
 - When you scroll up on a slow or busy page, **Jump to latest** appears and the conversation no longer pulls you back to the end.
-- The dictation shortcut works again when you’re answering an agent’s open question. The workspace icon field still doesn’t take over the shortcut.
-- When you run the browser tests after a Pi update, an old Pi test install is now reported up front instead of making settings and sign-in tests fail.
 - At the end of a conversation, Shift+Space scrolls up and stays there, even while a reply is coming in.
-- When a shell command times out just as it exits, Pi reports how long it actually ran. An expired Google AI Ultra sign-in also asks you to sign in again without naming a terminal command.
-- When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.
-- Google Calendar availability checks now tell you when a calendar couldn’t be read, instead of treating it as free. Gmail thread search includes labels from replies as well as the first message.
-- If an upgrade interrupts your agent, its next reply also addresses messages that were queued and saved before the restart, without sending them again.
-- Your agent now schedules archiving when you ask it to archive this conversation, and tells you if it couldn’t schedule it.
-- A first message that came back to the draft is sent only once, even if you press Send in two tabs.
-- If you press Stop before the agent responds to your answer, you can reopen the question and choose a different answer.
-- The reading area no longer jumps when you send the first message while a conversation is still opening on your phone.
 - Your agent can save a new file to SharePoint or OneDrive again. In 0.7.0 Microsoft refused every file the new way of saving tried to send.
-- When you connect Microsoft 365, Google or Dropbox, the warning under the access levels is a warning box again, with its shield beside the text.
+- When you connect Microsoft 365, Google or Dropbox, the warning under the access levels is a warning box again, with its shield beside the text. Where a connection shows when its sign-in expires, that line now aligns with the account address.
 - When your agent lists calendars, events come in time order with all-day events first on their day, and a calendar you deleted no longer appears.
 - You can come back the next day and approve a Teams message that’s still waiting. Your agent sends the message you reviewed, just once.
 - When your agent starts a worker wait from a tool script, it counts just like a wait started directly. Habitat no longer tells the agent to start the same wait again.
-- When your agent retries saving an email, you get one draft, not two. It opens for editing from the right mailbox, and a retry won’t bring back a draft you sent or deleted.
-- When you clone, move, or remove a repository in the terminal, Workspaces and the new-conversation workspace picker update without reloading the page.
+- When your agent retries saving an email, you get one draft, not two. It opens for editing from the right mailbox, and a retry won’t bring back a draft you sent or deleted. A successful save is reported as saved, not as an error that could prompt another draft.
+- When you clone, move, or remove a repository in the terminal, Workspaces and the new-conversation workspace picker update without reloading the page. Repositories with a remote are visible even before the first commit or when cloned without a checkout.
 - Starting a conversation from a workspace’s plus no longer calls it your most-used workspace when it isn’t.
 - The Microsoft 365 connection card shows which permissions agents can use. After approval, **Check** brings in new permissions if Microsoft returns them; if access is still missing, the card offers **Sign in again**.
 - When you return to a conversation, the loading message waits briefly, and the space above the message box no longer jumps for workers that aren’t there.
-- Guides, agent skills, error messages and connection notices now point to **Settings › Data for agents** instead of a Settings section that does not exist.
-- Asked how to change a schedule in the browser, your agent now names the model and fallback choices on the Schedules page as well as pause, resume, run now and delete.
-- When your agent sends several messages in one command, every message appears in the conversation history and in the browser, not only the first.
-- A handoff offer in a conversation is announced as a second-level heading under the conversation title, so screen-reader heading navigation finds it in order.
-- With the interface in Japanese or Chinese, a dropped connection no longer says the server was updated and asks you to reload; it says the connection is interrupted and offers to reconnect.
-- On a workspace page, the dictation shortcut no longer writes into the icon wish field; it waits for a conversation’s message field.
-- While you dictate, hovering or focusing the composer’s other controls no longer opens an explanation over the dictation.
 
-<!-- oss-changelog:unreleased-end -->
+
 
 ## [0.7.0] - 2027-01-01
 
@@ -1056,6 +1063,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.8.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.5.0
