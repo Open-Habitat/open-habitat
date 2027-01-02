@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -308,7 +309,7 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 		t.Fatal(err)
 	}
 	workerTestFile(t, resolve, "#!/bin/sh\nexec '"+exe+"' -test.run '^TestWorkerModelPinnedTaskfleet$'\n", 0700)
-	workerTestFile(t, pi, "#!/bin/sh\nprintf '%s\\n' \"$@\" > '"+marker+"'\nfor i in $(seq 1 800); do [ ! -f '"+finishRound+"' ] || exit 0; sleep 0.1; done\nexit 1\n", 0700)
+	workerTestFile(t, pi, "#!/bin/sh\nprintf '%s\\n' \"$@\" > '"+marker+".next' && mv '"+marker+".next' '"+marker+"' || exit 1\nfor i in $(seq 1 800); do [ ! -f '"+finishRound+"' ] || exit 0; sleep 0.1; done\nexit 1\n", 0700)
 	guard := filepath.Join(filepath.Dir(bin), "taskfleet", "bin")
 	env := []string{"HOME=" + home, "SHELL=/bin/bash", "PATH=" + guard + ":" + home + ":" + bin + ":/usr/bin:/bin", "XDG_RUNTIME_DIR=" + tmuxDir,
 		"TASKFLEET_MODEL_RESOLVER=" + resolve,
@@ -408,15 +409,35 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 			defer unix.Close(supervisorFD)
 			// Cancel records the outcome before the supervisor finishes writing.
 			// Wait for that exact process before the test removes its state.
-			if n, err := unix.Poll([]unix.PollFd{{Fd: int32(supervisorFD), Events: unix.POLLIN}}, 12000); err != nil || n != 1 {
-				t.Errorf("synthetic supervisor did not finish cleanup: %v", err)
+			deadline := time.Now().Add(12 * time.Second)
+			fds := []unix.PollFd{{Fd: int32(supervisorFD), Events: unix.POLLIN}}
+			for {
+				remaining := time.Until(deadline)
+				if remaining <= 0 {
+					t.Error("synthetic supervisor did not finish cleanup")
+					break
+				}
+				n, err := unix.Poll(fds, int((remaining+time.Millisecond-1)/time.Millisecond))
+				if errors.Is(err, unix.EINTR) {
+					continue
+				}
+				if err != nil || n != 1 || fds[0].Revents&unix.POLLIN == 0 {
+					t.Errorf("synthetic supervisor cleanup: %d ready, revents %#x, %v", n, fds[0].Revents, err)
+				}
+				break
 			}
 		}
 	}()
 	if pidErr != nil {
 		t.Fatal(pidErr)
 	}
+	// Taskfleet returns the launch, not completion of the fake Pi's write.
+	// The rename publishes the complete argv, so only absence is retried.
 	argv, err := os.ReadFile(marker)
+	for errors.Is(err, os.ErrNotExist) && ctx.Err() == nil {
+		time.Sleep(10 * time.Millisecond)
+		argv, err = os.ReadFile(marker)
+	}
 	if err != nil || !strings.Contains(string(argv), "--provider\nanthropic\n--model\n"+eligibleWorkerModel+"\n") {
 		t.Fatalf("eligible worker did not launch with the concrete pair: %v %s", err, argv)
 	}

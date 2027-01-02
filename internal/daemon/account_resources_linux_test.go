@@ -557,18 +557,34 @@ func TestAccountResourcesCPUUnitsOneBusyChild(t *testing.T) {
 }
 
 func TestAccountResourcesReadsOwnSmallChildProcess(t *testing.T) {
-	cmd := exec.Command("sleep", "5")
-	if err := cmd.Start(); err != nil {
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
 		t.Skip("sleep unavailable")
+	}
+	// The test owns exit. Do not give the process the same lifetime as the
+	// readiness budget, since it must still be readable after becoming ready.
+	cmd := exec.Command(sleep, "3600")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
 	}
 	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
 	pid := cmd.Process.Pid
-	// Start returns when exec closes its pipe, a moment before the kernel
-	// gives the child its new name.
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		if name, _ := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pid)); string(name) == "sleep\n" {
+	comm := fmt.Sprintf("/proc/%d/comm", pid)
+	// Start returns when exec closes its pipe, before the kernel necessarily
+	// publishes the new name. Require that publication before sampling.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		name, err := os.ReadFile(comm)
+		if err != nil {
+			t.Fatalf("read child identity: %v", err)
+		}
+		if string(name) == "sleep\n" {
 			break
 		}
+		if !time.Now().Before(deadline) {
+			t.Fatalf("child did not publish its exec name: %q", name)
+		}
+		time.Sleep(time.Millisecond)
 	}
 	ticks := readProcStartTicks(pid)
 	if ticks == 0 {
