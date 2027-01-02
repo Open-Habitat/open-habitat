@@ -1719,6 +1719,16 @@ const fi = {
       lead: "Siirtyy keskustelun viimeiseen viestiin.",
       try: "Siirry loppuun",
     },
+    K46: {
+      name: "Kopioi viesti",
+      lead: "Kopioi viestin koko tekstin, linkki mukaan lukien.",
+      know: "Viesti on agentin kirjoittamaa tekstiä, ei Habitatin oma ilmoitus.",
+    },
+    K47: {
+      name: "Kopioi vain linkki",
+      lead: "Kopioi viestin linkin kokonaisena ilman muuta tekstiä.",
+      know: "Näytöllä pitkä linkki on lyhennetty, mutta kopioitu linkki on täysi.",
+    },
     K40: {
       name: "Poista lähetysyritys",
       lead: "Poistaa epävarman yrityksen, jotta voit jatkaa kirjoittamista ja lähettää uuden viestin.",
@@ -5525,6 +5535,16 @@ export const explainModeText = catalog(
         name: "To the end",
         lead: "Goes to the last message in the conversation.",
         try: "Go to the end",
+      },
+      K46: {
+        name: "Copy message",
+        lead: "Copies the whole message, link included.",
+        know: "The message is text the agent wrote, not a notice from Open Habitat.",
+      },
+      K47: {
+        name: "Copy only the link",
+        lead: "Copies the message's link whole, without the surrounding text.",
+        know: "The long link is shortened on screen, but the copied link is complete.",
       },
       K40: {
         name: "Remove attempt",

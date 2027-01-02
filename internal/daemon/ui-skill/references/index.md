@@ -156,6 +156,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/conversationModelDetails.ts](text--conversationModelDetails.ts.md)
 - [text/conversationTimes.ts](text--conversationTimes.ts.md)
 - [text/conversationWeight.ts](text--conversationWeight.ts.md)
+- [text/copyMessage.ts](text--copyMessage.ts.md)
 - [text/defaultModelConsequences.ts](text--defaultModelConsequences.ts.md)
 - [text/defaultModelUpdate.ts](text--defaultModelUpdate.ts.md)
 - [text/devices.ts](text--devices.ts.md)
