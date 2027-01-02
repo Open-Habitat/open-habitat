@@ -199,52 +199,60 @@ test("@dictation-enter holding the microphone still finishes on release", async 
   await expect(page.locator("main")).not.toContainText("Kysyit:");
 });
 
-test("@question-writing dictation shortcut and send belong to the open answer", async ({
-  page,
-}) => {
-  await setUp(page);
-  await field(page).fill("Fixture: open backup clarification");
-  await send(page).click();
-  await expect(page.locator(".ah-turn-reply").last()).toContainText(
-    "Fixture: open backup clarification",
-  );
-  await expect(stop(page)).toHaveCount(0);
-  await field(page).fill("An unsent conversation draft");
-  await page.getByTestId("open-questions-notice").click();
-  const panel = page.getByTestId("open-questions-panel");
-  await panel.getByTestId("open-question-details").click();
-  const own = panel.getByTestId("open-question-own");
-  await own.click();
-  // Start from a button, not the textarea. A second document listener
-  // must not take the key just because this isn't a text input.
-  await own.focus();
-  await expect(own).toBeFocused();
-  await expect(panel.getByTestId("dictation-mic")).toBeEnabled();
-  await page.keyboard.press("Control+Backquote");
-  await expect(panel.getByTestId("dictation-bar")).toBeVisible();
-  await expect(
-    page.locator(".ah-composer-hold").getByTestId("dictation-bar"),
-  ).toHaveCount(0);
-  await say(page, "Pidä molemmat.");
-  await expect(panel.getByTestId("dictation-final")).toHaveText(
-    "Pidä molemmat.",
-  );
-  const sent = page.waitForResponse(
-    (response) =>
-      /\/(send|follow_up)$/.test(response.url()) &&
-      response.request().method() === "POST",
-  );
-  await panel.getByTestId("open-question-send-answer").click();
-  const response = await sent;
-  expect(response.ok()).toBe(true);
-  expect(response.request().postDataJSON()).toMatchObject({
-    message: "Pidä molemmat.",
-    reply_to: { entry_key: expect.any(String) },
+for (const place of ["card", "details"] as const) {
+  test(`@question-writing dictation and send belong to the open answer (${place})`, async ({
+    page,
+  }) => {
+    await setUp(page);
+    await field(page).fill("Fixture: open backup clarification");
+    await send(page).click();
+    await expect(page.locator(".ah-turn-reply").last()).toContainText(
+      "Fixture: open backup clarification",
+    );
+    await expect(stop(page)).toHaveCount(0);
+    await field(page).fill("An unsent conversation draft");
+    await page.getByTestId("open-questions-notice").click();
+    const panel = page.getByTestId("open-questions-panel");
+    const mic = panel.getByTestId("dictation-mic");
+    if (place === "details") {
+      await panel.getByTestId("open-question-details").click();
+      const opener = panel.getByTestId("open-question-own");
+      await opener.click();
+      await opener.focus();
+      await expect(opener).toBeFocused();
+    } else {
+      await panel.getByTestId("open-question-inline-answer").click();
+      await mic.focus();
+      await expect(mic).toBeFocused();
+    }
+    // Start from a button, not the textarea: only this editor owns the key.
+    await expect(mic).toBeEnabled();
+    await page.keyboard.press("Control+Backquote");
+    await expect(panel.getByTestId("dictation-bar")).toBeVisible();
+    await expect(
+      page.locator(".ah-composer-hold").getByTestId("dictation-bar"),
+    ).toHaveCount(0);
+    await say(page, "Pidä molemmat.");
+    await expect(panel.getByTestId("dictation-final")).toHaveText(
+      "Pidä molemmat.",
+    );
+    const sent = page.waitForResponse(
+      (response) =>
+        /\/(send|follow_up)$/.test(response.url()) &&
+        response.request().method() === "POST",
+    );
+    await panel.getByTestId("open-question-send-answer").click();
+    const response = await sent;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON()).toMatchObject({
+      message: "Pidä molemmat.",
+      reply_to: { entry_key: expect.any(String) },
+    });
+    expect((await soniox(page)).ended).toBe(1);
+    await expect(panel).toHaveCount(0);
+    await expect(field(page)).toHaveValue("An unsent conversation draft");
   });
-  expect((await soniox(page)).ended).toBe(1);
-  await expect(panel).toHaveCount(0);
-  await expect(field(page)).toHaveValue("An unsent conversation draft");
-});
+}
 
 test("@dictation-bar the bar covers the aids, Valmis takes Sanele's place, and nothing moves between rest, work and dictation", async ({
   page,

@@ -33,44 +33,37 @@ test("@lab a queued answer lowers the question row until the answer is withdrawn
   await expect(rowIn("yours")).toBeVisible();
   await expect(rowIn("running")).toHaveCount(0);
 
-  // Answer through the open-question panel. While Pi works each answer goes
-  // to the steering queue and stays there because the turn is held.
+  // While Pi works, each own answer follows the current turn.
   const panel = page.getByTestId("open-questions-panel");
   const queue = page.getByTestId("composer-queue").getByRole("listitem");
-  const steer = page
-    .getByTestId("send")
-    .and(page.locator('[data-mode="steer"]'));
   await notice.click();
   await expect(panel).toBeVisible();
-  await panel.getByTestId("open-question-reply").first().click();
-  await expect(page.getByTestId("composer-quote")).toContainText(
-    "Which day should we meet?",
-  );
-  await field.fill("Tiistai sopii.");
-  await expect(steer).toBeEnabled();
-  await field.press("Enter");
+  const answer = (question: string) =>
+    panel.locator(".ah-question-item").filter({ hasText: question });
+  const respond = async (question: string, text: string) => {
+    const card = answer(question);
+    const entry = card.getByTestId("open-question-inline-answer");
+    await entry.fill(text);
+    await expect(card.getByTestId("open-question-send-answer")).toBeEnabled();
+    await entry.press("Control+Enter");
+    await expect(card).toHaveCount(0);
+  };
+  await respond("Which day should we meet?", "Tiistai sopii.");
   await expect(queue).toHaveCount(1);
   const conversation = id.startsWith("pi:") ? id.slice(3) : id;
   const queued = async () => {
     const status = await (
       await page.request.get(`/api/v1/conversations/${conversation}/status`)
     ).json();
-    return status.queue?.steering?.length ?? 0;
+    return status.queue?.follow_up?.length ?? 0;
   };
   await expect.poll(queued).toBe(1);
   // Another question is still unanswered, so the row still holds Your turn.
   await expect(rowIn("yours")).toBeVisible();
   await expect(rowIn("running")).toHaveCount(0);
 
-  if (!(await panel.isVisible())) await notice.click();
   await expect(panel).toBeVisible();
-  await panel.getByTestId("open-question-reply").last().click();
-  await expect(page.getByTestId("composer-quote")).toContainText(
-    "What budget should we use?",
-  );
-  await field.fill("Pieni budjetti.");
-  await expect(steer).toBeEnabled();
-  await field.press("Enter");
+  await respond("What budget should we use?", "Pieni budjetti.");
   await expect(queue).toHaveCount(2);
   await expect.poll(queued).toBe(2);
 

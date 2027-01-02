@@ -724,9 +724,13 @@ test("@handoff moves open questions to the successor and archives the source", a
     page.getByTestId("rail-yours").getByTestId(`agent-item-${dest}`),
   ).toBeVisible();
   const questionPanel = page.getByTestId("open-questions-panel");
-  await expect(
-    questionPanel.getByTestId("open-question-reply").first(),
-  ).toBeEnabled();
+  const restored = questionPanel.locator(".ah-question-item").filter({
+    hasText: "Which day should we meet?",
+  });
+  await restored
+    .getByTestId("open-question-inline-answer")
+    .fill("Tuesday works.");
+  await expect(restored.getByTestId("open-question-send-answer")).toBeEnabled();
   // The archived source's own transcript shows that the questions moved.
   const workspace = new URL(page.url()).pathname;
   await page.goto(`${workspace}?conversation=${source}`);
