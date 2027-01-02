@@ -47,6 +47,7 @@ Ensimmäinen osa ei animoi reittiä. Se pitää tarjotun nimen, luonnoksen ja ko
 - Selaimessa kolme toistoa nimen ja lukupaikan vaihdosta, kohdistuksesta, yhdestä ilmoituksesta ja työntekijän säilymisestä 1 440 ja 390 pikselin näkymässä. Suoritin 4× hitaampi, vastausviive 0–250 ms. Yleisnimi näkyi ensimmäisessä kokeessa latausotsikossa; korjauksen jälkeen kaikki kolme nimen toistoa läpäisivät.
 - Kysymystestissä pidetään siirtoa, avataan vanhat kysymykset ilman vastauspainiketta ja vapautetaan siirto. Vanhan tunnisteen kautta lähetetty vastaus menee edelleen uudelle agentille. Koko testin 30 sekunnin budjetti loppui 4×-hidastuksessa; budjettia muuttamatta kaikki kolme 2×-toistoa läpäisivät samalla 0–250 ms:n viivealueella.
 - Astra löysi tavallisen kysymysrivin vastauspainikkeesta puuttuneen omistustarkistuksen. Korjattu ja katettu pidetyn siirron testissä.
+- Laajassa selaintarkistuksessa (2×, 0–250 ms) tavallisen sarjan tulos oli 273 läpi, 1 ohitettu ja 2 epäonnistumista. Kaikki handoff-tapaukset läpäisivät. Kaksi muuta tapausta läpäisivät kohdennetun uusinnan: välilehden sulkeminen Stop-painalluksen kohdalla (`stop-returned-text-only-in-tab`) ja puhelimen kysymyspaneelitesti, joka jäi ensimmäisellä kerralla selaimen verkkovirheeseen jo sisäänkirjautumisen jälkeen. Stop-tapaus läpäisi myös vertailun ilman tätä muutosta.
 
 ## Changelog
 
