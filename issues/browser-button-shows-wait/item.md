@@ -30,7 +30,7 @@ After round 3 (1.1.2027) the maintainer chose *Siirto* for a mark that comes int
 
 ## Next action
 
-The maintainer chooses the attention form of the browser's icon from round 4 (Pudotus, Kaihdin, Piste or Käsi). The flag of the released version stays until one is chosen.
+The maintainer chooses the pace of Pudotus and how the label follows it from round 5 (Seuraus, Putous, Tahti or Hiljaa). The flag of the released version stays until one is chosen.
 
 ## Constraints
 

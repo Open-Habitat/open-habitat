@@ -1,5 +1,19 @@
 # Miten odotus tavoittaa toista keskustelua lukevan?
 
+## Kierros 5: Pudotus hitaammin, ja sana sen mukana
+
+[Kokeilu, tarkat ajat ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-02-browser-wait-5/NOTES.md). Paina **Toista**, sitten **Puolet hitaammin ½×** ja **Agentti jatkaa**. Katso lopuksi **Sovellus** silmän reunasta viestiä lukiessasi. **Kierros 4** on vanha tahti vertailuksi.
+
+Neljä riffiä: **Seuraus** (1,9 s) tuo sanan *odottaa* nimen alle, kun merkki on pystyssä. **Putous** (1,0 s) pudottaa sanan pisteen mukana. **Tahti** (1,5 s) tuo kirjaimet kahdessa iskussa. **Hiljaa** (2,5 s) vaihtaa sanan ensin ja antaa katseen kuvakkeelle.
+
+**Valitaanko Seuraus?** Vieriminen saa aikaa, putoaminen pysyy putoamisena, ja sana selittää lopuksi, mitä tapahtui. Hinta: painike on 1,5 sekuntia sininen ilman sanaa. Jos sana pitää nähdä heti, valitse Hiljaa.
+
+Nimi *Selain* ei enää vilku missään riffissä. Riffeissä 1, 3 ja 4 alemmat paikat eivät liiku lainkaan: toinen rivi mahtuu painikkeen omaan tilaan, eikä tavallisessa tilassa ole aukkoa. Saman voi yhdistää myös Putoukseen.
+
+Kierros ei muuta tuotetta.
+
+**Tarkistus:** `build-round.mjs` ja `check-round.mjs` läpi (100 kuvaa). `check-view.mjs` kokeili kaikkea Habitatin eristetyssä kehyksessä sen sisältöpolitiikalla, vaaleana ja tummana, leveyksillä 390, 760, 900, 1280 ja 1920 px: jokaisen riffin ensimmäinen avaus oikealla nopeudella, naapurien paikallaan pysyminen, painallukset 11 kohdassa liikettä, kääntyminen kesken liikkeen molempiin suuntiin, toinen pyyntö, viisi kieltä, yksi ruudunlukijailmoitus, vähennetty liike, näppäimistö sekä luonnoksen ja kohdistuksen pysyminen. Katsoin liikkeet kuvasarjoina. `scripts/test-web-fast.sh` läpi (3300 testiä). Oikealla ruudunlukijalla, puhelimella tai Safarilla ei kokeiltu. Synteettiset kuvat ja HTML: `/var/tmp/agent-keep/browser-button-shows-wait/round-5/`.
+
 ## Kierros 4: miten selaimen oma kuvake kutsuu?
 
 [Kokeilu, tarkka muoto, liikkeet ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-01-browser-wait-4/NOTES.md). Paina **Kuvake** ja **Hitaasti ¼×**, sitten **Agentti jatkaa**. Katso lopuksi **Kaikki** ja puhelin 390 px:n levyisenä.
