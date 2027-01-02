@@ -30,7 +30,7 @@ After round 3 (1.1.2027) the maintainer chose *Siirto* for a mark that comes int
 
 ## Next action
 
-The maintainer chooses the pace of Pudotus and how the label follows it from round 5 (Seuraus, Putous, Tahti or Hiljaa). The flag of the released version stays until one is chosen.
+Round 6: Pudotus at about two seconds, with the label typed in. The flag of the released version stays until the maintainer has chosen.
 
 ## Constraints
 
@@ -50,3 +50,7 @@ The maintainer chooses the pace of Pudotus and how the label follows it from rou
 ### 2027-01-02T04:21:47Z · @jari
 
 (via conductor) 2.1.2027 on round 4, translated: "I think Pudotus is perhaps the nicest. But looking at this I liked that the slower animation was actually nicer. Then we could also look at how the text under the icon changes. So let's riff on it." Chosen: Pudotus. Next round: its pace, and how the label below the icon changes with it.
+
+### 2027-01-02T05:17:00Z · @jari
+
+(via conductor) 2.1.2027 on round 5, translated: "An animation of a couple of seconds like this is good. I would still like the text to be something like it is being *typed* there. Let us riff." So the pace of about two seconds stands (Seuraus, 1.9 s). Next round: the word is typed.
