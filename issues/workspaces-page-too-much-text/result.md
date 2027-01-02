@@ -130,11 +130,15 @@ Kierros ei muuta tuotetta.
   `workspacesPageState`, `HomeWorkspaces`: 285 tests) passed.
 - **Browser specs:** the changed page specs were run with
   `OH_BROWSER_WORKERS=2` and focused reply jitter. `lab-workspaces-page` passed
-  11 tests (the gated screenshot test skipped there); the full changed-spec
-  batch and targeted retries cover the remaining pages, archive, workspace,
-  model, worktree and auth specs. Failures found on the way were fixed and their
-  specs rerun (review findings F1-F7 plus the visiting-spec updates); final
-  retry results are recorded in the conductor's evidence logs.
+  11 tests (the gated screenshot test ran separately and wrote the 48 pictures);
+  the lab and ordinary visiting specs were run in batches, and every spec that
+  failed on the first pass was fixed and rerun green: final reruns include
+  `archive-last-press` 3, `archive-processes`, `browser-conversation`,
+  `process-tray`, `quota-pressure`, `rail-now`, `resilience-states`,
+  `round4-polish`, `workspace-archive`, `thread-fill`, `workspace-slice`,
+  `workspace-top-bar`, `lab-explain-mode`, `lab-onboarding`,
+  `lab-quick-model-choice`, `lab-workspace-page`, `lab-workspace-trash` and
+  `lab-worktree-agent`.
 - **Independent review:** GPT-6 Astra finder call
   `8b21834453d346cca2f69034f6eb965b` (`2027-01-02-llm-review-workspaces-parts`),
   report `history/review-workspaces-parts.md`; all seven findings were confirmed
