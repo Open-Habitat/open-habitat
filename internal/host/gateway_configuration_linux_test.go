@@ -91,6 +91,22 @@ func TestGatewayConfigurationFollowsSignInSource(t *testing.T) {
 	if oauth, e := start(b, nil); e != nil || oauth.SignIn != "local" || oauth.ClientID != "" || oauth.ClientSecret != "" || oauth.CallbackURL != "" {
 		t.Fatalf("local gateway: %v", e)
 	}
+	// The operator can leave the same ordered list in place across a switch.
+	wantDomains := []string{"Team.example.invalid", "xn--bcher-kva.example.invalid"}
+	oidc := local
+	orgSource := SignInOIDC
+	oidc.Gateway.SignIn = &orgSource
+	oidc.Gateway.OIDC = &OIDCSite{Issuer: "https://issuer.example.invalid", ClientID: "fixture", OrganisationRestricted: true}
+	for _, mode := range []struct {
+		site     Site
+		provider gateway.Provider
+	}{{github, gateway.GitHubProvider{}}, {oidc, nil}} {
+		mode.site.Gateway.PreferredEmailDomains = wantDomains
+		oauth, err := start(gatewayConfiguration(mode.site, "synthetic-secret"), mode.provider)
+		if err != nil || !slices.Equal(oauth.PreferredEmailDomains, wantDomains) {
+			t.Fatalf("generated gateway configuration lost the ordered domains: %v, %v", oauth.PreferredEmailDomains, err)
+		}
+	}
 	// The gateway that reads a local configuration takes no provider.
 	if _, e := start(b, gateway.GitHubProvider{}); e == nil {
 		t.Fatal("a local gateway started with a GitHub provider")

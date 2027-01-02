@@ -985,6 +985,9 @@ func gatewayConfiguration(s Site, secret string) []byte {
 		app := s.Gateway.OAuthApp()
 		oauth["client_id"], oauth["client_secret"], oauth["callback_url"] = app.ClientID, secret, app.Callback
 	}
+	if len(s.Gateway.PreferredEmailDomains) != 0 {
+		oauth["preferred_email_domains"] = s.Gateway.PreferredEmailDomains
+	}
 	if s.Gateway.SignInClientIP != nil {
 		oauth["sign_in_client_ip"] = s.Gateway.SignInClientIP
 	}

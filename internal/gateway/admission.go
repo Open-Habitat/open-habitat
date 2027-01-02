@@ -366,14 +366,25 @@ type AccessEntry struct {
 	Removal *removalView `json:"removal,omitempty"`
 }
 
-// AccessListReply joins broker admission with gateway administration. Share
-// the wire type with the strict CLI reader so optional fields cannot drift.
+// AccessListReply joins broker admission with gateway administration.
 type AccessListReply struct {
 	SchemaVersion    int           `json:"schema_version"`
 	Mode             string        `json:"mode"`
 	RuntimeAdmission bool          `json:"runtime_admission"`
 	Teams            []teamView    `json:"teams"`
 	Entries          []AccessEntry `json:"entries"`
+}
+
+// OperatorAccessListReply layers root-only evidence on the browser list
+// without extending or populating the browser's contract.
+type OperatorAccessListReply struct {
+	AccessListReply
+	Entries []OperatorAccessEntry `json:"entries"`
+}
+
+type OperatorAccessEntry struct {
+	AccessEntry
+	EmailMigration emailMigrationView `json:"email_migration"`
 }
 
 // entryOf is a broker row as the page lists it, before the gateway's own
@@ -849,7 +860,7 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(view)
+		return json.Marshal(a.operatorAccessList(view))
 	case "access_lookup":
 		if r.Subject != "" || !githubLoginName(r.Login) {
 			break

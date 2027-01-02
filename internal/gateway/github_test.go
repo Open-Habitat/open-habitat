@@ -30,8 +30,10 @@ func TestGitHubVerifiedPrimaryEmail(t *testing.T) {
 				}
 				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)), Header: make(http.Header)}, nil
 			})}}
-			if got, observed := p.verifiedPrimaryEmail(context.Background(), "synthetic"); got != tc.want || observed != tc.observed {
-				t.Fatalf("got %q %v", got, observed)
+			snapshot, failure := p.verifiedEmails(context.Background(), "synthetic")
+			got, ambiguous := snapshot.preferred("", nil)
+			if got != tc.want || (failure == "") != tc.observed || ambiguous {
+				t.Fatalf("got %q (failure %q, ambiguous %v)", got, failure, ambiguous)
 			}
 		})
 	}

@@ -77,7 +77,7 @@ func oidcTestAuth(t *testing.T, server *testoidc.Provider, b *oidcBrokerFixture,
 	return a, mux
 }
 
-func oidcBrowser(t *testing.T, mux *http.ServeMux, p *testoidc.Provider, start string, session *http.Cookie) (string, *http.Cookie) {
+func oidcBrowser(t *testing.T, mux http.Handler, p *testoidc.Provider, start string, session *http.Cookie) (string, *http.Cookie) {
 	t.Helper()
 	r := httptest.NewRequest("GET", oidcTestOrigin+start, nil)
 	if session != nil {
@@ -110,7 +110,7 @@ func oidcBrowser(t *testing.T, mux *http.ServeMux, p *testoidc.Provider, start s
 	return res.Header.Get("Location"), flow
 }
 
-func oidcTestCallback(mux *http.ServeMux, url string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+func oidcTestCallback(mux http.Handler, url string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", url, nil)
 	for _, cookie := range cookies {

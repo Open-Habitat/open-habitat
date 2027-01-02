@@ -51,8 +51,9 @@ type Gateway struct {
 	Listen string `json:"listen"`
 	Origin string `json:"origin"`
 	// SignIn is the site's primary sign-in source. Omitted means github.
-	SignIn *string   `json:"sign_in,omitempty"`
-	OIDC   *OIDCSite `json:"oidc,omitempty"`
+	SignIn                *string   `json:"sign_in,omitempty"`
+	OIDC                  *OIDCSite `json:"oidc,omitempty"`
+	PreferredEmailDomains []string  `json:"preferred_email_domains,omitempty"`
 	// The GitHub OAuth app. A github site declares all three; a local site
 	// has no OAuth app and declares none.
 	OAuthCallback       *string          `json:"oauth_callback,omitempty"`
@@ -636,6 +637,9 @@ func (s Site) Validate() error {
 		return siteError("$.gateway.sign_in_client_ip", err.Error())
 	}
 	local := s.PasskeySignIn()
+	if err := gateway.ValidatePreferredEmailDomains(g.PreferredEmailDomains); err != nil {
+		return siteError("$.gateway.preferred_email_domains", err.Error())
+	}
 	oidc := s.OIDCSignIn()
 	passkeySource := SignInLocal
 	if oidc {

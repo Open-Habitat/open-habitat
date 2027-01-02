@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -607,6 +608,62 @@ func TestAccessBrowserAPI(t *testing.T) {
 
 // Last-seen comes from live sessions only: an ended or capped session, even a
 // recently used one, says nothing, and the newest renewal wins.
+func TestRootAccessListShowsMigrationEvidenceNotAddresses(t *testing.T) {
+	x := newAccessHarness(t)
+	cookie := x.login("42", "fictional")
+	x.broker.operator = map[string]bool{"42": true, "43": true, "44": true, "45": true}
+	x.auth.cfg.PreferredEmailDomains = []string{"team.example.invalid"}
+	x.auth.oidcMigration = map[string]string{
+		"old@team.example.invalid":    "42", // a stored address wins
+		"second@team.example.invalid": "43", // no previous record
+		"third@team.example.invalid":  "44", // proof was recorded, then cleared
+		workerEmail:                   "45", // already stored for a different account
+	}
+	for _, proof := range []string{workerEmail, "former@team.example.invalid", ""} {
+		id := "44"
+		if proof == workerEmail {
+			id = "42"
+		}
+		if err := x.auth.rememberVerifiedEmail(id, proof); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const command = `{"operation":"access_list"}`
+	read := func(want map[string]emailMigrationView) {
+		t.Helper()
+		b, err := x.auth.AdminControl(context.Background(), []byte(command))
+		if err != nil || bytes.Contains(b, []byte("@")) || bytes.Contains(b, []byte("team.example.invalid")) {
+			t.Fatalf("root access list leaked email or failed: %s %v", b, err)
+		}
+		var reply OperatorAccessListReply
+		if err := json.Unmarshal(b, &reply); err != nil || len(reply.Entries) != len(want) {
+			t.Fatalf("invalid access list: %s %v", b, err)
+		}
+		for _, e := range reply.Entries {
+			expected, ok := want[e.ID]
+			if !ok || e.EmailMigration != expected {
+				t.Fatalf("subject %s: got %+v, want %+v", e.ID, e.EmailMigration, expected)
+			}
+		}
+	}
+	read(map[string]emailMigrationView{
+		"42": {"verified", true, "ignored"},
+		"43": {"none", false, "fallback"},
+		"44": {"cleared", false, "ignored"},
+		"45": {"none", false, "ignored"},
+	})
+	if w := request(x.h, "GET", accessPath, cookie); w.Code != 200 || strings.Contains(w.Body.String(), "email_migration") {
+		t.Fatalf("unexpected browser access list: %d %s", w.Code, w.Body)
+	}
+	x.auth.oidcFault = true
+	read(map[string]emailMigrationView{
+		"42": {"unavailable", false, "unavailable"},
+		"43": {"unavailable", false, "unavailable"},
+		"44": {"unavailable", false, "unavailable"},
+		"45": {"unavailable", false, "unavailable"},
+	})
+}
+
 func TestAccessListLastSeen(t *testing.T) {
 	x := newAccessHarness(t)
 	alice := x.login("42", "alice")
