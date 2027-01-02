@@ -45,8 +45,9 @@ type Identity struct {
 type OAuthConfig struct {
 	// SignIn is the installation's primary sign-in source. Host apply writes
 	// it from site.json; empty means GitHub. OIDC retains the owner's passkey.
-	SignIn string      `json:"sign_in,omitempty"`
-	OIDC   *OIDCConfig `json:"oidc,omitempty"`
+	SignIn                string      `json:"sign_in,omitempty"`
+	OIDC                  *OIDCConfig `json:"oidc,omitempty"`
+	PreferredEmailDomains []string    `json:"preferred_email_domains,omitempty"`
 	// The GitHub OAuth app; all three are empty when the source is local.
 	ClientID     string `json:"client_id,omitempty"`
 	ClientSecret string `json:"client_secret,omitempty"`
@@ -493,6 +494,13 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 		}
 	default:
 		return nil, errors.New("invalid sign-in source")
+	}
+	if err := ValidatePreferredEmailDomains(cfg.PreferredEmailDomains); err != nil {
+		return nil, errors.New("oauth.preferred_email_domains: " + err.Error())
+	}
+	cfg.PreferredEmailDomains = slices.Clone(cfg.PreferredEmailDomains)
+	for i, domain := range cfg.PreferredEmailDomains {
+		cfg.PreferredEmailDomains[i] = strings.ToLower(domain)
 	}
 	if !ValidSessionDays(cfg.SessionIdleDays) || !ValidSessionDays(cfg.SessionAbsoluteDays) {
 		return nil, errors.New("session lifetimes must be between 1 and 365 days")
@@ -1019,23 +1027,31 @@ func (a *Auth) callbackFailure(w http.ResponseWriter, r *http.Request, status in
 }
 func (a *Auth) ensureGitHub(ctx context.Context, attempt, id, login, token string, limit uint64) (BrokerReply, error) {
 	provider, supported := a.provider.(interface {
-		verifiedPrimaryEmail(context.Context, string) (string, bool)
+		verifiedEmails(context.Context, string) (githubEmailSnapshot, string)
 	})
-	var email string
-	var verified bool
+	var snapshot githubEmailSnapshot
+	var observed bool
 	if supported {
-		email, verified = provider.verifiedPrimaryEmail(ctx, token)
-		if !verified {
-			a.authEvent(attempt, "degraded", "verified_email_unavailable")
+		var failure string
+		snapshot, failure = provider.verifiedEmails(ctx, token)
+		observed = failure == ""
+		if !observed {
+			a.log.Info("github_verified_email", "subject", id, "attempt_id", attempt, "outcome", "unavailable", "reason", failure)
 		}
 	}
 	req := BrokerRequest{Operation: "ensure", ID: id, Candidate: login, DefaultLimitBytes: limit}
-	if verified {
+	var email string
+	if observed {
 		a.verifiedEmailMu.Lock()
 		defer a.verifiedEmailMu.Unlock()
 		a.mu.Lock()
+		emailChoice, ambiguous := snapshot.preferred(a.oidcIDs.Emails[id], a.cfg.PreferredEmailDomains)
+		email = emailChoice
 		owner := a.verifiedEmailOwner(email)
 		a.mu.Unlock()
+		if ambiguous {
+			a.log.Info("github_verified_email", "subject", id, "attempt_id", attempt, "outcome", "no_new_address", "reason", "ambiguous_preferred_domain")
+		}
 		if owner != "" && owner != id {
 			// A linked GitHub login still opens its own account. It cannot
 			// claim the address or create a fresh account while it conflicts.
@@ -1052,7 +1068,7 @@ func (a *Auth) ensureGitHub(ctx context.Context, attempt, id, login, token strin
 	}
 	a.mu.Unlock()
 	ensured, err := a.broker.Exchange(ctx, req)
-	if _, valid := brokerIdentity(id, ensured); err == nil && valid && verified {
+	if _, valid := brokerIdentity(id, ensured); err == nil && valid && observed {
 		a.mu.Lock()
 		stored := a.rememberVerifiedEmail(id, email)
 		a.mu.Unlock()

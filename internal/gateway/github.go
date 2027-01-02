@@ -147,56 +147,65 @@ func (g GitHubProvider) exchange(ctx context.Context, code, verifier string) (st
 	return result.Token, id, user.Login, normalizeProfile(AccountProfile{Name: user.Name, Email: user.Email, AvatarURL: user.AvatarURL}), expires, nil
 }
 
-// verifiedPrimaryEmail never falls back to /user's profile email. An
-// unreachable endpoint is not evidence that the primary address was removed.
-func (g GitHubProvider) verifiedPrimaryEmail(ctx context.Context, token string) (string, bool) {
+// verifiedEmails never uses /user's profile email. Only a complete snapshot
+// can establish or retire an address. Failures are closed log codes.
+func (g GitHubProvider) verifiedEmails(ctx context.Context, token string) (githubEmailSnapshot, string) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user/emails?per_page=100", nil)
 	if err != nil {
-		return "", false
+		return githubEmailSnapshot{}, "request"
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	res, err := g.client().Do(req)
 	if err != nil {
-		return "", false
+		return githubEmailSnapshot{}, "transport"
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return "", false
+		return githubEmailSnapshot{}, "http_status"
+	}
+	// A later page could contain the previously stored address or a second
+	// preferred address. Don't trust a partial list even if it has a primary.
+	if len(res.Header.Values("Link")) != 0 {
+		return githubEmailSnapshot{}, "paginated"
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, 64<<10))
-	var rows []struct {
-		Email    string `json:"email"`
-		Primary  bool   `json:"primary"`
-		Verified bool   `json:"verified"`
+	if err != nil {
+		return githubEmailSnapshot{}, "read"
 	}
-	if err != nil || len(body) == 64<<10 || !jsoncheck.NoDuplicates(body) || json.Unmarshal(body, &rows) != nil || rows == nil || len(rows) > 100 {
-		return "", false
+	var rows []map[string]json.RawMessage
+	if len(body) == 64<<10 || !jsoncheck.NoDuplicates(body) || json.Unmarshal(body, &rows) != nil || rows == nil || len(rows) > 100 {
+		return githubEmailSnapshot{}, "invalid_response"
 	}
-	var primary bool
-	var email string
+	snapshot := githubEmailSnapshot{verified: make(map[string]bool, len(rows))}
+	var hasPrimary bool
 	for _, r := range rows {
-		if !r.Primary {
+		var email string
+		var primary, verified *bool
+		if json.Unmarshal(r["email"], &email) != nil || email == "" ||
+			json.Unmarshal(r["primary"], &primary) != nil || primary == nil ||
+			json.Unmarshal(r["verified"], &verified) != nil || verified == nil || (*primary && hasPrimary) {
+			return githubEmailSnapshot{}, "invalid_response"
+		}
+		hasPrimary = hasPrimary || *primary
+		normalised := oidcEmail(email)
+		if normalised == "" {
+			if *verified {
+				return githubEmailSnapshot{}, "invalid_response"
+			}
 			continue
 		}
-		if primary {
-			return "", false
+		if observed, ok := snapshot.verified[normalised]; ok && observed != *verified {
+			return githubEmailSnapshot{}, "invalid_response"
 		}
-		primary = true
-		if r.Verified {
-			email = oidcEmail(r.Email)
-			if email == "" {
-				return "", false
-			}
+		snapshot.verified[normalised] = *verified
+		if *primary && *verified {
+			snapshot.primary = normalised
 		}
 	}
-	// An incomplete page without a primary address cannot clear the record.
-	if !primary && res.Header.Get("Link") != "" {
-		return "", false
-	}
-	return email, true
+	return snapshot, ""
 }
 
 // Reject ambiguous /user identities (duplicate or case-variant keys), oversized

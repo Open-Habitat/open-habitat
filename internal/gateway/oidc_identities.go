@@ -203,6 +203,60 @@ func (a *Auth) checkOIDCStore(ctx context.Context) error {
 	return nil
 }
 
+type emailMigrationView struct {
+	Stored          string `json:"stored"`
+	PreferredDomain bool   `json:"preferred_domain"`
+	Declaration     string `json:"declaration"`
+}
+
+// operatorAccessList reports what the account index can prove, not what the
+// IdP will issue or whether the broker will admit a person after a switch.
+func (a *Auth) operatorAccessList(list AccessListReply) OperatorAccessListReply {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	unavailable := a.oidcFault || a.oidcEstablished && !a.oidcFilePrivate()
+	declarations := make(map[string]string, len(a.oidcMigration))
+	for email, id := range a.oidcMigration {
+		declarations[id] = email
+	}
+	owners := make(map[string]string, len(a.oidcIDs.Emails))
+	if len(declarations) != 0 && !unavailable {
+		for id, email := range a.oidcIDs.Emails {
+			if email != "" {
+				owners[email] = id
+			}
+		}
+	}
+	entries := make([]OperatorAccessEntry, 0, len(list.Entries))
+	for _, entry := range list.Entries {
+		id := entry.ID
+		email, recorded := a.oidcIDs.Emails[id]
+		view := emailMigrationView{Stored: "none", Declaration: "absent"}
+		switch {
+		case unavailable:
+			view.Stored = "unavailable"
+		case email != "":
+			view.Stored = "verified"
+			view.PreferredDomain = containsEmailDomain(a.cfg.PreferredEmailDomains, email)
+		case recorded:
+			view.Stored = "cleared"
+		}
+		if declared := declarations[id]; declared != "" {
+			switch {
+			case unavailable:
+				view.Declaration = "unavailable"
+			case recorded || owners[declared] != "":
+				view.Declaration = "ignored"
+			default:
+				view.Declaration = "fallback"
+			}
+		}
+		entries = append(entries, OperatorAccessEntry{AccessEntry: entry, EmailMigration: view})
+	}
+	list.Entries = nil // The outer Entries field is the only one emitted.
+	return OperatorAccessListReply{AccessListReply: list, Entries: entries}
+}
+
 // verifiedEmailOwner returns the bound subject for a verified email. Call under mu.
 func (a *Auth) verifiedEmailOwner(email string) string {
 	for id, known := range a.oidcIDs.Emails {

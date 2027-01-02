@@ -738,9 +738,34 @@ ends the Habitat session, not the browser's session at the provider.
 
 ### Moving existing accounts to OIDC
 
-1. If people currently sign in through GitHub, let them sign in once on
-   the upgraded release **before** switching. Habitat saves their verified
-   primary email from GitHub; it never uses an address typed in a profile.
+1. While the site still uses GitHub sign-in, upgrade Habitat and add
+   `preferred_email_domains` to the `gateway` object in `site.json`, for
+   example `"preferred_email_domains": ["example.org", "example.net"]`.
+   Use the domains of the verified addresses your identity provider will
+   issue. Run `host check`, `host plan` and `host apply`, then have everyone
+   **sign in once with GitHub after applying the setting**; an already-open
+   session does not update the stored address. Keep the same list when
+   switching to OIDC.
+
+   Domain matching ignores ASCII case, but matches whole domains only.
+   List subdomains separately and use ASCII DNS A-labels (Punycode) for
+   internationalised domains; Habitat does not convert Unicode addresses.
+   Of the verified addresses in these domains, Habitat prefers the one it
+   already stored, then GitHub's primary, then the earliest listed domain
+   with a match. If that domain has two different matches, it records neither
+   and keeps the old address only if GitHub still verifies it. With no
+   matching address (or no setting), it uses GitHub's verified primary as
+   before. It never uses the GitHub profile email. An incomplete or failed
+   GitHub email response leaves the record alone; the gateway journal logs
+   the subject and failure or ambiguity, not the addresses.
+
+   Before switching, inspect `admin access list --json`. Each row's
+   `email_migration` reports whether there is a stored verified address
+   (`stored: "verified"`) and whether its domain is preferred. A
+   `preferred_domain: true` is a readiness check, not a guarantee: the IdP
+   must issue the *same* verified address, and the account must remain
+   admitted. For a missing or unexpected match, check the person's verified
+   addresses in GitHub and have them sign in again before the switch.
 2. Keep the existing binding's admission when applying the switch. If an
    existing account was admitted only through a GitHub team you are removing,
    retain that existing subject in `identities.admission` for the switch;
@@ -756,6 +781,15 @@ ends the Habitat session, not the browser's session at the provider.
    "migration_emails": {"123456": "person@example.org"}
    ```
 
+   The operator list reports a configured declaration as `fallback` only
+   when no previous address record or competing stored address takes
+   precedence. A cleared record is not a never-verified account. The
+   declaration does not override a private primary address already stored.
+
+After applying the switch, **everyone using the new sign-in method must
+sign in again**; GitHub sessions do not carry over. The local owner's
+independent passkey remains available.
+
 The first organizational sign-in with a matching verified email opens the
 existing account, keeping its Linux identity, files and roles. A stored
 verified email takes precedence; the optional declaration does not override
@@ -768,6 +802,14 @@ gateway's private administration state. If the file is lost or unreadable,
 restore it rather than clearing the administration marker or recreating an
 empty index; the owner's passkey is independent. Remove a migration entry
 when no longer needed, especially before permanently deleting its target.
+
+If returning to a release older than this setting (including v0.8.0),
+remove `gateway.preferred_email_domains` from the saved site configuration
+first: the old site parser and gateway config reader both reject unknown
+fields. Use gateway configuration rendered without the setting for that
+release; do not start its gateway with a newer `gateway.json` containing it.
+The identity file format is unchanged. With the older release on GitHub
+sign-in, the next successful email refresh records the verified primary again.
 
 Permanent removal erases the Habitat account and its sign-in links. It is
 not a ban from the organisation: a member who remains eligible at the

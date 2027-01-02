@@ -102,6 +102,12 @@
             }
           }
         },
+        "preferred_email_domains": {
+          "description": "Ordered ASCII email domains, unique ignoring case (checked by host check). GitHub sign-in prefers a verified address in one of these exact domains; no wildcards or subdomain matching. Use DNS A-labels (Punycode) for internationalised domains. Keep the list when switching to OIDC to audit the stored addresses.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "maxLength": 252, "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$(?![\\s\\S])"}
+        },
         "sign_in": {
           "enum": [
             "github",

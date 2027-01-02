@@ -235,12 +235,22 @@ func TestSiteSchemaDrift(t *testing.T) {
 			add(c)
 		}
 	}
+	for _, domains := range []any{
+		[]string{"Example.invalid", "xn--bcher-kva.example.invalid"}, []string{}, nil, "example.invalid",
+		[]string{""}, []string{"a.test", "a.test"}, []string{"*.example.invalid"},
+		[]string{"@example.invalid"}, []string{"bücher.example.invalid"}, []string{"K.example.invalid"},
+		[]string{" example.invalid"}, []string{"example.invalid\n"}, []string{"example.invalid."},
+		[]string{"-example.invalid"}, []string{"example..invalid"}, []string{strings.Repeat("a", 64) + ".invalid"},
+	} {
+		change("gateway.preferred_email_domains", domains)
+	}
 	localStart := len(cases)
 	add(sourced("local"))
 	oidcStart := len(cases)
 	for _, issuer := range []string{"https://issuer.example.org/realm", "https://login.microsoftonline.com/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/v2.0"} {
 		c := sourced("oidc")
 		c["gateway"].(map[string]any)["oidc"] = map[string]any{"issuer": issuer, "client_id": "synthetic-client", "client_secret_file": "/etc/open-habitat/keys/oidc.secret", "organisation_restricted": true, "migration_emails": map[string]string{"123456": "person@example.org"}}
+		c["gateway"].(map[string]any)["preferred_email_domains"] = []string{"Example.org"}
 		add(c)
 	}
 	// Deliberate runtime-only restrictions documented by the schema. Pin the
@@ -272,6 +282,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 		c["gateway"].(map[string]any)["origin"] = origin
 		add(c)
 	}
+	change("gateway.preferred_email_domains", []string{"Example.org", "example.ORG"})
 	payload, _ := json.Marshal(cases)
 	cmd := exec.Command(testpython.Validator(t), "-c", `
 import json,sys
@@ -308,6 +319,7 @@ print(json.dumps([v.is_valid(c) for c in json.load(sys.stdin)]))
 			for range addresses {
 				wantPaths = append(wantPaths, "$.gateway.origin")
 			}
+			wantPaths = append(wantPaths, "$.gateway.preferred_email_domains")
 			se, ok := e.(*SiteError)
 			if !accepted[i] || !ok || se.Path != wantPaths[i-runtimeOnlyStart] {
 				t.Errorf("declared runtime-only boundary changed case %d: schema=%v parser=%v", i, accepted[i], e)

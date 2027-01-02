@@ -47,8 +47,8 @@ func accessRejection(code string) (*cliError, bool) {
 	return nil, false
 }
 
-func readAccess() (gateway.AccessListReply, error) {
-	var v gateway.AccessListReply
+func readAccess() (gateway.OperatorAccessListReply, error) {
+	var v gateway.OperatorAccessListReply
 	if e := adminOperation("access_list", nil, &v); e != nil {
 		return v, e
 	}
@@ -58,10 +58,10 @@ func readAccess() (gateway.AccessListReply, error) {
 	return v, nil
 }
 
-func accessEntryFor(v gateway.AccessListReply, id string) *gateway.AccessEntry {
+func accessEntryFor(v gateway.OperatorAccessListReply, id string) *gateway.AccessEntry {
 	for i := range v.Entries {
 		if v.Entries[i].ID == id {
-			return &v.Entries[i]
+			return &v.Entries[i].AccessEntry
 		}
 	}
 	return nil
@@ -128,7 +128,7 @@ func adminAccessCommand(args []string) (any, error) {
 			return nil, e
 		}
 		if state != "" {
-			kept := []gateway.AccessEntry{}
+			kept := []gateway.OperatorAccessEntry{}
 			for _, x := range v.Entries {
 				// removing lists every person whose removal is scheduled
 				// or under way; their state is withdrawn.
@@ -300,7 +300,7 @@ func adminRemovalCommand(args []string) (any, error) {
 // accessDryRun reports what add or remove would do from the current list.
 // The gateway rereads everything at commit; only the broker's reply is the
 // outcome.
-func accessDryRun(verb, id string, v gateway.AccessListReply, current *gateway.AccessEntry, keep bool) (any, error) {
+func accessDryRun(verb, id string, v gateway.OperatorAccessListReply, current *gateway.AccessEntry, keep bool) (any, error) {
 	effects := map[string]any{"current": current, "runtime_admission": v.RuntimeAdmission}
 	unknown := []string{"broker_state_at_commit"}
 	if verb == "add" {

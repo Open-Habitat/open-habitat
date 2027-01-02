@@ -261,6 +261,10 @@ func TestAdminAccessListGatewayReply(t *testing.T) {
 	if len(entries) != 1 || entries[0].(map[string]any)["display_name"] != "Example Person" {
 		t.Fatalf("local display name missing: %v", entries)
 	}
+	migration := entries[0].(map[string]any)["email_migration"].(map[string]any)
+	if migration["stored"] != "none" || migration["preferred_domain"] != false || migration["declaration"] != "absent" {
+		t.Fatalf("unexpected email migration status: %v", migration)
+	}
 
 	roundTrip := adminRoundTrip
 	adminRoundTrip = func(request []byte) ([]byte, error) {
