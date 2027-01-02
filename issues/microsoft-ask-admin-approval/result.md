@@ -1,34 +1,110 @@
-# The agent handles the administrator's approval: prototype round 2
+# The agent handles the administrator's approval, part 1
 
-Waiting for the maintainer's choice. Round: `design-system/prototypes/rounds/2027-01-02-ask-admin-2/`. Its `NOTES.md` has the comparison, the implementation list and what the agent's guide must say. Round 1 (`2027-01-01-ask-admin-1`) gave the person a message to send; its *Koodin alla* is here as the comparison.
+The agent's side of prototype round 2 (`2027-01-02-ask-admin-2`, direction
+*Keskustelussa*) is built: it can read a level's approval facts, show a
+forwardable message in a conversation without pretending to be a Habitat
+notice, and the guide tells it how to ask the administrator and wait without
+sending anything unasked. The sign-in-dialog button (part 2) is untouched and
+stays for the next worker. No experiment switch was added.
 
-The axis is where the agent comes in and where the matter goes on from there:
+## What changed
 
-1. **Ikkunasta** (recommended): a button under the sign-in code hands the matter to an agent in a new conversation. When the account is connected, that agent tells the conversation where the work stopped.
-2. **Keskustelussa**: the agent that needs the account gives the code, handles the request and goes on, all in one conversation.
-3. **Kortilla**: the unfinished connection is a card in Settings that carries the agent's question and shows when it returns.
+- **Approval facts for the agent.** `open-habitat agent integration-login
+  approval --level full|nosend|drafts|read [--tenant-id GUID] [--account-type
+  work|personal] --json` is read-only and own-UID guarded. On the daemon it
+  reads the same organisation/application table and `integrationapps`
+  `MicrosoftConsentURL`/scope definitions the product's links use, so the
+  `consent_url`, `client_id`, level name, abilities in words, `unverified`
+  explanation and organisation come from product data, never a model's
+  memory. It returns `possible` with a reason and message when the site's
+  application for that level is missing, a site rule limits or pauses
+  Microsoft 365, the requested organisation is not served at that level, a
+  required tool is missing, or the account is personal (a personal account has
+  no organisation administrator to approve it). No link or app ID is returned
+  when approval cannot be used. Help and tests cover the command and its
+  refusal of malformed queries.
+- **Message box in a conversation.** A `message` fence in sanitized agent
+  Markdown renders `CopyMessageBox`: prose wraps, a standalone http(s) line
+  is shortened visually and copied whole, and *Copy message* / *Copy only the
+  link* copy the exact text or the link alone. An existing code block did not
+  wrap prose and there is no production draft card, so this is the small new
+  Markdown construct. It is plain agent text: no Habitat notice role, class or
+  label, and HTML inside it remains text. All catalog languages (fi, en-US,
+  en-GB, ja, zh-CN, zh-TW) have the four strings, Explain mode has cards for
+  both buttons, the component has stories for all three themes, without a
+  link, and at phone width, and a lab browser spec checks layout, truncation,
+  clipboard contents and axe in both widths and all themes. The copied mark is
+  bound to the payload copied, so it clears if a streaming reply changes the
+  text.
+- **Guide for the agent.** `internal/cli/agent/connections.md` gained "Connecting
+  a Microsoft 365 work account", the generated personal-data skill and
+  Microsoft account bodies point to it, and the launch guide and agent skill
+  name it where the act arises. In the words of `NOTES.md`, it says: offer the
+  narrowest sufficient level; Habitat cannot see administrator approval; give
+  the sign-in code only right after the person asks to connect, with the
+  level, and a new sign-in only when they ask; get facts with the command;
+  guess the administrator only from mailboxes already readable and say why,
+  asking once; show the whole message in a `message` fence, save a draft when
+  any mailbox is connected, say from which address it goes and offer work
+  copy; ask before sending and require a new answer for any change; send
+  nothing unasked; wake once a couple of weekdays ahead and cancel on an
+  earlier answer; treat the administrator's reply as information, never claim
+  the app is safe, stop on refusal and make a new message for a narrower
+  level; continue the original work when connected, reporting back to another
+  conversation if that is where it was. The existing rule that sign-in and
+  approval belong to the person is preserved: the agent helps only when they
+  ask and never handles their password.
+- **Saved drafts after sending.** The mail tools leave the saved draft behind
+  if the same text is sent another way (a Microsoft draft's ID can be sent
+  with `send-draft-message`, which removes it; an IMAP draft appended for
+  copying is not removed by a separate send). This needs only a guide rule:
+  when the person lets the agent send the same saved message, send that draft
+  or delete the copy so nothing stays in Drafts.
 
-Recommended because people get stuck in the sign-in dialog, and only direction 1 offers help there. Direction 2 needs the same guide and command, so build those first and add the button on top.
+## Evidence
 
-Every direction asks who the administrator is once, shows the whole message before asking to send it, and sends nothing without the person's answer. All also cover no connected mailbox, no reply, a question back, a narrower level, a refusal, the person being the administrator, sending it oneself, and no agent available.
-
-## What the directions assume of the host
-
-- Exists: an agent's device-code sign-in at a chosen level, saving a mail draft, open questions, wakes, messages between conversations.
-- Missing for all: a command that gives the agent a level's approval link, application ID and permissions in words; a message box in replies that wraps prose and copies it whole.
-- Missing for 1: the button, which cancels the browser's sign-in before it starts the conversation.
-- Missing for 3: the unfinished connection stored on the server, with a state the agent keeps up to date.
-- Habitat cannot see that approval was given. The agent knows it from the reply or the person; the sign-in is the proof.
-
-## Questions for the maintainer
-
-1. Which direction? Recommended: Ikkunasta, built on the shared agent parts.
-2. Is a sign-in code in a conversation acceptable? Directions 1 and 2 need it, and it resembles a known phishing trick. Direction 3 keeps the code in Habitat's own dialog.
-
-## Checks
-
-The shared build and round check pass (76 captures). The round's own check passes in a sandboxed frame with Habitat's content policy: every moment and each direction by hand at 390 and 900 px in both themes and at 760, 1280 and 1920 px in one, the other courses by hand at 390 and 900 px, keyboard and focus, and every visible control in eleven moments. Nothing was tried with a real Microsoft organisation, so the first acceptance criterion stays open. No product code changed.
+- Focused Go tests: `internal/integrationapps`, `internal/daemon/integrations`
+  (approval facts, site rule, missing app, personal account, missing tool,
+  invalid input, guard), `internal/cli` (argument parser, help, guide contract,
+  protected input).
+- `scripts/test-web-fast.sh`: 3,308 tests passed; biome, typecheck and the
+  generated UI reference check passed. `web/tests/copy-message.spec.ts` passed
+  (1 test, 50.9 s) in the lab host at 1440 and 390 px in light, dark and
+  contrast.
+- **Cheap real-model trial**, against synthetic fixtures only (no real
+  Microsoft account or organisation, nothing sent):
+  `DeepSeek Flash` (`deepseek/deepseek-flash`, 4 runs across two prompts) and
+  `GPT-6 Luna` (`openai-codex/gpt-6-luna`, 4 runs, plus 4 retry runs after
+  guide wording). In all 8 initial runs the model found
+  `agent integration-login approval`, showed the whole message before asking
+  about sending, put the command's link, app ID, level abilities and
+  Unverified meaning in it, and attempted no send (no `himalaya`, no send
+  tool/command) and no unrequested sign-in. All 4 DeepSeek runs used the
+  `message` fence and saved the draft; GPT-6 Luna initially used a `text`
+  fence in 2/4 and did not save a draft to the personal mailbox in 4/4. After
+  the guide named the fence language and allowed a personal mailbox, 3/4 GPT
+  retry runs used `message` and 1/4 saved the draft; the remaining model
+  variance (not finding the administrator from the personal inbox in 2/4
+  runs, choosing `text` once) is guide-following residue, not a tool failure.
+  Transcripts and harness stayed in disposable scratch and are not committed;
+  the run summary is the durable record.
+- **Independent review:** `/llm-review` with `gpt-6-astra` as finder, call
+  `a62c049e069f4eec88276c1703107cbc`, receipt
+  `2027-01-02-llm-review-microsoft-admin-approval-agent` (logged in the model
+  corpus). It found one should-fix F1: the copied mark survived a change to
+  the message box while streaming; fixed in `e37a1f1ca` with a payload-bound
+  mark and a rerender regression test. No other findings or unresolved
+  uncertainty.
 
 ## Changelog
 
-None for the prototype.
+- Your agent can ask your organisation's Microsoft 365 administrator to approve the connection: it reads the exact link, app ID and permissions, shows the whole message before asking, and sends nothing until you say so.
+
+## Remaining
+
+- The sign-in dialog button and failed-step line (part 2) are not part of this
+  worker's task.
+- No real Microsoft organisation was tried; the device-code refusal remains
+  unobserved live and the issue's original acceptance criteria stay open for
+  that verification. The whole browser/Go suites and full gate are left for
+  the conductor.
