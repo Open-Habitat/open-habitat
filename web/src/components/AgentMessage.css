@@ -183,3 +183,12 @@ button.ah-agent-quote:focus-visible {
     margin-inline-start: calc(var(--ah-sent-inset) - var(--ah-s2));
   }
 }
+
+/* A received letter keeps its inner padding in the reading view too; the
+   assistant bubble's zero inline padding belongs to the agent's own replies. */
+.ah-reading-view
+  .ah-feed
+  > li[data-kind="assistant"]
+  .ah-message.ah-agent-letter:not(.ah-message-alert) {
+  padding-inline: var(--ah-s3);
+}

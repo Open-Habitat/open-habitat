@@ -396,3 +396,72 @@ it("restores a failed first conversation's words as a workspace draft without se
   expect(readHeld("nah:alice:held:pi:example")).toEqual([]);
   localStorage.clear();
 });
+
+it("opens in the preferred eligible workspace and otherwise uses the note workspace", async () => {
+  const workspaces = [
+    {
+      workspace_id: "ws_other1234",
+      presence: "present",
+      visibility: "visible",
+      mutation_state: "allowed",
+      facts: [{ source: "filesystem", state: "confirmed" }],
+    },
+    {
+      workspace_id: ws,
+      presence: "present",
+      visibility: "visible",
+      mutation_state: "allowed",
+      facts: [{ source: "filesystem", state: "confirmed" }],
+    },
+  ];
+  vi.mocked(readSnapshot).mockResolvedValue({
+    ...snapshot(),
+    workspaces,
+  } as never);
+  await noteStarter()({ ...args(), workspaceId: ws });
+  expect(createTracked).toHaveBeenLastCalledWith(
+    ws,
+    "csrf",
+    expect.any(String),
+    expect.any(Function),
+    undefined,
+    undefined,
+    undefined,
+    expect.anything(),
+  );
+  vi.mocked(createTracked).mockClear();
+  await noteStarter()({ ...args(), workspaceId: "ws_missing123" });
+  expect(createTracked).toHaveBeenLastCalledWith(
+    "ws_other1234",
+    "csrf",
+    expect.any(String),
+    expect.any(Function),
+    undefined,
+    undefined,
+    undefined,
+    expect.anything(),
+  );
+});
+
+it("keeps the person in place on a failed send and checks the receipt instead of sending twice", async () => {
+  const start = noteStarter({
+    recovery: "approval-handover",
+    openOnSendFailure: false,
+  });
+  const input = args();
+  vi.mocked(send).mockRejectedValueOnce(new Error("lost reply"));
+  await expect(start(input)).rejects.toMatchObject({ stage: "send" });
+  expect(input.open).not.toHaveBeenCalled();
+  expect(createTracked).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledTimes(1);
+  vi.mocked(sendReceipt).mockResolvedValueOnce("accepted");
+  expect(await start(input)).toBe(true);
+  expect(input.open).toHaveBeenCalledWith(ws, "pi:example");
+  expect(createTracked).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(sendReceipt).toHaveBeenCalledWith(
+    "pi:example",
+    expect.any(String),
+    expect.anything(),
+  );
+});

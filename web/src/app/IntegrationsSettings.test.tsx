@@ -672,3 +672,159 @@ it("does not let a list read older than a removal bring the removed connection b
     screen.getByTestId("integration-account-microsoft").dataset.tenant,
   ).toBe(own);
 });
+
+const approval = {
+  schema_version: 1,
+  provider: "microsoft",
+  level: "drafts",
+  level_name: "Drafts, otherwise read only",
+  possible: true,
+  allows:
+    "Agents can read mail, Teams messages, calendar, contacts and files, organise mail and write mail drafts.",
+  unverified:
+    "Microsoft shows Unverified when it has not verified the publisher's identity.",
+  personal_account:
+    "A personal Microsoft account cannot be approved by an organisation administrator.",
+  organisation: {
+    tenant_id: "e04c61f9-3b8d-4a27-9f5e-7d1a2c48b903",
+    own: true,
+  },
+  client_id: "7c2e5b1a-0d94-4f3b-8a61-3e9f2c7d0004",
+  consent_url:
+    "https://login.microsoftonline.com/e04c61f9-3b8d-4a27-9f5e-7d1a2c48b903/v2.0/adminconsent?client_id=7c2e5b1a-0d94-4f3b-8a61-3e9f2c7d0004&scope=openid%20profile",
+} as const;
+
+const deviceView = {
+  schema_version: 1,
+  state: "device_code",
+  attempt_id: "20261019T094000.000000001",
+  provider: "microsoft",
+  login_phase: "files",
+  relogin: false,
+  expires_at: "2099-01-01T00:00:00Z",
+  verification_uri: "https://login.microsoft.com/device",
+  user_code: "KAJO4XV7T",
+  approval,
+};
+
+function approvalHost(
+  options: { onDelete?: () => Response | Promise<Response> } = {},
+) {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/v1/integrations")
+        return json({
+          schema_version: 1,
+          providers: [
+            {
+              id: "microsoft",
+              available: true,
+              login: "device_code",
+              services: ["mail", "onedrive"],
+              levels: [
+                {
+                  id: "drafts",
+                  available: true,
+                },
+              ],
+            },
+          ],
+          skill: "current",
+          accounts: [],
+        });
+      if (url === "/api/v1/integrations/login" && init?.method === "POST")
+        return json(deviceView);
+      if (url === "/api/v1/integrations/login" && init?.method === "DELETE") {
+        if (options.onDelete) return options.onDelete();
+        return json({
+          schema_version: 1,
+          state: "failed",
+          attempt_id: deviceView.attempt_id,
+          provider: "microsoft",
+          failure: "cancelled",
+        });
+      }
+      if (url === "/api/v1/integrations/login") return json(deviceView);
+      return new Response("", { status: 404 });
+    }),
+  );
+  return calls;
+}
+
+async function openMicrosoftDialog() {
+  render(<IntegrationsSettings csrf="session-a" />);
+  const tile = await screen.findByTestId("integration-tile-microsoft");
+  await userEvent.click(within(tile).getByTestId("integration-connect-open"));
+  const dialog = await screen.findByTestId("integration-dialog");
+  await userEvent.click(within(dialog).getByTestId("integration-continue"));
+  await within(dialog).findByTestId("integration-device-code");
+  return dialog;
+}
+
+it("shows Microsoft's approval facts in the dialog and opens the ready message", async () => {
+  approvalHost();
+  const dialog = await openMicrosoftDialog();
+  const line = dialog.querySelector("[data-approval-line]");
+  expect(line).toBeTruthy();
+  expect(within(dialog).getByTestId("integration-show-message")).toBeTruthy();
+  await userEvent.click(within(dialog).getByTestId("integration-show-message"));
+  const panel = within(dialog).getByTestId("integration-approval-message");
+  expect(panel.textContent).toContain(approval.client_id);
+  expect(panel.textContent).toContain(approval.allows);
+  expect(panel.textContent).toContain(approval.unverified);
+  expect(within(panel).getByTestId("copy-message-url").textContent).toBe(
+    approval.consent_url,
+  );
+  expect(
+    within(panel)
+      .getByTestId("integration-approval-admin")
+      .getAttribute("href"),
+  ).toBe(approval.consent_url);
+  await userEvent.click(within(panel).getByTestId("integration-approval-back"));
+  await expect(
+    within(dialog).findByTestId("integration-device-code"),
+  ).resolves.toBeTruthy();
+  expect(
+    within(dialog).queryByTestId("integration-approval-message"),
+  ).toBeNull();
+});
+
+it("offers only the ready message when no agent is available", async () => {
+  approvalHost();
+  const dialog = await openMicrosoftDialog();
+  expect(within(dialog).queryByTestId("integration-agent-take")).toBeNull();
+  expect(within(dialog).getByTestId("integration-show-message")).toBeTruthy();
+});
+
+it("cancels the browser sign-in before handing over and stays in the dialog with the error", async () => {
+  const calls = approvalHost();
+  let handed = false;
+  let deleteSeenBeforeHand = false;
+  const onAgentApproval = vi.fn(async () => {
+    handed = true;
+    deleteSeenBeforeHand = calls.includes("DELETE /api/v1/integrations/login");
+    return { ok: false as const, reason: "send" as const };
+  });
+  render(
+    <IntegrationsSettings csrf="session-a" onAgentApproval={onAgentApproval} />,
+  );
+  const tile = await screen.findByTestId("integration-tile-microsoft");
+  await userEvent.click(within(tile).getByTestId("integration-connect-open"));
+  const dialog = await screen.findByTestId("integration-dialog");
+  await userEvent.click(within(dialog).getByTestId("integration-continue"));
+  await within(dialog).findByTestId("integration-device-code");
+  await userEvent.click(within(dialog).getByTestId("integration-agent-take"));
+  await waitFor(() => expect(handed).toBe(true));
+  expect(deleteSeenBeforeHand).toBe(true);
+  const error = await within(dialog).findByTestId("integration-handover-error");
+  expect(error.textContent).toContain("perillemenoa");
+  expect(dialog).toBeTruthy();
+  expect(onAgentApproval).toHaveBeenCalledWith(
+    "drafts",
+    "Luonnokset, muu vain luku",
+  );
+});

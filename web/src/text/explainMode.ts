@@ -3653,6 +3653,34 @@ const fi = {
       lead: "Sallii oman kalenterisi lukemisen, myös yksityiset tapahtumat. Agentti ei voi muuttaa tapahtumia.",
       grey: "Lukko tarkoittaa, ettei organisaatiosi ole antanut lupaa kalenterin lukemiseen.",
     },
+    MS15: {
+      name: "Viesti pääkäyttäjälle",
+      lead: "Näyttää valmiin pyynnön Microsoftin pääkäyttäjälle.",
+      know: "Viesti kopioidaan sellaisenaan. Habitat ei lähetä sitä itse.",
+    },
+    MS16: {
+      name: "Anna agentin hoitaa",
+      lead: "Avaa keskustelun, jossa agentti hoitaa hyväksynnän.",
+      know: "Peruu käynnissä olevan kirjautumisen ensin, koska se estäisi agentin kirjautumisen. Näkyy vain, kun agentti on käytettävissä.",
+      try: "Anna agentin hoitaa",
+    },
+    MS17: {
+      name: "Näytä viesti",
+      lead: "Näyttää valmiin viestin ja linkin pääkäyttäjälle.",
+      know: "Voit kopioida viestin tai pelkän linkin.",
+    },
+    MS18: {
+      name: "Avaa hyväksyntäsivu",
+      lead: "Avaa Microsoftin hyväksyntäsivun uuteen välilehteen.",
+    },
+    MS19: {
+      name: "Takaisin koodiin tai alusta",
+      lead: "Palauttaa kirjautumisikkunaan.",
+    },
+    MS20: {
+      name: "Sulje kirjautumisikkuna",
+      lead: "Sulkee ikkunan ja peruu keskeneräisen kirjautumisen.",
+    },
     N01: {
       name: "Työtilan lähde",
       lead: "Valitse, kloonataanko työtila valmiista reposta vai luodaanko uusi tyhjä hakemisto.",
@@ -7485,6 +7513,34 @@ export const explainModeText = catalog(
         name: "Calendar reading",
         lead: "Lets the agent read your own calendar, including private events. It cannot change events.",
         grey: "A lock means your organization has not granted calendar read access.",
+      },
+      MS15: {
+        name: "Message for the administrator",
+        lead: "Shows the ready request for Microsoft's administrator.",
+        know: "The message is copied as it is. Habitat does not send it itself.",
+      },
+      MS16: {
+        name: "Let an agent handle it",
+        lead: "Opens a conversation where an agent handles the approval.",
+        know: "It first cancels the running sign-in, because that would block the agent's sign-in. Shown only while an agent is available.",
+        try: "Let an agent handle it",
+      },
+      MS17: {
+        name: "Show the message",
+        lead: "Shows the ready message and link for the administrator.",
+        know: "You can copy the message or only the link.",
+      },
+      MS18: {
+        name: "Open the approval page",
+        lead: "Opens Microsoft's approval page in a new tab.",
+      },
+      MS19: {
+        name: "Back to the code or start over",
+        lead: "Returns to the sign-in dialog.",
+      },
+      MS20: {
+        name: "Close the sign-in dialog",
+        lead: "Closes the dialog and cancels a sign-in in progress.",
       },
       N01: {
         name: "Workspace source",

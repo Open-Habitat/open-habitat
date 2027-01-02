@@ -54,7 +54,11 @@ import { Devices } from "../app/Devices";
 import { GitIdentity } from "../app/GitIdentity";
 import { IntegrationsSettings } from "../app/IntegrationsSettings";
 import { useIntegrationAttention } from "../app/integrationAttention";
-import type { ProviderId } from "../app/integrations";
+import type {
+  ApprovalHandoverResult,
+  Level,
+  ProviderId,
+} from "../app/integrations";
 import { LanguageSettings } from "../app/LanguageSettings";
 import { OnboardingAdministration } from "../app/OnboardingAdministration";
 import { PasskeySettings } from "../app/PasskeySettings";
@@ -576,6 +580,7 @@ export function AccountSettings({
   onNewWorkspace,
   onAskAgent,
   onStartNote,
+  onAgentApproval,
   noteBusy,
   noteProblem,
 }: {
@@ -616,6 +621,12 @@ export function AccountSettings({
    * unsent: Storage's clean-up request. */
   onAskAgent?: (workspaceId: string, text: string) => boolean;
   onStartNote?: (instruction: string) => Promise<boolean>;
+  /** Opens a conversation that asks Microsoft's administrator to approve
+   * the connection, and sends the task at the chosen level. */
+  onAgentApproval?: (
+    level: Level,
+    levelName: string,
+  ) => Promise<ApprovalHandoverResult>;
   noteBusy?: boolean;
   noteProblem?: string;
 }) {
@@ -1306,7 +1317,12 @@ export function AccountSettings({
         )}
         {section === "tiedot" && (
           <>
-            <IntegrationsSettings csrf={csrf} except={codeHosts} webSearch />
+            <IntegrationsSettings
+              csrf={csrf}
+              except={codeHosts}
+              webSearch
+              onAgentApproval={onAgentApproval}
+            />
             {csrf &&
               (microsoftProtectedEnabled || microsoftProtectedPaused) && (
                 <MicrosoftProtected

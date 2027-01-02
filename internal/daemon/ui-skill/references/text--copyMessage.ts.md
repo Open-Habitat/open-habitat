@@ -12,6 +12,7 @@ const fi = {
   messageCopied: "Viesti kopioitu",
   copyLink: "Kopioi vain linkki",
   linkCopied: "Linkki kopioitu",
+  copyFailed: "Kopiointi ei onnistunut. Valitse teksti ja kopioi se itse.",
 };
 
 export const copyMessageText = catalog(fi, {
@@ -19,6 +20,7 @@ export const copyMessageText = catalog(fi, {
   messageCopied: "Message copied",
   copyLink: "Copy only the link",
   linkCopied: "Link copied",
+  copyFailed: "Copying failed. Select the text and copy it yourself.",
 });
 
 ```

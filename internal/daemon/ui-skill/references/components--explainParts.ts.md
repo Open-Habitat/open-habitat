@@ -1488,6 +1488,31 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-testid="microsoft-protected-switch-calendar_read"]',
   },
+  MS15: {
+    kind: "panel",
+    sel: '[data-testid="integration-approval-message"]',
+  },
+  MS16: {
+    kind: "once",
+    sel: '[data-testid="integration-agent-take"]',
+  },
+  MS17: {
+    kind: "once",
+    sel: '[data-testid="integration-show-message"]',
+  },
+  MS18: {
+    kind: "nav",
+    sel: '[data-testid="integration-approval-admin"]',
+    opens: true,
+  },
+  MS19: {
+    kind: "once",
+    sel: '[data-testid="integration-approval-back"]',
+  },
+  MS20: {
+    kind: "once",
+    sel: '[data-testid="integration-approval-close"]',
+  },
   N01: {
     kind: "menu",
     sel: 'fieldset[data-testid="segmented-choice"]:has([data-testid="segment-directory"])',
@@ -1609,6 +1634,8 @@ export const parts: Record<CardId, Part> = {
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "MS14",
+  "MS16",
+  "MS19",
   "Y45",
   "Y46",
   "QM05",

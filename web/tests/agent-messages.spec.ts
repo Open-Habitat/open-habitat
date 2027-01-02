@@ -78,6 +78,14 @@ for (const { width, theme } of layouts) {
       feed(page).locator('li[data-kind="user"] [data-testid="message"]'),
     ).toHaveCount(2);
 
+    // A received letter is a card of its own: its text stays clear of its
+    // border in the reading view too.
+    const letterPadding = await message(page, 2).evaluate((node) => {
+      const style = getComputedStyle(node);
+      return parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    });
+    expect(letterPadding).toBeGreaterThanOrEqual(16);
+
     // Who it is from or to, as a link to the same message there, and the
     // message; the accessible name says the direction.
     await expect(message(page, 2)).toHaveAttribute(

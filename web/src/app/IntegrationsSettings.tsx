@@ -24,6 +24,7 @@ import {
 } from "../components/Integrations";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { liveText } from "../i18n";
+import { askAdminText } from "../text/askAdmin";
 import { integrationsSettingsText } from "../text/integrationsSettings";
 import { zoomText } from "../text/zoom";
 import {
@@ -42,6 +43,7 @@ import { useGitLabSettings } from "./gitlabSettings";
 import {
   type Account,
   type AppleService,
+  type ApprovalHandoverResult,
   accountKey,
   appleServiceOf,
   changePassword,
@@ -67,6 +69,7 @@ import {
 import { useWebSearchPerson } from "./WebSearchSettings";
 
 const txt = liveText(integrationsSettingsText);
+const ask = liveText(askAdminText);
 
 const refusals = new Proxy({} as Record<string, string>, {
   get: (_target, code: string) => txt.refusals[code],
@@ -147,6 +150,7 @@ export function IntegrationsSettings({
   compact = false,
   onList,
   onNewWorkspace,
+  onAgentApproval,
   webSearch = false,
 }: {
   csrf?: string;
@@ -164,6 +168,13 @@ export function IntegrationsSettings({
   onList?: (list: IntegrationList) => void;
   /** Opens Uusi työtila, offered once a code host is connected. */
   onNewWorkspace?: () => void;
+  /** Opens a conversation that asks Microsoft's administrator to approve
+   * the connection, and sends the task at the chosen level. Absent when no
+   * agent can be used. */
+  onAgentApproval?: (
+    level: Level,
+    levelName: string,
+  ) => Promise<ApprovalHandoverResult>;
 }) {
   const pinPaused = useExperimentPaused("microsoft-folder-pin");
   const pinEnabled =
@@ -180,6 +191,10 @@ export function IntegrationsSettings({
     if (list) reported.current?.(list);
   }, [list]);
   const [flow, setFlow] = useState<Flow>();
+  const [handover, setHandover] = useState<{
+    busy?: boolean;
+    error?: string;
+  }>();
   const [removing, setRemoving] = useState<{
     account: Account;
     busy?: boolean;
@@ -481,6 +496,7 @@ export function IntegrationsSettings({
     tenant?: string,
   ) => {
     if (!csrf) return;
+    setHandover(undefined);
     setFlow({
       provider,
       level,
@@ -757,6 +773,48 @@ export function IntegrationsSettings({
     }
   };
 
+  const handOver = async (level: Level, levelName: string) => {
+    if (!csrf || !onAgentApproval || !flow || flow.stage.stage !== "login")
+      return;
+    const sent = csrf;
+    const v = flow.stage.view;
+    setHandover({ busy: true });
+    let cancelledView: LoginView | undefined;
+    if (v.attempt_id && v.state !== "none") {
+      try {
+        cancelledView = await controlLogin(csrf, {
+          action: "cancel",
+          attempt_id: v.attempt_id,
+        });
+      } catch (e) {
+        if (!(e instanceof Refused && e.code === "attempt_not_found")) {
+          if (alive.current && current(sent))
+            setHandover({ error: ask.cancelFailed });
+          return;
+        }
+      }
+    }
+    if (!alive.current || !current(sent)) return;
+    const result = await onAgentApproval(level, levelName);
+    if (!alive.current || !current(sent)) return;
+    if (result.ok) return;
+    if (cancelledView)
+      setFlow((f) =>
+        f && f.stage.stage === "login"
+          ? { ...f, stage: { ...f.stage, view: cancelledView } }
+          : f,
+      );
+    const message =
+      result.reason === "workspace"
+        ? ask.workspaceError
+        : result.reason === "send"
+          ? ask.sendError
+          : result.reason === "conversation"
+            ? ask.conversationError
+            : ask.unavailable;
+    setHandover({ error: message });
+  };
+
   const loginWrite = async (control: Parameters<typeof controlLogin>[1]) => {
     if (!csrf || flow?.stage.stage !== "login") return;
     const current = flow.stage.view;
@@ -781,6 +839,7 @@ export function IntegrationsSettings({
   };
 
   const close = () => {
+    setHandover(undefined);
     const v = flow?.stage.stage === "login" ? flow.stage.view : undefined;
     const changed =
       flow?.stage.stage === "connected" ||
@@ -1192,6 +1251,13 @@ export function IntegrationsSettings({
               flow.tenant ?? v?.tenant_id,
             );
           }}
+          handoverBusy={!!handover?.busy}
+          handoverError={handover?.error}
+          onAgentTake={
+            onAgentApproval
+              ? (level, levelName) => void handOver(level, levelName)
+              : undefined
+          }
           onClose={close}
         />
       ) : null}

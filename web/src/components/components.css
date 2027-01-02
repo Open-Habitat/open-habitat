@@ -6006,3 +6006,9 @@ h2.ah-rail-section-head {
 .ah-composer-hold[hidden] {
   display: none;
 }
+
+/* A card in Settings keeps its paragraphs apart even though the settings
+   frame removes paragraph margins for its rows. */
+.ah-account-settings .ah-surface > p + p {
+  margin-top: var(--ah-s3);
+}

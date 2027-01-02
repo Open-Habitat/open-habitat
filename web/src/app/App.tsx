@@ -58,6 +58,7 @@ import { agentNoteText } from "../text/agentNote";
 import { agentResourcesText } from "../text/agentResources";
 import { appText } from "../text/app";
 import { archiveNoticeText } from "../text/archiveNotice";
+import { askAdminText } from "../text/askAdmin";
 import { conversationLinkText } from "../text/conversationLink";
 import { heldMessagesText } from "../text/heldMessages";
 import { multiplayerText } from "../text/multiplayer";
@@ -211,6 +212,7 @@ import {
   turnMarkKey,
   visibilityKey,
 } from "./hostOverlay";
+import type { ApprovalHandoverResult, Level } from "./integrations";
 import { AccountWithSharingProvider } from "./internalShares";
 import { SiteLoginCard } from "./LocalSignIn";
 import { useLanding } from "./landing";
@@ -4104,6 +4106,58 @@ export function App() {
       return false;
     }
   };
+  const startApproval = useRef(
+    noteStarter({ recovery: "approval-handover", openOnSendFailure: false }),
+  );
+  const approvalStarting = useRef(false);
+  const startApprovalConversation = async (
+    levelName: string,
+  ): Promise<ApprovalHandoverResult> => {
+    if (approvalStarting.current) return { ok: false, reason: "unavailable" };
+    if (aiGap || !identity || !csrf || phase !== "authenticated")
+      return { ok: false, reason: "unavailable" };
+    const person = identity;
+    const generation = identityGeneration.current;
+    const origin = currentRoute.current;
+    const samePerson = () =>
+      currentIdentity.current === person &&
+      identityGeneration.current === generation;
+    const current = () => samePerson() && currentRoute.current === origin;
+    const under = conversationAt(location.pathname, location.search);
+    const underAgent = under ? conversationAgent(under.id) : undefined;
+    const workspaceId = underAgent?.workspace_id ?? under?.workspaceId;
+    const conversation = underAgent ? agentTitle(underAgent.title) : undefined;
+    const instruction = askAdminText[language].task(levelName, conversation);
+    approvalStarting.current = true;
+    try {
+      const ok = await startApproval.current({
+        identity,
+        csrf,
+        instruction,
+        workspaceId,
+        current,
+        open: (workspace, agent) => {
+          refresh();
+          navigate(
+            `/workspaces/${workspace}?conversation=${encodeURIComponent(agent)}`,
+          );
+        },
+      });
+      return ok ? { ok: true } : { ok: false, reason: "unavailable" };
+    } catch (error) {
+      if (samePerson()) {
+        if ((error as Error).message === "identity_lost") {
+          requireLogin();
+          return { ok: false, reason: "unavailable" };
+        }
+        if (error instanceof NoteStartError)
+          return { ok: false, reason: error.stage };
+      }
+      return { ok: false, reason: "conversation" };
+    } finally {
+      approvalStarting.current = false;
+    }
+  };
   const noteStarting = useRef(false);
   const startNoteConversation = async (instruction: string) => {
     if (noteStarting.current) return false;
@@ -4195,6 +4249,17 @@ export function App() {
     setNoteRequest(undefined);
     void startNoteConversation(noteRequest.instruction);
   }, [noteRequest, snapshot, identity, csrf, defaultStart, phase, route]);
+  const approvalAgent:
+    | ((level: Level, levelName: string) => Promise<ApprovalHandoverResult>)
+    | undefined =
+    !syntheticDemo &&
+    identity &&
+    csrf &&
+    !aiGap &&
+    snapshot?.write_state !== "read_only" &&
+    (phase === "authenticated" || phase === "stale")
+      ? (_level, levelName) => startApprovalConversation(levelName)
+      : undefined;
   const settingsView = (
     <AccountSettings
       signInProvider={signInProvider}
@@ -4237,6 +4302,7 @@ export function App() {
       onWorkspacesChanged={refresh}
       onAskAgent={askAgent}
       onStartNote={identity && csrf ? startNoteConversation : undefined}
+      onAgentApproval={approvalAgent}
       noteBusy={noteBusy}
       noteProblem={noteProblem}
       onClose={closeSettings}

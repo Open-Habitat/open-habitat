@@ -29,6 +29,9 @@ export class NoteStartError extends Error {
 export function noteStarter(options?: {
   workspaceName?: string;
   recovery?: string;
+  /** Keep the person where they are when the first send fails; the
+   * conversation and command stay recoverable without navigating away. */
+  openOnSendFailure?: boolean;
 }) {
   let busy = false;
   let binding:
@@ -40,6 +43,7 @@ export function noteStarter(options?: {
     instruction,
     choice,
     source,
+    workspaceId,
     current,
     open,
   }: {
@@ -48,6 +52,8 @@ export function noteStarter(options?: {
     instruction: string;
     choice?: Parameters<typeof createTracked>[4];
     source?: ReturnedDraft;
+    /** Prefer this eligible workspace over the note starter's usual one. */
+    workspaceId?: string;
     current: () => boolean;
     open: (workspace: string, agent: string) => void;
   }): Promise<boolean> => {
@@ -140,7 +146,8 @@ export function noteStarter(options?: {
             open(recovery.workspace, recovery.agent);
             return true;
           }
-          open(recovery.workspace, recovery.agent);
+          if (options?.openOnSendFailure !== false)
+            open(recovery.workspace, recovery.agent);
           throw new NoteStartError("send");
         }
       }
@@ -171,7 +178,10 @@ export function noteStarter(options?: {
             (f) => f.source === "filesystem" && f.state === "confirmed",
           ),
       );
-      let workspace = noteWorkspace(eligible)?.workspace_id;
+      let workspace =
+        (workspaceId &&
+          eligible.find((w) => w.workspace_id === workspaceId)?.workspace_id) ||
+        noteWorkspace(eligible)?.workspace_id;
       if (!workspace) {
         if (!snapshot.user_observation_token) throw new Error();
         const outcome = await writeOutcome(
@@ -278,7 +288,8 @@ export function noteStarter(options?: {
       } catch (error) {
         // The created conversation is the recovery surface, even if its first
         // send was refused or its receipt was lost. Never create a replacement.
-        if (current()) open(workspace, session.agent_id);
+        if (current() && options?.openOnSendFailure !== false)
+          open(workspace, session.agent_id);
         throw error;
       }
       if (!current()) return false;

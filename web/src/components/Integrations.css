@@ -955,3 +955,37 @@
   margin: 0;
   padding: 4px var(--ah-s5) var(--ah-s3);
 }
+
+/* The line under the code or refusal that offers help with an
+   administrator's approval, and the ready message it opens. */
+.ig-approval-line {
+  display: grid;
+  gap: 8px;
+}
+.ig-approval-line > p {
+  margin: 0;
+}
+.ig-approval-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.ig-approval-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ig-approval-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.ig-approval-admin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}

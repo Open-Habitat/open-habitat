@@ -116,6 +116,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/apple.tsx](text--apple.tsx.md)
 - [text/archiveControls.ts](text--archiveControls.ts.md)
 - [text/archiveNotice.ts](text--archiveNotice.ts.md)
+- [text/askAdmin.ts](text--askAdmin.ts.md)
 - [text/atlassian.ts](text--atlassian.ts.md)
 - [text/attachmentChips.ts](text--attachmentChips.ts.md)
 - [text/attachmentMenu.ts](text--attachmentMenu.ts.md)

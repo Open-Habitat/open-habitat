@@ -1204,6 +1204,13 @@ must_reject("integration-account.schema.json", {"action": "add", "provider": "ap
 must_reject("integration-account.schema.json", {"action": "connect", "provider": "apple", "address": "person@example.test", "services": ["contacts"], "password": "x", "url": "https://elsewhere.example.test/"})
 must_reject("integration-account.schema.json", {"action": "connect", "provider": "apple", "address": "person@example.test", "services": [], "password": "x"})
 must_reject("integration-login.schema.json", {"schema_version":1,"state":"failed","attempt_id":"20261019T094000.000000001","provider":"microsoft","failure":"tool_failed","consent_url":"https://login.example.test/adminconsent"})
+login_device = json.loads((BASE / "examples" / "integration-login-device.json").read_text())
+approval_facts = {"schema_version":1,"provider":"microsoft","level":"read","level_name":"Read only","possible":True,"allows":"Agents can read.","unverified":"Unverified.","personal_account":"A personal account cannot be approved.","organisation":{"tenant_id":"00000000-0000-4000-8000-000000000001","own":True},"client_id":"00000000-0000-4000-8000-000000000002","consent_url":"https://login.microsoftonline.com/00000000-0000-4000-8000-000000000001/v2.0/adminconsent?client_id=00000000-0000-4000-8000-000000000002"}
+good_approval_login = dict(login_device, approval=approval_facts)
+must_accept("integration-login.schema.json", good_approval_login)
+must_reject("integration-login.schema.json", dict(login_device, approval={**approval_facts, "client_id": None}))
+must_reject("integration-login.schema.json", dict(login_device, approval={**approval_facts, "possible": False}))
+must_reject("integration-login.schema.json", dict(login_device, provider="google", approval=approval_facts))
 
 
 # Microsoft subphases cannot contradict the grant/presentation state.
