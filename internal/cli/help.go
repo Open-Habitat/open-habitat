@@ -50,6 +50,7 @@ var helpSpecs = []helpSpec{
 	{"agent question cancel", "Cancel the observed pending native question in a conversation", "agent question cancel --conversation pi:00000000-0000-4000-8000-000000000001 --input-file - --json", []string{"--conversation", "--input-file", "--dry-run"}},
 	{"agent integration-login create", "Start an own-UID OAuth sign-in for a mail, calendar or cloud provider and give the person the URL or device code", "agent integration-login create --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-login show", "Observe own-UID OAuth attempt, never a browser lease", "agent integration-login show --json", nil},
+	{"agent integration-login approval", "Read Microsoft's organisation approval link, app ID, what a level allows in words and what Unverified means; never writes or starts a sign-in", "agent integration-login approval --level read --json", []string{"--level", "--tenant-id", "--account-type"}},
 	{"agent integration-login update", "Submit the person's answer to an own-UID OAuth attempt", "agent integration-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-login delete", "Cancel an own-UID OAuth attempt; not grant revocation", "agent integration-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent pi-login create", "Start Pi's device-code sign-in and give the person the URI and code", "agent pi-login create --json", []string{"--dry-run"}},
@@ -346,6 +347,18 @@ func commandHelp(args []string) (any, error) {
 			if f == "--provider" && strings.HasPrefix(key, "agent credential ") {
 				flag["description"] = "Required provider whose API key Pi stores; subscriptions are separate"
 				flag["possible_values"] = providerregistry.KeyIDs()
+			}
+			if key == "agent integration-login approval" {
+				switch f {
+				case "--level":
+					flag["description"] = "Required Microsoft account level; the link and app ID are that level's own application"
+					flag["possible_values"] = []string{"full", "nosend", "drafts", "read"}
+				case "--tenant-id":
+					flag["description"] = "Optional organisation Directory (tenant) ID GUID from integration list, when the server serves several organisations"
+				case "--account-type":
+					flag["description"] = "Optional account type; personal reports that a personal Microsoft account has no organisation administrator to approve it"
+					flag["possible_values"] = []string{"work", "personal"}
+				}
 			}
 			if f == "--provider" && key == "admin ai-key set" {
 				flag["description"] = "Required API-key route for the server's onboarding model world; regional routes have distinct IDs"

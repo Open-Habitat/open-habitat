@@ -100,7 +100,23 @@ func (c *Catalog) AgentHandler(authorized func(*http.Request) bool, listPath, ac
 			fail(w, 403, "cross_user_denied")
 			return
 		}
-		if r.URL.RawQuery != "" || r.URL.RawPath != "" || r.RequestURI != r.URL.Path {
+		if r.URL.RawPath != "" {
+			fail(w, 400, "invalid_request")
+			return
+		}
+		if r.URL.Path == loginPath+"/approval" {
+			expected := r.URL.Path
+			if r.URL.RawQuery != "" {
+				expected += "?" + r.URL.RawQuery
+			}
+			if r.RequestURI != expected {
+				fail(w, 400, "invalid_request")
+				return
+			}
+			c.loginApproval(w, r)
+			return
+		}
+		if r.URL.RawQuery != "" || r.RequestURI != r.URL.Path {
 			fail(w, 400, "invalid_request")
 			return
 		}

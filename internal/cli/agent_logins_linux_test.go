@@ -4,6 +4,7 @@ package cli
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,39 @@ func TestAgentLoginProtectedInputs(t *testing.T) {
 		_, err := parseAgentLoginRequest(strings.Fields(args), panicReader{})
 		if e, ok := err.(*cliError); !ok || e.code != "dry_run_unsupported" {
 			t.Fatal(args, err)
+		}
+	}
+}
+
+func TestAgentIntegrationApprovalArguments(t *testing.T) {
+	req, err := parseAgentLoginRequest([]string{"integration-login", "approval", "--level", "read"}, nil)
+	if err != nil || req.method != "GET" || !strings.HasPrefix(req.path, daemon.AgentIntegrationApprovalPath+"?") {
+		t.Fatal(req, err)
+	}
+	u, err := url.Parse(req.path)
+	if err != nil || u.Query().Get("level") != "read" || u.Query().Get("tenant_id") != "" || u.Query().Get("account_type") != "" {
+		t.Fatal(req.path, err)
+	}
+	req, err = parseAgentLoginRequest([]string{"integration-login", "approval", "--level", "full", "--tenant-id", "00000000-0000-4000-8000-0000000000AA", "--account-type", "personal"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ = url.Parse(req.path)
+	if u.Query().Get("level") != "full" || u.Query().Get("tenant_id") != "00000000-0000-4000-8000-0000000000aa" || u.Query().Get("account_type") != "personal" {
+		t.Fatal(req.path)
+	}
+	for _, args := range [][]string{
+		{"integration-login", "approval"},
+		{"integration-login", "approval", "--level", "unknown"},
+		{"integration-login", "approval", "--level", "read", "--level", "full"},
+		{"integration-login", "approval", "--level", "read", "--tenant-id", "consumers"},
+		{"integration-login", "approval", "--level", "read", "--account-type", "other"},
+		{"integration-login", "approval", "--level", "read", "--input-file", "-"},
+		{"integration-login", "approval", "--level", "read", "--dry-run"},
+		{"integration-login", "approval", "--level", "read", "--extra", "x"},
+	} {
+		if _, err := parseAgentLoginRequest(args, strings.NewReader("")); err == nil {
+			t.Fatalf("accepted %v", args)
 		}
 	}
 }

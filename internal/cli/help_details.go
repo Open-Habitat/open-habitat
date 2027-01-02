@@ -17,7 +17,7 @@ var helpGroupDescriptions = map[string]string{
 	"agent code-host":           "Connect, check and remove Gitea and GitLab code host accounts and their Git credential helper",
 	"agent slack":               "Read the connected Slack account read-only",
 	"agent mail":                "Read inboxes and folder roles, or save a draft without sending",
-	"agent integration-login":   "Start, observe, answer or cancel a mail, calendar or cloud provider sign-in relayed through the browser",
+	"agent integration-login":   "Start, observe, answer or cancel a mail, calendar or cloud provider sign-in, or read Microsoft's administrator-approval facts",
 	"agent integration-account": "Connect, update or remove password accounts for mail, calendar and contacts",
 }
 
@@ -257,6 +257,20 @@ var helpDetailsByPath = map[string]helpDetail{
 	"agent integration-login": {
 		Reply: []string{
 			"The interactive states are open_url (authorization_url and redirect_prefix; submit the loopback URL the person returns with update and redirect_url), device_code (verification_uri and user_code; give both to the person) and choose_folders (folders, directory, free_bytes and quota_bytes; show them and send the person's choice with update and folders). failed and unavailable exit nonzero with a redacted view in error.result, sometimes with a consent_url for an administrator's consent.",
+			"approval reads Microsoft's approval facts for one level without starting a sign-in.",
+		},
+	},
+	"agent integration-login approval": {
+		Input: []string{
+			"Read-only. --level is full, nosend, drafts or read; optional --tenant-id is an organisation's Directory (tenant) ID GUID from integration list; optional --account-type is work (default) or personal.",
+		},
+		Reply: []string{
+			"possible true carries organisation (tenant_id, label, own), client_id, consent_url, level_name, allows, unverified and personal_account. Build the message from allows, unverified and personal_account and the returned link and client_id, never from memory; the link asks for exactly that level's permissions.",
+			"possible false carries reason and message: application_missing (the site's administrator has not registered an app for that level; ask them or choose a level the server offers), site_rule (the site limits or pauses Microsoft 365; choose an allowed level), personal_account (a personal Microsoft account has no administrator to approve it; use a work or school account), or tool_unavailable. No link or app ID is returned when approval cannot be used.",
+			"The server cannot see whether an approval was given; the first successful sign-in is the proof. It starts no sign-in and changes nothing.",
+		},
+		Refusals: []string{
+			"Invalid level, tenant id, account type or an unexpected query is refused; no sign-in attempt is created or cancelled.",
 		},
 	},
 	"agent integration-login create": {

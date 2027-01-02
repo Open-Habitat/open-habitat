@@ -51,6 +51,35 @@ var MicrosoftLevelScopes = map[string]string{
 	"read":   "openid profile offline_access User.Read Files.Read.All Sites.Read.All Mail.Read Calendars.Read Contacts.Read " + MicrosoftTeamsScopes + " " + MicrosoftTeamsReadScopes,
 }
 
+// MicrosoftLevelNames are the levels' names as the product shows them, for a
+// message to an administrator.
+var MicrosoftLevelNames = map[string]string{
+	"full":   "Full",
+	"nosend": "Everything but sending messages",
+	"drafts": "Drafts, otherwise read only",
+	"read":   "Read only",
+}
+
+// MicrosoftLevelAbilities describe each Microsoft level in plain words, from
+// the same permission sets MicrosoftLevelScopes defines. They are what the
+// agent's approval command gives, so the message an administrator receives
+// says what the level actually allows rather than what a model remembers.
+var MicrosoftLevelAbilities = map[string]string{
+	"full":   "Agents can read and edit mail, calendar, contacts and files, read Teams messages, and send mail or Teams messages in the person's name. Every send asks the person for permission first; a calendar change still sends invitations and a file can be shared.",
+	"nosend": "Agents can read and edit mail, calendar, contacts and files and read Teams messages, and can write mail drafts, but cannot send mail or Teams messages. A calendar change still sends invitations and a file can be shared.",
+	"drafts": "Agents can read mail, Teams messages, calendar, contacts and files, organise mail and write mail drafts. Nothing leaves the account: no mail, Teams message, calendar invitation or sharing link.",
+	"read":   "Agents can read mail, Teams messages, calendar, contacts and files, but cannot change or send anything.",
+}
+
+// MicrosoftUnverified is what Microsoft's “Unverified” mark means, as the
+// product's own Microsoft setup guide explains it, in words the agent can
+// pass to the person and the administrator.
+const MicrosoftUnverified = "Microsoft shows “Unverified” when it has not verified the publisher's identity for the app. It does not say whether the app is safe. Before approving, check that the application ID in the message matches the link's client_id, or confirm the app with the site's operator; if the ID or the requested permissions do not match the chosen level, stop. After approval, Microsoft's page may warn about phishing and say “This is not the right page.” That is expected after this redirect. Close that page without sharing its address."
+
+// MicrosoftPersonalAccount is why a personal Microsoft account cannot be
+// approved: there is no organisation administrator to ask.
+const MicrosoftPersonalAccount = "A personal Microsoft account (such as outlook.com, hotmail.com or live.com) cannot use this connection: the application exists only in the organisation's Microsoft Entra tenant, and a personal account has no organisation administrator to approve it. Sign in with a work or school account instead."
+
 // MicrosoftSectionLevel is the level a Microsoft section's application
 // serves, single-tenant or shared: microsoft and microsoft_shared are full.
 func MicrosoftSectionLevel(section string) string {

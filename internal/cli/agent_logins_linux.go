@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
+	"github.com/open-habitat/open-habitat/internal/integrationapps"
 )
 
 var loginAttemptPattern = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}\.[0-9]{9}$`)
@@ -84,6 +85,51 @@ func parseAgentLoginRequest(args []string, stdin io.Reader) (conversationRequest
 	needsInput := false
 	action := ""
 	switch key {
+	case "integration-login approval":
+		level, tenant, accountType := "", "", ""
+		for i := 2; i < len(args); i++ {
+			switch args[i] {
+			case "--level":
+				if level != "" || i+1 == len(args) || args[i+1] == "" {
+					return invalid()
+				}
+				i++
+				level = args[i]
+			case "--tenant-id":
+				if tenant != "" || i+1 == len(args) || args[i+1] == "" {
+					return invalid()
+				}
+				i++
+				tenant = args[i]
+			case "--account-type":
+				if accountType != "" || i+1 == len(args) || args[i+1] == "" {
+					return invalid()
+				}
+				i++
+				accountType = args[i]
+			default:
+				return invalid()
+			}
+		}
+		if _, ok := integrationapps.MicrosoftLevelScopes[level]; !ok {
+			return invalid()
+		}
+		q := url.Values{"level": {level}}
+		if tenant != "" {
+			canonical, ok := integrationapps.CanonicalTenant(tenant)
+			if !ok {
+				return invalid()
+			}
+			q.Set("tenant_id", canonical)
+		}
+		if accountType != "" {
+			if accountType != "work" && accountType != "personal" {
+				return invalid()
+			}
+			q.Set("account_type", accountType)
+		}
+		req.method, req.path = "GET", daemon.AgentIntegrationApprovalPath+"?"+q.Encode()
+		return req, nil
 	case "integration-login show":
 		req.method, req.path = "GET", daemon.AgentIntegrationLoginPath
 	case "integration-login create":

@@ -11,6 +11,7 @@ import (
 )
 
 const AgentIntegrationLoginPath = "/agent/v1/integrations/login"
+const AgentIntegrationApprovalPath = AgentIntegrationLoginPath + "/approval"
 const AgentPiLoginPath = "/agent/v1/logins/pi"
 const AgentClaudeLoginPath = "/agent/v1/logins/claude"
 const AgentGoogleLoginPath = "/agent/v1/logins/google"
@@ -50,6 +51,7 @@ func agentIntegrationRoutes(cfg transport.Config, pi *PiDevice, catalog *integra
 		routes[integrations.AgentMailInboxesPath] = h
 		routes[integrations.AgentMailFoldersPath] = h
 		routes[AgentIntegrationLoginPath] = h
+		routes[AgentIntegrationApprovalPath] = h
 	}
 	return routes
 }
