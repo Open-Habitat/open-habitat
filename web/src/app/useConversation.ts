@@ -46,7 +46,7 @@ export function useConversation({
   recoverySnapshot,
   onStatusEvent,
   onLogin,
-  onKept,
+  onClaimed,
 }: {
   workspace: Workspace;
   id?: string;
@@ -63,7 +63,7 @@ export function useConversation({
     ) => void,
   ) => () => void;
   onLogin: () => void;
-  onKept?: (command: string) => void;
+  onClaimed?: (command: string) => void;
 }) {
   const navigate = useNavigate();
   const metadata = useConversationMetadata(store);
@@ -392,6 +392,7 @@ export function useConversation({
       const text = sessionStorage.getItem(submittedKey);
       if (sessionStorage.getItem(sendKey) !== command || text === null) return;
       const replyTo = rememberedReply(submittedKey);
+      if (outcome === "accepted") onClaimed?.(command);
       // What the send itself recorded (its kind) stays with its outcome.
       setSendObservation((old) => ({
         ...(old?.command === command && old.text === text ? old : undefined),
@@ -424,7 +425,15 @@ export function useConversation({
       }
       setForgotten(undefined);
     },
-    [sendKey, uncertainKey, submittedKey, answeredKey, sentAfterKey, resentKey],
+    [
+      sendKey,
+      uncertainKey,
+      submittedKey,
+      answeredKey,
+      sentAfterKey,
+      resentKey,
+      onClaimed,
+    ],
   );
   // The daemon now owns the kept copy, or an earlier client already moved it.
   const endUnknown = useCallback(
@@ -473,7 +482,7 @@ export function useConversation({
     if (!localReady || !command || current?.command_id !== command) return;
     const outcome = current.send_receipt || current.ack;
     if (outcome === "kept") {
-      onKept?.(command);
+      onClaimed?.(command);
       endUnknown(command);
     }
     if (
@@ -482,7 +491,7 @@ export function useConversation({
       outcome === "undelivered"
     )
       settleCommand(command, outcome);
-  }, [current, localReady, sendKey, settleCommand, endUnknown, onKept]);
+  }, [current, localReady, sendKey, settleCommand, endUnknown, onClaimed]);
   // Proven undelivered, a lost send goes again once (ConversationActions).
   // If that attempt is also proven undelivered, return it instead of leaving
   // the field locked forever. Reads from before that attempt prove nothing.
@@ -669,7 +678,7 @@ export function useConversation({
                 outcome === "accepted" && !store.read(id)?.entries.length;
               settleCommand(command, outcome);
             } else if (outcome === "kept") {
-              onKept?.(command);
+              onClaimed?.(command);
               endUnknown(command);
             } else {
               sessionStorage.setItem(uncertainKey, command);
@@ -798,7 +807,7 @@ export function useConversation({
       scheduleRetry,
       navigate,
       onLogin,
-      onKept,
+      onClaimed,
     ],
   );
   latestRefresh.current = refresh;

@@ -44,7 +44,13 @@ describe("question panel memory", () => {
       drafts: [["second", "An unrelated draft."]],
       pending: [],
     });
+    const echoed = withDraft(pending, "first", "Keep two copies.\n", "first");
+    expect(echoed.pending).toEqual(pending.pending);
+    expect(withOwnedQuestionAnswer(echoed, "own-answer").drafts).toEqual(
+      draft.drafts.filter(([key]) => key !== "first"),
+    );
     const edited = withDraft(pending, "first", "Keep three copies.", "first");
+    expect(edited.pending).toEqual([]);
     expect(withOwnedQuestionAnswer(edited, "own-answer").drafts).toEqual(
       edited.drafts,
     );

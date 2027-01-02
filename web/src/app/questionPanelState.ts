@@ -186,10 +186,18 @@ export function withDraft(
   const notes = { ...memory.notes };
   if (questionText !== undefined) notes[entryKey] = questionText;
   const draftKeys = new Set(drafts.map(([key]) => key));
+  // A native change event on blur can report the same value again after
+  // Send. Only an actual edit changes which words the pending command owns.
+  const pending = memory.pending.filter(
+    (send) =>
+      draftKeys.has(send.draftKey) &&
+      (send.draftKey !== draftKey || send.text === text.trim()),
+  );
   return {
     ...memory,
     drafts,
-    pending: memory.pending.filter((send) => draftKeys.has(send.draftKey)),
+    pending:
+      pending.length === memory.pending.length ? memory.pending : pending,
     notes: pruneNotes(notes, drafts),
   };
 }

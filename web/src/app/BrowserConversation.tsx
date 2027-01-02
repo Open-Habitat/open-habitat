@@ -859,7 +859,7 @@ function BrowserConversationContent({
     recoverySnapshot,
     onStatusEvent,
     onLogin,
-    onKept: ownAnswerClaimed,
+    onClaimed: ownAnswerClaimed,
   });
   const coldHistory = useRef(entries.length === 0);
   const { presentTranscript, retainedOnMount } = useTranscriptOpening(
@@ -2048,6 +2048,7 @@ function BrowserConversationContent({
         rest[3],
         rest[4] ?? replaces ?? det?.replaces,
         rest[5] ?? replacesOnly ?? det?.replacesOnly,
+        rest[6],
       );
       return true;
     });
@@ -2228,6 +2229,7 @@ function BrowserConversationContent({
     mode: "steer" | "follow_up" = workingMode,
     replaces?: string[],
     replacesOnly?: boolean,
+    onHandoff?: () => void,
   ) => {
     dismissRecap();
     rest.onSend();
@@ -2240,6 +2242,7 @@ function BrowserConversationContent({
         replyTo,
         replaces,
         replacesOnly,
+        onHandoff,
       );
     else if (tellWorking)
       return submitQueue(
@@ -2250,6 +2253,7 @@ function BrowserConversationContent({
         command,
         replaces,
         replacesOnly,
+        onHandoff,
       );
     else
       return submit(
@@ -2257,11 +2261,21 @@ function BrowserConversationContent({
         true,
         command,
         replyTo,
-        undefined,
+        onHandoff,
         replaces,
         replacesOnly,
       );
   };
+  const bindOwnAnswer = (command: string, entryKey: string, text: string) =>
+    updateQuestionPanel((memory) =>
+      withPending(memory, {
+        command,
+        entryKey,
+        draftKey: entryKey,
+        text: text.trim(),
+        kind: "answer",
+      }),
+    );
   // An AI provider refusing the person's sign-in (aiSignIn.ts). This
   // conversation is refused when its own newest reply was refused and the
   // host has not since reported the refusal over, or when its provider is
@@ -2569,7 +2583,7 @@ function BrowserConversationContent({
     /** The agent message or offer it answers (reply-to-message). */
     replyTo?: ReplyTo;
     /** A question answer only waits for this tab's earlier send, never offline. */
-    questionAnswer?: true;
+    questionAnswer?: "own" | "choice";
     replaces?: string[];
     replaces_only?: boolean;
   };
@@ -2672,8 +2686,20 @@ function BrowserConversationContent({
         controlled || sendRefused ? tellBlocked : problem || txt.loading,
       );
     setKept((items) => items.slice(1));
-    if (next.questionAnswer) tell(next.text, next.replyTo, next.id, next.mode);
-    else if (next.mode && tellWorking)
+    if (next.questionAnswer) {
+      const entry = next.replyTo?.entry_key;
+      tell(
+        next.text,
+        next.replyTo,
+        next.id,
+        next.mode,
+        undefined,
+        undefined,
+        next.questionAnswer === "own" && entry
+          ? () => bindOwnAnswer(next.id, entry, next.text)
+          : undefined,
+      );
+    } else if (next.mode && tellWorking)
       void submitQueue(
         next.mode,
         next.text,
@@ -3092,14 +3118,9 @@ function BrowserConversationContent({
     const questionId = `agent:${q.entry_key}`;
     const draftKey = clarificationDraftKey(q.entry_key);
     const changeDraft = (key: string, text: string) => {
-      updateQuestionPanel((memory) => {
-        const next = withDraft(memory, key, text, q.entry_key, q.text);
-        if (!next.pending.some((send) => send.draftKey === key)) return next;
-        return {
-          ...next,
-          pending: next.pending.filter((send) => send.draftKey !== key),
-        };
-      });
+      updateQuestionPanel((memory) =>
+        withDraft(memory, key, text, q.entry_key, q.text),
+      );
     };
     const pendingClarify = questionPanelMemory.pending.find(
       (send) => send.kind === "clarify" && send.entryKey === q.entry_key,
@@ -3143,13 +3164,14 @@ function BrowserConversationContent({
       !outbox.length
     );
     const canRespond = writableQuestion && !tellBlocked && !keeps;
-    const canAnswerNext =
+    // A previous send or its status read can still be finishing after Pi
+    // has shown the question. Accept the press through the same short wait
+    // the composer uses; the daemon still decides whether it can be sent.
+    const canKeepAnswer =
       writableQuestion &&
-      sendWhenReady &&
-      !!sendObservation?.replyTo?.entry_key &&
-      !sendObservation.replyTo.clarify &&
-      !sendObservation.replyTo.path &&
-      sendObservation.state === "pending" &&
+      !sendRefused &&
+      current?.state !== "stopping" &&
+      (keptItems.length > 0 || (!!tellBlocked && sendWhenReady)) &&
       keptItems.every((item) => item.questionAnswer);
     panelQuestions.push({
       id: questionId,
@@ -3238,12 +3260,16 @@ function BrowserConversationContent({
             />
           )),
         send:
-          canRespond || canAnswerNext
+          canRespond || canKeepAnswer
             ? (answer, origin) => {
                 const replyTo = { entry_key: q.entry_key };
                 const command = nextMessageCommand(answer, replyTo);
                 const mode = origin === "own" ? "follow_up" : undefined;
-                if (canAnswerNext) {
+                const bind =
+                  origin === "own"
+                    ? () => bindOwnAnswer(command, q.entry_key, answer)
+                    : undefined;
+                if (canKeepAnswer) {
                   setKept((items) => [
                     ...items,
                     {
@@ -3251,19 +3277,19 @@ function BrowserConversationContent({
                       text: answer,
                       replyTo,
                       mode,
-                      questionAnswer: true,
+                      questionAnswer: origin === "own" ? "own" : "choice",
                     },
                   ]);
-                } else tell(answer, replyTo, command, mode);
-                if (origin === "own" && (canAnswerNext || handedOver(command)))
-                  updateQuestionPanel((memory) =>
-                    withPending(memory, {
-                      command,
-                      entryKey: q.entry_key,
-                      draftKey: q.entry_key,
-                      text: answer.trim(),
-                      kind: "answer",
-                    }),
+                  bind?.();
+                } else
+                  tell(
+                    answer,
+                    replyTo,
+                    command,
+                    mode,
+                    undefined,
+                    undefined,
+                    bind,
                   );
               }
             : undefined,

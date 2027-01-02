@@ -535,6 +535,7 @@ export function useHeldMessages({
       replyTo?: ReplyTo,
       replaces?: string[],
       replacesOnly?: boolean,
+      onHandoff?: () => void,
     ) => {
       if (
         !text.trim() ||
@@ -583,6 +584,7 @@ export function useHeldMessages({
         setNotice(txt.notSent);
         return;
       }
+      onHandoff?.();
       if (onSendOutcome) {
         onSendOutcome("pending");
         ownSends.current.set(entry.command_id, onSendOutcome);
