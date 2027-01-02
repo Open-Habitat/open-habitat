@@ -104,7 +104,7 @@ func seedWorkspaceCandidates(src int, includeUndecided bool) map[string]workspac
 				return
 			}
 			state, err := probeWorkspaceClone(src, entry.Name())
-			if err == nil && (state == clonePending || includeUndecided && state == cloneUndecided) {
+			if err == nil && (state == clonePending || state == cloneVisibleUnsettled || includeUndecided && state == cloneUndecided) {
 				pending[entry.Name()] = workspaceCandidate{first: now, state: state}
 			}
 		})
@@ -160,14 +160,18 @@ func watchWorkspaceChanges(ctx context.Context, journal *eventJournal, fd, home,
 							pending[name] = workspaceCandidate{first: candidate.first, state: state}
 							continue
 						}
-					case cloneUndecided:
-						// Git creates the destination before it records the remote.
-						// Let that settle, then show a plain directory if we still
-						// have no Git evidence, and briefly keep looking for it.
-						if !candidate.announced && (age >= workspaceCloneProbe || candidate.state == clonePending) {
+					case cloneUndecided, cloneVisibleUnsettled:
+						// No Git evidence could mean a plain directory. A configured
+						// remote without a checkout could be fetching for much longer.
+						// Both stay visible, but only the plain directory can be new.
+						if candidate.announced && state != candidate.state || !candidate.announced && (age >= workspaceCloneProbe || candidate.state == clonePending) {
 							dirty, candidate.announced = true, true
 						}
-						if age < workspaceInitGrace {
+						grace := workspaceInitGrace
+						if state == cloneVisibleUnsettled {
+							grace = workspaceCloneWindow
+						}
+						if age < grace {
 							candidate.state = state
 							pending[name] = candidate
 							continue

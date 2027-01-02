@@ -140,6 +140,29 @@ func TestNativeWorkspaceWatchUnbornRepositoriesAndInterruptedFetch(t *testing.T)
 	}
 }
 
+func TestNativeWorkspaceWatchRechecksVisibleFetchAfterInitializationGrace(t *testing.T) {
+	g, remote, _, repo := newGitFixture(t)
+	dest := filepath.Join(filepath.Dir(repo), "slow-fetch")
+	journal := newEventJournal()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cfg := transport.Config{Home: g.home, UID: os.Geteuid()}
+	startWorkspaceWatch(ctx, cfg, journal)
+
+	// The same disk shape as an unmanaged clone while Git fetches.
+	g.run(g.home, "init", "-q", "-b", "main", dest)
+	g.run(dest, "remote", "add", "origin", remote)
+	waitWorkspaceNotice(t, journal, 0)
+	if !nativeWorkspaceListed(g.home, "slow-fetch") {
+		t.Fatal("an ambiguous native destination disappeared from Workspaces")
+	}
+	time.Sleep(workspaceInitGrace + workspaceCloneProbe)
+	before := journal.nativeGeneration()
+	g.run(dest, "fetch", "-q", "origin", "main")
+	g.run(dest, "checkout", "-q", "-B", "main", "FETCH_HEAD")
+	waitWorkspaceNotice(t, journal, before)
+}
+
 func TestNativeWorkspaceWatchFindsFirstCloneInNewSourceDirectory(t *testing.T) {
 	g, remote, _, repo := newGitFixture(t)
 	src := filepath.Dir(repo)

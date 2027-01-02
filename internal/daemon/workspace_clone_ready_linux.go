@@ -17,6 +17,7 @@ const (
 	cloneUndecided workspaceCloneState = iota // could be a plain directory or Git has not written its remote yet
 	clonePending
 	cloneReady
+	cloneVisibleUnsettled // clone-like, but must remain visible as an ordinary workspace
 )
 
 const managedCloneConfig = "openhabitat.managedClone=true"
@@ -63,9 +64,9 @@ func observeWorkspaceClone(op openFunction, child int) workspaceCloneState {
 	if unborn && managed {
 		return clonePending
 	}
-	// Visible, but let the watcher briefly keep probing: a native clone can
-	// look the same before it starts a fetch or installs the checkout lock.
-	return cloneUndecided
+	// Visible, but keep watching: a native clone can look the same for
+	// the whole fetch, before it installs the checkout lock.
+	return cloneVisibleUnsettled
 }
 
 // Read only the clone settings Git writes into its local config. Do not
