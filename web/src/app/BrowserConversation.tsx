@@ -3057,7 +3057,7 @@ function BrowserConversationContent({
         : undefined;
     const sendUnknown = questionSend?.state === "uncertain" && sendUncertain;
     const refusal =
-      questionSend?.state === "rejected"
+      questionSend?.state === "rejected" && receipt
         ? receipt
         : held.noticeReplyTo?.entry_key === q.entry_key && draft(q.entry_key)
           ? held.notice

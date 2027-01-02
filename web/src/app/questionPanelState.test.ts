@@ -128,7 +128,12 @@ describe("question panel memory", () => {
   });
 
   it("records pending sends by command and clears only the matching one", () => {
-    let memory = readQuestionPanel("pending");
+    let memory = withDraft(
+      withDraft(readQuestionPanel("pending"), "q1", "Keep", "q1"),
+      "clarify:q1",
+      "Why?",
+      "q1",
+    );
     memory = withPending(memory, {
       command: "c1",
       entryKey: "q1",
@@ -155,6 +160,27 @@ describe("question panel memory", () => {
     expect(memory.pending.map((entry) => entry.command)).toEqual(["c2"]);
     memory = withoutPending(memory, "missing");
     expect(memory.pending.map((entry) => entry.command)).toEqual(["c2"]);
+  });
+
+  it("keeps every in-flight answer's ownership across a reload", () => {
+    let memory = readQuestionPanel("pending");
+    for (let index = 0; index < MAX_QUESTION_DRAFTS; index++) {
+      const entryKey = `q${index}`;
+      const text = `Answer ${index}`;
+      memory = withPending(withDraft(memory, entryKey, text, entryKey), {
+        command: `attempt-${index}`,
+        entryKey,
+        draftKey: entryKey,
+        text,
+        kind: "answer",
+      });
+    }
+    writeQuestionPanel("pending", memory);
+    memory = readQuestionPanel("pending");
+    expect(memory.pending).toHaveLength(MAX_QUESTION_DRAFTS);
+    const confirmed = withOwnedQuestionAnswer(memory, "attempt-0");
+    expect(confirmed.drafts).not.toContainEqual(["q0", "Answer 0"]);
+    expect(confirmed.pending).toHaveLength(MAX_QUESTION_DRAFTS - 1);
   });
 
   it("ignores malformed storage and removes empty state", () => {

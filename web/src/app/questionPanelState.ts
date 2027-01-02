@@ -24,7 +24,6 @@ export type QuestionPanelMemory = {
 };
 
 export const MAX_QUESTION_DRAFTS = 24;
-const MAX_PENDING_SENDS = 8;
 
 export function questionPanelKey(identity: string, id?: string) {
   return `nah:${identity}:questions:${id ?? ""}`;
@@ -93,6 +92,7 @@ export function readQuestionPanel(key: string): QuestionPanelMemory {
           scrolls[id] = value;
     }
     const pending: PendingQuestionSend[] = [];
+    const draftKeys = new Set(drafts.map(([key]) => key));
     if (Array.isArray(record.pending)) {
       for (const item of record.pending) {
         if (
@@ -104,7 +104,12 @@ export function readQuestionPanel(key: string): QuestionPanelMemory {
           typeof item.text !== "string" ||
           (item.kind !== "answer" && item.kind !== "clarify") ||
           !item.command ||
-          pending.some((entry) => entry.command === item.command)
+          !draftKeys.has(item.draftKey) ||
+          pending.some(
+            (entry) =>
+              entry.command === item.command ||
+              entry.draftKey === item.draftKey,
+          )
         )
           continue;
         pending.push({
@@ -114,7 +119,7 @@ export function readQuestionPanel(key: string): QuestionPanelMemory {
           text: item.text,
           kind: item.kind,
         });
-        if (pending.length >= MAX_PENDING_SENDS) break;
+        if (pending.length >= draftKeys.size) break;
       }
     }
     const notes: Record<string, string> = {};
@@ -180,9 +185,11 @@ export function withDraft(
   }
   const notes = { ...memory.notes };
   if (questionText !== undefined) notes[entryKey] = questionText;
+  const draftKeys = new Set(drafts.map(([key]) => key));
   return {
     ...memory,
     drafts,
+    pending: memory.pending.filter((send) => draftKeys.has(send.draftKey)),
     notes: pruneNotes(notes, drafts),
   };
 }
@@ -224,16 +231,14 @@ export function withPending(
   memory: QuestionPanelMemory,
   pending: PendingQuestionSend,
 ): QuestionPanelMemory {
+  // One pending marker per safety copy. A separate cap must not evict
+  // an in-flight command while that copy is still a draft.
+  if (!memory.drafts.some(([key]) => key === pending.draftKey)) return memory;
   const list = memory.pending.filter(
     (entry) =>
-      entry.command !== pending.command &&
-      !(
-        entry.entryKey === pending.entryKey &&
-        entry.draftKey === pending.draftKey
-      ),
+      entry.command !== pending.command && entry.draftKey !== pending.draftKey,
   );
   list.push(pending);
-  while (list.length > MAX_PENDING_SENDS) list.shift();
   return { ...memory, pending: list };
 }
 

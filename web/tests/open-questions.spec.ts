@@ -1348,7 +1348,24 @@ for (const order of [
       });
     }
     const { reply } = await holdResponse(page, recoverySendRoute, "POST");
+    await page.evaluate(() => {
+      const selector =
+        '[data-testid="open-question-move-draft"], [data-testid="open-questions-notice"][data-open-count="0"]';
+      const observer = new MutationObserver(() => {
+        if (document.querySelector(selector)) {
+          document.documentElement.dataset.fixtureUnsent = "true";
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-open-count"],
+      });
+    });
     await button.click();
+    await expect(panel(page)).not.toBeVisible();
     const sent = await reply;
     expect(sent.status).toBe(200);
     command = JSON.parse(sent.postData ?? "{}").command_id;
@@ -1375,6 +1392,10 @@ for (const order of [
         await expect(panel(page)).not.toBeVisible();
         await expect(page.getByTestId("open-question-move-draft")).toHaveCount(
           0,
+        );
+        await expect(page.locator("html")).not.toHaveAttribute(
+          "data-fixture-unsent",
+          "true",
         );
       }
     } finally {
