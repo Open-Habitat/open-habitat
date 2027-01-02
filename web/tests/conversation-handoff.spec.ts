@@ -226,6 +226,10 @@ for (const width of [1440, 390]) {
       .click();
     await expect(page).toHaveURL(new RegExp(source));
     await expect(page.getByTestId("archived-foot")).toBeVisible();
+    await expect(page.getByTestId("archived-foot-successor")).toHaveAttribute(
+      "href",
+      new RegExp(dest),
+    );
     const forward = page.getByTestId("handoff-links").getByRole("link");
     await expect(forward).toHaveAttribute("href", new RegExp(dest));
     if (width > 400) {

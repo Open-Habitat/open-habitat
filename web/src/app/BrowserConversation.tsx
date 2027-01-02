@@ -4966,6 +4966,12 @@ function BrowserConversationContent({
   });
   const readMetadata = useConversationMetadata(store);
   const sharedRead = id ? readMetadata.readPositions.get(id) : undefined;
+  const successor = handoff.successor
+    ? {
+        href: `/workspaces/${workspace.workspace_id}?conversation=${handoff.successor.agent_id}`,
+        title: handoff.successor.title,
+      }
+    : undefined;
   const readCorner = useMemo(() => {
     if (!sharedRead || !id) return;
     const read = readRowMatcher(entries, sharedRead);
@@ -7024,6 +7030,7 @@ function BrowserConversationContent({
                 restoreReason={archiveAction(headerArchive).reason || undefined}
                 onRestore={() => void onArchive?.(archive, false, "foot")}
                 notice={archiveNotice}
+                successor={successor}
               >
                 {id && !archiving ? <ArchivedHelpers agent={id} /> : null}
               </ArchivedFoot>

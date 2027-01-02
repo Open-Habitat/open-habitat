@@ -68,6 +68,33 @@ it("reads an idle handoff on invalidation and polls only until the transition se
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
+it("reads the resolved open successor of an archived source", async () => {
+  const successor = "pi:33333333-3333-4333-8333-333333333333";
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        schema_version: 1,
+        ancestors: [],
+        transition_state: "archived",
+        successor: { agent_id: successor, title: "Third phase" },
+      }),
+      { headers: { "Content-Type": "application/json" } },
+    ),
+  );
+  const { result } = renderHook(() =>
+    useConversationHandoff(
+      "pi:11111111-1111-4111-8111-111111111111",
+      "synthetic-csrf",
+    ),
+  );
+  await waitFor(() =>
+    expect(result.current.successor).toEqual({
+      agent_id: successor,
+      title: "Third phase",
+    }),
+  );
+});
+
 it("shows the offer title at heading level 2 under the conversation title", () => {
   render(
     <HandoffCard

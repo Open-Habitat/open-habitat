@@ -58,6 +58,7 @@ type Read = {
   nextState?: Phase;
   nextTitle?: string;
   nextStopped?: ArchiveProcessInstance[];
+  successor?: { agent_id: string; title: string };
   ancestors: string[];
 };
 const empty: Read = { ancestors: [] };
@@ -89,6 +90,9 @@ function decodeRead(value: unknown, id: string): Read {
   const to = `pi:${transition.to}`;
   const nextStopped = readStoppedProcesses(transition.stopped_processes);
   const previousStopped = readStoppedProcesses(body.previous_stopped_processes);
+  const successor = record(body.successor);
+  const successorId = successor.agent_id;
+  const successorTitle = successor.title;
   return {
     offer:
       typeof idempotency_key === "string" &&
@@ -125,6 +129,12 @@ function decodeRead(value: unknown, id: string): Read {
         : undefined,
     nextStopped,
     previousStopped,
+    successor:
+      isConversation(successorId) &&
+      typeof successorTitle === "string" &&
+      successorTitle
+        ? { agent_id: successorId, title: successorTitle }
+        : undefined,
   };
 }
 

@@ -2717,6 +2717,12 @@ function HistoryViewContent({
   });
   const readMetadata = useConversationMetadata(store);
   const sharedRead = readMetadata.readPositions.get(agent.agent_id);
+  const successor = handoff.successor
+    ? {
+        href: `/workspaces/${workspaceId}?conversation=${handoff.successor.agent_id}`,
+        title: handoff.successor.title,
+      }
+    : undefined;
   const readCorner = useMemo(() => {
     if (!sharedRead) return;
     const read = readRowMatcher(entries, sharedRead);
@@ -3025,6 +3031,7 @@ function HistoryViewContent({
           }
           onRestore={() => onRestore?.("foot")}
           notice={archiveNotice}
+          successor={successor}
         >
           {archiving ? null : <ArchivedHelpers agent={agent.agent_id} />}
         </ArchivedFoot>
