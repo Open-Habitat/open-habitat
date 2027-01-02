@@ -75,3 +75,38 @@ Outside git in the conductor's prototype store, `proto/sidebar-motion-1`: `view/
 Checked: `check-round.mjs` (all directions, both themes, 1440 and 390 px); the round's `check-view.mjs` with a real mouse, touch and keyboard at 390, 760, 900, 1280 and 1920 px, again with the CPU slowed to a sixth; the joined page in a sandboxed frame under the host's content policy at 1280, 900 and 390 px in both themes; the video's pace against the clock.
 
 No changelog line: nothing in the product changed.
+
+## What opens beside and over the conversation, round 2
+
+Round: `design-system/prototypes/rounds/2027-01-02-panels-motion-1`. Its `NOTES.md` lists every surface that opens beside, over or in place of something, the times, the work per kind and the faults of today's surfaces. It covers moments 9, 11, 12, 17 and 18 of the first round's work list.
+
+**Axis:** where a surface comes from and where it goes, so that one always knows how to get back.
+
+| Direction | What it decides |
+| --- | --- |
+| 1 Reunasta | Every surface has a home edge. It comes from there and returns there. |
+| 2 Avaajasta | A surface grows out of what opened it and stays attached to it. |
+| 3 Väistyen | The conversation moves aside and the surface was there all along. |
+| 4 Pinoon | Surfaces are laid on a pile, and the one below stays visible. The bold one. |
+
+Today's behaviour is a comparison state. Six kinds can be mixed (panel, questions, terminal, menu, window, phone), and the page names the mix in one line.
+
+**Recommended:** mix `1-2-1-2-4-1`. Parts of the room come from their edge, small things from what opened them, and a decision comes to the front.
+
+**Host data assumed:** nothing new.
+
+### Questions for Jari
+
+1. Which mix, read from the page's line?
+2. Do the questions open above the field, so that the view being discussed stays beside them? The recommended mix does that; today they take the view's place.
+
+### Found on the way
+
+- On a phone the device's Back does not close the drawer or the terminal: filed as @phone-back-skips-drawer-and-terminal.
+- The rest are design matters rather than defects, and are listed in `NOTES.md`: the same arrow means different things, a panel closes in three ways with three results, and `Esc` is lost once the view's own content has been pressed.
+
+### Evidence
+
+Outside git in the conductor's prototype store, `proto/panels-motion-1`: `view/` (the 88 s video and the live directions on one page), `lahde/` (the video's sources and checks) and `offline.html` (the round alone).
+
+Checked: `check-round.mjs` (all directions, both themes, 1440 and 390 px); every part of the round's `check-view.mjs` at 390, 760, 900, 1280 and 1920 px, including closing in another order, fast reversal, swipes and a slowed CPU; the joined page in a sandboxed frame at 1280, 900 and 390 px in both themes; the film against the round's own pictures. Of 166 pictures, nine taken in the middle of a movement differ by about one 16 ms step; the rest match. Not tried on a real phone or with a real screen reader.
