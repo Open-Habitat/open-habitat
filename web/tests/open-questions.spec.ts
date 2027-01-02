@@ -2799,6 +2799,41 @@ for (const width of [390, 900, 1280]) {
       await openQuestionsAndSettle(page, "Fixture: open two backup questions");
       const { conversation } = await openQuestion(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await page.evaluate(() => {
+        const view = window as Window & {
+          questionChoicesReady?: { frames: number; ms: number };
+        };
+        let first: number | undefined;
+        let frames = 0;
+        const sample = (now: number) => {
+          const choices = [
+            ...document.querySelectorAll<HTMLButtonElement>(
+              '[data-testid="open-questions-panel"] [data-testid="open-question-choice"]',
+            ),
+          ].slice(0, 2);
+          if (
+            choices.length === 2 &&
+            choices.every((choice) => choice.getClientRects().length)
+          ) {
+            first ??= now;
+            if (
+              choices.every(
+                (choice) =>
+                  !choice.disabled && !choice.hasAttribute("data-disabled"),
+              )
+            ) {
+              view.questionChoicesReady = {
+                frames,
+                ms: Math.round(now - first),
+              };
+              return;
+            }
+            frames++;
+          }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
       await notice(page).click();
       const card = panel(page).locator(".ah-question-item").filter({
         hasText: "May I delete the old backups?",
@@ -2817,6 +2852,22 @@ for (const width of [390, 900, 1280]) {
       };
       await expect(field).toBeVisible();
       await expect(card.getByTestId("open-question-send-answer")).toBeHidden();
+      const readiness = () =>
+        page.evaluate(
+          () =>
+            (
+              window as Window & {
+                questionChoicesReady?: { frames: number; ms: number };
+              }
+            ).questionChoicesReady,
+        );
+      await expect.poll(readiness).toBeDefined();
+      if (pictures)
+        console.log(
+          `Question choices at ${width} ${theme}: ${JSON.stringify(await readiness())}`,
+        );
+      for (const choice of await card.getByTestId("open-question-choice").all())
+        await expect(choice).toBeEnabled();
       await page.mouse.move(2, 2);
       const height = () =>
         field.evaluate((el) => el.getBoundingClientRect().height);
