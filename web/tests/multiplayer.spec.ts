@@ -310,6 +310,8 @@ test("@ketju shared question threads show delivered exchanges without answer con
     "They contain two versions of the sample catalog. One has the only copy of the index.";
   await expect(bob.getByTestId("shared-feed")).toContainText(reply);
   await bob.getByTestId("open-questions-notice").click();
+  await expect(bob.getByTestId("open-question-read-choice")).toHaveCount(2);
+  await expect(bob.getByTestId("open-question-inline-answer")).toHaveCount(0);
   await bob.getByTestId("open-question-details").click();
   const page = bob.getByTestId("open-question-page");
   await expect(page.getByTestId("open-question-thread")).toContainText(reply);

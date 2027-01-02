@@ -201,7 +201,12 @@ describe("a delivered message's grace", () => {
 // dashed bubble while a warning claimed its text was in the field.
 describe("an outcome learnt from the receipt", () => {
   const key = "nah:person:held:pi:outcome";
-  const setup = (receipt: string | undefined, draft = "", posted = true) => {
+  const setup = (
+    receipt: string | undefined,
+    draft = "",
+    posted = true,
+    alreadyDrafted = () => false,
+  ) => {
     writeHeld(key, [{ command_id: a, text: "isot liitteet", posted }]);
     vi.spyOn(conversations, "sendReceipt").mockResolvedValue(
       receipt as conversations.Receipt | undefined,
@@ -221,6 +226,8 @@ describe("an outcome learnt from the receipt", () => {
       changeDraft,
       refresh: async () => {},
       onLogin: () => {},
+      onOwned: vi.fn(),
+      alreadyDrafted,
     };
     const hook = renderHook((p) => useHeldMessages(p), { initialProps: props });
     return { ...hook, changeDraft, props };
@@ -244,9 +251,10 @@ describe("an outcome learnt from the receipt", () => {
     expect(post).not.toHaveBeenCalled();
   });
   it("leaves one the conversation shows as not delivered to the daemon", async () => {
-    const { result, changeDraft } = setup("kept");
+    const { result, changeDraft, props } = setup("kept");
     await waitFor(() => expect(result.current.local).toEqual([]));
     expect(changeDraft).not.toHaveBeenCalled();
+    expect(props.onOwned).toHaveBeenCalledExactlyOnceWith(a);
   });
   it("clears an untouched field once the conversation shows the message", async () => {
     const { result, rerender, changeDraft, props } = setup(undefined);
@@ -322,6 +330,29 @@ describe("an outcome learnt from the receipt", () => {
     });
     await waitFor(() => expect(result.current.uncertain).toEqual([]));
     expect(changeDraft).toHaveBeenCalledWith("");
+  });
+  it("retires an own answer's safety copy when history settles a missing receipt", async () => {
+    const { result, rerender, changeDraft, props } = setup(
+      undefined,
+      "",
+      true,
+      () => true,
+    );
+    await waitFor(() => expect(result.current.uncertain).toHaveLength(1));
+    expect(changeDraft).not.toHaveBeenCalled();
+    rerender({
+      ...props,
+      entries: [
+        {
+          entry_key: "u1",
+          kind: "user",
+          content: { complete: true, text: "isot liitteet" },
+        } as HistoryEntry,
+      ],
+    });
+    await waitFor(() => expect(result.current.local).toEqual([]));
+    expect(props.onOwned).toHaveBeenCalledExactlyOnceWith(a);
+    expect(changeDraft).not.toHaveBeenCalled();
   });
   it("says why an undelivered one is back, until the next send", async () => {
     const { result, changeDraft } = setup("undelivered");

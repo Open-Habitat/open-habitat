@@ -212,6 +212,7 @@ export function useHeldMessages({
   openingTarget,
   assignmentRevision,
   alreadyDrafted,
+  onOwned,
 }: {
   id?: string;
   identity: string;
@@ -231,6 +232,7 @@ export function useHeldMessages({
   openingTarget?: () => { agentId: string; creationKey: string } | undefined;
   assignmentRevision?: number;
   alreadyDrafted?: (command: string, text: string) => boolean;
+  onOwned?: (command: string) => void;
 }) {
   // Before the conversation has an ID, its messages wait under the
   // workspace's creation key; the created conversation adopts them.
@@ -315,9 +317,14 @@ export function useHeldMessages({
   }, [identity, id, first, entries, current]);
   // An outcome the person must not miss (undelivered) stays until the next
   // send; other notices pass (BrowserConversation).
-  const [notice, setNoticeState] = useState({ text: "", lasting: false });
+  const [notice, setNoticeState] = useState<{
+    text: string;
+    lasting: boolean;
+    replyTo?: ReplyTo;
+  }>({ text: "", lasting: false });
   const setNotice = useCallback(
-    (text: string, lasting = false) => setNoticeState({ text, lasting }),
+    (text: string, lasting = false, replyTo?: ReplyTo) =>
+      setNoticeState({ text, lasting, replyTo }),
     [],
   );
   const [busy, setBusy] = useState(false);
@@ -339,6 +346,7 @@ export function useHeldMessages({
     entries,
     assignmentRevision,
     alreadyDrafted,
+    onOwned,
   });
   // The still-mounted creation view must not post through an ID that only
   // exists in a speculative render. Adoption commits before the passive flush.
@@ -354,6 +362,7 @@ export function useHeldMessages({
       entries,
       assignmentRevision,
       alreadyDrafted,
+      onOwned,
     };
   }, [
     key,
@@ -366,6 +375,7 @@ export function useHeldMessages({
     entries,
     assignmentRevision,
     alreadyDrafted,
+    onOwned,
   ]);
   useEffect(() => {
     setLocalState(readTabHeld(key));
@@ -497,6 +507,8 @@ export function useHeldMessages({
                     : messageContentRefused(error.code)
                       ? refusalReason(error.code, 400)
                       : txt.notSent,
+                  false,
+                  next.reply_to,
                 );
               }
             }
@@ -637,6 +649,7 @@ export function useHeldMessages({
     const kept = new Set((current.undelivered ?? []).map((m) => m.message_id));
     const owned = readTabHeld(key).filter((l) => kept.has(l.command_id));
     if (owned.length) {
+      for (const entry of owned) latest.current.onOwned?.(entry.command_id);
       retractRecovery(owned);
       update(key, (old) => old.filter((l) => !kept.has(l.command_id)));
     }
@@ -691,6 +704,7 @@ export function useHeldMessages({
           continue;
         }
         if (outcome === "accepted") {
+          latest.current.onOwned?.(entry.command_id);
           retractRecovery([entry]);
           update(key, (old) =>
             old.map((l) =>
@@ -718,11 +732,18 @@ export function useHeldMessages({
               );
             else if (!entry.uncertain) giveBack([entry.text]);
           }
-          if (outcome === "undelivered") setNotice(txt.undelivered, true);
-          else
-            setNotice(outcome === "rejected" ? txt.rejected : txt.notDelivered);
+          setNotice(
+            outcome === "undelivered"
+              ? txt.undelivered
+              : outcome === "rejected"
+                ? txt.rejected
+                : txt.notDelivered,
+            outcome === "undelivered",
+            entry.reply_to,
+          );
         } else if (outcome === "kept") {
           // Shown as not delivered from the next status on.
+          latest.current.onOwned?.(entry.command_id);
           retractRecovery([entry]);
           update(key, (old) =>
             old.filter((l) => l.command_id !== entry.command_id),
@@ -760,14 +781,16 @@ export function useHeldMessages({
     // the composer can still recover the refused command's exact words.
     const expired = (l: LocalHeld, at: number) =>
       !l.opening && !!l.delivered && at - l.delivered >= DELIVERY_GRACE_MS;
-    const gone = settled.filter((l) => shown(l) || expired(l, now));
+    const recorded = settled.filter(shown);
+    for (const entry of recorded) latest.current.onOwned?.(entry.command_id);
+    const gone = settled.filter((l) => recorded.includes(l) || expired(l, now));
     if (gone.length)
       update(key, (old) =>
         old.filter((l) => !gone.some((g) => g.command_id === l.command_id)),
       );
     // An unknown message that arrived after all leaves the field again,
     // unless the person has changed what it gave back.
-    retractRecovery(gone.filter(shown));
+    retractRecovery(recorded);
     // The grace ends at an absolute deadline: re-renders do not extend it.
     const due = Math.min(
       ...settled
@@ -948,6 +971,7 @@ export function useHeldMessages({
     local: displayed,
     notice: notice.text,
     noticeLasts: notice.lasting,
+    noticeReplyTo: notice.replyTo,
     setNotice,
     busy,
     submit,

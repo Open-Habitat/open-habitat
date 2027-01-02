@@ -248,6 +248,23 @@ export function withoutPending(
   };
 }
 
+export function withOwnedQuestionAnswer(
+  memory: QuestionPanelMemory,
+  command: string,
+): QuestionPanelMemory {
+  const send = memory.pending.find(
+    (entry) => entry.command === command && entry.kind === "answer",
+  );
+  if (!send) return memory;
+  const words = memory.drafts.find(([key]) => key === send.draftKey)?.[1];
+  return withoutPending(
+    words?.trim() === send.text
+      ? withClearedDraft(memory, send.draftKey)
+      : memory,
+    command,
+  );
+}
+
 export function useQuestionPanelMemory(identity: string, id?: string) {
   const key = questionPanelKey(identity, id);
   const state = useRef({
@@ -268,9 +285,10 @@ export function useQuestionPanelMemory(identity: string, id?: string) {
           : readQuestionPanel(key);
       const next = change(base);
       if (next === base) return;
-      state.current = { key, memory: next };
+      const current = state.current.key === key;
+      if (current) state.current = { key, memory: next };
       writeQuestionPanel(key, next);
-      if (render) rerender();
+      if (render && current) rerender();
     },
     [key],
   );

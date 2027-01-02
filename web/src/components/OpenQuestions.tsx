@@ -154,6 +154,8 @@ export function OpenQuestionsList({
     [onSelect],
   );
   const selectedControl = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const lastListFocus = useRef<HTMLElement>(null);
   const restore = useRef<string>(undefined);
   // Preserve drafted pages, not their actions. A question may vanish while
   // the person is reading another page; both drafts must remain reachable.
@@ -202,7 +204,13 @@ export function OpenQuestionsList({
       selectedControl.current?.focus();
       restore.current = undefined;
     }
-  }, [question]);
+    if (
+      !question &&
+      document.activeElement === document.body &&
+      lastListFocus.current?.isConnected === false
+    )
+      list.current?.focus({ preventScroll: true });
+  });
   if (question)
     return (
       <QuestionPage
@@ -226,7 +234,16 @@ export function OpenQuestionsList({
   ];
   if (!listed.length) return <p className="ah-question-empty">{t.empty}</p>;
   return (
-    <ul className="ah-question-list">
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Observe focus leaving its removed control; the list has no action.
+    <ul
+      className="ah-question-list"
+      ref={list}
+      tabIndex={-1}
+      aria-label={t.title}
+      onFocus={(event) => {
+        lastListFocus.current = event.target;
+      }}
+    >
       {listed.map((question) => {
         const page = question.page;
         const pending = question.pendingAnswer;
@@ -283,6 +300,7 @@ export function OpenQuestionsList({
                 {t.clarificationReplied}
               </p>
             )}
+            {page?.sendNotice}
             {page ? (
               showAnswers && (
                 <div className="ah-question-swap-inner">
@@ -974,8 +992,7 @@ function OwnAnswerField({
   const checkQuestion = checked !== undefined && checked === page.draft.trim();
   const answerSend = (value: string) => {
     const now = performance.now();
-    if (!value || now < (replyGuard?.current ?? 0) || now < answerGuard.current)
-      return;
+    if (!value || now < (replyGuard?.current ?? 0)) return;
     if (
       /[?？]$/.test(splitAttachments(value).text.trim()) &&
       checked !== value

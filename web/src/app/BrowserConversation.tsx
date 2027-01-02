@@ -317,6 +317,7 @@ import {
   withClearedDraft,
   withDraft,
   withField,
+  withOwnedQuestionAnswer,
   withoutPending,
   withPending,
   withScroll,
@@ -742,6 +743,14 @@ function BrowserConversationContent({
   const createdInView = useRef(!id);
   const emptyPressCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => emptyPressCleanup.current?.(), []);
+  const questionPanel = useQuestionPanelMemory(identity, id);
+  const { memory: questionPanelMemory, update: updateQuestionPanel } =
+    questionPanel;
+  const ownAnswerClaimed = useCallback(
+    (command: string) =>
+      updateQuestionPanel((memory) => withOwnedQuestionAnswer(memory, command)),
+    [updateQuestionPanel],
+  );
   const {
     current,
     statusStale,
@@ -810,6 +819,7 @@ function BrowserConversationContent({
     recoverySnapshot,
     onStatusEvent,
     onLogin,
+    onKept: ownAnswerClaimed,
   });
   const coldHistory = useRef(entries.length === 0);
   const { presentTranscript, retainedOnMount } = useTranscriptOpening(
@@ -1177,8 +1187,6 @@ function BrowserConversationContent({
     () => new Set(daemonKey ? daemonKey.split(" ") : []),
     [daemonKey],
   );
-  const questionPanel = useQuestionPanelMemory(identity, id);
-  const questionPanelMemory = questionPanel.memory;
   const alreadyDrafted = (command: string, text: string) => {
     const memory = questionPanel.read();
     const pending = memory.pending.find((send) => send.command === command);
@@ -1833,6 +1841,7 @@ function BrowserConversationContent({
     onLogin,
     onSendOutcome: waitingOutcome,
     alreadyDrafted,
+    onOwned: ownAnswerClaimed,
   });
   const handoffText = useText(conversationHandoffText);
   const [startingHandoff, setStartingHandoff] = useState(false);
@@ -2505,6 +2514,8 @@ function BrowserConversationContent({
     mode?: "steer" | "follow_up";
     /** The agent message or offer it answers (reply-to-message). */
     replyTo?: ReplyTo;
+    /** A question answer only waits for this tab's earlier send, never offline. */
+    questionAnswer?: true;
     replaces?: string[];
     replaces_only?: boolean;
   };
@@ -2543,11 +2554,22 @@ function BrowserConversationContent({
   };
   const keeps = keptItems.length > 0 || (!canSend && sendWhenReady);
   // Into the field as it is now: another restore may have just changed it.
-  const restoreKept = (texts: string[]) =>
-    changeDraft(restoreToDraft(texts, draftNow()));
+  const restoreKept = (items: Kept[]) => {
+    // An own answer already has its safety copy on the question. A preset
+    // needs no draft: the restored question offers the same option again.
+    const texts = items.filter((k) => !k.questionAnswer).map((k) => k.text);
+    updateQuestionPanel((memory) =>
+      items.reduce(
+        (next, item) =>
+          item.questionAnswer ? withoutPending(next, item.id) : next,
+        memory,
+      ),
+    );
+    if (texts.length) changeDraft(restoreToDraft(texts, draftNow()));
+  };
   const giveBackKept = (reason?: string) => {
     setKept(() => []);
-    restoreKept(keptItems.map((k) => k.text));
+    restoreKept(keptItems);
     if (reason) held.setNotice(txt.keptNotSent(reason));
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first kept message goes when the view's state allows it.
@@ -2555,7 +2577,13 @@ function BrowserConversationContent({
     const next = keptItems[0];
     // setKept has already persisted these texts, so they now own the draft.
     if (keptStorage)
-      for (const item of keptItems) retireRecoveredDraft(item.text);
+      for (const item of keptItems)
+        if (!item.questionAnswer) retireRecoveredDraft(item.text);
+    if (next && offline && keptItems.some((item) => item.questionAnswer)) {
+      restoreKept(keptItems.filter((item) => item.questionAnswer));
+      setKept((items) => items.filter((item) => !item.questionAnswer));
+      return;
+    }
     // Messages kept while the connection was still believed good were
     // written before everything in the outbox: they join it, ahead of it,
     // rather than waiting on a send that cannot go or being given back.
@@ -2590,7 +2618,8 @@ function BrowserConversationContent({
         controlled || sendRefused ? tellBlocked : problem || txt.loading,
       );
     setKept((items) => items.slice(1));
-    if (next.mode && tellWorking)
+    if (next.questionAnswer) tell(next.text, next.replyTo, next.id, next.mode);
+    else if (next.mode && tellWorking)
       void submitQueue(
         next.mode,
         next.text,
@@ -2624,8 +2653,7 @@ function BrowserConversationContent({
       /* Unreadable: nothing to give back. */
     }
     sessionStorage.removeItem(keptStorage);
-    if (Array.isArray(left) && left.length)
-      restoreKept(left.map((k) => String(k.text)));
+    if (Array.isArray(left) && left.length) restoreKept(left);
   }, [keptStorage]);
   // The outbox: plain messages written while the connection is down, or
   // behind others that still wait, in the order they were written. They are
@@ -2753,7 +2781,6 @@ function BrowserConversationContent({
   const spinoffs = useContext(SpinoffContext);
   const questionsSlot = useQuestionsSlot();
   const questionDraftScope = questionPanel.key;
-  const updateQuestionPanel = questionPanel.update;
   const ownAnswersOnTheirWay = new Map(
     questionPanelMemory.pending
       .filter((send) => send.kind === "answer")
@@ -2887,6 +2914,9 @@ function BrowserConversationContent({
     if (!message.uncertain && !message.delivered)
       answerTo(message.reply_to, message.text, message.command_id);
   }
+  for (const message of keptItems)
+    if (message.questionAnswer)
+      answerTo(message.replyTo, message.text, message.id);
   if (
     sendObservation?.command &&
     (sendObservation.state === "pending" ||
@@ -3026,7 +3056,13 @@ function BrowserConversationContent({
         ? sendObservation
         : undefined;
     const sendUnknown = questionSend?.state === "uncertain" && sendUncertain;
-    const canRespond = !!(
+    const refusal =
+      questionSend?.state === "rejected"
+        ? receipt
+        : held.noticeReplyTo?.entry_key === q.entry_key && draft(q.entry_key)
+          ? held.notice
+          : undefined;
+    const writableQuestion = !!(
       id &&
       csrf &&
       controlled &&
@@ -3034,13 +3070,20 @@ function BrowserConversationContent({
       !q.withdrawn &&
       !offline &&
       !permission.open &&
-      !tellBlocked &&
       pendingAnswer === undefined &&
       !held.waiting.length &&
       !refusedHere &&
-      !keeps &&
       !outbox.length
     );
+    const canRespond = writableQuestion && !tellBlocked && !keeps;
+    const canAnswerNext =
+      writableQuestion &&
+      sendWhenReady &&
+      !!sendObservation?.replyTo?.entry_key &&
+      !sendObservation.replyTo.clarify &&
+      !sendObservation.replyTo.path &&
+      sendObservation.state === "pending" &&
+      keptItems.every((item) => item.questionAnswer);
     panelQuestions.push({
       id: questionId,
       text: q.text,
@@ -3076,9 +3119,9 @@ function BrowserConversationContent({
           >
             {receipt}
           </WarningBannerView>
-        ) : questionSend?.state === "rejected" && receipt ? (
+        ) : refusal ? (
           <p className="ah-question-thread-status" role="status">
-            {receipt}
+            {refusal}
           </p>
         ) : undefined,
         moveDraft: (kind) =>
@@ -3127,28 +3170,36 @@ function BrowserConversationContent({
               conversations={questionConversations}
             />
           )),
-        send: canRespond
-          ? (answer, origin) => {
-              const replyTo = { entry_key: q.entry_key };
-              const command = nextMessageCommand(answer, replyTo);
-              tell(
-                answer,
-                replyTo,
-                command,
-                origin === "own" ? "follow_up" : undefined,
-              );
-              if (origin === "own" && handedOver(command))
-                updateQuestionPanel((memory) =>
-                  withPending(memory, {
-                    command,
-                    entryKey: q.entry_key,
-                    draftKey: q.entry_key,
-                    text: answer.trim(),
-                    kind: "answer",
-                  }),
-                );
-            }
-          : undefined,
+        send:
+          canRespond || canAnswerNext
+            ? (answer, origin) => {
+                const replyTo = { entry_key: q.entry_key };
+                const command = nextMessageCommand(answer, replyTo);
+                const mode = origin === "own" ? "follow_up" : undefined;
+                if (canAnswerNext) {
+                  setKept((items) => [
+                    ...items,
+                    {
+                      id: command,
+                      text: answer,
+                      replyTo,
+                      mode,
+                      questionAnswer: true,
+                    },
+                  ]);
+                } else tell(answer, replyTo, command, mode);
+                if (origin === "own" && (canAnswerNext || handedOver(command)))
+                  updateQuestionPanel((memory) =>
+                    withPending(memory, {
+                      command,
+                      entryKey: q.entry_key,
+                      draftKey: q.entry_key,
+                      text: answer.trim(),
+                      kind: "answer",
+                    }),
+                  );
+              }
+            : undefined,
         field,
         changeField: (next) =>
           updateQuestionPanel((memory) => withField(memory, questionId, next)),
@@ -3331,76 +3382,74 @@ function BrowserConversationContent({
   // other unsent text.
   useEffect(() => {
     if (!questionPanelMemory.pending.length) return;
-    let memory: QuestionPanelMemory = questionPanelMemory;
-    let changed = false;
-    const apply = (next: QuestionPanelMemory) => {
-      if (next === memory) return;
-      memory = next;
-      changed = true;
-    };
-    const draftOf = (source: QuestionPanelMemory, key: string) =>
-      source.drafts.find(([draftKey]) => draftKey === key)?.[1] ?? "";
-    for (const pending of questionPanelMemory.pending) {
-      const observation =
-        sendObservation?.command === pending.command
-          ? sendObservation
-          : undefined;
-      if (pending.kind === "clarify") {
-        const question = openQuestions.find(
-          (item) => item.entry_key === pending.entryKey,
-        );
-        const observed = question?.thread?.some(
-          (exchange) => exchange.id === pending.command,
-        );
-        if (observed) {
-          if (draftOf(memory, pending.draftKey).trim() === pending.text) {
-            apply(withClearedDraft(memory, pending.draftKey));
-            const questionId = `agent:${pending.entryKey}`;
-            const field =
-              pending.draftKey === pending.entryKey ? "answer" : "ask";
-            if (memory.fields[questionId] === field)
-              apply(withField(memory, questionId, undefined));
+    updateQuestionPanel((base) => {
+      let memory = base;
+      const apply = (next: QuestionPanelMemory) => {
+        memory = next;
+      };
+      const draftOf = (source: QuestionPanelMemory, key: string) =>
+        source.drafts.find(([draftKey]) => draftKey === key)?.[1] ?? "";
+      for (const pending of base.pending) {
+        const observation =
+          sendObservation?.command === pending.command
+            ? sendObservation
+            : undefined;
+        if (pending.kind === "clarify") {
+          const question = openQuestions.find(
+            (item) => item.entry_key === pending.entryKey,
+          );
+          const observed = question?.thread?.some(
+            (exchange) => exchange.id === pending.command,
+          );
+          if (observed) {
+            if (draftOf(memory, pending.draftKey).trim() === pending.text) {
+              apply(withClearedDraft(memory, pending.draftKey));
+              const questionId = `agent:${pending.entryKey}`;
+              const field =
+                pending.draftKey === pending.entryKey ? "answer" : "ask";
+              if (memory.fields[questionId] === field)
+                apply(withField(memory, questionId, undefined));
+            }
+            apply(withoutPending(memory, pending.command));
+          } else if (observation?.state === "rejected") {
+            apply(withoutPending(memory, pending.command));
           }
-          apply(withoutPending(memory, pending.command));
-        } else if (observation?.state === "rejected") {
-          apply(withoutPending(memory, pending.command));
+          continue;
         }
-        continue;
+        const heldHere = held.local.find(
+          (message) => message.command_id === pending.command,
+        );
+        const acceptedByHost =
+          current?.command_id === pending.command &&
+          (current.send_receipt || current.ack) === "accepted";
+        if (
+          observation?.state === "accepted" ||
+          acceptedByHost ||
+          daemonCommands.has(pending.command) ||
+          heldHere?.delivered
+        ) {
+          apply(withOwnedQuestionAnswer(memory, pending.command));
+          continue;
+        }
+        if (observation?.state === "rejected") {
+          apply(withoutPending(memory, pending.command));
+          continue;
+        }
+        // A send path can decline the handoff or return a held message. Use
+        // its command record, not whether the question is open or withdrawn.
+        if (
+          questionsSettled &&
+          !heldHere &&
+          !observation &&
+          !keptItems.some((item) => item.id === pending.command) &&
+          sessionStorage.getItem(sendKey) !== pending.command
+        )
+          apply(withoutPending(memory, pending.command));
       }
-      if (observation?.state === "rejected") {
-        apply(withoutPending(memory, pending.command));
-        continue;
-      }
-      const heldHere = held.local.find(
-        (message) => message.command_id === pending.command,
-      );
-      const acceptedByHost =
-        current?.command_id === pending.command &&
-        (current.send_receipt || current.ack) === "accepted";
-      if (
-        observation?.state === "accepted" ||
-        acceptedByHost ||
-        daemonCommands.has(pending.command) ||
-        heldHere?.delivered
-      ) {
-        if (draftOf(memory, pending.draftKey).trim() === pending.text)
-          apply(withClearedDraft(memory, pending.draftKey));
-        apply(withoutPending(memory, pending.command));
-        continue;
-      }
-      // A send path can decline the handoff or return a held message. Use
-      // its command record, not whether the question is open or withdrawn.
-      if (
-        questionsSettled &&
-        !heldHere &&
-        !observation &&
-        sessionStorage.getItem(sendKey) !== pending.command
-      )
-        apply(withoutPending(memory, pending.command));
-    }
-    if (changed) updateQuestionPanel(() => memory);
+      return memory;
+    });
   }, [
-    questionPanelMemory,
+    questionPanelMemory.pending,
     sendObservation,
     openQuestions,
     questionsSettled,
@@ -3408,6 +3457,7 @@ function BrowserConversationContent({
     sendKey,
     daemonCommands,
     held.local,
+    keptItems,
     updateQuestionPanel,
   ]);
   const closeQuestions =
@@ -3422,7 +3472,7 @@ function BrowserConversationContent({
     entryKey: string;
     selected?: string;
   }>(undefined);
-  const lastOwnAnswer = ownAnswersOnTheirWay.values().next().value;
+  const lastOwnAnswer = [...ownAnswersOnTheirWay.values()].at(-1);
   useLayoutEffect(() => {
     if (!id || !closeQuestions) return;
     if (lastOwnAnswer) {
@@ -6569,7 +6619,10 @@ function BrowserConversationContent({
                                     id,
                                     o.command_id,
                                   );
-                                  if (gone) restoreKept([gone.text]);
+                                  if (gone)
+                                    changeDraft(
+                                      restoreToDraft([gone.text], draftNow()),
+                                    );
                                 }}
                                 onCancel={() => {
                                   if (!id) return;

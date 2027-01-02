@@ -9,6 +9,7 @@ import {
   withClearedDraft,
   withDraft,
   withField,
+  withOwnedQuestionAnswer,
   withoutPending,
   withPending,
   withScroll,
@@ -19,6 +20,36 @@ import {
 afterEach(() => sessionStorage.clear());
 
 describe("question panel memory", () => {
+  it("releases only the safety copy claimed by that command", () => {
+    const draft = withDraft(
+      withDraft(
+        readQuestionPanel("pending"),
+        "first",
+        "Keep two copies.",
+        "first",
+      ),
+      "second",
+      "An unrelated draft.",
+      "second",
+    );
+    const pending = withPending(draft, {
+      entryKey: "first",
+      draftKey: "first",
+      command: "own-answer",
+      text: "Keep two copies.",
+      kind: "answer",
+    });
+    expect(withOwnedQuestionAnswer(pending, "other-command")).toBe(pending);
+    expect(withOwnedQuestionAnswer(pending, "own-answer")).toMatchObject({
+      drafts: [["second", "An unrelated draft."]],
+      pending: [],
+    });
+    const edited = withDraft(pending, "first", "Keep three copies.", "first");
+    expect(withOwnedQuestionAnswer(edited, "own-answer").drafts).toEqual(
+      edited.drafts,
+    );
+  });
+
   it("keeps both drafts, selected page, fields and scroll per identity and conversation", () => {
     const a = "nah:person:questions:pi:a";
     const b = "nah:person:questions:pi:b";

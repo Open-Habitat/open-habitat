@@ -46,6 +46,7 @@ export function useConversation({
   recoverySnapshot,
   onStatusEvent,
   onLogin,
+  onKept,
 }: {
   workspace: Workspace;
   id?: string;
@@ -62,6 +63,7 @@ export function useConversation({
     ) => void,
   ) => () => void;
   onLogin: () => void;
+  onKept?: (command: string) => void;
 }) {
   const navigate = useNavigate();
   const metadata = useConversationMetadata(store);
@@ -470,14 +472,17 @@ export function useConversation({
     const command = sessionStorage.getItem(sendKey);
     if (!localReady || !command || current?.command_id !== command) return;
     const outcome = current.send_receipt || current.ack;
-    if (outcome === "kept") endUnknown(command);
+    if (outcome === "kept") {
+      onKept?.(command);
+      endUnknown(command);
+    }
     if (
       outcome === "accepted" ||
       outcome === "rejected" ||
       outcome === "undelivered"
     )
       settleCommand(command, outcome);
-  }, [current, localReady, sendKey, settleCommand, endUnknown]);
+  }, [current, localReady, sendKey, settleCommand, endUnknown, onKept]);
   // Proven undelivered, a lost send goes again once (ConversationActions).
   // If that attempt is also proven undelivered, return it instead of leaving
   // the field locked forever. Reads from before that attempt prove nothing.
@@ -663,8 +668,10 @@ export function useConversation({
               firstSendAccepted =
                 outcome === "accepted" && !store.read(id)?.entries.length;
               settleCommand(command, outcome);
-            } else if (outcome === "kept") endUnknown(command);
-            else {
+            } else if (outcome === "kept") {
+              onKept?.(command);
+              endUnknown(command);
+            } else {
               sessionStorage.setItem(uncertainKey, command);
               const state = outcome === "pending" ? "pending" : "uncertain";
               setSendObservation((old) => ({
@@ -791,6 +798,7 @@ export function useConversation({
       scheduleRetry,
       navigate,
       onLogin,
+      onKept,
     ],
   );
   latestRefresh.current = refresh;

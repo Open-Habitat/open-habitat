@@ -1274,45 +1274,170 @@ async function expectOneNativeSend(
     .toHaveLength(1);
 }
 
-test("@own-answer-order a delivered own answer is not returned when the snapshot closes first", async ({
+// Release fresh observations in each order. Preparing the native turn is
+// independent of this tab's reads; the journal notice requests new reads
+// through the same handlers the app ordinarily uses.
+for (const order of [
+  ["snapshot", "receipt", "history"],
+  ["snapshot", "history", "receipt"],
+  ["history", "snapshot", "receipt"],
+  ["history", "receipt", "snapshot"],
+  ["receipt", "snapshot", "history"],
+  ["receipt", "history", "snapshot"],
+] as const) {
+  test(`@own-answer-order does not return a delivered answer (${order.join(" → ")})`, async ({
+    page,
+  }) => {
+    const { button, conversation, text } = await prepareRecoverySend(
+      page,
+      "own",
+      true,
+    );
+    const id = conversation.replace(/^pi:/, "");
+    const allowed = new Set<(typeof order)[number]>();
+    const snapshotPath = "/api/v1/snapshot";
+    const historyPath = `/api/v1/agents/${conversation}/history`;
+    const statusPath = `/api/v1/conversations/${id}/status`;
+    const receiptPath = `/api/v1/conversations/${id}/receipt`;
+    let command = "";
+    for (const [signal, path] of [
+      ["snapshot", snapshotPath],
+      ["history", historyPath],
+      ["receipt", statusPath],
+      ["receipt", receiptPath],
+    ] as const) {
+      const stale =
+        path === receiptPath
+          ? undefined
+          : await (await page.request.get(path)).json();
+      await page.route(`**${path}*`, async (route) => {
+        if (!allowed.has(signal)) {
+          if (stale) await route.fulfill({ json: stale });
+          else
+            await route.fulfill({
+              status: 404,
+              json: { error: { code: "not_found" } },
+            });
+          return;
+        }
+        const response = await route.fetch();
+        const value = response.ok() ? await response.json() : undefined;
+        const fresh =
+          signal === "snapshot"
+            ? value?.agents.some(
+                (agent: { agent_id: string; open_questions?: unknown[] }) =>
+                  agent.agent_id === conversation &&
+                  !agent.open_questions?.length,
+              )
+            : signal === "history"
+              ? value?.entries?.some(
+                  (entry: { kind: string; content?: { text?: string } }) =>
+                    entry.kind === "user" &&
+                    entry.content?.text?.includes(text),
+                )
+              : !!command &&
+                value?.command_id === command &&
+                (value.send_receipt || value.ack || value.state) === "accepted";
+        await route.fulfill({
+          response,
+          headers: {
+            ...response.headers(),
+            ...(fresh ? { "x-fixture-observation": signal } : {}),
+          },
+        });
+      });
+    }
+    const { reply } = await holdResponse(page, recoverySendRoute, "POST");
+    await button.click();
+    const sent = await reply;
+    expect(sent.status).toBe(200);
+    command = JSON.parse(sent.postData ?? "{}").command_id;
+    expect(command).toBeTruthy();
+    await expectOneNativeSend(page, conversation, text);
+    let released = false;
+    try {
+      for (const signal of order) {
+        const observed = page.waitForResponse(
+          (response) => response.headers()["x-fixture-observation"] === signal,
+        );
+        allowed.add(signal);
+        if (signal === "receipt") {
+          await sent.release();
+          released = true;
+        }
+        expect(
+          (
+            await page.request.get("/fixture/snapshot-hold?action=notice")
+          ).status(),
+        ).toBe(204);
+        await observed;
+        await expect(notice(page)).toHaveCount(0);
+        await expect(panel(page)).not.toBeVisible();
+        await expect(page.getByTestId("open-question-move-draft")).toHaveCount(
+          0,
+        );
+      }
+    } finally {
+      if (!released) await sent.release();
+    }
+  });
+}
+
+test("@own-answer-order cold Pi admits an answer before startup and native history settles its lost reply", async ({
   page,
 }) => {
-  const { button, conversation, text } = await prepareRecoverySend(
-    page,
-    "own",
-    true,
+  const { conversation, text } = await prepareRecoverySend(page, "own", false);
+  expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
+    204,
   );
+  expect((await page.request.get("/fixture/pi-start-hold?on=1")).status()).toBe(
+    204,
+  );
+  await page.reload();
+  const question = await recoveryQuestionPage(page);
+  const send = question.getByTestId("open-question-send-answer");
+  await expect(send).toBeEnabled();
   const statusPath = `/api/v1/conversations/${conversation.replace(/^pi:/, "")}/status`;
-  const historyPath = `/api/v1/agents/${conversation}/history`;
-  await page.route("**/api/v1/conversations/*/receipt?*", (route) =>
-    route.fulfill({ status: 404, json: { error: { code: "not_found" } } }),
+  const stopped = await (await page.request.get(statusPath)).json();
+  expect(stopped.state).toBe("stopped");
+  await page.route(`**${statusPath}*`, (route) =>
+    route.fulfill({ json: stopped }),
   );
-  for (const path of [statusPath, historyPath]) {
-    const stale = await (await page.request.get(path)).json();
-    await page.route(`**${path}*`, (route) => route.fulfill({ json: stale }));
-  }
+  await page.route("**/api/v1/conversations/*/receipt?*", (route) =>
+    route.fulfill({ status: 404 }),
+  );
   const { reply } = await holdResponse(page, recoverySendRoute, "POST");
-  const closed = page.waitForResponse(async (response) => {
-    if (!response.url().endsWith("/api/v1/snapshot") || !response.ok())
-      return false;
-    const snapshot = await response.json();
-    const agent = snapshot.agents.find(
-      (agent: { agent_id: string }) => agent.agent_id === conversation,
-    );
-    return !!agent && !agent.open_questions?.length;
-  });
-  await button.click();
+  await send.click();
   const sent = await reply;
   expect(sent.status).toBe(200);
+  await expect(panel(page)).not.toBeVisible();
+  const historyPath = `/api/v1/agents/${conversation}/history`;
+  const before = await (await page.request.get(historyPath)).json();
+  expect(
+    before.entries.some((entry: { content?: { text?: string } }) =>
+      entry.content?.text?.includes(text),
+    ),
+  ).toBe(false);
+  await sent.drop();
+  expect((await page.request.get("/fixture/pi-start-hold?on=0")).status()).toBe(
+    204,
+  );
   await expectOneNativeSend(page, conversation, text);
-  await closed;
-  try {
-    await expect(notice(page)).toHaveCount(0);
-    await expect(panel(page)).not.toBeVisible();
-    await expect(page.getByTestId("open-question-move-draft")).toHaveCount(0);
-  } finally {
-    await sent.release();
-  }
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          Object.keys(sessionStorage).some((key) => {
+            if (!key.endsWith(`:questions:${id}`)) return false;
+            return (
+              JSON.parse(sessionStorage.getItem(key) ?? "{}").drafts?.length > 0
+            );
+          }),
+        conversation,
+      ),
+    )
+    .toBe(false);
+  await expect(notice(page)).toHaveCount(0);
 });
 
 for (const kind of recoveryKinds) {
@@ -2629,6 +2754,7 @@ for (const width of [390, 900, 1280]) {
       };
       await expect(field).toBeVisible();
       await expect(card.getByTestId("open-question-send-answer")).toBeHidden();
+      await page.mouse.move(2, 2);
       const height = () =>
         field.evaluate((el) => el.getBoundingClientRect().height);
       const restHeight = await height();
@@ -2672,6 +2798,66 @@ for (const width of [390, 900, 1280]) {
     });
   }
 }
+
+test("@own-answer-card the next answer can be sent while the first POST waits", async ({
+  page,
+}) => {
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+  const { conversation } = await openQuestion(page);
+  let release!: () => void;
+  let posted = 0;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(recoverySendRoute, async (route) => {
+    posted++;
+    if (posted === 1) await gate;
+    await route.continue();
+  });
+  await notice(page).click();
+  const field = panel(page).getByTestId("open-question-inline-answer");
+  const firstText = "Keep a separate copy of the archive.";
+  const nextText = "Use the smaller sample to check the backup.";
+  await field.first().fill(firstText);
+  await field.first().press("Control+Enter");
+  await expect(field).toHaveCount(1);
+  await field.fill(nextText);
+  await expect(
+    panel(page).getByTestId("open-question-send-answer"),
+  ).toBeEnabled();
+  await field.press("Control+Enter");
+  await expect(panel(page)).not.toBeVisible();
+  await expect.poll(() => posted).toBe(1);
+  release();
+  await expectOneNativeSend(page, conversation, firstText);
+  await expectOneNativeSend(page, conversation, nextText);
+});
+
+test("@own-answer-card a refused answer keeps its draft and shows the reason on the phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await open(page, "en-US");
+  await openQuestionsAndSettle(page, "Fixture: open backup clarification");
+  await notice(page).click();
+  const field = panel(page).getByTestId("open-question-inline-answer");
+  await field.fill("Keep only the latest archive.");
+  await page.route(recoverySendRoute, (route) =>
+    route.fulfill({
+      status: 400,
+      json: { error: { code: "invalid_attachments" } },
+    }),
+  );
+  await field.press("Control+Enter");
+  await expect(panel(page)).toBeVisible();
+  await expect(field).toHaveValue("Keep only the latest archive.");
+  await expect(
+    panel(page)
+      .getByRole("status")
+      .filter({ hasText: /attachment/i }),
+  ).toBeVisible();
+});
 
 test("@open-question-look a preset leaves at the press and a refusal returns it", async ({
   page,
@@ -2771,7 +2957,7 @@ test("@open-question-look a real double press answers only the first question", 
   const first = panel(page).locator(".ah-question-item").first();
   const second = panel(page).locator(".ah-question-item").nth(1);
   const secondText = await second.locator(".ah-question-text").innerText();
-  const choice = first.getByTestId("open-question-choice").last();
+  const choice = first.getByTestId("open-question-choice").first();
   await expect(choice).toBeEnabled();
   const box = await choice.boundingBox();
   expect(box).not.toBeNull();
