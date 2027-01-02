@@ -367,8 +367,9 @@ async function waitRunID(name, cwd, deadline) {
   return runPattern.test(run?.run_id ?? '') ? run.run_id : null;
 }
 
-// A literal direct wait is read-only regardless of who owns the runs. A
-// live wait found inside a shell program is not permission to stop the shell.
+// A literal direct wait is read-only regardless of who owns the runs or
+// whether procfs can show the wait through its launcher. A command that wraps
+// a wait needs live-tree evidence: the wrapper may also be doing work.
 const directWait = p => waitOperands(p.command).length > 0;
 
 export async function foregroundWaitRuns(tools, records, scan = liveWaitRuns) {
@@ -3040,21 +3041,23 @@ export default function (pi) {
           }
           if (mismatched.length) return { result: 'refused', processes: mismatched.map(processBrief) };
         } else {
-          // Read which shells are blocked on children before freezing each
-          // group; a stopped shell loses its blocked syscall arguments. Then
-          // freeze every managed group so the tree and every same-group member
-          // stay unchanged while the stop decision is read. Work groups resume
-          // before SIGTERM; waits stay stopped until SIGKILL. Every exit resumes
-          // anything left stopped.
+          // Only commands that are not plain waits need a tree decision. Read
+          // which shells are blocked on children before freezing those groups;
+          // a stopped shell loses its blocked syscall arguments. Freeze all
+          // candidate groups before classifying any of them so a wrapper cannot
+          // start work while another group is being scanned. Work groups resume
+          // before SIGTERM; frozen waits stay stopped until SIGKILL. Every exit
+          // resumes anything left stopped.
+          const treeRecords = liveRecords.filter(p => !directWait(p));
           const preDeadline = Date.now() + 1000;
           const shellEvidence = new Map();
-          for (const p of liveRecords) {
+          for (const p of treeRecords) {
             if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
             const pre = await scanWaitTreeRetry(p.pid, Math.min(preDeadline, Date.now() + 450), { reportShells: true, resolveWaits: false });
             for (const [pid, evidence] of pre?.shellEvidence ?? []) shellEvidence.set(pid, evidence);
           }
           let quiesceFailed = false;
-          for (const p of liveRecords) {
+          for (const p of treeRecords) {
             if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
             try {
               process.kill(-p.pid, 'SIGSTOP');
@@ -3066,12 +3069,12 @@ export default function (pi) {
           if (quiesceFailed) return { result: 'refused', processes: liveRecords.map(processBrief) };
           const classificationDeadline = Date.now() + 1000;
           const waitOnly = new Set();
-          for (const p of liveRecords) {
+          for (const p of treeRecords) {
             if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
             const scan = await scanWaitTreeRetry(p.pid, Math.min(classificationDeadline, Date.now() + 450), { includeGroup: true, shellEvidence });
             if (scan?.onlyWait) waitOnly.add(p.id);
           }
-          const work = liveRecords.filter(p => !waitOnly.has(p.id) || agreed.get(p.id) === token(p));
+          const work = treeRecords.filter(p => !waitOnly.has(p.id) || agreed.get(p.id) === token(p));
           if (work.some(p => agreed.get(p.id) !== token(p))) {
             return { result: 'refused', processes: work.map(processBrief) };
           }
@@ -3165,7 +3168,7 @@ export default function (pi) {
           exitCode: p.exitCode, signal: p.signal, endReason: p.endReason,
           wakes_agent: notify && wakesOnEither(notify), wakes_on_exit: notify && wakesOnBoth(notify),
           run_ids: runIDs[i], run_ids_known: runIDsKnown[i],
-          auto_wait: q.for_archive === true && recordAlive(p) && waits[i].onlyWait,
+          auto_wait: q.for_archive === true && recordAlive(p) && (directWait(p) || waits[i].onlyWait),
           last_output_at: lastOutput.get(p.id) >= p.startTime ? lastOutput.get(p.id) : null,
         };
       }), protocol: 1, extension_version: extensionVersion };

@@ -155,6 +155,32 @@ test('a live wait tree stops without agreement, and live argv still covers its r
       assert.deepEqual(kills.map(k => k.signal), ['SIGKILL', 'SIGKILL', 'SIGKILL']);
     } finally { await stop(started.child); }
 
+    // A PATH shim can hide the wait argv entirely. The launched command
+    // still proves a plain wait for stopping, not which run is being watched.
+    const shimDir = join(dir, 'shim');
+    await mkdir(shimDir);
+    const shim = join(shimDir, 'taskfleet');
+    await writeFile(shim, '#!/bin/sh\nprintf "ready\\n"\nread -r unused\n', { mode: 0o700 });
+    const child = spawn('taskfleet', wait.split(' ').slice(1), {
+      cwd: dir, env: { ...env, PATH: `${shimDir}:${env.PATH}` }, detached: true,
+    });
+    try {
+      await once(child.stdout, 'data');
+      assert.deepEqual(await liveWaitRuns(child.pid), []);
+      for (const pid of [child.pid, undefined]) {
+        records = [{ id: 'proc_aaaa', command: wait, pid, cwd: dir, status: 'running', startTime: Date.now() }];
+        kills = [];
+        const [entry] = (await request(path, { op: 'list', for_archive: true })).data.records;
+        assert.equal(entry.auto_wait, true);
+        assert.deepEqual(entry.run_ids, []);
+        assert.equal(entry.run_ids_known, pid !== undefined);
+        const stopped = await request(path, { op: 'archive_stop', processes: [] });
+        assert.equal(stopped.data.result, 'stopped');
+        assert.equal(stopped.data.stopped[0].auto_wait, true);
+        assert.deepEqual(kills.map(k => k.signal), ['SIGKILL']);
+        await request(path, { op: 'archive_release' });
+      }
+    } finally { await stop(child); }
   } finally {
     hooks.get('session_shutdown')?.();
     for (const [k, v] of Object.entries(previous)) v === undefined ? delete process.env[k] : process.env[k] = v;
@@ -448,8 +474,9 @@ test('a real process tree decides which wrappers stop without agreement', async 
     await chmod(router, 0o700);
     const raceEnv = { ...releaseEnv, OH_WAIT_RELEASE: join(dir, 'release-race') };
     const first = await start('./wait-then-change.sh', raceEnv);
-    const secondChild = spawn('/bin/bash', ['-c', 'taskfleet run wait helper --ignore-context-notices'], { cwd: dir, env, detached: true, stdio: 'ignore' });
-    const secondRecord = { id: 'proc_bbbb', name: 'wait', command: 'taskfleet run wait helper --ignore-context-notices', startTime: Date.now() + 1, status: 'running', pid: secondChild.pid, cwd: dir, wakes: true };
+    const secondCommand = 'exec taskfleet run wait helper --ignore-context-notices';
+    const secondChild = spawn('/bin/bash', ['-c', secondCommand], { cwd: dir, env, detached: true, stdio: 'ignore' });
+    const secondRecord = { id: 'proc_bbbb', name: 'wait', command: secondCommand, startTime: Date.now() + 1, status: 'running', pid: secondChild.pid, cwd: dir, wakes: true };
     try {
       for (let n = 0; n < 200 && !treeHas(secondChild.pid, '\0run\0wait\0'); n++) await sleep(10);
       records = [first.record, secondRecord];
