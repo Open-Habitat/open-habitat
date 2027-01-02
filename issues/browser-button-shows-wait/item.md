@@ -54,3 +54,7 @@ Round 6: Pudotus at about two seconds, with the label typed in. The flag of the 
 ### 2027-01-02T05:17:00Z · @jari
 
 (via conductor) 2.1.2027 on round 5, translated: "An animation of a couple of seconds like this is good. I would still like the text to be something like it is being *typed* there. Let us riff." So the pace of about two seconds stands (Seuraus, 1.9 s). Next round: the word is typed.
+
+### 2027-01-02T05:48:44Z · @jari
+
+(via conductor) 2.1.2027 on round 6: chosen 1 Kohdistin. The design is settled: Pudotus in Seuraus's pace, then a caret types the word. Next action: build it; no further round.
