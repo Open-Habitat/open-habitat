@@ -6,4 +6,5 @@ export default locale("ja", copyMessageText, {
   messageCopied: "メッセージをコピーしました",
   copyLink: "リンクだけをコピー",
   linkCopied: "リンクをコピーしました",
+  copyFailed: "コピーできませんでした。テキストを選択してコピーしてください。",
 });

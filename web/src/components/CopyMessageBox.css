@@ -35,3 +35,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ah-copy-message-failed {
+  margin: 0;
+  padding: 0 12px 10px;
+  color: var(--ah-err);
+  font-size: var(--ah-size-meta);
+}

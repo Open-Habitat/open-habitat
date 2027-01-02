@@ -48,20 +48,25 @@ export function CopyMessageBox({
   onCopy?: (what: What) => void;
 }) {
   const [own, mark] = useState<{ what: What; text: string } | null>(null);
+  const [failed, fail] = useState<{ what: What; text: string } | null>(null);
   const payload = (what: What) =>
     what === "link" ? (message.url ?? "") : wholeCopyMessage(message);
   // The success mark belongs to the exact text written to the clipboard, not
   // to a kind: while a reply streams, the box's text can still change.
   const ownDone = own && own.text === payload(own.what) ? own.what : "";
   const done = copied ?? ownDone;
+  const failure =
+    failed && failed.text === payload(failed.what) ? txt.copyFailed : "";
   const copy = async (what: What) => {
     const text = payload(what);
     try {
       await navigator.clipboard.writeText(text);
       mark({ what, text });
+      fail(null);
       onCopy?.(what);
     } catch {
       mark(null);
+      fail({ what, text });
     }
   };
   return (
@@ -99,6 +104,15 @@ export function CopyMessageBox({
         ) : null}
         {message.tail?.replace(/^\n/, "")}
       </div>
+      {failure ? (
+        <p
+          className="ah-copy-message-failed"
+          role="alert"
+          data-testid="copy-message-failed"
+        >
+          {failure}
+        </p>
+      ) : null}
     </div>
   );
 }

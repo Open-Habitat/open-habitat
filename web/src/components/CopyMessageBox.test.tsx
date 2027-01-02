@@ -96,6 +96,23 @@ describe("a copyable message", () => {
     ).toBeUndefined();
   });
 
+  it("shows a failed copy instead of swallowing it", async () => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    render(<CopyMessageBox message={message} />);
+    expect(screen.queryByTestId("copy-message-failed")).toBeNull();
+    fireEvent.click(screen.getByTestId("copy-message-copy"));
+    const failed = await screen.findByTestId("copy-message-failed");
+    expect(failed.getAttribute("role")).toBe("alert");
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("copy-message-copy").dataset.copied,
+      ).toBeUndefined(),
+    );
+  });
+
   it("is produced by an ordinary message fence in Markdown, as plain agent text", async () => {
     const writeText = clipboard();
     const text = `Here is the message.\n\n\`\`\`message\n${message.head}${message.url}${message.tail}\n\`\`\`\n\nSend it to your administrator.`;
