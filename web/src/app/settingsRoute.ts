@@ -1,6 +1,7 @@
 import paths from "../../../internal/uiroutes/settings.json";
 import type { SettingsRowId } from "./settingsIndex";
 
+export type SettingsSectionId = keyof typeof paths;
 const settingsPaths: Record<string, string> = paths;
 
 export function isSettingsRoute(path: string) {

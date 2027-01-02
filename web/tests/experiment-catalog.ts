@@ -8,8 +8,8 @@ const catalog: { features: { id: string; landed: boolean }[] } = JSON.parse(
   ),
 );
 
+export const experiments = catalog.features;
+
 export function experimentLanded(id: string): boolean {
-  return catalog.features.some(
-    (feature) => feature.id === id && feature.landed,
-  );
+  return experiments.some((feature) => feature.id === id && feature.landed);
 }

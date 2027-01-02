@@ -17,6 +17,7 @@ import {
 import { settingsSearchText } from "../text/settingsSearch";
 import type { ExperimentalFeatureId } from "./accountPreferences";
 import { wordHits as findWordHits, fold, unspaced } from "./searchText";
+import type { SettingsSectionId } from "./settingsRoute";
 
 export { fold };
 
@@ -46,7 +47,7 @@ type RowEntry = {
   readonly showWhenExperimentPaused?: true;
 };
 type SectionEntry = {
-  readonly id: string;
+  readonly id: SettingsSectionId;
   readonly label: string;
   readonly icon: IconName;
   /** Palvelimen ylläpito: listed and searched only for an administrator. */
@@ -55,6 +56,49 @@ type SectionEntry = {
   readonly intro?: string;
   readonly rows: readonly RowEntry[];
 };
+
+// Search owns the synonyms and short descriptions, not the available features.
+const experimentSearch = {
+  "microsoft-protected": {
+    label: "Suojattu Microsoft-yhteys",
+    kw: ["sharepoint", "m365", "oikeudet", "permissions"],
+    desc: "Kirjaudu niin, ettei agentti näe kirjautumista, ja rajaa sen toiminnot.",
+  },
+  "microsoft-folder-pin": {
+    label: "Microsoft-kansio palvelimella",
+    kw: ["onedrive", "sharepoint", "kansio", "folder", "pin"],
+    desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
+  },
+  "antigravity-conversations": {
+    label: "Antigravity-keskustelut",
+    kw: ["Antigravity", "agy", "keskustelu", "conversation"],
+    desc: "Kokeile Antigravityä keskusteluissa.",
+  },
+  "taskfleet-owner-pi": {
+    label: "Oma Pi-kokeilu",
+    kw: ["Pi", "oma keskustelu", "private", "trial"],
+    desc: "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
+  },
+  "schedule-continuation": {
+    label: "Jatkuvat ajastukset",
+    kw: ["ajastus", "keskustelu", "schedule", "continuation"],
+    desc: "Anna ajastuksen jatkaa samassa keskustelussa.",
+  },
+  "side-answer": {
+    label: "Sivuvastaus",
+    kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],
+    desc: "Kysy yksi kysymys sivussa kesken työn; vastaus tulee viestikentän ylle.",
+  },
+  "workspace-subscriptions": {
+    label: "Työtilojen tilaukset",
+    kw: ["ChatGPT", "tilaus", "kirjautuminen", "subscription", "sign-in"],
+    desc: "Valitse, millä ChatGPT-tilauksella työtilan keskustelut käydään.",
+  },
+} satisfies Record<ExperimentalFeatureId, Omit<RowEntry, "id">>;
+const experimentRows = experimentCatalog.features.map(({ id }) => {
+  const feature = id as ExperimentalFeatureId;
+  return { id: feature, ...experimentSearch[feature] };
+});
 
 /** Every settings section in the sidebar's order, and every row in it. A
  * browser test checks this list against the rows the page draws. */
@@ -788,50 +832,7 @@ export const settingsSections = [
     ],
     intro:
       "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Valinnat koskevat kaikkia laitteitasi.",
-    rows: [
-      {
-        id: "microsoft-protected",
-        label: "Suojattu Microsoft-yhteys",
-        kw: ["sharepoint", "m365", "oikeudet", "permissions"],
-        desc: "Kirjaudu niin, ettei agentti näe kirjautumista, ja rajaa sen toiminnot.",
-      },
-      {
-        id: "microsoft-folder-pin",
-        label: "Microsoft-kansio palvelimella",
-        kw: ["onedrive", "sharepoint", "kansio", "folder", "pin"],
-        desc: "Pidä yksi OneDrive- tai SharePoint-kansio palvelimella.",
-      },
-      {
-        id: "antigravity-conversations",
-        label: "Antigravity-keskustelut",
-        kw: ["Antigravity", "agy", "keskustelu", "conversation"],
-        desc: "Kokeile Antigravityä keskusteluissa.",
-      },
-      {
-        id: "taskfleet-owner-pi",
-        label: "Oma Pi-kokeilu",
-        kw: ["Pi", "oma keskustelu", "private", "trial"],
-        desc: "Kokeile Pi:tä erillisessä keskustelussa, jonka vain sinä voit avata.",
-      },
-      {
-        id: "schedule-continuation",
-        label: "Jatkuvat ajastukset",
-        kw: ["ajastus", "keskustelu", "schedule", "continuation"],
-        desc: "Anna ajastuksen jatkaa samassa keskustelussa.",
-      },
-      {
-        id: "side-answer",
-        label: "Sivuvastaus",
-        kw: ["sivu", "sivukysymys", "kysy sivussa", "side answer", "aside"],
-        desc: "Kysy yksi kysymys sivussa kesken työn; vastaus tulee viestikentän ylle.",
-      },
-      {
-        id: "workspace-subscriptions",
-        label: "Työtilojen tilaukset",
-        kw: ["ChatGPT", "tilaus", "kirjautuminen", "subscription", "sign-in"],
-        desc: "Valitse, millä ChatGPT-tilauksella työtilan keskustelut käydään.",
-      },
-    ],
+    rows: experimentRows,
   },
   {
     id: "palvelin",

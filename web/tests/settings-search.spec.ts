@@ -138,6 +138,19 @@ test("@settings-search / finds a setting, arrows preview results beside the list
   await expect(option(page, "row-iprally-connect")).toHaveCount(0);
   await expect(row(page, "iprally")).toBeVisible();
 
+  // A real search result must land on the rendered switch, independently of
+  // the manifest the search and settings page use to enumerate experiments.
+  await field(page).fill("onedrive pin");
+  await expect(option(page, "row-microsoft-folder-pin")).toBeVisible();
+  await expect(option(page, "row-microsoft-folder-pin")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page).toHaveURL("/settings/experimental#microsoft-folder-pin");
+  await expect(
+    page.getByTestId("experimental-microsoft-folder-pin-choice"),
+  ).toBeVisible();
+
   // One input event, so the list changes once: once the previous search's
   // result is gone the list is the final one, and its second result is the
   // one the arrows reach (typing letter by letter let a loaded run read the

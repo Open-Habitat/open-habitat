@@ -3,6 +3,7 @@
 Generated from web/src/components/explainParts.ts; do not edit.
 
 ```tsx
+import type { SettingsSectionId } from "../app/settingsRoute";
 import type { explainModeText } from "../text/explainMode";
 import { endKeyHint, startKeyHint } from "./conversationEndKeys";
 import { terminalShortcutHint } from "./terminalShortcut";
@@ -25,7 +26,7 @@ export type Part = {
 
 /** A settings section: its entry in the settings navigation and the page
  * itself, whose rows describe themselves. */
-const page = (section: string) =>
+const page = (section: SettingsSectionId) =>
   `[data-testid="settings-${section}"], [data-testid="rule-settings-${section}"], .s-main[data-settings-page="${section}"]`;
 /** The parts of the Git panel, by section. */
 const gs = (section: string) => `.ah-gs-sec[data-section="${section}"]`;

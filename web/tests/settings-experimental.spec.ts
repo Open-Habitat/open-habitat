@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
-import { experimentLanded } from "./experiment-catalog";
+import { experimentLanded, experiments } from "./experiment-catalog";
 import { expect, type Page, test } from "./worker-host";
 
 test.use({
@@ -10,17 +10,8 @@ test.use({
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 900 },
 });
-const featured = [
-  "microsoft-folder-pin",
-  "microsoft-protected",
-  "antigravity-conversations",
-  "taskfleet-owner-pi",
-  "side-answer",
-  "schedule-continuation",
-  "workspace-subscriptions",
-];
-const features = featured.filter(experimentLanded);
-const withheld = featured.filter((id) => !experimentLanded(id));
+const features = experiments.filter((f) => f.landed).map((f) => f.id);
+const withheld = experiments.filter((f) => !f.landed).map((f) => f.id);
 const sideAnswerLanded = experimentLanded("side-answer");
 const retired = [
   "agent-show",
