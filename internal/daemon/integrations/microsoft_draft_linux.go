@@ -51,7 +51,7 @@ func (m *microsoft) saveDraft(ctx context.Context, env Env, d mailDraft) (savedD
 		return savedDraft{}, draftUnavailable
 	}
 	cmd.Path, cmd.Args = adapter, []string{"mail-draft"}
-	return withDraftReceipt(ctx, env.Home, microsoftMCPDir, microsoftName(d.Address, n.mcpTenant), d, func(mark string, repeat bool) (savedDraft, error) {
+	return withDraftReceipt(ctx, env.Home, microsoftMCPDir, microsoftName(d.Address, n.mcpTenant), d, func(mark string, repeat bool, _ draftReceipt) (savedDraft, error) {
 		if ctx.Err() != nil {
 			return savedDraft{}, draftNotReady
 		}
