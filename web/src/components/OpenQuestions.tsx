@@ -1078,6 +1078,7 @@ function QuestionComposer({
       onChange={change}
       csrf={writing?.csrf}
       speech={writing?.speech}
+      localDictationShortcut
       sources={
         mentionSkills && writing?.sources
           ? {

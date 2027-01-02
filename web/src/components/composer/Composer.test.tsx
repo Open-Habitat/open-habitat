@@ -1624,6 +1624,31 @@ describe("composer speech input", () => {
     expect(conversation.sockets).toHaveLength(0);
   });
 
+  it("a local dictation shortcut does not take a key outside its composer", async () => {
+    const { deps, sockets } = fakeSpeech();
+    const view = render(
+      <Composer
+        {...base}
+        csrf="csrf"
+        value="Question draft"
+        onChange={noop}
+        speech={{ onOpenSettings: noop, deps }}
+        localDictationShortcut
+      />,
+    );
+    fireEvent.keyDown(document.body, {
+      key: "`",
+      code: "Backquote",
+      ctrlKey: true,
+    });
+    await act(async () => {});
+    expect(sockets).toHaveLength(0);
+    const mic = view.getByTestId("dictation-mic");
+    mic.focus();
+    fireEvent.keyDown(mic, { key: "`", code: "Backquote", ctrlKey: true });
+    await waitFor(() => expect(sockets).toHaveLength(1));
+  });
+
   it("an auxiliary field keeps its mic but ignores the page's dictation shortcut", async () => {
     const { deps, sockets } = fakeSpeech();
     const view = render(

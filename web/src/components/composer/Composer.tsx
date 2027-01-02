@@ -590,6 +590,7 @@ export function Composer({
   preparedPlaceholder,
   speech,
   onDictating,
+  localDictationShortcut = false,
   waiting,
   field: purpose,
   auxiliary = false,
@@ -677,6 +678,8 @@ export function Composer({
   /** A dictation is under way, or ending into a send: its text is not yet
    * in the draft or not yet sent. */
   onDictating?: (active: boolean) => void;
+  /** A secondary editor handles dictation only while one of its controls has focus. */
+  localDictationShortcut?: boolean;
   /** A named field (for example a question answer) has its own label and hook. */
   field?: { label: string; testId: string };
   /** Keep local controls but do not claim page-wide file and dictation shortcuts. */
@@ -1926,6 +1929,10 @@ export function Composer({
       const run = dictationKey.current;
       if (!box.current || box.current.closest("[hidden], [inert]")) return;
       const target = e.target as HTMLElement | null;
+      // Each visible composer may install this listener. The focused
+      // composer's controls must win regardless of listener order.
+      const owner = target?.closest?.(".ah-composer");
+      if (owner ? owner !== guideRoot.current : localDictationShortcut) return;
       // A dialog or list over the conversation keeps its own keys.
       const over = target?.closest?.('dialog, [role="dialog"], .ah-choice-in');
       if (!run || (over && !over.contains(box.current))) return;
@@ -1941,7 +1948,7 @@ export function Composer({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [auxiliary]);
+  }, [auxiliary, localDictationShortcut]);
   // A button's list closes on a press outside the composer.
   useEffect(() => {
     if (open?.place !== "button") return;
