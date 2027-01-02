@@ -678,7 +678,7 @@ export function Composer({
   /** A dictation is under way, or ending into a send: its text is not yet
    * in the draft or not yet sent. */
   onDictating?: (active: boolean) => void;
-  /** A secondary editor handles dictation only while one of its controls has focus. */
+  /** A secondary editor handles dictation only from its controls or open disclosure. */
   localDictationShortcut?: boolean;
   /** A named field (for example a question answer) has its own label and hook. */
   field?: { label: string; testId: string };
@@ -1931,7 +1931,14 @@ export function Composer({
       const target = e.target as HTMLElement | null;
       // Each visible composer may install this listener. The focused
       // composer's controls must win regardless of listener order.
-      const owner = target?.closest?.(".ah-composer");
+      const disclosed = target
+        ?.closest?.('[aria-expanded="true"][aria-controls]')
+        ?.getAttribute("aria-controls");
+      const owner =
+        target?.closest?.(".ah-composer") ??
+        (disclosed
+          ? document.getElementById(disclosed)?.querySelector(".ah-composer")
+          : undefined);
       if (owner ? owner !== guideRoot.current : localDictationShortcut) return;
       // A dialog or list over the conversation keeps its own keys.
       const over = target?.closest?.('dialog, [role="dialog"], .ah-choice-in');
