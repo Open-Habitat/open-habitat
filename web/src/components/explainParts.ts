@@ -676,6 +676,8 @@ export const parts: Record<CardId, Part> = {
   K13: { kind: "info", sel: '[data-testid="mermaid-diagram"] > img' },
   K14: { kind: "once", sel: ".ah-mermaid-source > summary" },
   K15: { kind: "once", sel: '[data-testid="output-copy"]' },
+  K46: { kind: "once", sel: '[data-testid="copy-message-copy"]' },
+  K47: { kind: "once", sel: '[data-testid="copy-message-link"]' },
   K16: { kind: "once", sel: '[data-testid="output-wrap"]' },
   K17: { kind: "info", sel: '[data-testid="turn-progress"]' },
   K18: { kind: "once", sel: '[data-testid="turn-work-toggle"]' },

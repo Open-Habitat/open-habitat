@@ -20,6 +20,7 @@ import { imageViewerText } from "../text/imageViewer";
 import { markdownRendererText } from "../text/markdownRenderer";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { ControlButton, ExternalLink, IconButton } from "./ControlElements";
+import { CopyMessageBox, splitCopyMessage } from "./CopyMessageBox";
 import {
   decodeDestination,
   FileDocumentContext,
@@ -439,6 +440,8 @@ function MarkdownPre({
         node?.position?.start?.offset,
         node?.position?.end?.offset,
       );
+      if (language === "message")
+        return <CopyMessageBox message={splitCopyMessage(content)} />;
       const code = (
         <MarkdownCode text={content} language={language} complete={complete} />
       );
