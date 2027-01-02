@@ -24,7 +24,7 @@ The current-tree counts are search counts at the start of the work, not counts o
 
 - Fast web after rebasing: generated reference, static checks, TypeScript, and 3,309 unit/component tests passed. The browser guard was also checked with failing and passing samples.
 - Focused Go: both changed cases passed three times with the race detector, including the opt-in proof with the pinned Taskfleet and an isolated tmux socket.
-- Chromium ordering run: 13 focused cases in the eight targeted specs passed three times each (39/39), with one worker, 2× CPU throttling, and seeded 0–250 ms reply jitter. Test and expectation budgets were not scaled.
+- Chromium ordering run: 13 focused cases in the eight targeted specs passed three times each (39/39), with one worker, 2× CPU throttling, and seeded 0–250 ms reply jitter. Test and expectation budgets were not scaled. After rebasing onto the Claude sign-in changes, the six focused warm-return, reading-place, and default-model cases passed again under the same load, and the static and TypeScript checks passed.
 - Browser settings: the experiment inventory and the search-to-switch journey passed. The lab default-model buttons passed at both widths in both languages.
 - The wider Explain settings survey exposed a pre-existing, user-visible omission: no card for the rail's New workspaces disclosure (`@terrifically-careful-government`). It was filed unlaned and will be handled separately; the survey was left unchanged.
 
