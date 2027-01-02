@@ -1,0 +1,7 @@
+# Result: keep 0.10.9
+
+npm lists 0.15.0 (December 25, 2026) as the latest stable release. The [upstream changelog](https://github.com/aliou/pi-processes/blob/v0.15.0/CHANGELOG.md) covers the intervening releases. The changes most relevant in Habitat are more timely process watches, better handling of fast exits and commands that leave their original process group, less load from heavy output, and a record of what stopped at shutdown. It also introduces structured results for process scripts, configurable tool exposure, and a change to how a finishing process wakes Pi.
+
+0.15.0 stops writing the legacy `ad-process:notification` entry. Habitat's history projection, live process observer and restart scan all match that name. Upstream rendering old sessions does not make Habitat recognize new entries, and a rollback could leave a newer notification invisible. That is a reader and compatibility change, not a version edit.
+
+Applying Habitat's patch list in sequence to the published package also failed at the public process type, spawn helper, extension registration and list request. Upstream's new wake metadata needs comparing to the private exit-policy read; it is not evidence that the stop authorization, kernel start ticks or Taskfleet wait semantics are now supplied by upstream. The shell-parser override also needs revisiting because intermediate releases moved to the newer parser. Qualify those behaviors and both notification names together before raising the pin. The bridge and process patches remain in the shipped build.
