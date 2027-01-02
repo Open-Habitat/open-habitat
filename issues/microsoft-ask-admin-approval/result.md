@@ -67,9 +67,9 @@ stays for the next worker. No experiment switch was added.
   (approval facts, site rule, missing app, personal account, missing tool,
   invalid input, guard), `internal/cli` (argument parser, help, guide contract,
   protected input).
-- `scripts/test-web-fast.sh`: 3,308 tests passed; biome, typecheck and the
+- `scripts/test-web-fast.sh`: 3,309 tests passed; biome, typecheck and the
   generated UI reference check passed. `web/tests/copy-message.spec.ts` passed
-  (1 test, 50.9 s) in the lab host at 1440 and 390 px in light, dark and
+  (1 test, 46.8 s) in the lab host at 1440 and 390 px in light, dark and
   contrast.
 - **Cheap real-model trial**, against synthetic fixtures only (no real
   Microsoft account or organisation, nothing sent):
