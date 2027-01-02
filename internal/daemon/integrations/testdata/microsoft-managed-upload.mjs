@@ -17,7 +17,7 @@ globalThis.fetch = async (target, options) => {
   const path = decodeURIComponent(url.pathname);
   if (options.method === 'POST') {
     assert.equal(path, '/v1.0/drives/drive/items/folder:/fixture.txt:/createUploadSession');
-    assert.deepEqual(JSON.parse(options.body), { item: { name: 'fixture.txt', '@microsoft.graph.conflictBehavior': 'fail' } });
+    assert.deepEqual(JSON.parse(options.body), { item: { '@microsoft.graph.conflictBehavior': 'fail' } });
     if (opened) return Response.json({ error: { code: 'nameAlreadyExists' } }, { status: 409 });
     opened = true;
     return Response.json({ uploadUrl: 'https://tenant.sharepoint.com/upload?tempauth=synthetic-secret', expirationDateTime: new Date(Date.now() + 60000).toISOString() });
