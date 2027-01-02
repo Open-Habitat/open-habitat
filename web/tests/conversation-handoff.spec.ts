@@ -635,32 +635,45 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("@handoff moves open questions to the successor and archives the source", async ({
-  page,
-}) => {
+async function offerWithQuestions(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   const source = await setup(page);
   await send(page, "Fixture: open two questions");
   await send(page, "fixture jatkumo");
   const item = `agent-item-${source}`;
   await expect(page.getByTestId("rail-yours").getByTestId(item)).toBeVisible();
+  return source;
+}
+
+test("@handoff keeps predecessor questions readable while their move is held", async ({
+  page,
+}) => {
+  const source = await offerWithQuestions(page);
   expect((await page.request.get("/fixture/handoff-hold?on=1")).ok()).toBe(
     true,
   );
   await start(page).click();
   await expect(page.getByTestId("handoff-opening")).toBeVisible();
-  const dest = idOf(page);
-  expect(dest).not.toBe(source);
+  expect(idOf(page)).not.toBe(source);
+  // Wait for the successor's controls: loading already suppresses Reply.
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  expect((await state(page, source)).transition_state).toBe("opening");
   const questions = page.getByTestId("open-questions-notice");
   await expect(questions).toContainText(/2 (avointa|open)/);
   await questions.click();
   const pendingPanel = page.getByTestId("open-questions-panel");
   await expect(pendingPanel).toContainText("Which day should we meet?");
   await expect(pendingPanel.getByTestId("open-question-reply")).toHaveCount(0);
-  await questions.click();
-  expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
-    true,
-  );
+});
+
+test("@handoff moves open questions to the successor and archives the source", async ({
+  page,
+}) => {
+  const source = await offerWithQuestions(page);
+  await start(page).click();
+  await expect(page.getByTestId("handoff-opening")).toBeVisible();
+  const dest = idOf(page);
+  expect(dest).not.toBe(source);
   await expect
     .poll(async () => (await state(page, source)).transition_state, {
       timeout: 15000,
