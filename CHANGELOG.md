@@ -36,6 +36,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- When you scroll up on a slow or busy page, **Jump to latest** appears and the conversation no longer pulls you back to the end.
 - At the end of a conversation, Shift+Space scrolls up and stays there, even while a reply is coming in.
 - Your agent can save a new file to SharePoint or OneDrive again. In 0.7.0 Microsoft refused every file the new way of saving tried to send.
 - When you connect Microsoft 365, Google or Dropbox, the warning under the access levels is a warning box again, with its shield beside the text. Where a connection shows when its sign-in expires, that line now aligns with the account address.

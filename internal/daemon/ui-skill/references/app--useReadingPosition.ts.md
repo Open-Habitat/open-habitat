@@ -742,7 +742,7 @@ export function useFollowLatest({
   clearLayoutSpace?: () => void;
   retainedLayoutSpace?: () => number;
 }) {
-  const userScrollIntent = useRef(0);
+  const userScrollIntent = useRef(false);
   // Growth that arrived during a reader gesture and still has to be followed.
   const missedFollow = useRef(false);
   const lastTop = useRef(0);
@@ -773,11 +773,16 @@ export function useFollowLatest({
     const viewport = feed.current;
     if (!viewport) return;
     let intentTimer: number | undefined;
-    const intent = () => {
-      userScrollIntent.current = Date.now();
+    let intentFrame = 0;
+    const stopExpiry = () => {
       window.clearTimeout(intentTimer);
-      intentTimer = window.setTimeout(() => {
-        userScrollIntent.current = 0;
+      window.cancelAnimationFrame(intentFrame);
+    };
+    const intent = () => {
+      userScrollIntent.current = true;
+      stopExpiry();
+      const expire = () => {
+        userScrollIntent.current = false;
         // Only growth skipped during the gesture is followed now. Moving a
         // view that is merely near the end would undo the reader's scroll.
         if (
@@ -788,7 +793,15 @@ export function useFollowLatest({
         )
           scrollToEnd(viewport);
         missedFollow.current = false;
-      }, intentWindow + 50);
+      };
+      // A busy page can run this timer before it has dispatched the scroll
+      // that the gesture caused. Scroll events come before a frame's
+      // callbacks, so the second frame has seen it.
+      intentTimer = window.setTimeout(() => {
+        intentFrame = window.requestAnimationFrame(() => {
+          intentFrame = window.requestAnimationFrame(expire);
+        });
+      }, intentWindow);
     };
     const atEnd = () =>
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 1;
@@ -817,7 +830,7 @@ export function useFollowLatest({
       if (up || down) clearLayoutSpace?.();
     };
     const toggle = () => {
-      userScrollIntent.current = 0;
+      userScrollIntent.current = false;
       wasAtBottom.current = false;
       setAwayFromLatest(
         viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >
@@ -836,7 +849,8 @@ export function useFollowLatest({
     viewport.addEventListener("keydown", keys);
     viewport.addEventListener("ah:work-toggle", toggle);
     return () => {
-      window.clearTimeout(intentTimer);
+      stopExpiry();
+      userScrollIntent.current = false;
       viewport.removeEventListener("wheel", wheel);
       viewport.removeEventListener("touchstart", touchstart);
       viewport.removeEventListener("touchmove", touchmove);
@@ -931,8 +945,7 @@ export function useFollowLatest({
           viewport.scrollHeight <= viewport.clientHeight)
       )
         release();
-      else if (Date.now() - userScrollIntent.current < intentWindow)
-        missedFollow.current = true;
+      else if (userScrollIntent.current) missedFollow.current = true;
       else {
         const height = content();
         const tail = replyAtTail();
@@ -1042,10 +1055,10 @@ export function useFollowLatest({
         top <= (readingAnchor.current?.scrollTop ?? previousTop)
       )
         return "layout-end";
-      const reader = Date.now() - userScrollIntent.current < intentWindow;
+      const reader = userScrollIntent.current;
       const down = top >= previousTop;
       if (gap < 2 || (reader && gap < 60 && down)) {
-        userScrollIntent.current = 0;
+        userScrollIntent.current = false;
         return "end";
       }
       if (reader) return "left";
