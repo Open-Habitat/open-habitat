@@ -61,8 +61,9 @@ const drop = (g: HTMLElement) => () => {
 /** The words as they look here, for a copy that stands elsewhere. */
 function dressed(el: HTMLElement) {
 	const copy = el.cloneNode(true) as HTMLElement,
-		{ font, color, letterSpacing } = getComputedStyle(el);
-	Object.assign(copy.style, { font, color, letterSpacing });
+		{ font, letterSpacing } = getComputedStyle(el);
+	// The names are all in ink; the token follows a change of theme.
+	Object.assign(copy.style, { font, color: "var(--ah-ink)", letterSpacing });
 	return copy;
 }
 

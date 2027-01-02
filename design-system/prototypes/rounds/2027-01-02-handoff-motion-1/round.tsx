@@ -245,7 +245,8 @@ const stage = {
 		if (!opened) {
 			opened = true;
 			const at = params.get("at") as story.Place | null;
-			return open(at && at in story.places ? at : "offer", { delay: +(params.get("delay") ?? 3000) });
+			open(at && at in story.places ? at : "offer", { delay: +(params.get("delay") ?? 3000) });
+			return;
 		}
 		look.today = false;
 		// Another direction takes the same moment again; ↻ and R too.
