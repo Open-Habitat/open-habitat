@@ -47,7 +47,7 @@ html[data-joined] #root {
 	font: inherit;
 	min-height: 30px;
 }
-.review :is(button, select):hover:not(:disabled) {
+.review :is(button, select):hover:not(:disabled, .main, [aria-pressed="true"]) {
 	background: var(--ah-hover, var(--ah-surface-2));
 }
 .review :disabled {

@@ -291,7 +291,10 @@ export function Talk({ s, way, explain, width, onTitle }: Props & { width: numbe
 	// The way back scrolls to the end of the old one; the seam stays in sight.
 	useLayoutEffect(() => {
 		const pane = talk.current?.querySelector<HTMLElement>(".hm-past .ah-conversation-stream");
-		if (paper && s.mode === "back" && pane) pane.scrollTop += seamAt(pane) - pane.clientHeight + 64;
+		if (!paper || !pane) return;
+		if (s.mode === "back") pane.scrollTop += seamAt(pane) - pane.clientHeight + 64;
+		// The new one opens from its first line, however long it is.
+		if (s.mode === "open") pane.scrollTop += seamAt(pane);
 	}, [paper, s.mode, desk]);
 	const shown = paper ? (s.mode === "open" && !above ? story.next : story.past) : isNew || (way === 1 && s.mode === "wait") ? story.next : story.past;
 	useLayoutEffect(() => onTitle(paper || way !== 1 || s.mode !== "wait" ? shown : story.past), [shown, onTitle, paper, way, s.mode]);
@@ -312,7 +315,7 @@ export function Talk({ s, way, explain, width, onTitle }: Props & { width: numbe
 					items={items}
 					explain={explain}
 					room={keepRoom}
-					end={paper && s.mode === "back" ? undefined : `${s.mode}${s.revision}${width}${desk}${card}${paper ? "" : s.turn}`}
+					end={paper && (s.mode === "back" || s.mode === "open") ? undefined : `${s.mode}${s.revision}${width}${desk}${card}${paper ? "" : s.turn}`}
 					onScroll={where}
 				/>
 				<div className="hm-shade" data-part="shade" />
