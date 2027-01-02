@@ -53,10 +53,12 @@ Kierros ei muuta tuotetta.
   workspace icons, and three closed parts with their counts: Odottaa sinua,
   Kaikki työtilat and Arkisto. A broken conversation is named above the
   parts while every part is closed. Kaikki työtilat holds the workspace rows
-  and a nested Piilotetut fold. Arkisto holds today's archive list unchanged,
-  extracted as `WorkspacesArchive.tsx` so its inside can be replaced without
-  touching the page. An unreadable archive shows its gap mark on the closed
-  heading and its notice and retry inside.
+  and a nested Piilotetut fold. Arkisto holds today's archive list, extracted
+  as `WorkspacesArchive.tsx` so its inside can be replaced without touching
+  the page; its own heading is gone because the open part already names it, so
+  only the search field and workspace filter remain above the rows. An
+  unreadable archive shows its gap mark on the closed heading and its notice
+  and retry inside.
 - **A workspace's own page (Osat).** The head keeps the workspace icon, name
   and Uusi keskustelu. Below it, closed parts hold Odottaa sinua, Muut
   avoimet (with Valmiit and the optional trial/Antigravity lists), the
@@ -74,6 +76,10 @@ Kierros ei muuta tuotetta.
   Returning from the conversation focuses the same row and restores the
   place. The top search query also survives that return in this tab.
 - **No experiment switch**, and no old page dates or summary line.
+- **Same rows as the prototype.** Waiting rows show the workspace name at the
+  row's end wherever it fits, and Kaikki työtilat rows stay name + signs with no
+  icon, as the prototype's Osat direction draws them (icons are only on the
+  Laatat tiles and in the sidebar).
 
 ## Every old control, and where it is now
 
@@ -89,8 +95,8 @@ Kierros ei muuta tuotetta.
 | Workspace row (open workspace) | Workspace row inside Kaikki työtilat; signs still show waiting count / working / broken. |
 | Workspace plus (new conversation) | Plus beside each name inside Kaikki työtilat, same `workspace-start-<id>` action and disabled reason. |
 | Piilotetut toggle, hidden rows, Palauta | Nested Piilotetut part inside Kaikki työtilat; same restore action and problem message, with counts. |
-| Archive heading and count | Closed Arkisto part heading with the same count (and `Osa puuttuu` when unreadable). |
-| Archive search, clear, workspace filter, partial/retry, results, group/day headings, rows, show older, empty message | Unchanged inside Arkisto (`WorkspacesArchive.tsx`). |
+| Archive heading and count | Closed Arkisto part heading with the same count (and `Osa puuttuu` when unreadable); the open part does not repeat the heading. |
+| Archive search, clear, workspace filter, partial/retry, results, group/day headings, rows, show older, empty message | Unchanged inside Arkisto (`WorkspacesArchive.tsx`), with only the search field and filter above them. |
 | Top search (new) | Magnifying glass on the title row; searches workspace names, open conversations and the archive through the product search; Esc returns the page and focus to the search button. |
 | Empty account message and add-first button | Inside Kaikki työtilat when there are no workspaces; the header plus is also present. |
 | Saved scroll/place/filter | Same row focus and scroll, with archive view and search query kept for the tab. |
@@ -127,7 +133,9 @@ Kierros ei muuta tuotetta.
   `npx tsc --noEmit`, `biome check --error-on-warnings .`,
   `scripts/check-generated.sh`, `scripts/validate-project-view.py` and the
   focused Vitest set (catalogs, `newShellText`, `workspaceFolds`,
-  `workspacesPageState`, `HomeWorkspaces`: 285 tests) passed.
+  `workspacesPageState`, `HomeWorkspaces`: 285 tests) passed. After the
+  conductor's picture review, `scripts/test-web-fast.sh` and the page specs
+  were rerun on the rebased tree.
 - **Browser specs:** the changed page specs were run with
   `OH_BROWSER_WORKERS=2` and focused reply jitter. `lab-workspaces-page` passed
   11 tests (the gated screenshot test ran separately and wrote the 48 pictures);

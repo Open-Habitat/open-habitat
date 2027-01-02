@@ -300,11 +300,11 @@ test.describe("@new-shell", () => {
     await openFold(page, "waits");
     const waiting = page.locator('[data-testid^="workspace-waiting-"]');
     await expect(waiting).toHaveCount(10);
-    await expect(
-      page.getByTestId(
-        "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
-      ),
-    ).toContainText("Odottaa 4");
+    const waitingRow = page.getByTestId(
+      "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
+    );
+    await expect(waitingRow).toContainText("Odottaa 4");
+    await expect(waitingRow.locator(".cw-ws")).toBeVisible();
     await expect(
       page.getByTestId(
         "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
@@ -350,6 +350,11 @@ test.describe("@new-shell", () => {
 
     await openFold(page, "archive");
     await expect(page.getByTestId("workspaces-archive")).toBeVisible();
+    await expect(
+      page.getByTestId("workspaces-archive").getByRole("heading", {
+        level: 2,
+      }),
+    ).toHaveCount(0);
     const archiveSearch = page.getByTestId("workspaces-search");
     await expect(archiveSearch).toBeVisible();
     const archiveRows = page.locator(

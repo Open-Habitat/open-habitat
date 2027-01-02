@@ -31,4 +31,13 @@ field, and the workspace page still has no message field of its own. Changing
 its look, hiding the wish until asked, or adding a message field to the
 workspace page is a design choice and is left for the maintainer.
 
+## Solved by the Workspaces parts page
+
+The workspace page now opens its parts closed. The icon wish is inside
+*Asetukset → Kuvake* (the icon picker's ask-model action and its suggestions
+row), so it is no longer the first field on the page and no message-like field
+is shown until the person opens Settings. The page's head only names the
+workspace and offers *Uusi keskustelu*. That addresses this issue's expected
+outcome without changing the wish's own shape.
+
 Caused-By: 3c0280f9936cea7139b7a3cda220d070448d55c5

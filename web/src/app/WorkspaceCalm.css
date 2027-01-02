@@ -503,11 +503,6 @@
   line-height: 1.45;
 }
 
-@container (max-width: 560px) {
-  .cw-parts .cw-ws {
-    display: none;
-  }
-}
 @media (max-width: 800px) {
   .cw .cw-open,
   .cw-fold > :is(h2, h3) > button,

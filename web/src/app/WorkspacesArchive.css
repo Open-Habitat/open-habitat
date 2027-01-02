@@ -130,18 +130,6 @@
   padding: 8px 0;
   background: var(--ah-bg);
 }
-.ws-archive-head h2 {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  font: 650 16px / 1.3 var(--ah-font);
-  color: var(--ah-ink);
-}
-.ws-archive-head h2 span {
-  color: var(--ah-muted);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
 .ws-pick {
   position: relative;
   flex: none;
@@ -197,7 +185,6 @@
   height: 16px;
   color: var(--ah-warn);
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
 .ws-partial > span {
   flex: 1 1 220px;
 }
@@ -322,9 +309,6 @@
   }
   .ah-ws-page .ws-pick svg {
     top: 16px;
-  }
-  .ah-ws-page .ws-archive-head h2 {
-    flex: 1 0 100%;
   }
   .ah-ws-page .ws-more {
     min-height: 44px;

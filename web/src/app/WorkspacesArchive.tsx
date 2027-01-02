@@ -589,11 +589,6 @@ export function WorkspacesArchive({
   const shownFoundArchive = archiveFound.slice(0, view.more);
   const hasMoreFound = archiveFound.length > shownFoundArchive.length;
 
-  const countText = archiveIncomplete
-    ? allArchived.length
-      ? t.page.over(Math.max(10, Math.floor(allArchived.length / 10) * 10))
-      : undefined
-    : formatNumber(allArchived.length);
   const showArchiveEmpty = !archiveIncomplete && !allArchived.length;
   const emptyArchiveMessage = view.ws
     ? t.page.archiveEmptyWorkspace(
@@ -613,10 +608,6 @@ export function WorkspacesArchive({
       onKeyDown={lineKeys}
     >
       <div className="ws-archive-head">
-        <h2>
-          {t.page.archiveHeading}
-          {countText ? <span>{countText}</span> : null}
-        </h2>
         <div className="ws-find">
           <Icon name="search" />
           <input
