@@ -21,8 +21,14 @@ const login = "/api/v1/integrations/login";
 
 async function signIn(page: Page) {
   await page.goto("/workspaces");
+  // Wait for the session to be installed, not for the unrelated workspace
+  // rendering work to finish under CPU throttle.
+  const callback = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === "/auth/oidc/callback" && r.status() === 303,
+  );
   await page.getByTestId("oidc-sign-in").click();
-  await expect(page.getByTestId("account-menu-trigger")).toBeAttached();
+  await callback;
   const session = await page.request.get("/auth/session");
   expect(session.ok()).toBe(true);
   return session.json();
@@ -33,12 +39,12 @@ async function fixture(page: Page, mode = "") {
   expect(r.status()).toBe(204);
 }
 
-async function renewalSteps(
-  page: Page,
-  somewhere = "/workspaces/new?source=github",
-) {
-  await page.goto(somewhere);
+async function findRepository(page: Page) {
+  await page.goto("/workspaces/new?source=github");
   await page.getByTestId("repository-search").fill(repo);
+}
+
+async function renewalSteps(page: Page) {
   await page
     .getByTestId("repository-lookup")
     .getByTestId("github-renew")
@@ -87,9 +93,9 @@ fresh(
 );
 
 migrated(
-  "an OIDC migration keeps its GitHub account and only installs working SSO access",
+  "an OIDC migration keeps the old GitHub connection when SSO or the account is wrong",
   async ({ page, context }) => {
-    const before = await signIn(page);
+    await signIn(page);
     await context.route("https://github.com/**", (route) =>
       route.fulfill({ body: "Synthetic GitHub" }),
     );
@@ -111,6 +117,7 @@ migrated(
     };
     await checkRefused();
 
+    await findRepository(page);
     // Approving a device without the organisation's SSO does not replace the old token.
     let dialog = await renewalSteps(page);
     await dialog.getByTestId("github-renew-continue").click();
@@ -122,6 +129,8 @@ migrated(
     );
     await checkRefused();
 
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
     await fixture(page, "sso");
     await fixture(page, "wrong");
     dialog = await renewalSteps(page);
@@ -133,10 +142,23 @@ migrated(
       "wrongAccount",
     );
     await checkRefused();
+  },
+);
 
+migrated(
+  "two OIDC tabs resume the same GitHub renewal after its start reply is lost",
+  async ({ page, context }) => {
+    const before = await signIn(page);
+    await context.route("https://github.com/**", (route) =>
+      route.fulfill({ body: "Synthetic GitHub" }),
+    );
+    await fixture(page, "sso");
+    const other = await context.newPage();
+    await findRepository(page);
+    await findRepository(other);
     // Drop the reply after admission. The other tab sees the same attempt;
     // neither tab sends a replacement start, and the original can finish.
-    dialog = await renewalSteps(page);
+    const dialog = await renewalSteps(page);
     const held = await holdResponse(page, `*${login}`, "POST");
     let starts = 0;
     context.on("request", (r) => {
@@ -146,7 +168,6 @@ migrated(
     await dialog.getByTestId("github-renew-continue").click();
     const accepted = await held.reply;
     expect(accepted.status).toBe(200);
-    const other = await context.newPage();
     const second = await renewalSteps(other);
     await second.getByTestId("github-renew-continue").click();
     await expect(second.getByTestId("github-renew-code")).toBeVisible();
