@@ -790,6 +790,17 @@ After applying the switch, **everyone using the new sign-in method must
 sign in again**; GitHub sessions do not carry over. The local owner's
 independent passkey remains available.
 
+GitHub becomes a code host, not a way to sign in to Habitat. Do not copy the
+old GitHub OAuth app credentials into the OIDC configuration. A person new
+to Habitat connects GitHub from **Settings → Code hosts**. People who moved
+from GitHub keep their existing GitHub account and credential. If a private
+repository reports that its organization requires single sign-on, open the
+warning there or in **Code hosts**, sign in to the organization on GitHub,
+then authorize **GitHub CLI** with the device code using the original GitHub
+account. Habitat only switches the credential after the new authorization
+can read that repository. Where the organization restricts OAuth apps, have
+an owner approve GitHub CLI before the move.
+
 The first organizational sign-in with a matching verified email opens the
 existing account, keeping its Linux identity, files and roles. A stored
 verified email takes precedence; the optional declaration does not override
