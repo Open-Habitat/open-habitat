@@ -1070,8 +1070,8 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   await expect(page.getByTestId("browser-view")).toBeVisible();
   await button(page, "browser-close").click();
   await expect(rail).toHaveAttribute("data-state", "idle");
-  // Oma selain is a plain row with its own window icon, not Tuotokset's.
-  await expect(rail.locator("circle")).toHaveCount(0);
+  // Oma selain is a plain row with its own window mark, not Tuotokset's.
+  await expect(rail.locator(".window-mark")).toHaveCount(1);
 
   await converse(page, "selaimen käynti");
   // The old display above the message field is gone.

@@ -2288,7 +2288,7 @@ const fi = {
     B02: {
       name: "Selainmerkki",
       lead: "Kertoo keskustelun rivillä, että sen agentti käyttää selaintasi tai odottaa sinua selaimessa.",
-      know: "Ikkunamerkki kertoo työstä. Lippu kertoo odotuksesta: paina riviä, niin keskustelu ja odottava sivu avautuvat.",
+      know: "Ikkunamerkki kertoo työstä. Odotusta osoittava ikkuna kertoo odotuksesta: paina riviä, niin keskustelu ja odottava sivu avautuvat.",
     },
     B03: {
       name: "Avaa selain",
@@ -2314,7 +2314,7 @@ const fi = {
     B07: {
       name: "Oma selain",
       lead: "Avaa palvelimella olevan selaimesi oikeaan paneeliin ja käynnistää selaimen, jos se ei ole auki.",
-      know: "Kun tässä näkyy lippu, selain odottaa sinua. Painike avaa odottavan sivun vaihtamatta keskustelua.",
+      know: "Kun tässä näkyy selaimen odottava merkki, selain odottaa sinua. Painike avaa odottavan sivun vaihtamatta keskustelua.",
     },
     B08: {
       name: "Sulje näkymä",
@@ -2365,7 +2365,7 @@ const fi = {
     },
     B18: {
       name: "Selain odottaa",
-      lead: "Agentti tarvitsee sinua selaimessa. Lippu avaa odottavan sivun tämän keskustelun rinnalle.",
+      lead: "Agentti tarvitsee sinua selaimessa. Merkki avaa odottavan sivun tämän keskustelun rinnalle.",
       know: "Katsominen ei ota ohjausta. Kun haluat toimia sivulla, paina Ota ohjaus.",
     },
     H01: {
@@ -6121,7 +6121,7 @@ export const explainModeText = catalog(
       B02: {
         name: "Browser mark",
         lead: "Shows on a conversation's row that its agent is using your browser or waits for you there.",
-        know: "A window means the agent is working. A flag means it is waiting: press the row to open the conversation and the page that needs you.",
+        know: "A window means the agent is working. A window with an exclamation mark means it is waiting: press the row to open the conversation and the page that needs you.",
       },
       B03: {
         name: "Open browser",
@@ -6147,7 +6147,7 @@ export const explainModeText = catalog(
       B07: {
         name: "Your browser",
         lead: "Opens your browser on the server in the right-hand panel, and starts the browser if it is off.",
-        know: "A flag means the browser needs you. Press it to open the waiting page without switching conversations.",
+        know: "A window mark means the browser needs you. Press it to open the waiting page without switching conversations.",
       },
       B08: {
         name: "Close view",
@@ -6198,7 +6198,7 @@ export const explainModeText = catalog(
       },
       B18: {
         name: "Browser waiting",
-        lead: "The agent needs you in the browser. The flag opens the waiting page beside this conversation.",
+        lead: "The agent needs you in the browser. The mark opens the waiting page beside this conversation.",
         know: "Looking does not take control. To act on the page, press Take control.",
       },
       H01: {

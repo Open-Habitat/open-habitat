@@ -1,0 +1,189 @@
+/* The browser's own window in its attention form, the typed waiting word and
+   the Siirto of the row and header marks. */
+
+/* The mark is the same drawing wherever it stands. */
+.window-mark {
+  display: block;
+  overflow: visible;
+}
+.window-mark .halo {
+  fill: var(--ah-rail);
+}
+.window-mark .light {
+  fill: var(--ah-ok);
+}
+.window-mark[data-dot="person"] .light {
+  fill: var(--ah-ink);
+}
+
+.sb-wait-flag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ah-s1);
+  color: var(--ah-turn);
+  font-size: var(--ah-size-meta);
+  font-weight: 650;
+}
+.sb-wait-flag > .window-mark {
+  flex: none;
+}
+:is(.sb-wait-header[data-ah-primitive], .sb-rowmark[data-state="ask"]) {
+  border-inline-start: 3px solid var(--ah-turn);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  background: var(--ah-turn-soft);
+  color: var(--ah-turn);
+}
+.sb-wait-header[data-ah-primitive] {
+  flex: none;
+  min-width: var(--ah-control-row);
+  max-width: min(35vw, 11rem);
+  padding-inline: var(--ah-s1);
+  --i-hover: var(--ah-turn-soft);
+  --i-pressed: var(--ah-turn-soft);
+}
+.sb-wait-header .sb-wait-flag {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sb-wait-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Keep room for the name and its separate activity mark in tight headers. */
+@media (min-width: 801px) and (max-width: 1050px), (max-width: 500px) {
+  .sb-wait-header .sb-wait-words {
+    display: none;
+  }
+}
+
+.ah-nsp-pic .window-mark {
+  width: 20px;
+  height: 20px;
+}
+.sb-rowmark .window-mark {
+  width: 16px;
+  height: 16px;
+}
+.ah-nsp-rows .ah-nsp-pic .window-mark {
+  width: 16px;
+  height: 16px;
+}
+.ah-nsp-pic:has(> .window-mark) .ah-nsp-dot {
+  display: none;
+}
+
+/* The place's own ground for the attention state, one shape for both ends. */
+.ah-nsp-place[data-wait-label] {
+  isolation: isolate;
+}
+.ah-nsp-place[data-wait-label]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 0 var(--ah-r-md) var(--ah-r-md) 0;
+}
+.ah-nsp-place[data-state="ask"] {
+  border-inline-start: none;
+  background: none;
+  color: var(--ah-turn);
+}
+.ah-nsp-place[data-state="ask"]:hover,
+.ah-nsp-place[data-state="ask"]:active {
+  background: none;
+}
+.ah-nsp-place[data-state="ask"]::before {
+  background: var(--ah-turn-soft);
+  box-shadow: inset 3px 0 var(--ah-turn);
+}
+/* The second line finds its room in the button's own padding and 4 px of the
+   empty space on either side. The box it takes from the others is the ordinary
+   one: 34 px and a line. With larger text the padding gives out and it grows. */
+:is(.ah-nsp-strip, .ah-nsp-flow) .ah-nsp-place[data-state="ask"] {
+  margin-block: -4px;
+  padding: 4px 0 max(0px, calc(16px - 1lh));
+  gap: 2px;
+  z-index: 1;
+}
+
+/* The waiting label: the name stays and the rest is typed under it. */
+.wait-name,
+.ah-nsp-name .wait-word {
+  display: block;
+}
+.ah-nsp-place .w {
+  display: inline-block;
+  white-space: pre;
+}
+/* The caret stands where the next letter goes, outside the flow. A border,
+   because forced colours keep one and drop backgrounds and shadows. */
+.wait-word .caret,
+.wait-name .caret {
+  position: absolute;
+  height: 1.1em;
+  margin-top: 0.02em;
+  border-inline-start: 1px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .wait-word .caret,
+  .wait-name .caret {
+    border-inline-start-width: 1.5px;
+  }
+}
+.ah-nsp-place[data-state="ask"] .ah-nsp-name,
+.ah-nsp-place[data-wait-returning] .ah-nsp-name {
+  display: block;
+  overflow: visible;
+}
+.ah-nsp-place[data-wait-label] .wait-word {
+  display: none;
+}
+.ah-nsp-place[data-wait-label][data-state="ask"] .wait-word {
+  display: block;
+}
+.ah-nsp-place[data-wait-label][data-wait-returning] .wait-word {
+  display: block;
+  position: absolute;
+  z-index: 1;
+}
+
+/* The phone drawer writes the whole waiting text in place of the old state. */
+.ah-nsp-rows .ah-nsp-place[data-wait-label] .ah-nsp-state {
+  display: inline-grid;
+  align-items: center;
+  justify-items: end;
+}
+.ah-nsp-rows .ah-nsp-place[data-wait-label] .ah-nsp-state > * {
+  grid-area: 1 / 1;
+  justify-self: end;
+  white-space: nowrap;
+}
+.ah-nsp-rows .ah-nsp-place[data-wait-label] .wait-word {
+  display: none;
+}
+.ah-nsp-rows .ah-nsp-place[data-wait-label][data-state="ask"] .wait-word {
+  display: inline-block;
+}
+.ah-nsp-rows .ah-nsp-place[data-wait-label][data-wait-returning] .wait-word {
+  display: inline-block;
+  position: absolute;
+  z-index: 1;
+}
+.ah-nsp-rows
+  .ah-nsp-place[data-wait-label]:not([data-state="ask"])
+  .wait-state-ordinary {
+  opacity: 1;
+}
+.ah-nsp-rows
+  .ah-nsp-place[data-wait-label][data-state="ask"]
+  .wait-state-ordinary {
+  opacity: 0;
+}
+.sb-wait-title-ghost {
+  overflow: hidden;
+}

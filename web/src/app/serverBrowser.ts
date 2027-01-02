@@ -93,6 +93,8 @@ type State = {
   sheet?: SheetMode;
   waitingTarget?: { window: string };
   notice?: { kind: BrowserNotice; n: number };
+  /** This wait was already present in the page's first browser read. */
+  waitRestored?: boolean;
 };
 
 const empty: State = {
@@ -105,6 +107,7 @@ const empty: State = {
   sheet: undefined,
   waitingTarget: undefined,
   notice: undefined,
+  waitRestored: undefined,
 };
 let state: State = { ...empty };
 const listeners = new Set<() => void>();
@@ -112,11 +115,21 @@ let subscribers = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let reading: Promise<void> | undefined;
 let revision = 0;
+let hydratedKey: string | undefined;
+let seenWaits = new Set<string>();
+const requestKey = (status?: BrowserStatus) => {
+  const request = waitingBrowserRequest(status);
+  return request
+    ? (request.id ??
+        `${request.window}:${request.conversation_id ?? ""}:${request.text}`)
+    : undefined;
+};
 
 function forgetRequest() {
   const status = state.status;
   set({
     failed: true,
+    waitRestored: undefined,
     ...(status?.request ? { status: { ...status, request: undefined } } : {}),
   });
 }
@@ -199,6 +212,8 @@ export function useServerBrowser(
     if (state.key !== key) {
       clearTimeout(timer);
       state = { failed: false, key, csrf };
+      hydratedKey = undefined;
+      seenWaits = new Set();
       set({});
     }
     const lost = () => {
@@ -244,6 +259,17 @@ export function useServerBrowser(
  * said without a reason. A stop asked from this tab says so itself. */
 function observe(status: BrowserStatus) {
   const before = state.status;
+  const first = hydratedKey !== state.key;
+  if (first) hydratedKey = state.key;
+  const waitKey = requestKey(status);
+  const prevWaitKey = requestKey(before);
+  let waitRestored = state.waitRestored;
+  if (!waitKey) waitRestored = undefined;
+  else if (prevWaitKey !== waitKey) {
+    const fresh = !seenWaits.has(waitKey);
+    seenWaits.add(waitKey);
+    waitRestored = first || !fresh;
+  }
   const exited =
     !!state.sheet &&
     before?.state === "running" &&
@@ -254,6 +280,7 @@ function observe(status: BrowserStatus) {
   set({
     status,
     failed: false,
+    waitRestored,
     ...(status.rule && status.state === "unavailable"
       ? { error: undefined }
       : {}),

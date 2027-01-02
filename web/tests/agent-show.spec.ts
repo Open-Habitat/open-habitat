@@ -341,7 +341,7 @@ test("@browser-wait the shown-place frame points to the still-waiting strip butt
   const { show } = await deferredOffer(page, "server-browser-button");
   await show.click();
   await expect(page.locator(".ah-pin")).toBeVisible();
-  await expect(button.locator(".sb-wait-flag")).toBeVisible();
+  await expect(button.locator(".window-mark[data-wait]")).toBeVisible();
   await expect(page.getByTestId("browser-view")).toHaveCount(0);
   if (process.env.OH_BROWSER_FLAG_CAPTURE)
     await page.screenshot({

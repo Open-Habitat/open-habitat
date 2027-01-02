@@ -302,6 +302,7 @@ export function WorkspaceRailView({
       count: p.count,
       state: p.state,
       stateText: p.stateText,
+      wait: p.wait,
       alert: p.alert,
       said: p.said,
     })),

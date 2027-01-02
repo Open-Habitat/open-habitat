@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { RailPlace } from "../components/AdaptiveRail";
 import { browserRailWords } from "../components/ServerBrowser";
 import { formatNumber, useText } from "../i18n";
+import { newShellText } from "../text/newShell";
 import { schedulesText } from "../text/schedules";
 import { serverBrowserText } from "../text/serverBrowser";
 import { shareFollowText } from "../text/shareFollow";
@@ -38,6 +39,7 @@ export function AdaptiveRailPlaces({
   const news = useFreshShares();
   const newsText = useText(shareFollowText).news(shares.title, news);
   const browserTxt = useText(serverBrowserText);
+  const shellTxt = useText(newShellText);
   const scheduleWords = useText(schedulesText);
   const schedules = useSchedulesCount(on);
   const browser = useServerBrowserRail({ identity, csrf });
@@ -81,6 +83,11 @@ export function AdaptiveRailPlaces({
       state: browser.summary.kind,
       stateText: words.shown,
       said: words.said,
+      wait: {
+        flag: browserTxt.waitFlag,
+        name: shellTxt.places.browser,
+        restored: browser.waitRestored,
+      },
     });
   }
   return children(places);

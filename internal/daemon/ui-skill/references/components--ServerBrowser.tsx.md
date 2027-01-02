@@ -25,7 +25,7 @@ import { Icon } from "./Icon";
 import { useDismissRailDrawer } from "./railDrawer";
 import { Surface } from "./Surface";
 import "./Multiplayer.css";
-import { BrowserWaitFlag } from "./BrowserWaitFlag";
+import { BrowserRowMark, WindowMark } from "./BrowserWait";
 import { ServiceFailureRow } from "./ServiceFailureRow";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
@@ -126,7 +126,13 @@ export function BrowserRailRow({
           onOpen();
         }}
       >
-        {summary.kind === "ask" ? <BrowserWaitFlag /> : <Icon name="browser" />}
+        {summary.kind === "ask" ? (
+          <span className="sb-wait-flag" aria-hidden="true">
+            <WindowMark waiting size={16} />
+          </span>
+        ) : (
+          <Icon name="browser" />
+        )}
         <span className="ah-rail-home-label">{txt.ownBrowser}</span>
         {collapsed && marked ? (
           <span className="ah-place-dot" data-state={summary.kind} />
@@ -147,6 +153,7 @@ export function BrowserRailRow({
 export const BrowserRowMarks = createContext<{
   marks: ReadonlyMap<string, BrowserRowState>;
   openRow?: (href: string, conversation: string) => void;
+  waitRestored?: boolean;
 }>({ marks: new Map() });
 
 /** The words a conversation row adds to its description. */
@@ -154,30 +161,7 @@ export function browserRowSaid(txt: Text, state: BrowserRowState) {
   return txt.row.said[state];
 }
 
-/** The mark at the end of a conversation's row, in the place of its time: a
- * quiet window while its agent works in the browser; bordered with the word
- * when the conversation waits for the person there. The row's description
- * says it in words. */
-export function BrowserRowMark({ state }: { state: BrowserRowState }) {
-  const txt = useText(serverBrowserText);
-  return (
-    <span
-      className="sb-rowmark"
-      data-testid="row-browser"
-      data-state={state}
-      aria-hidden="true"
-    >
-      {state === "ask" ? (
-        <BrowserWaitFlag />
-      ) : (
-        <>
-          <Icon name={state === "control" ? "user" : "browser"} />
-          {state === "control" ? txt.row.control : null}
-        </>
-      )}
-    </span>
-  );
-}
+export { BrowserRowMark };
 
 const host = (origin: string) => {
   try {

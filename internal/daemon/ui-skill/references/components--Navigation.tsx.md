@@ -1221,7 +1221,10 @@ export function AgentNavItem({
                 <>
                   {people ? <RowFaces people={people} /> : null}
                   {browser ? (
-                    <BrowserRowMark state={browser} />
+                    <BrowserRowMark
+                      state={browser}
+                      restored={browserRows.waitRestored}
+                    />
                   ) : hasNameMark(nameState) ? null : wake ? (
                     <time
                       className="ah-nav-time ah-nav-wake"

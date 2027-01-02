@@ -6,7 +6,7 @@ Generated from web/src/components/NewShellPlaces.tsx; do not edit.
 import type { KeyboardEvent, ReactNode } from "react";
 import { useText } from "../i18n";
 import { newShellText } from "../text/newShell";
-import { BrowserWaitFlag } from "./BrowserWaitFlag";
+import { BrowserWaitPlaceButton } from "./BrowserWait";
 import { LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { QuickTooltip } from "./QuickTooltip";
@@ -30,6 +30,8 @@ export type NewShellPlace = {
   state?: string;
   /** The browser's short state, shown at the end of a phone row. */
   stateText?: ReactNode;
+  /** The browser's waiting text and the place name it begins with. */
+  wait?: { flag: string; name: string; restored?: boolean };
   /** A warning worth a red dot, with its words in the accessible name. */
   alert?: string;
   said?: string;
@@ -117,7 +119,7 @@ export function NewShellPlaces({
   const dismissDrawer = useDismissRailDrawer();
   const picture = (p: NewShellPlace) => (
     <span className="ah-nsp-pic">
-      {p.state === "ask" ? <BrowserWaitFlag /> : p.icon}
+      {p.icon}
       {p.count ? <span className="ah-nsp-count">{p.count}</span> : null}
       {marked(p.state) ? (
         <span className="ah-nsp-dot" data-state={p.state} />
@@ -169,6 +171,28 @@ export function NewShellPlaces({
             >
               {body(p)}
             </LinkRow>
+          );
+        }
+        if (p.wait) {
+          const waitButton = (
+            <BrowserWaitPlaceButton
+              key={p.id}
+              place={{ ...p, wait: p.wait }}
+              layout={layout}
+              said={said}
+              className={className}
+              onClick={() => {
+                dismissDrawer();
+                p.onOpen?.();
+              }}
+            />
+          );
+          return layout === "rows" ? (
+            waitButton
+          ) : (
+            <QuickTooltip key={p.id} label={said}>
+              {waitButton}
+            </QuickTooltip>
           );
         }
         const button = (

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { BrowserWaitHeader } from "../components/BrowserWaitFlag";
+import { BrowserWaitHeader } from "../components/BrowserWait";
 import { ControlButton } from "../components/ControlElements";
 import {
   BrowserBar,
@@ -76,6 +76,10 @@ export function ServerBrowserRowMarks({
 }) {
   const browser = useServerBrowserState();
   const status = browserForSession(browser, identity, csrf);
+  const waitRestored =
+    identity && csrf && browser.key === `${identity}\u0000${csrf}`
+      ? browser.waitRestored
+      : undefined;
   const version = useBrowserConversations();
   useEffect(() => settleBrowserUse(running), [running]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the registry's change signal.
@@ -84,7 +88,7 @@ export function ServerBrowserRowMarks({
     [status, running, version],
   );
   return (
-    <BrowserRowMarks.Provider value={{ marks, openRow }}>
+    <BrowserRowMarks.Provider value={{ marks, openRow, waitRestored }}>
       {children}
     </BrowserRowMarks.Provider>
   );
@@ -107,15 +111,22 @@ export function useServerBrowserRail({
 }: {
   identity?: string;
   csrf?: string;
-}): Parameters<typeof BrowserRailRow>[0] | undefined {
+}):
+  | (Parameters<typeof BrowserRailRow>[0] & { waitRestored?: boolean })
+  | undefined {
   const browser = useServerBrowserState();
   const status = browserForSession(browser, identity, csrf);
   const summary = summarize(status);
   if (!status || status.rule === "browser_site_off") return undefined;
+  const waitRestored =
+    identity && csrf && browser.key === `${identity}\u0000${csrf}`
+      ? browser.waitRestored
+      : undefined;
   return {
     summary,
     windows: status.windows.length,
     busy: browser.busy,
+    waitRestored,
     onOpen: async () => {
       if (summary.kind === "ask") return openWaitingBrowser();
       const stillHere = browserViewIntent();
@@ -202,13 +213,15 @@ export function ServerBrowserKeeper({
 
 export function ServerBrowserWaitHeader({ csrf }: { csrf?: string }) {
   const browser = useServerBrowserState();
-  if (
-    !csrf ||
-    !browser.key?.endsWith(`\u0000${csrf}`) ||
-    !waitingBrowserRequest(browser.status)
-  )
-    return null;
-  return <BrowserWaitHeader open={() => void openWaitingBrowser()} />;
+  const valid = !!csrf && !!browser.key?.endsWith(`\u0000${csrf}`);
+  const waiting = valid && !!waitingBrowserRequest(browser.status);
+  return (
+    <BrowserWaitHeader
+      open={() => void openWaitingBrowser()}
+      waiting={waiting}
+      restored={!!browser.waitRestored}
+    />
+  );
 }
 
 export function ServerBrowserSettingsNotice() {

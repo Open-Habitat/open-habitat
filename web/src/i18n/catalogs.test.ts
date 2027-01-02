@@ -1,8 +1,10 @@
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { localeTexts } from "../../scripts/catalog-locales.mjs";
+import { newShellText } from "../text/newShell";
+import { serverBrowserText } from "../text/serverBrowser";
 import { type Catalog, type LoadedLanguage, loadLanguage } from ".";
-import { languages } from "./languages";
+import { languages, selectableLanguages } from "./languages";
 
 // Every catalog under src/text: English has every message Finnish has (the
 // compiler checks the shape; this checks nothing was left in Finnish by
@@ -278,3 +280,14 @@ it.each(further.map((l) => [l.tag] as const))(
     }
   },
 );
+
+it("puts the place's own name first in every language's browser waiting text", async () => {
+  for (const language of selectableLanguages) {
+    await loadLanguage(language.tag);
+    const name = newShellText[language.tag].places.browser.trim();
+    const wait = serverBrowserText[language.tag].waitFlag;
+    expect(wait.startsWith(name), `${language.tag}: ${wait} / ${name}`).toBe(
+      true,
+    );
+  }
+});

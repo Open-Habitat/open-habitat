@@ -66,6 +66,8 @@ export type RailPlace = {
   /** Oma selain's state (data-state), its short words and its sentence. */
   state?: string;
   stateText?: ReactNode;
+  /** The browser's waiting text and the place name it begins with. */
+  wait?: { flag: string; name: string; restored?: boolean };
   /** A red warning dot on the place, with the reason in its accessible name. */
   alert?: string;
   said?: string;
