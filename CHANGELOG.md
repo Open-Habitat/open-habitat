@@ -21,7 +21,6 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- When your agent repeats a request to save an email draft, it finds the draft it already saved on more mail servers, instead of telling you that the draft is gone.
 - The dictation shortcut works again when you’re answering an agent’s open question. The workspace icon field still doesn’t take over the shortcut.
 - When a shell command times out just as it exits, Pi reports how long it actually ran. An expired Google AI Ultra sign-in also asks you to sign in again without naming a terminal command.
 - When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.
@@ -40,6 +39,13 @@ it carries. To upgrade, deliver the successor release and change only
 - While you dictate, hovering or focusing the composer’s other controls no longer opens an explanation over the dictation.
 
 <!-- oss-changelog:unreleased-end -->
+
+## [0.8.1] - 2027-01-02
+
+### Fixed
+
+- Before moving sign-in from GitHub to your organisation, the administrator can have Habitat remember your verified work address even if it is not your primary GitHub address. This helps you keep your existing Habitat account.
+- If your agent repeats a request to save a draft in an IMAP mailbox, Habitat finds the existing draft instead of saying it is gone.
 
 ## [0.8.0] - 2027-01-02
 
@@ -1066,6 +1072,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.8.1]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.6.0
