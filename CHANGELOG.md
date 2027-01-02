@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- When your agent repeats a request to save an email draft, it finds the draft it already saved on more mail servers, instead of telling you that the draft is gone.
 - The dictation shortcut works again when you’re answering an agent’s open question. The workspace icon field still doesn’t take over the shortcut.
 - When a shell command times out just as it exits, Pi reports how long it actually ran. An expired Google AI Ultra sign-in also asks you to sign in again without naming a terminal command.
 - When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.
