@@ -57,6 +57,8 @@ managed(
       ]);
       expect(main.default_model).toBe(after);
       expect(main.default_thinking).toBe("high");
+      expect(main.default_check_pending).toBeFalsy();
+      expect(other.default_check_pending).toBeFalsy();
       expect(main.default_update).toEqual(other.default_update);
       const posted = apiReply(page, "POST", models);
       await notice(page)
@@ -95,7 +97,9 @@ personal(
     // The visible page gets the offer without navigation or a focus change.
     await expectNotice(page, "offer");
     await expect(notice(page)).toContainText("Opus 5.6 is available");
-    expect((await response(page)).default_model).toBe(before);
+    const available = await response(page);
+    expect(available.default_model).toBe(before);
+    expect(available.default_check_pending).toBeFalsy();
     const posted = apiReply(page, "POST", models);
     await notice(page)
       .getByRole("button", { name: "Switch default model" })
