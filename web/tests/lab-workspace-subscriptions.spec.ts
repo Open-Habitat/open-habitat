@@ -177,9 +177,10 @@ for (const width of [1280, 390]) {
     await newConversation();
     await expect(chip).toHaveText(label);
     await send(page, "Check the sundial alignment");
+    // Match the live-turn lab's first-answer budget: this starts the real Pi cold under load.
     await expect(
       page.getByText("Reply from fixture-atelier", { exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
     await capture("05-assigned-conversation", chip);
     const oldConversation = page.url();
 
