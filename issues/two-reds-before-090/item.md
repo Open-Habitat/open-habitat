@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: bug
 reporter: agent
-status: open
+status: in-progress
 priority: normal
 lane: unlaned
 preparation: ready
