@@ -16,6 +16,10 @@ Known:
 - Signing in again before the end is possible and starts a new period: <https://code.claude.com/docs/en/authentication>.
 - `ended-claude-login-reads-connected` covers a sign-in that has already ended; it deliberately does not interpret the expiry.
 
+## Next action
+
+Build *Kello* and the mark on the schedule from round 1 (`design-system/prototypes/rounds/2027-01-02-claude-ends-1`, `NOTES.md`, *Toteutus*), ahead of other new work.
+
 ## Acceptance Criteria
 
 - [ ] The person is told some days before the sign-in may end, in a place they meet also when they only read conversations, and gets to the renewal in one press.
@@ -23,3 +27,9 @@ Known:
 - [ ] Scheduled runs and work that would fall after the end are taken into account.
 - [ ] An unknown end date gives no warning and no false reassurance.
 - [ ] The texts do not promise an exact moment.
+
+## Decisions
+
+### 2027-01-02T05:27:00Z · @jari
+
+(via conductor) 2.1.2027 on round 1: **Kello**, together with the mark on the schedule from *Käyttöpaikka*.
