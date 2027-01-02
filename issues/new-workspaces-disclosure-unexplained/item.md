@@ -2,7 +2,7 @@
 created: 2027-01-02
 updated: 2027-01-02
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: test
 source_ref: taskfleet:01mbadanwb6gkr8f26gmetx9as/rail-new-more-explain
