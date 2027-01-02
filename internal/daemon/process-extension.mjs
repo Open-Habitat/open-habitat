@@ -249,7 +249,8 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
         }
         if (waitShells.has(name)) {
           if (shellEvidence) {
-            shellChecks.push({ pid: current, stat, pipes, ev: shellEvidence.get(current) });
+            const call = (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/);
+            shellChecks.push({ pid: current, stat, pipes, ev: shellEvidence.get(current), call });
             continue;
           }
           // A shell qualifies only while blocked waiting for a child or for a
@@ -304,8 +305,14 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
       const ev = check.ev;
       if (!ev || ev.start !== check.stat.start) { onlyWait = false; continue; }
       if (ev.children.some(child => !nodeStarts.has(child))) { onlyWait = false; continue; }
-      if (ev.kind === 'wait') continue;
+      if (ev.kind === 'wait') {
+        // Frozen corroboration: a shell that left wait to run builtin work
+        // has another syscall or none, never the child-wait syscall.
+        if (!waitShellWaitSyscalls.has(check.call?.[0])) onlyWait = false;
+        continue;
+      }
       if (ev.kind !== 'pipe') { onlyWait = false; continue; }
+      if (!waitShellReadSyscalls.has(check.call?.[0])) { onlyWait = false; continue; }
       const pipe = check.pipes.byFd.get(ev.fd);
       if (!pipe || !pipe.read || pipe.inode !== ev.inode) { onlyWait = false; continue; }
       shellPipeWaits.push({ pid: check.pid, inode: pipe.inode });
