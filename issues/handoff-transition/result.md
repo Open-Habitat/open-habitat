@@ -41,6 +41,13 @@ Ensimmäinen osa ei animoi reittiä. Se pitää tarjotun nimen, luonnoksen ja ko
 - Odotuksessa Lähetä luo vain nimenomaisesta painalluksesta paikallisen yrityksen, jonka avain sitoo lähteen ja tarjouksen oikeaan vaihdon tulokseen. Sovita se olemassa oleviin `firstMessages.ts`- ja `outbox.ts`-käytäntöihin: yksi omistaja kerrallaan, alkuperäinen komentotunnus, ei sokkona uutta lähetystä epävarman vastauksen jälkeen. Liitteet, Stop ja vastaus eivät ole tavallisia odotusviestejä. Uudelleenlatauksessa, toisessa välilehdessä tai kadonneen vastauksen jälkeen kohde vahvistetaan palvelimen havainnosta, ei valitusta reitistä eikä kellosta.
 - Pienempi korttiversio on mahdollinen: näytä aloitus luettavana levynä vanhan keskustelun päällä ja jätä vanhan reitin yksi kenttä paikalleen, kirjoitettavaksi mutta lähettämättä. Vahvistettu aloitus vaihtaa reittiä nykyisellä luonnoksen ja kohdistuksen siirrolla; torjunta palauttaa tarjouksen. Näin odotusaika tekee jo jotain hyödyllistä eikä tarvitse kahta toimivaa sivua. Se ei kuitenkaan täytä valitun suunnan yhden kenttäelementin eikä odotuksessa lähettämisen vaatimusta.
 
+## Varmennus: ensimmäinen osa
+
+- `test-web-fast.sh`: 3 334 testiä, mukaan lukien kielihakemistojen ja käyttöliittymäviitteen tarkistukset.
+- Selaimessa kolme toistoa nimen ja lukupaikan vaihdosta, kohdistuksesta, yhdestä ilmoituksesta ja työntekijän säilymisestä 1 440 ja 390 pikselin näkymässä. Suoritin 4× hitaampi, vastausviive 0–250 ms. Yleisnimi näkyi ensimmäisessä kokeessa latausotsikossa; korjauksen jälkeen kaikki kolme nimen toistoa läpäisivät.
+- Kysymystestissä pidetään siirtoa, avataan vanhat kysymykset ilman vastauspainiketta ja vapautetaan siirto. Vanhan tunnisteen kautta lähetetty vastaus menee edelleen uudelle agentille. Koko testin 30 sekunnin budjetti loppui 4×-hidastuksessa; budjettia muuttamatta kaikki kolme 2×-toistoa läpäisivät samalla 0–250 ms:n viivealueella.
+- Astra löysi tavallisen kysymysrivin vastauspainikkeesta puuttuneen omistustarkistuksen. Korjattu ja katettu pidetyn siirron testissä.
+
 ## Changelog
 
 Kun työ jatkuu uudessa keskustelussa, otsikko ei välähdä yleisnimeksi ja luonnoksen kohdistus, avoimet kysymykset sekä työntekijät eivät katoa vaihdossa.

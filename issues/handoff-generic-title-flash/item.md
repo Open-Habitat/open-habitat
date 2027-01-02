@@ -2,7 +2,7 @@
 created: 2027-01-02
 updated: 2027-01-02
 type: bug
-status: in-progress
+status: testing
 priority: normal
 provenance: agent
 source_ref: taskfleet:01mbarpgp9s3k4e3dvcnjkq8r6/generic-title-flash
