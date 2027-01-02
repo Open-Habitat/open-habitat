@@ -1837,6 +1837,13 @@ function BrowserConversationContent({
   });
   const handoffText = useText(conversationHandoffText);
   const [startingHandoff, setStartingHandoff] = useState(false);
+  useLayoutEffect(() => {
+    if (!startingHandoff) return;
+    // The start button (or the process confirmation dialog) has now left.
+    section.current
+      ?.querySelector<HTMLTextAreaElement>('[data-testid="message-input"]')
+      ?.focus({ preventScroll: true });
+  }, [startingHandoff, section]);
   const heldSendBlocked =
     startingHandoff || held.firstPending || held.uncertain.length > 0;
   const retireRecoveredDraft = (text: string) => {
@@ -2965,6 +2972,7 @@ function BrowserConversationContent({
   }
   const activeQuestionEntries = new Set(openQuestions.map((q) => q.entry_key));
   for (const q of openQuestions) {
+    const ownQuestion = ownQuestions.includes(q);
     const pendingAnswer =
       q.withdrawn !== undefined
         ? undefined
@@ -3009,7 +3017,7 @@ function BrowserConversationContent({
       id &&
       csrf &&
       controlled &&
-      ownQuestions.includes(q) &&
+      ownQuestion &&
       !q.withdrawn &&
       !offline &&
       !permission.open &&
@@ -3101,7 +3109,7 @@ function BrowserConversationContent({
                   : undefined,
               offers:
                 id &&
-                ownQuestions.includes(q) &&
+                ownQuestion &&
                 q.offers?.map((offer) => (
                   <QuestionOffer
                     key={`${id}:${offer}`}
@@ -3148,6 +3156,7 @@ function BrowserConversationContent({
       act:
         id &&
         controlled &&
+        ownQuestion &&
         !q.withdrawn &&
         !offline &&
         !permission.open &&
@@ -5424,13 +5433,14 @@ function BrowserConversationContent({
         // Keep the control's reason accessible, but do not show a second warning.
         refusalSubject: unknownSend ? "send" : undefined,
         suppressAvailabilityReason:
-          archive?.archive !== "archived" &&
-          archive?.archive !== "unknown" &&
-          (serverUnavailable ||
-            statusStale ||
-            journalOffline ||
-            missedEvents ||
-            Boolean(ambiguous && sendObservation?.state === "uncertain")),
+          startingHandoff ||
+          (archive?.archive !== "archived" &&
+            archive?.archive !== "unknown" &&
+            (serverUnavailable ||
+              statusStale ||
+              journalOffline ||
+              missedEvents ||
+              Boolean(ambiguous && sendObservation?.state === "uncertain"))),
         // Status refreshes (including turn completion) guard host writes,
         // not the local draft. Disabling the textarea here drops focus
         // and the caret even if the next status read succeeds.
@@ -7275,15 +7285,7 @@ function BrowserConversationContent({
                               disabled={
                                 !!busy || statusStale || serverUnavailable
                               }
-                              onStarting={(pending) => {
-                                setStartingHandoff(pending);
-                                if (pending)
-                                  section.current
-                                    ?.querySelector<HTMLTextAreaElement>(
-                                      '[data-testid="message-input"]',
-                                    )
-                                    ?.focus({ preventScroll: true });
-                              }}
+                              onStarting={setStartingHandoff}
                               onStarted={(successor, successorTitle) => {
                                 if (viewId.current !== id) return;
                                 const { text } = splitAttachments(draftNow());

@@ -651,9 +651,13 @@ test("@handoff moves open questions to the successor and archives the source", a
   await expect(page.getByTestId("handoff-opening")).toBeVisible();
   const dest = idOf(page);
   expect(dest).not.toBe(source);
-  await expect(page.getByTestId("open-questions-notice")).toContainText(
-    /2 (avointa|open)/,
-  );
+  const questions = page.getByTestId("open-questions-notice");
+  await expect(questions).toContainText(/2 (avointa|open)/);
+  await questions.click();
+  const pendingPanel = page.getByTestId("open-questions-panel");
+  await expect(pendingPanel).toContainText("Which day should we meet?");
+  await expect(pendingPanel.getByTestId("open-question-reply")).toHaveCount(0);
+  await questions.click();
   expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
     true,
   );
@@ -962,6 +966,7 @@ type Sample = {
   loading: boolean;
   gap: boolean;
   title: string;
+  arrival: string;
   card: string | null;
   cardHeight: number | null;
   opening: string | null;
@@ -987,6 +992,7 @@ async function recordSequence(page: Page) {
         gap: !!q('[data-testid="event-gap"]'),
         title:
           q('[data-testid="conversation-title"]')?.textContent?.trim() ?? "",
+        arrival: q('[data-testid="handoff-arrival"]')?.textContent ?? "",
         card: card ? (card.getAttribute("data-state") ?? "offer") : null,
         cardHeight: card
           ? Math.round(card.getBoundingClientRect().height)
@@ -1116,6 +1122,12 @@ for (const width of [1440, 390]) {
       expect(sample.openingTop, at(i)).toBe(openingTop);
     }
     expect(openingTop).not.toBeNull();
+    const announcements = seq.filter(
+      (sample, index) =>
+        sample.arrival && sample.arrival !== seq[index - 1]?.arrival,
+    );
+    expect(announcements).toHaveLength(1);
+    expect(announcements[0].arrival).toContain(offered.title);
     // The slow start was observed: the successor was listed while the person
     // still saw the pressed card, and as working.
     expect(
