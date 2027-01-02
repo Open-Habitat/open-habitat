@@ -211,6 +211,7 @@ export function useHeldMessages({
   onSendOutcome,
   openingTarget,
   assignmentRevision,
+  alreadyDrafted,
 }: {
   id?: string;
   identity: string;
@@ -229,6 +230,7 @@ export function useHeldMessages({
   onSendOutcome?: (event: import("./nextWaiting").SendWindowEvent) => void;
   openingTarget?: () => { agentId: string; creationKey: string } | undefined;
   assignmentRevision?: number;
+  alreadyDrafted?: (command: string, text: string) => boolean;
 }) {
   // Before the conversation has an ID, its messages wait under the
   // workspace's creation key; the created conversation adopts them.
@@ -336,6 +338,7 @@ export function useHeldMessages({
     refresh,
     entries,
     assignmentRevision,
+    alreadyDrafted,
   });
   // The still-mounted creation view must not post through an ID that only
   // exists in a speculative render. Adoption commits before the passive flush.
@@ -350,6 +353,7 @@ export function useHeldMessages({
       refresh,
       entries,
       assignmentRevision,
+      alreadyDrafted,
     };
   }, [
     key,
@@ -361,6 +365,7 @@ export function useHeldMessages({
     refresh,
     entries,
     assignmentRevision,
+    alreadyDrafted,
   ]);
   useEffect(() => {
     setLocalState(readTabHeld(key));
@@ -398,7 +403,9 @@ export function useHeldMessages({
       if (entry.uncertain) return;
       const field = latest.current.draftNow();
       const restore =
-        forKey === latest.current.key && !field.includes(entry.text.trim());
+        forKey === latest.current.key &&
+        !latest.current.alreadyDrafted?.(entry.command_id, entry.text) &&
+        !field.includes(entry.text.trim());
       if (
         update(forKey, (old) =>
           old.map((l) =>
@@ -480,7 +487,10 @@ export function useHeldMessages({
               if (error.code === "replaces_gone" && next.replaces_only) {
                 setNotice("");
               } else {
-                giveBack([next.text]);
+                if (
+                  !latest.current.alreadyDrafted?.(next.command_id, next.text)
+                )
+                  giveBack([next.text]);
                 setNotice(
                   error.code === "capability_off"
                     ? refusalReason(error.code, 409, error.rule)
@@ -700,12 +710,14 @@ export function useHeldMessages({
           update(key, (old) =>
             old.filter((l) => l.command_id !== entry.command_id),
           );
-          if (outcome === "cancelled" && latest.current.restoreReturned)
-            latest.current.restoreReturned(
-              [{ message_id: entry.command_id, text: entry.text }],
-              (draft, restored) => restoreToDraft([restored], draft),
-            );
-          else if (!entry.uncertain) giveBack([entry.text]);
+          if (!latest.current.alreadyDrafted?.(entry.command_id, entry.text)) {
+            if (outcome === "cancelled" && latest.current.restoreReturned)
+              latest.current.restoreReturned(
+                [{ message_id: entry.command_id, text: entry.text }],
+                (draft, restored) => restoreToDraft([restored], draft),
+              );
+            else if (!entry.uncertain) giveBack([entry.text]);
+          }
           if (outcome === "undelivered") setNotice(txt.undelivered, true);
           else
             setNotice(outcome === "rejected" ? txt.rejected : txt.notDelivered);

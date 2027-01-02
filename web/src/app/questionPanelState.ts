@@ -274,5 +274,10 @@ export function useQuestionPanelMemory(identity: string, id?: string) {
     },
     [key],
   );
-  return { key, memory: state.current.memory, update } as const;
+  const read = useCallback(
+    () =>
+      state.current.key === key ? state.current.memory : readQuestionPanel(key),
+    [key],
+  );
+  return { key, memory: state.current.memory, update, read } as const;
 }

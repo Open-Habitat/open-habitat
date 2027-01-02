@@ -1181,12 +1181,11 @@ function BrowserConversationContent({
   const questionPanel = useQuestionPanelMemory(identity, id);
   const questionPanelMemory = questionPanel.memory;
   const alreadyDrafted = (command: string, text: string) => {
-    const pending = questionPanelMemory.pending.find(
-      (send) => send.command === command,
-    );
+    const memory = questionPanel.read();
+    const pending = memory.pending.find((send) => send.command === command);
     return (
       !!pending &&
-      questionPanelMemory.drafts.some(
+      memory.drafts.some(
         ([key, draft]) =>
           key === pending.draftKey && draft.trim() === text.trim(),
       )
@@ -1834,6 +1833,7 @@ function BrowserConversationContent({
     refresh: () => refresh(false, true),
     onLogin,
     onSendOutcome: waitingOutcome,
+    alreadyDrafted,
   });
   const handoffText = useText(conversationHandoffText);
   const [startingHandoff, setStartingHandoff] = useState(false);
@@ -2755,7 +2755,18 @@ function BrowserConversationContent({
   const questionsSlot = useQuestionsSlot();
   const questionDraftScope = questionPanel.key;
   const updateQuestionPanel = questionPanel.update;
-  const draftsHere = new Map(questionPanelMemory.drafts);
+  const ownAnswersOnTheirWay = new Map(
+    questionPanelMemory.pending
+      .filter((send) => send.kind === "answer")
+      .map((send) => [send.entryKey, send]),
+  );
+  // The pending record ties the editor's safety copy to the ordinary send.
+  // Closing a question doesn't settle that send (another tab may have won).
+  const draftsHere = new Map(
+    questionPanelMemory.drafts.filter(
+      ([key]) => !ownAnswersOnTheirWay.has(key),
+    ),
+  );
   const draft = (key: string) => draftsHere.get(key) ?? "";
   const selectQuestion = useCallback(
     (next?: string) =>
@@ -2926,6 +2937,7 @@ function BrowserConversationContent({
     // currently owned draft, not the snapshot being drawn for that animation.
     let moved = false;
     updateQuestionPanel((memory) => {
+      if (memory.pending.some((send) => send.draftKey === key)) return memory;
       const value = memory.drafts.find(([draftKey]) => draftKey === key)?.[1];
       if (!value) return memory;
       const own = splitAttachments(value);
@@ -2970,8 +2982,10 @@ function BrowserConversationContent({
       },
     });
   }
-  const activeQuestionEntries = new Set(openQuestions.map((q) => q.entry_key));
+  const activeQuestionEntries = new Set<string>();
   for (const q of openQuestions) {
+    if (ownAnswersOnTheirWay.has(q.entry_key)) continue;
+    activeQuestionEntries.add(q.entry_key);
     const ownQuestion = ownQuestions.includes(q);
     const pendingAnswer =
       q.withdrawn !== undefined
@@ -3072,11 +3086,10 @@ function BrowserConversationContent({
               ) : undefined,
               moveDraft: (kind) =>
                 moveQuestionDraft(kind === "answer" ? q.entry_key : draftKey),
-              ownAnswerPending: questionPanelMemory.pending.some(
-                (send) =>
-                  send.entryKey === q.entry_key && send.kind === "answer",
-              ),
-              changeDraft: (text) => changeDraft(q.entry_key, text),
+              changeDraft: (text) => {
+                typed(text);
+                changeDraft(q.entry_key, text);
+              },
               thread: q.thread,
               withdrawn: q.withdrawn,
               recommendationChanged: q.recommendation_changed,
@@ -3122,7 +3135,13 @@ function BrowserConversationContent({
                 ? (answer, origin) => {
                     const replyTo = { entry_key: q.entry_key };
                     const command = nextMessageCommand(answer, replyTo);
-                    if (origin === "own")
+                    tell(
+                      answer,
+                      replyTo,
+                      command,
+                      origin === "own" ? "follow_up" : undefined,
+                    );
+                    if (origin === "own" && handedOver(command))
                       updateQuestionPanel((memory) =>
                         withPending(memory, {
                           command,
@@ -3132,12 +3151,6 @@ function BrowserConversationContent({
                           kind: "answer",
                         }),
                       );
-                    tell(
-                      answer,
-                      replyTo,
-                      command,
-                      origin === "own" ? "follow_up" : undefined,
-                    );
                   }
                 : undefined,
               field,
@@ -3218,7 +3231,7 @@ function BrowserConversationContent({
   const missingQuestions: PanelQuestion[] = [];
   if (archive) {
     const seen = new Set(activeQuestionEntries);
-    for (const [key] of questionPanelMemory.drafts) {
+    for (const [key] of draftsHere) {
       const entryKey = entryKeyOfDraftKey(key);
       if (seen.has(entryKey)) continue;
       seen.add(entryKey);
@@ -3254,8 +3267,8 @@ function BrowserConversationContent({
     !selectedPage.readOnly &&
     selectedPanelQuestion?.pendingAnswer === undefined
   );
-  // An optimistic answer hides its open question, not the only copy of a
-  // draft. Another tab can close the question before this attempt settles.
+  // An unrelated draft still needs its page, even if the last open question
+  // was just answered. The safety copy of that answer does not.
   const keepQuestionsOpen =
     selectedWithdrawn || [...draftsHere.values()].some((text) => !!text.trim());
   const hasClosedDrafts =
@@ -3365,31 +3378,28 @@ function BrowserConversationContent({
         apply(withoutPending(memory, pending.command));
         continue;
       }
-      const question = openQuestions.find(
-        (item) => item.entry_key === pending.entryKey,
+      const heldHere = held.local.find(
+        (message) => message.command_id === pending.command,
       );
-      const heldByHost =
-        question?.pending_answer !== undefined &&
-        question.pending_answer.trim() === pending.text &&
-        daemonCommands.has(pending.command);
       const acceptedByHost =
         current?.command_id === pending.command &&
         (current.send_receipt || current.ack) === "accepted";
-      if (observation?.state === "accepted" || acceptedByHost || heldByHost) {
+      if (
+        observation?.state === "accepted" ||
+        acceptedByHost ||
+        daemonCommands.has(pending.command) ||
+        heldHere?.delivered
+      ) {
         if (draftOf(memory, pending.draftKey).trim() === pending.text)
           apply(withClearedDraft(memory, pending.draftKey));
         apply(withoutPending(memory, pending.command));
         continue;
       }
-      if (question?.withdrawn) {
-        apply(withoutPending(memory, pending.command));
-        continue;
-      }
-      // The question can disappear because somebody else answered. That
-      // is not a receipt for our own attempt and must not consume its draft.
+      // A send path can decline the handoff or return a held message. Use
+      // its command record, not whether the question is open or withdrawn.
       if (
-        !question &&
         questionsSettled &&
+        !heldHere &&
         !observation &&
         sessionStorage.getItem(sendKey) !== pending.command
       )
@@ -3404,6 +3414,7 @@ function BrowserConversationContent({
     current,
     sendKey,
     daemonCommands,
+    held.local,
     updateQuestionPanel,
   ]);
   const answeredPending = panelQuestions.some(
@@ -3416,10 +3427,24 @@ function BrowserConversationContent({
     !keepQuestionsOpen
       ? questionsSlot.closeEmpty
       : undefined;
+  const closedForOwnAnswer = useRef<{
+    scope: string;
+    entryKey: string;
+    selected?: string;
+  }>(undefined);
+  const lastOwnAnswer = ownAnswersOnTheirWay.values().next().value;
   useLayoutEffect(() => {
     if (!id || !closeQuestions) return;
-    // The last card is seen answered before the panel leaves. A refusal,
-    // a new question, or leaving this panel cancels that pending close.
+    if (lastOwnAnswer) {
+      closedForOwnAnswer.current = {
+        scope: questionDraftScope,
+        entryKey: lastOwnAnswer.entryKey,
+        selected: selectedQuestion,
+      };
+      closeQuestions();
+      return;
+    }
+    // Preserve the choice settle for the existing preset path.
     const wait = selectedQuestion
       ? 1000
       : answeredPending
@@ -3431,12 +3456,48 @@ function BrowserConversationContent({
     }
     const timer = setTimeout(closeQuestions, wait);
     return () => clearTimeout(timer);
-  }, [id, closeQuestions, answeredPending, selectedQuestion]);
+  }, [
+    id,
+    closeQuestions,
+    answeredPending,
+    selectedQuestion,
+    lastOwnAnswer,
+    questionDraftScope,
+  ]);
+  const questionsOpener = useRef<HTMLButtonElement>(null);
+  const reopenQuestions = questionsSlot?.reopen;
+  const recoveredOwnAnswer = closedForOwnAnswer.current;
+  const recoveredOwnDraft =
+    recoveredOwnAnswer && draft(recoveredOwnAnswer.entryKey);
+  const stillSendingOwnAnswer =
+    recoveredOwnAnswer && ownAnswersOnTheirWay.has(recoveredOwnAnswer.entryKey);
+  useLayoutEffect(() => {
+    if (!recoveredOwnAnswer) return;
+    if (
+      recoveredOwnAnswer.scope === questionDraftScope &&
+      stillSendingOwnAnswer
+    )
+      return;
+    closedForOwnAnswer.current = undefined;
+    if (recoveredOwnAnswer.scope !== questionDraftScope || !recoveredOwnDraft)
+      return;
+    const opener = questionsOpener.current;
+    if (opener && reopenQuestions?.(opener))
+      selectQuestion(recoveredOwnAnswer.selected);
+  }, [
+    recoveredOwnAnswer,
+    questionDraftScope,
+    stillSendingOwnAnswer,
+    recoveredOwnDraft,
+    reopenQuestions,
+    selectQuestion,
+  ]);
   const questionsNotice = questionsSlot && (
     <OpenQuestionsNotice
       questions={panelQuestions}
       pressed={questionsSlot.active}
       onToggle={questionsSlot.toggle}
+      openerRef={questionsOpener}
       keepClose={keepQuestionsOpen}
       hasClosedDrafts={hasClosedDrafts}
     />

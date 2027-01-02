@@ -1,5 +1,6 @@
 import {
   type ReactNode,
+  type Ref,
   useCallback,
   useId,
   useLayoutEffect,
@@ -63,6 +64,7 @@ export function OpenQuestionsNotice({
   questions,
   pressed,
   onToggle,
+  openerRef,
   keepClose = false,
   hasClosedDrafts = false,
 }: {
@@ -71,6 +73,7 @@ export function OpenQuestionsNotice({
   keepClose?: boolean;
   hasClosedDrafts?: boolean;
   onToggle: (opener: HTMLButtonElement) => void;
+  openerRef?: Ref<HTMLButtonElement>;
 }) {
   const t = useText(openQuestionsText);
   const open = questions.filter(
@@ -97,6 +100,7 @@ export function OpenQuestionsNotice({
         type="button"
         className="ah-next-open"
         data-testid="open-questions-notice"
+        ref={openerRef}
         data-open-count={open.length}
         data-blocking={!!live || undefined}
         aria-pressed={pressed}
