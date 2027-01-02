@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserRowMark, BrowserWaitHeader } from "./BrowserWait";
 
 describe("the browser wait's Siirto marks", () => {
-  let calls: Array<{ id?: string; delay?: number; duration?: number }>;
+  let calls: Array<{
+    id?: string;
+    delay?: number;
+    duration?: number;
+    frames?: Keyframe[];
+  }>;
 
   beforeEach(() => {
     calls = [];
@@ -16,10 +21,10 @@ describe("the browser wait's Siirto marks", () => {
     Object.defineProperty(Element.prototype, "animate", {
       configurable: true,
       value: (
-        _frames: Keyframe[],
+        frames: Keyframe[],
         options: { id?: string; delay?: number; duration?: number },
       ) => {
-        calls.push(options);
+        calls.push({ ...options, frames });
         return { cancel: () => {}, onfinish: null, currentTime: 0 };
       },
     });
@@ -48,6 +53,22 @@ describe("the browser wait's Siirto marks", () => {
           c.id === "wait-header-leave" && c.delay === 0 && c.duration === 190,
       ),
     ).toBe(true);
+  });
+
+  it("withdraws an arriving header mark from its visible opacity", () => {
+    const view = render(<BrowserWaitHeader open={() => {}} waiting={false} />);
+    view.rerender(<BrowserWaitHeader open={() => {}} waiting />);
+    calls.length = 0;
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      opacity: "0.25",
+      transform: "matrix(1, 0, 0, 1, 8, 0)",
+    } as CSSStyleDeclaration);
+    view.rerender(<BrowserWaitHeader open={() => {}} waiting={false} />);
+    const leave = calls.find((c) => c.id === "wait-header-leave");
+    expect(leave?.frames?.[0]).toEqual({
+      opacity: 0.25,
+      transform: "matrix(1, 0, 0, 1, 8, 0)",
+    });
   });
 
   it("slides the row's mark in already finished", () => {

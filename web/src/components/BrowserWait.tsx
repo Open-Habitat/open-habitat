@@ -576,6 +576,8 @@ export function BrowserWaitPlaceButton({
 type HeaderSnap = {
   oldWaiting: boolean;
   headerRect?: DOMRect;
+  headerOpacity?: number;
+  headerTransform?: string;
   title?: { rect: DOMRect; copy: HTMLElement; width: number };
   activity?: { rect: DOMRect };
   frame?: HTMLElement | null;
@@ -613,9 +615,17 @@ export function BrowserWaitHeader({
     const titleRect = title?.offsetWidth
       ? title.getBoundingClientRect()
       : undefined;
+    const opacity = btn
+      ? Number.parseFloat(getComputedStyle(btn).opacity)
+      : undefined;
+    const transform = btn ? getComputedStyle(btn).transform : undefined;
     pending.current = {
       oldWaiting: renderedWaiting.current,
       headerRect: btn?.getBoundingClientRect(),
+      headerOpacity:
+        opacity !== undefined && Number.isFinite(opacity) ? opacity : 1,
+      headerTransform:
+        transform && transform !== "none" ? transform : undefined,
       title:
         title && titleRect
           ? {
@@ -683,13 +693,19 @@ export function BrowserWaitHeader({
           "pointer-events",
         ])
           btn.style.removeProperty(key);
+        const continuing = !!snap.headerRect;
         const a = animate(
           btn,
           [
-            { opacity: 0, transform: "translateX(18px)" },
+            {
+              opacity: continuing ? (snap.headerOpacity ?? 1) : 0,
+              transform: continuing
+                ? (snap.headerTransform ?? "none")
+                : "translateX(18px)",
+            },
             { opacity: 1, transform: "none" },
           ],
-          260,
+          continuing ? 0 : 260,
           310,
           "header-slide",
         );
@@ -712,7 +728,10 @@ export function BrowserWaitHeader({
         const a = animate(
           btn,
           [
-            { opacity: 1, transform: "none" },
+            {
+              opacity: snap.headerOpacity ?? 1,
+              transform: snap.headerTransform ?? "none",
+            },
             { opacity: 0, transform: "translateY(-8px)" },
           ],
           0,

@@ -63,7 +63,10 @@ test("the waiting timeline runs once, another request keeps it, and the way back
       ].find((el) => el.offsetWidth);
       if (!b) throw new Error("missing browser place");
       const y = (selector: string) => {
-        const node = b.querySelector(selector);
+        const node =
+          selector === "name"
+            ? (b.querySelector(".wait-name") ?? b.querySelector(".ah-nsp-name"))
+            : b.querySelector(selector);
         if (!node) throw new Error(`missing ${selector}`);
         return node.getBoundingClientRect().y;
       };
@@ -81,7 +84,7 @@ test("the waiting timeline runs once, another request keeps it, and the way back
           .map((n) => getComputedStyle(n).opacity)
           .join(""),
         pic: y(".ah-nsp-pic"),
-        name: y(".wait-name, .ah-nsp-name"),
+        name: y("name"),
         ground: getComputedStyle(b, "::before").backgroundColor,
       };
     }, ms);
@@ -196,7 +199,7 @@ test("the waiting timeline runs once, another request keeps it, and the way back
         .map((n) => getComputedStyle(n).opacity)
         .join(""),
       pic: y(".ah-nsp-pic"),
-      name: y(".wait-name, .ah-nsp-name"),
+      name: y("name"),
     };
   });
   expect(turned.duration).toBe(640);
