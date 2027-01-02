@@ -228,13 +228,14 @@ func newHarness(t *testing.T, opt Options) *harness {
 	if opt.Asks == nil {
 		// The test's own connections stand for a browser conversation's
 		// relay: their peer is this process, whose parent is accepted.
-		parent, err := os.FindProcess(os.Getppid())
+		ppid := os.Getppid() // the judge reads this, not parent.Pid, which Release writes
+		parent, err := os.FindProcess(ppid)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = parent.Release() })
 		opt.Asks = func(pid int) *os.Process {
-			if pid == parent.Pid {
+			if pid == ppid {
 				return parent
 			}
 			return nil
