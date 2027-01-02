@@ -129,6 +129,26 @@ func TestGitHubSignInPreferredProfileEmail(t *testing.T) {
 	}
 }
 
+func TestGitHubSignInPreferredProfileEmailSupersededDuringHandoff(t *testing.T) {
+	f := &githubProfileFixture{emails: emailPage(privatePrimary, orgAddress), status: 200, public: publicProfileEmail}
+	sink := &blockingSink{}
+	a := githubEmailAuth(t, f.exchange, []string{"team.example.invalid"}, AuthOptions{Broker: newFakeBroker(), Sink: sink})
+	sink.during = func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.oidcIDs.Emails["42"] != workerEmail {
+			t.Fatal("preferred proof was not recorded before handoff")
+		}
+		// Simulate a later observation retiring the proof before this
+		// callback can finish. Choosing an address earlier isn't enough.
+		if err := a.rememberVerifiedEmail("42", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := NewWithAuth("", a)
+	checkGitHubProfileEmail(t, h, f.signIn(t, h, nil), publicProfileEmail)
+}
+
 func TestGitHubReconnectPreferredProfileEmailAfterUpgrade(t *testing.T) {
 	stateDir := t.TempDir()
 	f := &githubProfileFixture{emails: emailPage(privatePrimary, orgAddress), status: 200, public: publicProfileEmail}
