@@ -133,25 +133,50 @@ copy now shows an alert in the message box wherever it is used. Received agent
 letters keep their inner padding, and Settings cards keep adjacent paragraphs
 apart.
 
+After reading the dialog and pictures, the conductor asked for six changes,
+all made before landing. When Microsoft answers that consent is required, the
+dialog now says one sentence that the organisation's administrator must
+approve and offers the two buttons, without repeating the link box, long
+paragraph or the question of whether approval was asked; that question stays
+where Habitat does not know the cause (waiting and failures where approval is
+plausible), not where another plain cause such as quota or a changed sign-in
+is named. The Finnish interface calls the person `pääkäyttäjä` consistently
+(`ylläpitäjä` remains only for the server operator), and the button reads
+`Näytä viesti` in both cases. The administrator message's Unverified part is
+now three short sentences the administrator acts on: the publisher is not
+verified, compare the application ID with the one on the page, and “This is
+not the right page” after approval is expected and can be closed; the ID
+follows immediately, the same wording is in the agent guide command, and a
+test checks that the English text of each level matches the command's. When
+a level cannot be approved on this site, the dialog gives the reason instead
+of offering either button, and the browser check now sets an active site rule
+before taking the picture. If a conversation was created but its message
+could not be confirmed as sent, the error links to that conversation instead
+of telling the person to find one they cannot see.
+
 ## Evidence
 
 - Go: `internal/daemon/integrations` passed, including
   `TestLoginViewCarriesCurrentLevelApprovalFacts` and the existing approval
-  command tests; `./internal/daemon/integrations` focused package passed.
+  command tests; `./internal/integrationapps` passed after shortening the
+  Unverified wording and level ability text.
   Contracts focused check passed (161 schemas, 261 fixtures, 62 scenarios).
-- Web: `scripts/test-web-fast.sh` passed with `OH_WEB_WORKERS=2` (369 files,
-  3,329 tests), including generated UI reference, Biome, typecheck, catalog
-  parity and locale scans.
+- Web: `scripts/test-web-fast.sh` passed with `OH_WEB_WORKERS=2` (370 files,
+  3,331 tests), including generated UI reference, Biome, typecheck, catalog
+  parity and locale scans, plus `web/src/app/askAdminText.test.ts` checking
+  the English levels against `internal/integrationapps/consent.go`.
 - Browser: `web/tests/ask-admin-approval.spec.ts` passed all 7 tests in one
-  run after rebasing onto main: waiting, ready message and failed copy, level
-  change, failed step, site rule, no agent, and the cancel-before-handover
-  order with workspace and conversation name, across 1280 and 390 px in
-  light, dark and contrast; axe included.
+  run after the conductor's changes: waiting, ready message and failed copy,
+  level change, simplified failed step, an active site rule refusing the level,
+  no agent, and the cancel-before-handover order with workspace and
+  conversation name, across 1280 and 390 px in light, dark and contrast; axe
+  included. `web/tests/integrations.spec.ts --tag "tenant refusals"` passed
+  with the simplified consent step.
 - `web/tests/agent-messages.spec.ts` layout cases passed (6 tests) with the
   received-letter padding assertion.
-- Pictures of waiting, ready message, failed, failed message, site rule and
-  no-agent states, light and dark, at 1280 and 390 px, are in
-  `~/.local/state/oh-conductor/day-0102/ask-admin/`.
+- Pictures retaken after the changes: waiting, ready message, failed, failed
+  message, site rule and no-agent states, light and dark, at 1280 and 390 px,
+  are in `~/.local/state/oh-conductor/day-0102/ask-admin/`.
 - Independent review: `/llm-review` with `gpt-6-astra` finder
   (`e0c53a1097e84283a12f5bdb9c2f75e9`) and verifier
   (`9aebb1f162ba4f3a8190bb7ecf036e73`), receipt
