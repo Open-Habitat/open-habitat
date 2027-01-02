@@ -108,3 +108,31 @@ export async function picture(): Promise<File> {
 	const bytes = Uint8Array.from(atob(c.toDataURL("image/png").split(",")[1]), (x) => x.charCodeAt(0));
 	return new File([bytes], "reitti.png", { type: "image/png" });
 }
+
+// The field's bottom row measures whether its labels fit (useRowFit), and a
+// chip still on its way would count as not fitting. It is asked about places,
+// not about what moves on top of them. Production needs the same.
+const wide = Object.getOwnPropertyDescriptor(Element.prototype, "scrollWidth")!;
+Object.defineProperty(Element.prototype, "scrollWidth", {
+	...wide,
+	get() {
+		const row = (this as Element).closest<HTMLElement>(".ah-crow");
+		if (!row) return wide.get!.call(this);
+		row.dataset.measured = "";
+		const w = wide.get!.call(this);
+		delete row.dataset.measured;
+		return w;
+	},
+});
+
+// The same for a card, which measures the corner its icons need (OfferCard):
+// a card laid down is a little larger than its place when it is asked.
+const rect = Element.prototype.getBoundingClientRect;
+Element.prototype.getBoundingClientRect = function () {
+	const card = this.matches(".ah-offer-acts, .ah-offer-title") && this.closest<HTMLElement>(".ah-offer");
+	if (!card) return rect.call(this);
+	card.dataset.measured = "";
+	const r = rect.call(this);
+	delete card.dataset.measured;
+	return r;
+};

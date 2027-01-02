@@ -378,3 +378,9 @@ html[data-joined] #root {
 	border: 2px solid var(--ah-ok);
 	border-radius: var(--ah-r-xl);
 }
+.ah-offer[data-measured],
+.ah-crow[data-measured] *,
+.ah-crow[data-measured] *::before {
+	transform: none !important;
+	translate: none !important;
+}
