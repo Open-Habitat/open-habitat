@@ -39,6 +39,13 @@ kuuluvat kelluviin valikoihin, laatikoihin ja viimeisimpään vievään
 painikkeeseen. Kopiointi näkyy hiljaisena toimintona viestin tai koodilohkon
 yhteydessä.
 
+Näkymä aukeaa vähällä luettavalla, ja ihminen avaa itse lisää sen mukaan, mitä
+haluaa nähdä. Monta tekstiriviä yhdellä kertaa tuntuu tulvalta, vaikka jokainen
+rivi olisi perusteltu, ja tärkein hukkuu muiden joukkoon. Avattu pysyy auki ja
+suljettu kiinni, jotta hallinta on ihmisellä. Ihmistä odottava tai rikki oleva
+asia näkyy silti aina avaamatta. Hallinta tarkoittaa avaamista ja sulkemista
+siinä, missä asia on, eikä uusia asetuksia, koska niistä tulisi lisää luettavaa.
+
 Vältä koristeellista sivuraitaa, kuten levennettyä `border-left`iä tai
 `inset`-varjoa pinnan sivussa: se on helposti toistuva maneeri, jos kuvake,
 teksti tai pinta kertoo jo saman asian. Tila näkyy merkistä ja tekstistä,
