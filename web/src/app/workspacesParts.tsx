@@ -53,7 +53,6 @@ export function Fold({
   return (
     <section
       className="cw-fold"
-      aria-label={name}
       data-kind={kind}
       data-open={open || undefined}
       data-fold={id}

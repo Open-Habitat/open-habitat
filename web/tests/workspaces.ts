@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /** Deliver the host's normal snapshot-invalidation event to the live page.
  * Fixture changes alone don't always emit the corresponding native event. */
@@ -130,6 +130,7 @@ export async function openWorkspaceArchive(page: Page, name?: string) {
 }
 
 export async function openWorkspaceConversations(page: Page, name?: string) {
+  await expect(page.getByTestId("own-page")).toBeVisible();
   const id = await currentWorkspaceId(page, name);
   if (!id) throw new Error("not on a workspace page");
   for (const key of [`own:${id}:waits`, `own:${id}:open`]) {

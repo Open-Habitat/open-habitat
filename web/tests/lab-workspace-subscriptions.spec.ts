@@ -131,7 +131,7 @@ for (const width of [1280, 390]) {
     const card = page.getByTestId(`experimental-${experiment}`);
     const closeSettings = () => page.getByTestId("settings-close").click();
     const openWorkspace = async () => {
-      const workspaces = page.getByRole("region", { name: "Kaikki työtilat" });
+      const workspaces = page.locator('[data-fold="spaces"]');
       if (new URL(page.url()).pathname !== "/workspaces") {
         await openNavigation(page);
         await page
