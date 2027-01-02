@@ -1,5 +1,19 @@
 # Miten odotus tavoittaa toista keskustelua lukevan?
 
+## Kierros 6: sana kirjoitetaan
+
+[Kokeilu, tarkat ajat ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-02-browser-wait-6/NOTES.md). Paina **Toista**, sitten **Puolet hitaammin ½×** ja **Agentti jatkaa**. Katso lopuksi **Sovellus** viestiä lukiessasi.
+
+Kuvake ja sen tahti ovat kierroksen 5 Seuraus. Neljä riffiä: **Kohdistin** (2,2 s) kirjoittaa sanan tasaisesti merkin noustua pystyyn, ja kohdistin välähtää lopuksi kerran. **Yhdessä** (1,5 s) kirjoittaa sen pisteiden pudotessa. **Näppäily** (2,1 s) kirjoittaa ihmisen rytmillä ilman kohdistinta. **Uudelleen** (1,8 s) pyyhkii nimen ja kirjoittaa koko tekstin uudelleen.
+
+**Valitaanko Kohdistin?** Pienessä tekstissä juuri kohdistin erottaa kirjoittamisen siitä, että sana vain paljastuu, eikä nimi katoa. Hinta: se on pisin, tosin sana on valmis 1,8 sekunnissa. Näppäilyn rytmin saa siihen vaihtamalla yhden arvon.
+
+Sana on alusta asti paikallaan, joten mikään ei liu'u. Paluussa se pyyhitään. Japani ja kiina tulevat sanoittain.
+
+Kierros ei muuta tuotetta.
+
+**Tarkistus:** `build-round.mjs` ja `check-round.mjs` läpi (100 kuvaa). `check-view.mjs` kokeili kaikkea Habitatin eristetyssä kehyksessä sen sisältöpolitiikalla, vaaleana ja tummana, leveyksillä 390, 760, 900, 1280 ja 1920 px: kirjaimet tulevat järjestyksessä eivätkä liiku, kohdistimia on enintään yksi, kääntyminen kesken kirjoituksen ja kesken paluun jatkaa samoista kirjaimista, naapurit pysyvät, painallukset osuvat, viisi kieltä, yksi ruudunlukijailmoitus, vähennetty liike sekä luonnoksen ja kohdistuksen pysyminen. Katsoin liikkeet kuvasarjoina myös korkeassa kontrastissa. Nopeat web-tarkistukset (UI-viite, tyylit, tyypit ja 3296 testiä) läpi; `AttachmentPreview` ajettiin erikseen päähakemistossa, koska työpuun linkitetty `node_modules` estää sen latauksen. Oikealla ruudunlukijalla, puhelimella, Safarilla tai Windowsin pakotetuilla väreillä ei kokeiltu.
+
 ## Kierros 5: Pudotus hitaammin, ja sana sen mukana
 
 [Kokeilu, tarkat ajat ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-02-browser-wait-5/NOTES.md). Paina **Toista**, sitten **Puolet hitaammin ½×** ja **Agentti jatkaa**. Katso lopuksi **Sovellus** silmän reunasta viestiä lukiessasi. **Kierros 4** on vanha tahti vertailuksi.
