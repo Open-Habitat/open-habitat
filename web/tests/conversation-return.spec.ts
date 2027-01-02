@@ -576,6 +576,7 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
   );
   await expect.poll(() => gap(page)).toBeLessThan(2);
   const left = await readBack(page, 9000);
+  if (!left) throw new Error("no place was left");
   await page.goto(`/agents/${other}`);
   expect(
     (await page.request.get("/fixture/history?mode=search-return")).status(),
@@ -587,7 +588,10 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
           requestAnimationFrame(() => requestAnimationFrame(() => done()));
         }),
     );
-  let previousRow: string | undefined;
+  let reachedPlace!: () => void;
+  const placeDelivered = new Promise<void>((done) => {
+    reachedPlace = done;
+  });
   let olderPages = 0;
   await page.route(`**/api/v1/agents/${long}/history?*`, async (route) => {
     const url = new URL(route.request().url());
@@ -596,19 +600,16 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
     const response = await route.fetch({ url: url.href });
     expect(response.ok()).toBe(true);
     const { entries } = (await response.json()) as {
-      entries: { kind: string; entry_key: string }[];
+      entries: { entry_key: string }[];
     };
-    if (older && previousRow) {
-      // Do not deliver another page until the last page got a paint, even
-      // if the renderer is still hiding the timeline during positioning.
-      await expect(
-        page.locator(`[data-away-entry="${previousRow}"]`),
-      ).toBeAttached();
+    if (older) {
+      // The next cursor is requested from a committed view of the previous
+      // page. Give that view a paint before delivering the older rows.
       await paint();
+      olderPages++;
     }
-    previousRow = entries.find((entry) => entry.kind === "user")?.entry_key;
-    if (older) olderPages++;
     await route.fulfill({ response });
+    if (entries.some((entry) => entry.entry_key === left.key)) reachedPlace();
   });
   await page.addInitScript(() => {
     const positions: number[] = [];
@@ -633,9 +634,11 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
   });
   await page.goto(`/agents/${long}`);
   await expect(page.getByTestId("new-since-away-divider")).toBeAttached();
+  // Check placement after the anchor's page is delivered, not while the
+  // reader is still seeking through newer pages.
+  await placeDelivered;
   // Older pages can fill the space above the anchor. The original row must
   // keep its offset, even if it is no longer the first native row in view.
-  if (!left) throw new Error("no place was left");
   await expect
     .poll(() =>
       stream(page).evaluate((viewport, expected) => {
