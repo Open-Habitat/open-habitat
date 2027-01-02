@@ -17,7 +17,7 @@ Shell pipe readers (including command substitution such as `result=$(taskfleet r
 - 30 focused Node tests passed, including real child processes for a plain wait, `sleep N; exec`, a script with work after the wait, a pipe to `jq` (identity, field and index), an independent `jq` file/computation/interpolation case, a wait beside a running build, a shell doing builtin work, a shell reading an unrelated FIFO, a same-group orphan job, a wait released while another tree is classified, and a tree that starts working before stop. The pure-wait suite passed three consecutive repeats.
 - Focused Go daemon tests passed for the wrapped-wait stop, stop-time tree change, handoff naming/source reporting, archive, and takeover cases; `internal/cli` focused tests passed.
 - Chromium passed the 12 `archive-waits.spec.ts` and 25 `conversation-handoff.spec.ts` runs together after the final code.
-- `scripts/test-web-fast.sh` passed: reference check, lint, typecheck and all 3,302 Vitest tests.
+- `scripts/test-web-fast.sh` passed: reference check, lint, typecheck and all 3,316 Vitest tests.
 - Independent `/llm-review` with GPT-6 Astra ran through the final diff across nine calls, each finding was fixed locally, and the final call returned "No findings." Corpus receipt: `2027-01-02-llm-review-wait-tree-stop-decision`.
 
 ## Changelog
