@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { Workspace } from "../app/snapshot";
 import { ModelGlyph, ThinkingMark, thinkingLevels } from "./ModelGlyph";
 import { RouteProviderMark } from "./ProviderMark";
-import { WorkspaceActions } from "./WorkspaceActions";
-import { WorkspaceStrip } from "./WorkspaceStrip";
-import "../app/WorkspaceHeader.css";
-import "../app/WorkspacePage.css";
 
 const meta = {
   title: "Production/Model icon",
@@ -135,76 +130,4 @@ export const RouteMarks: Story = {
       ))}
     </ul>
   ),
-};
-
-const workspace: Workspace = {
-  workspace_id: "ws_story0000000000",
-  name: "aurinkokello",
-  kind: "git_main_worktree",
-  visibility: "visible",
-  git_summary: { github_repo: "example/aurinkokello" },
-} as Workspace;
-
-function Header({ multiplayer }: { multiplayer: boolean }) {
-  return (
-    <div className="ah-workspace-page">
-      <WorkspaceStrip
-        workspaceId={workspace.workspace_id}
-        name="aurinkokello"
-        folder="~/src/aurinkokello"
-        headingPath={<code>~/src/aurinkokello</code>}
-        sound="tuulikello"
-        defaultSound="tuulikello"
-        length="short"
-        enabled
-        onPreview={() => {}}
-        modelTile={
-          <button type="button" className="ws-item ws-square ws-model-square">
-            <span className="ws-label">Malli</span>
-            <span className="ws-box">
-              <ModelGlyph
-                model="claude-bridge/claude-opus-5-5"
-                thinking="high"
-                size={48}
-              />
-            </span>
-            <span className="ws-value">Opus 5.5</span>
-          </button>
-        }
-        actions={
-          <WorkspaceActions
-            page
-            workspace={workspace}
-            onNew={() => {}}
-            onNewWorktree={() => {}}
-            onHide={() => {}}
-            onDelete={() => {}}
-            settingsAvailable
-            startModel={{
-              model: "claude-bridge/claude-opus-5-5",
-              thinking: "high",
-            }}
-            multiplayer={
-              multiplayer ? (
-                <button type="button" className="ah-button ah-c2a-multiplayer">
-                  Moninpeli
-                </button>
-              ) : undefined
-            }
-          />
-        }
-      />
-    </div>
-  );
-}
-
-/** The Sarake header: starts stacked, small buttons in a column. Resize the
- * canvas to see the narrow and phone rows. */
-export const HeaderSarake: Story = {
-  render: () => <Header multiplayer />,
-  parameters: { layout: "fullscreen" },
-};
-export const HeaderWithoutMultiplayer: Story = {
-  render: () => <Header multiplayer={false} />,
-  parameters: { layout: "fullscreen" },
 };

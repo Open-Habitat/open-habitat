@@ -88,6 +88,7 @@ export function StartGoals({
   onGoal,
   preparing,
   disabled,
+  showWhen = true,
 }: {
   goals: StartGoal[];
   onGoal: (goal: StartGoal) => void;
@@ -95,6 +96,8 @@ export function StartGoals({
   preparing?: StartGoal;
   /** Why no goal can start a conversation now. */
   disabled?: string;
+  /** The workspace page shows the goal's name alone. */
+  showWhen?: boolean;
 }) {
   return (
     <div className="ah-start-goals">
@@ -113,7 +116,7 @@ export function StartGoals({
           }}
         >
           <strong>{goal.title}</strong>
-          {goal.guide !== "none" && <span>{goal.when}</span>}
+          {showWhen && goal.guide !== "none" && <span>{goal.when}</span>}
           <b aria-hidden="true">→</b>
         </button>
       ))}

@@ -9,7 +9,6 @@ import {
   readWorkspacesView,
   resetWorkspacesView,
   stretchOf,
-  workspaceAge,
   writeWorkspacesView,
 } from "./workspacesPageState";
 
@@ -47,20 +46,11 @@ describe("the archive's days, weeks and months", () => {
     expect(groups[0].days[0].items.map((x) => x.id)).toEqual(["a", "b"]);
   });
 
-  it("sorts undated rows last and formats workspace ages", () => {
+  it("sorts undated rows last", () => {
     const sorted = [{ time: 0 }, { time: 500 }, { time: 300 }].sort(
       byArchivedTime,
     );
     expect(sorted.map((x) => x.time)).toEqual([500, 300, 0]);
-    expect(workspaceAge(undefined, NOW)).toEqual({ unit: "new" });
-    expect(workspaceAge(NOW - 5 * 60_000, NOW)).toEqual({
-      unit: "minutes",
-      n: 5,
-    });
-    expect(workspaceAge(NOW - 20 * 86_400_000, NOW)).toEqual({
-      unit: "weeks",
-      n: 2,
-    });
   });
 });
 
@@ -85,5 +75,34 @@ describe("the page remembers its place in this tab", () => {
     writeWorkspacesView("alice", { ...initialWorkspacesView(), top: 100 });
     resetWorkspacesView();
     expect(readWorkspacesView("alice")).toBeUndefined();
+  });
+});
+
+describe("the way back from a conversation", () => {
+  beforeEach(() => clearWorkspacesViewForTests());
+
+  it("remembers the clicked row and scroll per person and scope", async () => {
+    const {
+      readWorkspacePlace,
+      rememberWorkspacePlace,
+      rememberWorkspaceSearch,
+      readWorkspaceSearch,
+    } = await import("./workspacesPageState");
+    rememberWorkspacePlace("alice", "list", "pi:1", 320);
+    rememberWorkspacePlace("alice", "ws_one", "pi:2", 140);
+    expect(readWorkspacePlace("alice", "list")).toEqual({
+      id: "pi:1",
+      top: 320,
+    });
+    expect(readWorkspacePlace("alice", "ws_one")).toEqual({
+      id: "pi:2",
+      top: 140,
+    });
+    expect(readWorkspacePlace("bob", "list")).toBeUndefined();
+    rememberWorkspaceSearch("alice", "paketti");
+    expect(readWorkspaceSearch("alice")).toBe("paketti");
+    resetWorkspacesView();
+    expect(readWorkspacePlace("alice", "list")).toBeUndefined();
+    expect(readWorkspaceSearch("alice")).toBeUndefined();
   });
 });

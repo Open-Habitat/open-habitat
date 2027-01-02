@@ -51,7 +51,7 @@ export default locale("ja", multiplayerText, {
   confirmAfter:
     "フルアクセスはすぐに取り消せます。ただし、エージェントがすでに行ったことは元に戻りません。",
   confirm: "フルアクセスを与える",
-  start: "共有の会話",
+  start: "ほかの人を招待",
   startFailed: "共有の会話を開始できませんでした。",
   startWithoutKey: "このサーバーでは共有の会話を使えません。",
   inviteTitle: "会話に招待",

@@ -1,0 +1,332 @@
+/* Today's archive list, kept whole inside the Arkisto part so its inside can
+   be replaced without touching the page. */
+.ws-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-line {
+  border-radius: var(--ah-r-md);
+}
+.ws-line > .ws-line-open {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "mark title ws when"
+    "mark gist gist gist";
+  align-items: center;
+  column-gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 10px;
+  border-radius: inherit;
+  color: var(--ah-ink);
+  font: 400 14px / 1.35 var(--ah-font);
+  text-align: start;
+  text-decoration: none;
+}
+.ws-line > .ws-line-open:hover {
+  background: var(--ah-surface-hover);
+}
+.ws-line > .ws-line-open:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.ws-line-mark {
+  grid-area: mark;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 19px;
+}
+.ws-line[data-state="old"] .ws-line-mark svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ah-muted);
+}
+.ws-line-title {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 550;
+}
+.ws-line[data-state="yours"] .ws-line-title {
+  font-weight: 650;
+}
+.ws-line-gist {
+  grid-area: gist;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-ink-2);
+  font-size: 13.5px;
+}
+.ws-line-gist :is(b, strong) {
+  margin-inline-end: 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.ws-line-gist strong {
+  color: var(--ah-ink);
+}
+.ws-line-gist:empty {
+  display: none;
+}
+.ws-line:has(.ws-line-gist:empty) > .ws-line-open {
+  min-height: 32px;
+}
+.ws-line-ws {
+  grid-area: ws;
+  color: var(--ah-ink-2);
+  font: 500 12.5px / 1.3 var(--ah-mono);
+  white-space: nowrap;
+}
+.ws-line-ws i {
+  color: var(--ah-muted);
+  font: 400 var(--ah-size-meta) / 1.3 var(--ah-font);
+}
+.ws-line small {
+  grid-area: when;
+  min-width: 36px;
+  text-align: end;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  white-space: nowrap;
+}
+.ws-line mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--ah-accent-soft);
+  color: inherit;
+  font-weight: 600;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
+.ws-line[data-off] > .ws-line-open {
+  color: var(--ah-muted);
+}
+.ws-line[data-off] :is(.ws-line-title, .ws-line-gist, .ws-line-ws) {
+  color: var(--ah-muted);
+  font-weight: 400;
+}
+
+.ws-archive {
+  min-width: 0;
+}
+.ws-archive-head {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 0;
+  background: var(--ah-bg);
+}
+.ws-archive-head h2 {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font: 650 16px / 1.3 var(--ah-font);
+  color: var(--ah-ink);
+}
+.ws-archive-head h2 span {
+  color: var(--ah-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ws-pick {
+  position: relative;
+  flex: none;
+}
+.ws-pick select {
+  appearance: none;
+  box-sizing: border-box;
+  height: 36px;
+  max-width: 180px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 500 13.5px / 1 var(--ah-font);
+  cursor: pointer;
+}
+.ws-pick[data-on] select {
+  background: var(--ah-current);
+  border-color: var(--ah-current-line);
+}
+.ws-pick select:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -1px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
+.ws-pick svg {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 12px;
+  width: 12px;
+  height: 12px;
+  color: var(--ah-ink-2);
+  pointer-events: none;
+}
+.ah-ws-page .ws-partial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--ah-warn-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-warn-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
+.ws-partial > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ah-warn);
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
+.ws-partial > span {
+  flex: 1 1 220px;
+}
+.ah-ws-page .ws-empty {
+  margin: 8px 0;
+  color: var(--ah-muted);
+  font-size: 14px;
+}
+
+/* The days: the day beside its rows. */
+.ws-archive > section > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ah-line);
+  font: 650 13.5px / 1.3 var(--ah-font);
+  color: var(--ah-ink);
+}
+.ws-archive > section > h3 span {
+  color: var(--ah-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ws-archive > section + section {
+  margin-top: 14px;
+}
+.ws-day {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  padding: 2px 0;
+}
+.ws-day + .ws-day {
+  border-top: 1px solid var(--ah-line-soft);
+}
+.ws-day h4 {
+  margin: 0;
+  padding: 7px 0 0;
+  color: var(--ah-ink-2);
+  font: 500 13px / 1.35 var(--ah-font);
+  font-variant-numeric: tabular-nums;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
+.ws-day .ws-line > .ws-line-open {
+  min-height: 42px;
+}
+.ws-day .ws-line:not(:has(.ws-line-mark > *)) > .ws-line-open {
+  grid-template-columns: 0 minmax(0, 1fr) auto auto;
+  margin-inline-start: -9px;
+  padding-inline-start: 0;
+}
+.ws-more {
+  justify-self: start;
+  min-height: 36px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 600 13px / 1 var(--ah-font);
+  cursor: pointer;
+}
+
+/* Search results: open ones first, then the archive in the search's order. */
+.ws-found {
+  display: grid;
+  gap: 14px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
+.ws-found h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ah-line);
+  font: 650 13.5px / 1.3 var(--ah-font);
+  color: var(--ah-ink);
+}
+/* biome-ignore lint/style/noDescendingSpecificity: Existing archive layout ordering; later rules keep their cascade. */
+.ws-found h3 span {
+  color: var(--ah-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ws-found .ws-lines {
+  padding: 4px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+.ws-found .ws-line + .ws-line {
+  box-shadow: 0 -1px 0 var(--ah-line-soft);
+}
+
+@container (max-width: 640px) {
+  .ws-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-day h4 {
+    padding-top: 8px;
+    font-size: 12.5px;
+    color: var(--ah-muted);
+  }
+}
+@container (max-width: 600px) {
+  .ah-ws-page {
+    padding-bottom: 80px;
+  }
+}
+@media (max-width: 800px) {
+  .ah-ws-page .ws-line > .ws-line-open {
+    min-height: 52px;
+    padding-inline: 6px;
+  }
+  .ah-ws-page .ws-find input,
+  .ah-ws-page .ws-pick select {
+    height: 44px;
+    font-size: 16px;
+  }
+  .ah-ws-page .ws-pick svg {
+    top: 16px;
+  }
+  .ah-ws-page .ws-archive-head h2 {
+    flex: 1 0 100%;
+  }
+  .ah-ws-page .ws-more {
+    min-height: 44px;
+  }
+}

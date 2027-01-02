@@ -86,12 +86,6 @@ export default locale("zh-CN", attentionSoundText, {
   stripIcon: "图标",
   stripName: "名称",
   stripSound: "声音",
-  iconFrom: {
-    derived: "来自名称",
-    letters: "字母",
-    emoji: "表情符号",
-    logo: "徽标",
-  },
   nameLabel: (name) => `显示名称：${name}。更改`,
   nameField: "显示名称",
   nameHint: (folder) => `文件夹${folder}保持不变。名称留空则恢复为文件夹名称。`,

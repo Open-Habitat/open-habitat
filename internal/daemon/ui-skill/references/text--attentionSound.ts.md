@@ -9,7 +9,7 @@ import { catalog } from "../i18n";
 // The attention sound (attention-sound): Settings › Äänet
 // (components/SoundSettings.tsx), the account menu's Äänet row
 // (components/Account.tsx), the workspace strip and its sound picker
-// (components/WorkspaceStrip.tsx). Workspace names come in as arguments.
+// (app/WorkspaceSettingRows.tsx, components/WorkspaceStrip.tsx). Workspace names come in as arguments.
 // The sound plays once when a conversation moves to Sinun vuorosi; mute and
 // volume are this browser's own, every other choice follows the person.
 const fi = {
@@ -103,12 +103,6 @@ const fi = {
   stripIcon: "Kuvake",
   stripName: "Nimi",
   stripSound: "Ääni",
-  iconFrom: {
-    derived: "Nimestä",
-    letters: "Kirjaimet",
-    emoji: "Emoji",
-    logo: "Logo",
-  },
   nameLabel: (name: string) => `Näyttönimi: ${name}. Muuta`,
   nameField: "Näyttönimi",
   nameHint: (folder: string) =>
@@ -221,12 +215,6 @@ export const attentionSoundText = catalog(fi, {
   stripIcon: "Icon",
   stripName: "Name",
   stripSound: "Sound",
-  iconFrom: {
-    derived: "From name",
-    letters: "Letters",
-    emoji: "Emoji",
-    logo: "Logo",
-  },
   nameLabel: (name: string) => `Display name: ${name}. Change`,
   nameField: "Display name",
   nameHint: (folder: string) =>

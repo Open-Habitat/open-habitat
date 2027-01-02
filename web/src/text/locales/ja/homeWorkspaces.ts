@@ -1,27 +1,9 @@
 import { locale } from "../../../i18n";
 import { homeWorkspacesText } from "../../homeWorkspaces";
 export default locale("ja", homeWorkspacesText, {
-  readReply: "返信を読む",
-  reply: "返信",
-  open: "開く",
-  newReply: "新しい返信",
-  noMessages: "まだメッセージがありません",
   readOnly: "読み取り専用",
   archive: "アーカイブ",
-  waitingBackground: "バックグラウンド処理を待っています",
-  waitingOn: (names) => `：${names} · 終わると自動で続けます。`,
-  working: "エージェントが作業中",
-  usingTool: " · ツールを使用中",
-  writing: " · 返信を作成中",
-  next: "次",
-  recapUnreadable: "要約を読み込めませんでした",
-  recapSoon: "完了したばかり · まもなく要約が届きます",
   archiveFailed: "アーカイブしていません。会話を一覧に戻しました。",
-  merged: (base) => `${base}にマージ済み`,
-  ahead: (n) => `${n}コミット先行`,
-  behind: (n) => `${n}コミット遅れ`,
-  changes: (n) => `変更${n}件`,
-  worktreeBranch: "ワークツリーのエージェント、ブランチ：",
   archiving: "アーカイブしています。",
   archiveUnavailable: "アーカイブできません。",
 });

@@ -1232,35 +1232,17 @@ const fi = {
     E01: {
       name: "Työtilat",
       lead: "Työtilat kokoaa odottavat keskustelut, kaikki työtilasi ja yhteisen arkiston yhdelle sivulle.",
-      know: "Yläreunan yhteenveto kertoo, moniko keskustelu odottaa sinua ja moniko on käynnissä.",
-    },
-    E03: {
-      name: "Keskustelukortti",
-      lead: "Keskustelun tila ja viimeisin tilannekatsaus: mitä tehtiin ja mitä seuraavaksi.",
-      know: "Katsauksen ansiosta näet tilanteen avaamatta keskustelua.",
+      know: "Sivu avautuu otsikoina ja lukuina. Osa avautuu painamalla, ja avattu pysyy auki tässä selaimessa.",
     },
     E04: {
       name: "Vain luku",
       lead: "Keskustelua ohjataan nyt muualta, esimerkiksi päätteestä, joten selaimessa voit lukea sitä.",
       know: "Kun muu ohjaus päättyy, voit taas kirjoittaa siihen selaimesta.",
     },
-    E05: {
-      name: "Katsauksen ikä",
-      lead: "Kertoo, kuinka vanha kortin tilannekatsaus on.",
-    },
-    E06: {
-      name: "Avaa",
-      lead: "Vie keskusteluun, jossa voit jatkaa siitä, mihin jäätiin.",
-      try: "Avaa keskustelu",
-    },
     E07: {
       name: "Ei vielä työtiloja",
       lead: "Työtilat-sivu silloin, kun yhtään työtilaa ei vielä ole.",
       know: "Lisää ensimmäinen työtila luo työtilan: kloonaa repositorion tai luo tyhjän kansion.",
-    },
-    E08: {
-      name: "Sulje katsaus",
-      lead: "Piilottaa tilannekatsauksen näkyvistä; keskusteluun se ei vaikuta.",
     },
     T01: {
       name: "Työtilan nimi",
@@ -1280,11 +1262,6 @@ const fi = {
       name: "Avaa GitHubissa",
       lead: "Avaa työtilan repon GitHubissa uuteen välilehteen.",
       grey: "Harmaa, kun työtilaa ei ole kloonattu GitHubista.",
-    },
-    T04: {
-      name: "Muuta näyttönimeä…",
-      lead: "Antaa työtilalle nimen, joka näkyy vain Habitatissa.",
-      know: "Kansion nimi ei muutu, joten päätteessä ja agentilla kaikki toimii kuten ennen.",
     },
     T05: {
       name: "Piilota työtila",
@@ -1329,12 +1306,12 @@ const fi = {
     },
     T13: {
       name: "Avoimet keskustelut",
-      lead: "Tämän työtilan keskustelut, joita ei ole arkistoitu, kortteina.",
+      lead: "Tämän työtilan keskustelut, joita ei ole arkistoitu, riveinä."
     },
     T14: {
       name: "Arkisto",
       lead: "Kaikkien työtilojen arkistoidut keskustelut, ryhmiteltynä ajan mukaan.",
-      know: "Avaa arkisto tai siirry siihen. Keskustelun voi lukea tai palauttaa sen alareunasta; mitään ei ole poistettu.",
+      know: "Arkisto avautuu osana ja pysyy auki tässä selaimessa. Keskustelun voi lukea tai palauttaa sen alareunasta; mitään ei ole poistettu.",
     },
     T15: {
       name: "Worktreet",
@@ -1477,11 +1454,6 @@ const fi = {
       lead: "Työtilan keskustelut, joiden agentti on suljettu eikä mitään ole lukematta.",
       know: "Ne eivät ole arkistossa. Rivi avaa keskustelun.",
       try: "Avaa lista",
-    },
-    T35: {
-      name: "Muuta näyttönimeä",
-      lead: "Kirjoita nimi, joka näkyy työtilalle Habitatissa; Tallenna ottaa sen käyttöön.",
-      know: "Kansion nimi ei muutu.",
     },
     T36: {
       name: "Poista työtila",
@@ -3188,8 +3160,8 @@ const fi = {
     },
     AS03: {
       name: "Työtilan asetukset",
-      lead: "Työtilan kuvake, nimi ja ääni samassa nauhassa.",
-      know: "Kokeellinen. Nauha on näiden ainoa muutospaikka, kun se näkyy.",
+      lead: "Työtilan nimi, kuvake, ääni, malli ja muut toiminnot.",
+      know: "Asetukset avautuu osana ja pysyy auki tässä selaimessa.",
     },
     AS04: {
       name: "Kuvake",
@@ -5100,32 +5072,17 @@ export const explainModeText = catalog(
       E01: {
         name: "Workspaces",
         lead: "Workspaces gathers waiting conversations, all your workspaces and the shared archive on one page.",
-        know: "The summary at the top says how many conversations wait for you and how many are running.",
-      },
-      E03: {
-        name: "Conversation card",
-        lead: "The conversation's state and latest recap: what was done and what comes next.",
-        know: "The recap lets you see where things stand without opening the conversation.",
+        know: "The page opens as headings and counts. A part opens by pressing it, and an open part stays open in this browser.",
       },
       E04: {
         name: "Read only",
         lead: "The conversation is being driven elsewhere, for example from a terminal, so here you can read it.",
         know: "When that ends, you can write to it from the browser again.",
       },
-      E05: { name: "Recap age", lead: "Shows how old the card's recap is." },
-      E06: {
-        name: "Open",
-        lead: "Takes you into the conversation, to carry on where it left off.",
-        try: "Open the conversation",
-      },
       E07: {
         name: "No workspaces yet",
         lead: "The Workspaces page when there is no workspace yet.",
         know: "Add the first workspace creates one: clone a repository or make an empty folder.",
-      },
-      E08: {
-        name: "Close recap",
-        lead: "Hides the recap from view; the conversation is not affected.",
       },
       T01: {
         name: "Workspace name",
@@ -5145,11 +5102,6 @@ export const explainModeText = catalog(
         name: "Open on GitHub",
         lead: "Opens the workspace's repository on GitHub in a new tab.",
         grey: "Grey when the workspace was not cloned from GitHub.",
-      },
-      T04: {
-        name: "Change display name…",
-        lead: "Gives the workspace a name that shows only in Habitat.",
-        know: "The folder keeps its name, so the terminal and the agent work as before.",
       },
       T05: {
         name: "Hide workspace",
@@ -5194,12 +5146,12 @@ export const explainModeText = catalog(
       },
       T13: {
         name: "Open conversations",
-        lead: "This workspace's conversations that are not archived, as cards.",
+        lead: "This workspace's conversations that are not archived, as rows."
       },
       T14: {
         name: "Archive",
         lead: "Archived conversations from every workspace, grouped by time.",
-        know: "Opens the archive or jumps to it. Read a conversation or restore it from its foot; nothing is deleted.",
+        know: "The archive opens as a part and stays open in this browser. Read a conversation or restore it from its foot; nothing is deleted.",
       },
       T15: {
         name: "Worktrees",
@@ -5342,11 +5294,6 @@ export const explainModeText = catalog(
         lead: "The workspace's conversations whose agent has closed and that have nothing unread.",
         know: "They are not archived. A row opens the conversation.",
         try: "Open the list",
-      },
-      T35: {
-        name: "Change display name",
-        lead: "Type the name Habitat shows for the workspace; Save puts it to use.",
-        know: "The folder keeps its name.",
       },
       T36: {
         name: "Delete workspace",
@@ -7053,8 +7000,8 @@ export const explainModeText = catalog(
       },
       AS03: {
         name: "Workspace settings",
-        lead: "The workspace's icon, name and sound in one strip.",
-        know: "Experimental. While it shows, the strip is the one place to change them.",
+        lead: "The workspace's name, icon, sound, model and other actions.",
+        know: "Settings opens as a part and stays open in this browser.",
       },
       AS04: {
         name: "Icon",

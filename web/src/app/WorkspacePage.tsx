@@ -1,34 +1,40 @@
-import { type ComponentProps, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router";
 import { ArchiveNotice } from "../components/ArchiveNotice";
+import { agentPresentation } from "../components/agentPresentation";
 import { ControlButton, LinkRow } from "../components/ControlElements";
 import {
   GitStatusDetails,
   type GitSummaryFacts,
 } from "../components/GitStatus";
+import { HabitatMark, type MarkAsk } from "../components/HabitatMark";
 import {
-  type ConversationCounts,
-  cardCounts,
   type HomeConversation,
-  HomeConversationGrid,
-  homeSections,
   useCardArchiveAction,
 } from "../components/HomeWorkspaces";
 import { Icon } from "../components/Icon";
+import { agentMark, waitTargetOf } from "../components/markState";
 import { Dialog } from "../components/Overlays";
 import { PendingNote } from "../components/PendingNote";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
-import {
-  WorkspaceActions,
-  WorkspacePathCopy,
-} from "../components/WorkspaceActions";
+import { WorkspacePathCopy } from "../components/WorkspaceActions";
 import { WorkspaceGitLayer } from "../components/WorkspaceGitLayer";
 import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
+import { WorkspaceIcon } from "../components/WorkspaceIcon";
 import { WorkspaceIconPicker } from "../components/WorkspaceIconPicker";
 import { WorkspaceIconSuggestions } from "../components/WorkspaceIconSuggestions";
-import { type IconFrom, WorkspaceStrip } from "../components/WorkspaceStrip";
 import type { OwnerConversation } from "../components/WorktreeAttention";
-import { liveText } from "../i18n";
+import { liveText, useText } from "../i18n";
+import { listComma } from "../i18n/facts";
+import { attentionSoundText } from "../text/attentionSound";
+import { homeWorkspacesText } from "../text/homeWorkspaces";
+import { workspaceActionsText } from "../text/workspaceActions";
 import { workspacePageText } from "../text/workspacePage";
 import { ACPConversationList } from "./AntigravityConversation";
 import {
@@ -40,9 +46,10 @@ import { playSound } from "./attentionSound";
 import { useGitStatus } from "./ConversationGitStatus";
 import type { PendingPhase } from "./mutations";
 import { type Choice, PiModelSelector } from "./PiModelSelector";
+import type { RailProjection } from "./railNow";
 import { StartMultiplayer } from "./StartMultiplayer";
 import { settingsHref } from "./settingsRoute";
-import type { Workspace } from "./snapshot";
+import type { Snapshot, Workspace } from "./snapshot";
 import type { HostChange } from "./store";
 import { TaskfleetOwnerWorkspace } from "./TaskfleetOwnerTrial";
 import { useWorkspaceModel } from "./useWorkspaceModel";
@@ -50,7 +57,14 @@ import { type DeletionOutcome, WorkspaceDeletion } from "./WorkspaceDeletion";
 import { WorkspaceGitHub } from "./WorkspaceGitHub";
 import { WorkspaceLanding } from "./WorkspaceLanding";
 import { WorkspaceModelTile } from "./WorkspaceModelTile";
+import {
+  SettingsRow,
+  WorkspaceNameRow,
+  WorkspaceSoundRow,
+} from "./WorkspaceSettingRows";
+import { WorkspacesArchive } from "./WorkspacesArchive";
 import { WorktreeCleanup } from "./WorktreeCleanup";
+import { pruneWorkspaceFolds, useWorkspaceFolds } from "./workspaceFolds";
 import { type IconSeen, useIconSuggestions } from "./workspaceIconSuggestions";
 import {
   iconPicker,
@@ -61,9 +75,10 @@ import {
   previewIcon,
 } from "./workspaceIcons";
 import { commitNote, useWorkspaceIconWrite } from "./workspaceIconWrite";
+import { rememberWorkspacePlace } from "./workspacesPageState";
+import { ConversationLine, Fold, useReturnFocus } from "./workspacesParts";
+import "./WorkspaceCalm.css";
 import "./WorkspacePage.css";
-import "./WorkspaceHeader.css";
-import { factSeparator, listComma } from "../i18n/facts";
 
 const txt = liveText(workspacePageText);
 
@@ -85,11 +100,11 @@ function IconWrittenNotice({
 }) {
   const name =
     written.value === "auto"
-      ? txt.iconAuto
+      ? liveText(workspacePageText).iconAuto
       : written.value === logo
-        ? txt.iconLogo
+        ? liveText(workspacePageText).iconLogo
         : /\.(svg|png|webp|jpe?g)$/i.test(written.value)
-          ? txt.iconImage
+          ? liveText(workspacePageText).iconImage
           : written.value;
   const problem = commitNote(written.commit);
   const detail =
@@ -126,7 +141,6 @@ function IconWrittenNotice({
 export function WorkspacePage({
   workspace,
   conversations,
-  turns,
   csrf,
   identity,
   onNew,
@@ -157,10 +171,13 @@ export function WorkspacePage({
   onLogin,
   ownerConversation,
   onRestoreConversation,
+  binding,
+  snapshot,
+  now,
+  daemonSessions,
 }: {
   workspace: Workspace;
   conversations: HomeConversation[];
-  turns?: ConversationCounts;
   csrf?: string;
   /** The person whose new-conversation draft a chosen goal prepares. */
   identity?: string;
@@ -191,8 +208,7 @@ export function WorkspacePage({
   refresh: () => void;
   /** The workspace left ~/src: the app shows the outcome and leaves the page. */
   onDeleted?: (outcome: DeletionOutcome) => void;
-  /** The workspace's icon, while the experimental workspace icons are on:
-   * the heading shows it and it opens the icon picker. */
+  /** The workspace's icon, as the rail reads it. */
   icon?: WorkspaceIconModel;
   /** A confirmed icon choice, for the host model the rail reads. */
   onIconChanged?: (change: HostChange) => void;
@@ -203,14 +219,18 @@ export function WorkspacePage({
    * unconfirmed restore still opens it, where the conversation shows its
    * own archive state and Restore. */
   onRestoreConversation?: (id: string) => Promise<boolean>;
+  binding: string;
+  snapshot: Snapshot;
+  now: RailProjection;
+  daemonSessions: { agent_id: string; workspace_id: string }[];
 }) {
   const navigate = useNavigate();
+  const pageTxt = useText(workspacePageText);
+  const actionTxt = useText(workspaceActionsText);
+  const homeTxt = useText(homeWorkspacesText);
+  const soundTxt = useText(attentionSoundText);
   const taskfleetOwnerTrial = useExperimentalFeature("taskfleet-owner-pi");
   const archiveAction = useCardArchiveAction(onArchive);
-  const section = homeSections([workspace], conversations)[0];
-  const done = conversations.filter(
-    (c) => !section.open.some((open) => open.id === c.id),
-  );
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryChoice, setRecoveryChoice] = useState<Choice>();
   const deleteButton = useRef<HTMLButtonElement>(null);
@@ -219,10 +239,15 @@ export function WorkspacePage({
   const [multiplayerNoticeHost, setMultiplayerNoticeHost] =
     useState<HTMLDivElement | null>(null);
   const hidden = workspace.visibility === "hidden";
+  const folds = useWorkspaceFolds(binding);
+  const scope = `ws:${workspace.workspace_id}`;
+  const settingsOpen = folds.isOpen(`own:${workspace.workspace_id}:settings`);
   const isGit =
     workspace.kind === "git_main_worktree" ||
     workspace.kind === "git_linked_worktree";
-  const gitStatus = useGitStatus(workspace, csrf, { eager: true });
+  const gitStatus = useGitStatus(workspace, csrf, {
+    eager: folds.isOpen(`own:${workspace.workspace_id}:git`),
+  });
   const git = gitStatus.detail;
   const iconWrite = useWorkspaceIconWrite({
     workspace,
@@ -235,13 +260,11 @@ export function WorkspacePage({
   const soundPreferences = useSessionPreferences();
   const sound = soundPreferences.sound;
   const ownSound = sound.workspaces[workspace.workspace_id];
-  // The suggestion row (Sirut): while the config names no icon, until the
-  // person says Ei nyt for this visit; `icon: auto` hides it for good. The
-  // picker can bring it back for this visit.
   const [suggestDismissed, setSuggestDismissed] = useState(false);
   const [suggestAgain, setSuggestAgain] = useState(false);
   const suggestWanted =
     !!icon &&
+    settingsOpen &&
     iconWrite.available &&
     !iconWrite.pending &&
     (suggestAgain ||
@@ -252,7 +275,6 @@ export function WorkspacePage({
     suggestWanted,
     identity,
   );
-  // One object per page, so the wish field keeps its dictation engine.
   const speech = useMemo(
     () => ({ onOpenSettings: () => navigate(settingsHref("sanelu")) }),
     [navigate],
@@ -261,7 +283,6 @@ export function WorkspacePage({
     setSuggestAgain(false);
     void iconWrite.choose(value);
   };
-  // A second click while the first is unconfirmed queues behind it.
   const archive = (next: boolean) => {
     if (!onVisibility) return;
     setHideNotice(next);
@@ -272,25 +293,10 @@ export function WorkspacePage({
   const displayPath = workspace.path?.endsWith(`/src/${workspace.name}`)
     ? `~/src/${workspace.name}`
     : (workspace.path ?? workspace.name);
-  const {
-    yours: waiting,
-    working,
-    background,
-  } = turns ?? cardCounts(conversations);
   const summary = !gitStatus.readError ? gitStatus.facts : undefined;
-  const label = summary
-    ? `${txt.gitLabel(summary.branch, summary.dirty_count)}${summary.ahead ? ` ↑${summary.ahead}` : ""}${summary.behind ? ` ↓${summary.behind}` : ""}`
-    : txt.gitUnknown;
-  const summaryText = [
-    waiting ? txt.waiting(waiting) : "",
-    working ? txt.working(working) : "",
-    background ? txt.background(background) : "",
-  ]
-    .filter(Boolean)
-    .join(factSeparator());
   const gitControl = isGit ? (
     <WorkspaceGitLayer
-      label={label}
+      label={pageTxt.gitDetails}
       title={`Git · ${workspace.name}`}
       open={gitStatus.open}
       onOpenChange={gitStatus.setOpen}
@@ -327,6 +333,8 @@ export function WorkspacePage({
       onChoose={acceptIcon}
       isDisabled={!iconWrite.available}
       disabledReason={txt.iconUnavailable}
+      variant="row"
+      rowLabel={soundTxt.stripIcon}
       footer={(close) => (
         <ControlButton
           data-testid="workspace-icon-ask-model"
@@ -344,105 +352,187 @@ export function WorkspacePage({
     />
   ) : null;
   const startChoice = useWorkspaceModel(workspace.workspace_id, identity);
-  const actions = (
-    <WorkspaceActions
-      page
-      workspace={workspace}
-      onNew={onNewInteractive ?? onNew}
-      onNewWorktree={onNewWorktree}
-      startModel={{
-        model: startChoice.model,
-        thinking: startChoice.thinking,
-        models: startChoice.models,
-      }}
-      multiplayer={
-        csrf && identity && !hidden ? (
-          <StartMultiplayer
-            key={`${identity}:${csrf}:${workspace.workspace_id}`}
-            workspace={workspace.workspace_id}
-            csrf={csrf}
-            identity={identity}
-            blocked={!!startReason}
-            noticeHost={multiplayerNoticeHost}
-          />
-        ) : null
-      }
-      newReason={onNewInteractive ? undefined : startReason}
-      onHide={onVisibility ? () => archive(!hidden) : undefined}
-      settingsAvailable={!!csrf && workspace.mutation_state === "allowed"}
-      deleteRef={deleteButton}
-      onDelete={
-        csrf && onDeleted && workspace.observation_token
-          ? () => setDeleteOpen(true)
-          : undefined
-      }
-    />
-  );
+  const startAction = onNewInteractive ?? onNew;
+  const startBlocked = onNewInteractive ? undefined : startReason;
+  const settingsAvailable = !!csrf && workspace.mutation_state === "allowed";
   const refreshDefault = onRefreshDefault ? (
     <ControlButton size="row" variant="quiet" onPress={onRefreshDefault}>
       {txt.refreshDefault}
     </ControlButton>
   ) : undefined;
-  return (
-    <div className="ah-workspace-page">
-      <WorkspaceStrip
-        modelTile={
-          <WorkspaceModelTile
-            workspace={workspace.workspace_id}
-            identity={identity}
-            csrf={csrf}
-            selection={startChoice}
-            onEdit={() =>
-              navigate(`${settingsHref("tekoaly")}?from=view#models`)
-            }
-          />
+
+  const goto = (id: string, href: string) => {
+    const main = document.getElementById("main");
+    rememberWorkspacePlace(binding, scope, id, main?.scrollTop ?? 0);
+    navigate(href);
+  };
+  useEffect(() => {
+    pruneWorkspaceFolds(
+      binding,
+      new Set(snapshot.workspaces.map((w) => w.workspace_id)),
+    );
+  }, [binding, snapshot.workspaces]);
+  useReturnFocus(binding, scope);
+
+  const broken = useMemo(
+    () =>
+      conversations.filter((c) => {
+        const row = [...now.yours, ...now.running, ...now.quiet].find(
+          (r) => r.agentId === c.id,
+        );
+        if (row) return !!row.failed;
+        const agent = snapshot.agents.find((a) => a.agent_id === c.id);
+        if (!agent) return false;
+        return (
+          agent.failure !== undefined ||
+          agent.interrupted_turn === true ||
+          (!!agent.rest &&
+            !agent.rest.awake &&
+            (agent.rest.cause === "crash" ||
+              (agent.rest.cause !== "person" && !!agent.interrupted_turn)))
+        );
+      }),
+    [
+      conversations,
+      now.yours,
+      now.running,
+      now.quiet,
+      snapshot.agents,
+    ],
+  );
+  const brokenIds = new Set(broken.map((c) => c.id));
+  const waiting = useMemo(
+    () =>
+      conversations.filter((c) => !brokenIds.has(c.id) && c.status?.yourTurn),
+    [conversations, brokenIds],
+  );
+  const waitingIds = new Set(waiting.map((c) => c.id));
+  const done = useMemo(
+    () =>
+      conversations.filter(
+        (c) =>
+          !brokenIds.has(c.id) &&
+          !waitingIds.has(c.id) &&
+          c.process === "confirmed_exited" &&
+          !(c.status?.newReply ?? c.attention === "new"),
+      ),
+    [conversations, brokenIds, waitingIds],
+  );
+  const doneIds = new Set(done.map((c) => c.id));
+  const open = useMemo(
+    () =>
+      conversations.filter(
+        (c) =>
+          !brokenIds.has(c.id) && !waitingIds.has(c.id) && !doneIds.has(c.id),
+      ),
+    [conversations, brokenIds, waitingIds, doneIds],
+  );
+  const archivedHere = useMemo(
+    () =>
+      snapshot.agents.filter(
+        (a) =>
+          a.workspace_id === workspace.workspace_id && a.archive === "archived",
+      ),
+    [snapshot.agents, workspace.workspace_id],
+  );
+  const archiveIncomplete =
+    snapshot.sources.find((f) => f.source === "annotation")?.state !==
+      "confirmed" ||
+    snapshot.sources.find((f) => f.source === "pi_history")?.state !==
+      "confirmed";
+
+  const markOf = (c: HomeConversation) => {
+    if (brokenIds.has(c.id)) return <HabitatMark state="error" size={16} />;
+    const unread = c.status?.newReply ?? c.attention === "new";
+    const activity = c.status?.activity ?? agentPresentation(c).activity;
+    const state =
+      c.status?.yourTurn || unread
+        ? "waiting"
+        : agentMark({
+            activity,
+            waitTarget: waitTargetOf({
+              waitingOn: c.waitingOn,
+              spinoffWorking: c.spinoffsWorking,
+              wakeAt: c.wakeAt,
+            }),
+          });
+    return (
+      <HabitatMark
+        state={state}
+        size={16}
+        ask={c.pendingQuestion ? ("question" as MarkAsk) : undefined}
+      />
+    );
+  };
+  const line = (
+    c: HomeConversation,
+    state: "yours" | "running" | "quiet",
+    ws = false,
+  ) => {
+    const reason =
+      archiveAction.pendingId === c.id
+        ? homeTxt.archiving
+        : (archiveReason?.(c) ??
+          (archiveAction.run ? "" : homeTxt.archiveUnavailable));
+    return (
+      <ConversationLine
+        key={c.id}
+        id={c.id}
+        title={c.title}
+        href={c.href}
+        state={state}
+        mark={markOf(c)}
+        said={c.status?.label}
+        wsName={ws ? (workspace.display_name ?? workspace.name) : undefined}
+        error={
+          archiveAction.errorId === c.id ? homeTxt.archiveFailed : undefined
         }
-        headingPath={
-          <div className="ws-heading-path" data-testid="workspace-path">
-            <code title={workspace.path}>{displayPath}</code>
-            <WorkspacePathCopy path={workspace.path} inline />
-          </div>
-        }
-        actions={actions}
-        workspaceId={workspace.workspace_id}
-        icon={iconPickerElement}
-        iconFrom={
-          icon
-            ? iconFrom(
-                workspace,
-                iconPicker(icon, workspace, iconWrite.pending).icon,
-              )
-            : undefined
-        }
-        name={workspace.display_name ?? workspace.name}
-        folder={displayPath}
-        onRename={
-          onRename && csrf && workspace.mutation_state === "allowed"
-            ? (value) => onRename(value)
-            : undefined
-        }
-        sound={ownSound ?? sound.default}
-        ownSound={ownSound}
-        defaultSound={sound.default}
-        length={sound.length}
-        enabled={sound.enabled}
-        onChooseSound={
-          soundPreferences.identity &&
-          soundPreferences.csrf &&
-          soundPreferences.loaded
-            ? (id) => {
-                if (soundPreferences.identity && soundPreferences.csrf)
-                  void chooseWorkspaceSound(
-                    soundPreferences.identity,
-                    workspace.workspace_id,
-                    id,
-                    soundPreferences.csrf,
-                  );
+        testId={`home-conversation-${c.id}`}
+        onOpen={goto}
+        onArchive={
+          archiveAction.run
+            ? () => {
+                void archiveAction.run?.(c.id);
               }
             : undefined
         }
-        onPreview={(id, where) => playSound(id, sound.length, where)}
+        archiveReason={reason}
+        archiveLabel={homeTxt.archive}
+        readOnlyLabel={c.browserSession ? undefined : homeTxt.readOnly}
       />
+    );
+  };
+
+  return (
+    <div
+      className="ah-ws-page cw cw-own ah-workspace-page"
+      data-testid="own-page"
+      data-dir="1"
+    >
+      <header className="cw-head">
+        {icon ? <WorkspaceIcon icon={icon} size="m" /> : <Icon name="folder" />}
+        <h1 className="cw-mono" data-testid="workspace-title">
+          {workspace.display_name ?? workspace.name}
+        </h1>
+        <button
+          type="button"
+          className="cw-button"
+          data-testid="conversation-start"
+          disabled={!startAction || !!startBlocked}
+          title={
+            startBlocked ||
+            (startChoice.model
+              ? actionTxt.newConversationWith(
+                  `${startChoice.model}${startChoice.thinking ? ` · ${startChoice.thinking}` : ""}`,
+                )
+              : actionTxt.newConversation)
+          }
+          onClick={() => startAction?.(workspace.workspace_id)}
+        >
+          <Icon name="plus" />
+          <span>{actionTxt.newConversation}</span>
+        </button>
+      </header>
       <div
         className="ah-workspace-multiplayer-notice"
         ref={setMultiplayerNoticeHost}
@@ -499,49 +589,6 @@ export function WorkspacePage({
         <p role="status" data-testid="workspace-icon-note">
           {iconWrite.note}
         </p>
-      ) : null}
-      {icon && suggestWanted && suggestions.state ? (
-        <WorkspaceIconSuggestions
-          model={(() => {
-            const state = suggestions.state;
-            const round = state.rounds[state.at];
-            return {
-              status: state.status,
-              reason: state.reason,
-              items: round
-                ? round.suggestions.map((s) => ({
-                    value: s.icon,
-                    why: s.why,
-                    icon: previewIcon(icon, workspace, s.icon),
-                    label:
-                      s.icon === workspace.icon_logo?.path
-                        ? txt.repoLogo
-                        : isImageCandidate(s.icon)
-                          ? imageSuggestionReason(s.icon)
-                          : undefined,
-                  }))
-                : state.status === "failed"
-                  ? localSuggestions(icon, workspace)
-                  : undefined,
-              reply: round?.reply,
-              wishing: !!state.wish,
-              startedAt: state.startedAt,
-              round: { at: state.at, count: state.rounds.length },
-              seen: seenText(state.seen),
-              model: round?.model,
-            };
-          })()}
-          onAccept={acceptIcon}
-          onAsk={suggestions.ask}
-          onRound={suggestions.move}
-          onOpenSettings={() => navigate(settingsHref("tekoaly"))}
-          csrf={csrf}
-          speech={speech}
-          onDismiss={() => {
-            setSuggestDismissed(true);
-            setSuggestAgain(false);
-          }}
-        />
       ) : null}
       {visibilityProblem ? <p role="alert">{visibilityProblem}</p> : null}
       {renameProblem ? <p role="alert">{renameProblem}</p> : null}
@@ -609,90 +656,431 @@ export function WorkspacePage({
           </ControlButton>
         </Dialog>
       ) : null}
-      {workspace.facts.some(
-        (f) => f.source === "filesystem" && f.state === "confirmed",
-      ) ? (
-        <WorkspaceLanding
-          key={workspace.workspace_id}
-          workspaceId={workspace.workspace_id}
-          identity={identity}
-          onNew={onNew}
-          startReason={startReason}
-        />
-      ) : null}
-      <div className="ah-workspace-git">
-        {gitControl}
-        <span className="ah-workspace-summary">{summaryText}</span>
+
+      <div className="cw-parts">
+        {broken.length ? (
+          <ul className="cw-lines cw-broken" data-testid="own-broken">
+            {broken.map((c) => line(c, "yours", false))}
+          </ul>
+        ) : null}
+        {waiting.length ? (
+          <Fold
+            id={`own:${workspace.workspace_id}:waits`}
+            name={pageTxt.waitingSection}
+            count={waiting.length ? String(waiting.length) : undefined}
+            kind="part"
+            mark={<HabitatMark state="waiting" size={18} />}
+            open={folds.isOpen(`own:${workspace.workspace_id}:waits`)}
+            onToggle={() => folds.toggle(`own:${workspace.workspace_id}:waits`)}
+          >
+            {() => (
+              <ul className="cw-lines">
+                {waiting.map((c) => line(c, "yours", false))}
+              </ul>
+            )}
+          </Fold>
+        ) : null}
+        {open.length || done.length ? (
+          <Fold
+            id={`own:${workspace.workspace_id}:open`}
+            name={pageTxt.otherOpen}
+            count={String(open.length)}
+            kind="part"
+            mark={
+              open.some((c) => c.status?.activity === "working") ? (
+                <HabitatMark state="working" size={18} />
+              ) : null
+            }
+            open={folds.isOpen(`own:${workspace.workspace_id}:open`)}
+            onToggle={() => folds.toggle(`own:${workspace.workspace_id}:open`)}
+          >
+            {() => (
+              <>
+                {open.length ? (
+                  <ul className="cw-lines" data-testid="open-conversations">
+                    {open.map((c) =>
+                      line(
+                        c,
+                        c.status?.activity === "working" ? "running" : "quiet",
+                        false,
+                      ),
+                    )}
+                  </ul>
+                ) : (
+                  <p data-testid="workspace-conversations-empty">
+                    {pageTxt.empty}
+                  </p>
+                )}
+                {taskfleetOwnerTrial && identity && csrf ? (
+                  <TaskfleetOwnerWorkspace
+                    key={`${identity}:${workspace.workspace_id}`}
+                    workspace={workspace.workspace_id}
+                    csrf={csrf}
+                  />
+                ) : null}
+                {antigravity ? (
+                  <ACPConversationList
+                    key={identity}
+                    workspace={workspace.workspace_id}
+                  />
+                ) : null}
+                {done.length ? (
+                  <details className="ah-workspace-done">
+                    <summary>{pageTxt.done(done.length)}</summary>
+                    <ul>
+                      {done.map((c) => (
+                        <li key={c.id}>
+                          <LinkRow href={c.href}>{c.title}</LinkRow>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+              </>
+            )}
+          </Fold>
+        ) : null}
+        {archivedHere.length > 0 || archiveIncomplete ? (
+          <Fold
+            id={`own:${workspace.workspace_id}:archive`}
+            name={pageTxt.archive}
+            count={String(archivedHere.length)}
+            kind="part"
+            note={
+              archiveIncomplete ? (
+                <em className="cw-gap">
+                  <Icon name="warning" />
+                  {pageTxt.archiveGap}
+                </em>
+              ) : null
+            }
+            open={folds.isOpen(`own:${workspace.workspace_id}:archive`)}
+            onToggle={() =>
+              folds.toggle(`own:${workspace.workspace_id}:archive`)
+            }
+          >
+            {() => (
+              <WorkspacesArchive
+                binding={binding}
+                scope={scope}
+                snapshot={snapshot}
+                now={now}
+                daemonSessions={daemonSessions}
+                onLogin={onLogin}
+                onRefresh={refresh}
+                fixedWorkspaceId={workspace.workspace_id}
+                onOpen={goto}
+              />
+            )}
+          </Fold>
+        ) : null}
+        {workspace.facts.some(
+          (f) => f.source === "filesystem" && f.state === "confirmed",
+        ) ? (
+          <Fold
+            id={`own:${workspace.workspace_id}:goals`}
+            name={pageTxt.goals}
+            kind="part"
+            open={folds.isOpen(`own:${workspace.workspace_id}:goals`)}
+            onToggle={() => folds.toggle(`own:${workspace.workspace_id}:goals`)}
+          >
+            {() => (
+              <WorkspaceLanding
+                key={workspace.workspace_id}
+                workspaceId={workspace.workspace_id}
+                identity={identity}
+                onNew={onNew}
+                startReason={startReason}
+                namesOnly
+              />
+            )}
+          </Fold>
+        ) : null}
+        <Fold
+          id={`own:${workspace.workspace_id}:git`}
+          name={pageTxt.changes}
+          count={
+            summary?.dirty_count || git?.files.length
+              ? String(git?.files.length ?? summary?.dirty_count)
+              : undefined
+          }
+          kind="part"
+          open={folds.isOpen(`own:${workspace.workspace_id}:git`)}
+          onToggle={() => folds.toggle(`own:${workspace.workspace_id}:git`)}
+        >
+          {() => (
+            <>
+              {git?.files.length ? (
+                <ul className="cw-lines cw-files">
+                  {git.files.map((file) => (
+                    <li key={file.path} className="cw-line">
+                      <div className="cw-row">
+                        <span className="cw-open cw-still">
+                          <span className="cw-title cw-mono">{file.path}</span>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="ah-workspace-git">
+                {gitControl}
+                <button
+                  type="button"
+                  className="cw-button"
+                  data-testid="open-github"
+                  disabled={!workspace.git_summary?.github_repo}
+                  title={
+                    workspace.git_summary?.github_repo
+                      ? actionTxt.openGitHubRepo(
+                          workspace.git_summary.github_repo,
+                        )
+                      : actionTxt.noOrigin
+                  }
+                  onClick={() => {
+                    if (workspace.git_summary?.github_repo)
+                      window.open(
+                        `https://github.com/${workspace.git_summary.github_repo}`,
+                        "_blank",
+                        "noopener,noreferrer",
+                      );
+                  }}
+                >
+                  <Icon name="github" />
+                  <span>{actionTxt.openGitHub}</span>
+                </button>
+              </div>
+              {csrf && workspace.kind === "git_main_worktree" ? (
+                <WorktreeCleanup
+                  csrf={csrf}
+                  workspaceId={workspace.workspace_id}
+                  hideWhenEmpty
+                  onChanged={refresh}
+                  conversation={ownerConversation}
+                  onOpenConversation={(c) => {
+                    if (!c.archived) goto(c.id, c.href);
+                    else if (onRestoreConversation)
+                      void onRestoreConversation(c.id).then((ok) => {
+                        if (ok) goto(c.id, c.href);
+                      });
+                  }}
+                />
+              ) : null}
+            </>
+          )}
+        </Fold>
+        <Fold
+          id={`own:${workspace.workspace_id}:settings`}
+          name={pageTxt.settings}
+          kind="part"
+          open={folds.isOpen(`own:${workspace.workspace_id}:settings`)}
+          onToggle={() =>
+            folds.toggle(`own:${workspace.workspace_id}:settings`)
+          }
+        >
+          {() => (
+            <>
+              <p className="cw-intro cw-path">
+                <code data-testid="workspace-path" title={workspace.path}>
+                  {displayPath}
+                </code>
+                <WorkspacePathCopy path={workspace.path} inline />
+              </p>
+              <ul className="cw-lines cw-settings" aria-label={soundTxt.strip}>
+                <SettingsRow testId="setting-name">
+                  <WorkspaceNameRow
+                    name={workspace.display_name ?? workspace.name}
+                    folder={displayPath}
+                    onRename={
+                      onRename && settingsAvailable
+                        ? (value) => onRename(value)
+                        : undefined
+                    }
+                  />
+                </SettingsRow>
+                {iconPickerElement ? (
+                  <SettingsRow testId="strip-icon">
+                    {iconPickerElement}
+                  </SettingsRow>
+                ) : null}
+                <SettingsRow testId="setting-sound">
+                  <WorkspaceSoundRow
+                    workspaceId={workspace.workspace_id}
+                    sound={ownSound ?? sound.default}
+                    ownSound={ownSound}
+                    defaultSound={sound.default}
+                    length={sound.length}
+                    enabled={sound.enabled}
+                    onChoose={
+                      soundPreferences.identity &&
+                      soundPreferences.csrf &&
+                      soundPreferences.loaded
+                        ? (id) => {
+                            if (
+                              soundPreferences.identity &&
+                              soundPreferences.csrf
+                            )
+                              void chooseWorkspaceSound(
+                                soundPreferences.identity,
+                                workspace.workspace_id,
+                                id,
+                                soundPreferences.csrf,
+                              );
+                          }
+                        : undefined
+                    }
+                    onPreview={(id, where) =>
+                      playSound(id, sound.length, where)
+                    }
+                  />
+                </SettingsRow>
+                <SettingsRow testId="setting-model">
+                  <WorkspaceModelTile
+                    workspace={workspace.workspace_id}
+                    identity={identity}
+                    csrf={csrf}
+                    selection={startChoice}
+                    variant="row"
+                    onEdit={() =>
+                      navigate(`${settingsHref("tekoaly")}?from=view#models`)
+                    }
+                  />
+                </SettingsRow>
+                {csrf && identity && !hidden ? (
+                  <SettingsRow testId="setting-multiplayer">
+                    <StartMultiplayer
+                      key={`${identity}:${csrf}:${workspace.workspace_id}`}
+                      workspace={workspace.workspace_id}
+                      csrf={csrf}
+                      identity={identity}
+                      blocked={!!startReason}
+                      noticeHost={multiplayerNoticeHost}
+                      row
+                    />
+                  </SettingsRow>
+                ) : null}
+                {workspace.kind === "git_main_worktree" ? (
+                  <SettingsRow testId="setting-worktree">
+                    <button
+                      type="button"
+                      className="cw-open"
+                      data-testid="new-worktree"
+                      aria-label={actionTxt.newWorktreeIn(
+                        workspace.display_name ?? workspace.name,
+                      )}
+                      title={startBlocked || actionTxt.newWorktreeHint}
+                      disabled={!onNewWorktree || !!startBlocked}
+                      onClick={() => onNewWorktree?.(workspace.workspace_id)}
+                    >
+                      <span className="cw-mark">
+                        <Icon name="worktreeNew" />
+                      </span>
+                      <span className="cw-title">{actionTxt.newWorktree}</span>
+                    </button>
+                  </SettingsRow>
+                ) : null}
+                <SettingsRow testId="setting-visibility">
+                  <button
+                    type="button"
+                    className="cw-open"
+                    data-testid={
+                      hidden ? "workspace-restore" : "workspace-archive"
+                    }
+                    aria-label={hidden ? actionTxt.restore : actionTxt.hide}
+                    title={
+                      !settingsAvailable || !onVisibility
+                        ? actionTxt.changesUnavailable
+                        : hidden
+                          ? actionTxt.restoreHint
+                          : actionTxt.hideHint
+                    }
+                    disabled={!settingsAvailable || !onVisibility}
+                    onClick={() => archive(!hidden)}
+                  >
+                    <span className="cw-mark">
+                      <Icon name={hidden ? "eye" : "eyeOff"} />
+                    </span>
+                    <span className="cw-title">
+                      {hidden ? actionTxt.restore : actionTxt.hide}
+                    </span>
+                  </button>
+                </SettingsRow>
+                <SettingsRow testId="setting-delete">
+                  <button
+                    ref={deleteButton}
+                    type="button"
+                    className="cw-open cw-danger"
+                    data-testid="delete-workspace"
+                    aria-label={actionTxt.delete}
+                    title={
+                      settingsAvailable && onDeleted
+                        ? actionTxt.delete
+                        : actionTxt.deleteUnavailable
+                    }
+                    disabled={
+                      !settingsAvailable ||
+                      !csrf ||
+                      !onDeleted ||
+                      !workspace.observation_token
+                    }
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    <span className="cw-mark">
+                      <Icon name="trash" />
+                    </span>
+                    <span className="cw-title">{actionTxt.delete}</span>
+                  </button>
+                </SettingsRow>
+              </ul>
+              {icon && suggestWanted && suggestions.state ? (
+                <WorkspaceIconSuggestions
+                  model={(() => {
+                    const state = suggestions.state;
+                    const round = state.rounds[state.at];
+                    return {
+                      status: state.status,
+                      reason: state.reason,
+                      items: round
+                        ? round.suggestions.map((s) => ({
+                            value: s.icon,
+                            why: s.why,
+                            icon: previewIcon(icon, workspace, s.icon),
+                            label:
+                              s.icon === workspace.icon_logo?.path
+                                ? txt.repoLogo
+                                : isImageCandidate(s.icon)
+                                  ? imageSuggestionReason(s.icon)
+                                  : undefined,
+                          }))
+                        : state.status === "failed"
+                          ? localSuggestions(icon, workspace)
+                          : undefined,
+                      reply: round?.reply,
+                      wishing: !!state.wish,
+                      startedAt: state.startedAt,
+                      round: { at: state.at, count: state.rounds.length },
+                      seen: seenText(state.seen),
+                      model: round?.model,
+                    };
+                  })()}
+                  onAccept={acceptIcon}
+                  onAsk={suggestions.ask}
+                  onRound={suggestions.move}
+                  onOpenSettings={() => navigate(settingsHref("tekoaly"))}
+                  csrf={csrf}
+                  speech={speech}
+                  onDismiss={() => {
+                    setSuggestDismissed(true);
+                    setSuggestAgain(false);
+                  }}
+                />
+              ) : null}
+            </>
+          )}
+        </Fold>
       </div>
-      {csrf && workspace.kind === "git_main_worktree" ? (
-        <WorktreeCleanup
-          csrf={csrf}
-          workspaceId={workspace.workspace_id}
-          hideWhenEmpty
-          onChanged={refresh}
-          conversation={ownerConversation}
-          onOpenConversation={(c) => {
-            if (!c.archived) navigate(c.href);
-            else if (onRestoreConversation)
-              void onRestoreConversation(c.id).then((ok) => {
-                if (ok) navigate(c.href);
-              });
-          }}
-        />
-      ) : null}
-      <section
-        data-testid="open-conversations"
-        aria-label={txt.openConversations}
-      >
-        <h2>
-          {txt.open} <span>{section.open.length}</span>
-        </h2>
-        {section.open.length ? (
-          <HomeConversationGrid
-            conversations={section.open}
-            archiveAction={archiveAction}
-            archiveReason={archiveReason}
-          />
-        ) : (
-          <p data-testid="workspace-conversations-empty">{txt.empty}</p>
-        )}
-      </section>
-      {taskfleetOwnerTrial && identity && csrf ? (
-        <TaskfleetOwnerWorkspace
-          key={`${identity}:${workspace.workspace_id}`}
-          workspace={workspace.workspace_id}
-          csrf={csrf}
-        />
-      ) : null}
-      {antigravity ? (
-        <ACPConversationList
-          key={identity}
-          workspace={workspace.workspace_id}
-        />
-      ) : null}
-      <details className="ah-workspace-done">
-        <summary>{txt.done(done.length)}</summary>
-        <ul>
-          {done.map((c) => (
-            <li key={c.id}>
-              <LinkRow href={c.href}>{c.title}</LinkRow>
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
-}
-
-/** Where the strip's Kuvake says the icon comes from. */
-function iconFrom(workspace: Workspace, shown: WorkspaceIconModel): IconFrom {
-  if (shown.show.kind === "emoji") return "emoji";
-  if (shown.show.kind === "image") return "logo";
-  return workspace.icon?.source === "config" &&
-    workspace.icon.kind === "letters" &&
-    !workspace.icon_auto
-    ? "letters"
-    : "derived";
 }
 
 /** What the model was shown, in the words the row's footer uses. */

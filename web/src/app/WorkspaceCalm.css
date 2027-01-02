@@ -1,0 +1,669 @@
+/* The calm Workspaces page and a workspace's own page (Osat). */
+.ah-ws-page {
+  container-type: inline-size;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 18px;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 0 40px;
+}
+.cw {
+  gap: 16px;
+}
+.cw h1 {
+  margin: 0;
+  font: 650 22px / 1.25 var(--ah-font);
+  letter-spacing: -0.01em;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+.cw p {
+  margin: 0;
+}
+.cw-fold-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.cw-fold-icon svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ah-muted);
+}
+.cw-line-archive svg {
+  width: 15px;
+  height: 15px;
+}
+.cw-line-archive:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ws-find {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.ws-find > svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  width: 15px;
+  height: 15px;
+  color: var(--ah-muted);
+  pointer-events: none;
+}
+.ws-find input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 34px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 400 14px / 1 var(--ah-font);
+}
+.ws-find input:focus {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -1px;
+}
+.ws-find button {
+  position: absolute;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ah-ink-2);
+  cursor: pointer;
+}
+.ws-find button svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- The calm page ---------- */
+.cw {
+  gap: 16px;
+}
+.cw ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cw-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.cw-head h1 {
+  flex: 1;
+  min-width: 0;
+}
+.cw-head h1.cw-mono {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-family: var(--ah-mono);
+  font-size: 20px;
+}
+.cw-head .cw-find {
+  flex: 1;
+}
+.cw-find input {
+  height: 40px;
+}
+.cw-mono {
+  font-family: var(--ah-mono);
+  font-size: 13.5px;
+}
+
+/* One line: the whole of it is one press. */
+.cw-row {
+  display: flex;
+  align-items: center;
+}
+.cw .cw-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-ink);
+  font: 400 14.5px / 1.3 var(--ah-font);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cw .cw-still {
+  cursor: default;
+}
+.cw .cw-open:not(.cw-still):hover,
+.cw-arrow:hover,
+.cw-plus:hover,
+.cw-fold > :is(h2, h3) > button:hover {
+  background: var(--ah-surface-hover);
+}
+.cw
+  :is(
+    .cw-open,
+    .cw-arrow,
+    .cw-plus,
+    .cw-tile,
+    .cw-button,
+    .cw-rest,
+    .cw-fold > * > button
+  ):focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: -2px;
+}
+.cw-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+}
+.cw .cw-mark svg,
+.cw .cw-chevron,
+.cw .cw-arrow svg,
+.cw .cw-plus svg,
+.cw .cw-button svg {
+  width: 15px;
+  height: 15px;
+}
+.cw-mark > svg:not([class]) {
+  color: var(--ah-muted);
+}
+.cw-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-open .cw-mono {
+  font: 500 13.5px / 1.3 var(--ah-mono);
+}
+[data-state="yours"] > .cw-row .cw-title {
+  font-weight: 600;
+}
+.cw small {
+  flex: none;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+  font-variant-numeric: tabular-nums;
+}
+.cw-ws {
+  flex: none;
+  max-width: 38%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ah-ink-2);
+  font: 400 12.5px / 1.3 var(--ah-mono);
+}
+.cw mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--ah-accent-soft);
+  color: inherit;
+  font-weight: 600;
+}
+.cw-bad {
+  flex: none;
+  color: var(--ah-err);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.cw-broken {
+  border: 1px solid var(--ah-err-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-err-soft);
+}
+.cw .cw-more {
+  margin: -4px 8px 6px 36px;
+  color: var(--ah-ink-2);
+  font-size: 13.5px;
+}
+.cw-arrow,
+.cw-plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-muted);
+  cursor: pointer;
+}
+.cw-sign {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cw .cw-sign b {
+  color: var(--ah-turn);
+  font: 650 13.5px / 1 var(--ah-font);
+  font-variant-numeric: tabular-nums;
+}
+.cw-gap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ah-ink);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+}
+.cw .cw-gap svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ah-warn);
+}
+.cw .cw-partial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.cw-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cw .cw-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ah-control-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 600 13.5px / 1.2 var(--ah-font);
+  text-decoration: none;
+  cursor: pointer;
+}
+.cw .cw-button.cw-soft {
+  border-color: transparent;
+  background: none;
+}
+.cw .cw-button:hover {
+  background: var(--ah-surface-hover);
+}
+.cw .cw-intro {
+  padding: 2px 8px 8px;
+  color: var(--ah-ink-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cw-rest {
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-accent-ink);
+  font: 600 13.5px / 1 var(--ah-font);
+  cursor: pointer;
+}
+.cw .cw-none {
+  color: var(--ah-muted);
+  font-size: 14px;
+}
+
+/* A part closed to its name and number. */
+.cw-fold > :is(h2, h3) {
+  margin: 0;
+}
+.cw-fold > :is(h2, h3) > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--ah-r-md);
+  background: none;
+  color: var(--ah-ink);
+  font: 500 14.5px / 1.3 var(--ah-font);
+  text-align: start;
+  cursor: pointer;
+}
+.cw .cw-fold b {
+  color: var(--ah-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.cw .cw-chevron {
+  flex: none;
+  color: var(--ah-muted);
+}
+.cw-fold[data-kind="small"] > .cw-body {
+  padding-inline-start: 17px;
+}
+
+/* ---------- 1 Osat ---------- */
+.cw-parts {
+  display: grid;
+  gap: 10px;
+}
+.cw-parts > .cw-fold {
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+.cw-parts > .cw-fold > h2 > button {
+  min-height: 56px;
+  padding-inline: 16px;
+  border-radius: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cw-parts > .cw-fold > h2 b {
+  font-size: 16px;
+}
+.cw-parts > [data-fold$="waits"] > h2 b {
+  color: var(--ah-turn);
+  font-weight: 650;
+}
+.cw-parts > .cw-fold > .cw-body {
+  padding: 0 8px 10px;
+}
+.cw-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 0 10px;
+}
+.cw-names > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* ---------- 2 Laatat ---------- */
+.cw-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  /* What opens takes the next whole row; the tiles after it fill the row it
+	   was opened from, so no tile leaves its place sideways. */
+  grid-auto-flow: dense;
+  gap: 8px;
+}
+.cw-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 12px;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 500 14.5px / 1.3 var(--ah-font);
+  text-align: start;
+  cursor: pointer;
+}
+.cw-tile > .cw-mono {
+  font: 500 13.5px / 1.3 var(--ah-mono);
+}
+.cw .cw-tile > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ah-muted);
+}
+.cw-tile:hover {
+  background: var(--ah-surface-hover);
+}
+.cw-tile[aria-expanded="true"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+.cw-wide {
+  grid-column: 1 / -1;
+}
+.cw-under {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ah-accent-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+
+/* ---------- 3 Rivit ---------- */
+.cw-plain {
+  display: grid;
+  gap: 18px;
+}
+.cw-plain > .cw-lines > li,
+.cw-tail > .cw-fold {
+  border-bottom: 1px solid var(--ah-line-soft);
+}
+.cw-tail > .cw-fold > h2 > button {
+  min-height: 40px;
+}
+.cw-tail > .cw-fold > .cw-body {
+  padding: 0 0 8px 17px;
+}
+.cw-plain,
+.cw-parts,
+.cw-under,
+.cw-peek,
+.cw-inner {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cw-peek,
+.cw-inner {
+  display: grid;
+  gap: 4px;
+  padding: 4px 36px 12px 36px;
+}
+.cw-inner {
+  gap: 6px;
+  padding-inline-end: 0;
+}
+.cw-peek p {
+  color: var(--ah-ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+@container (max-width: 560px) {
+  .cw-parts .cw-ws {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .cw .cw-open,
+  .cw-fold > :is(h2, h3) > button,
+  .cw .cw-button {
+    min-height: 44px;
+  }
+  .cw-arrow,
+  .cw-plus {
+    width: 44px;
+    height: 44px;
+  }
+  .cw .cw-find button {
+    inset-inline-end: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .cw-find input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .cw-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  }
+  .cw-tile {
+    gap: 8px;
+    padding: 0 9px;
+  }
+  .cw-tile > .cw-mono {
+    font-size: 12.5px;
+  }
+  /* The number alone says it in the turn's colour; the name needs the room. */
+  .cw-tile .cw-waits > svg {
+    display: none;
+  }
+  .cw .cw-tile .cw-waits b {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    border-radius: var(--ah-r-pill);
+    background: var(--ah-turn-soft);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cw :is(.cw-body, .cw-under, .cw-peek, .cw-inner) {
+    animation: cw-in 140ms ease-out;
+  }
+  @keyframes cw-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+/* Settings rows on a workspace's own page. */
+.cw .cw-open:disabled,
+.cw .cw-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.cw .cw-button svg {
+  width: 15px;
+  height: 15px;
+}
+.cw-name-form {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 4px 8px;
+}
+.cw-name-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+}
+.cw .cw-name-label svg {
+  width: 14px;
+  height: 14px;
+}
+.cw-name-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 4px;
+}
+.cw-name-action {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--ah-line);
+  border-radius: 50%;
+  background: var(--ah-surface);
+  color: var(--ah-ink-2);
+  cursor: pointer;
+}
+.cw .cw-name-action svg {
+  width: 12px;
+  height: 12px;
+}
+.cw-name-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: 500 14px / 1.2 var(--ah-font);
+}
+.cw-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 8px;
+  color: var(--ah-ink-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cw-path code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--ah-size-meta) / 1.4 var(--ah-mono);
+  color: var(--ah-muted);
+}
+.cw .cw-open.cw-danger,
+.cw .cw-open.cw-danger .cw-mark svg {
+  color: var(--ah-err);
+}
+.cw .ah-workspace-git {
+  padding: 0 8px 8px;
+}
+.cw .cw-files {
+  margin: 0 0 8px;
+}
+.cw .cw-files .cw-open {
+  min-height: 32px;
+}
+.cw .cw-settings + * {
+  margin-top: 8px;
+}
+.cw .ah-workspace-intro {
+  padding: 0 8px;
+}
+.cw .cw-body .ah-workspace-intro-line {
+  margin: 0 8px;
+}
+.cw .cw-fold .ah-workspace-icon-suggestions,
+.cw .cw-fold [data-testid="workspace-icon-suggestions"] {
+  margin: 8px 8px 0;
+}
+.cw .cw-setting-note {
+  padding: 0 8px 8px;
+  color: var(--ah-err);
+  font-size: var(--ah-size-meta);
+}

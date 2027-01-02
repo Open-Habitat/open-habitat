@@ -22,11 +22,13 @@ export function WorkspaceLanding({
   identity,
   onNew,
   startReason,
+  namesOnly = false,
 }: {
   workspaceId: string;
   identity?: string;
   onNew?: (id: string, goal?: StartGoal) => boolean;
   startReason?: string;
+  namesOnly?: boolean;
 }) {
   const t = useText(workspaceLandingText);
   const explain = useExplainState();
@@ -65,6 +67,7 @@ export function WorkspaceLanding({
         onRetry={() => retry((v) => v + 1)}
         preparing={preparing}
         disabled={disabled}
+        hideGoalDescriptions={namesOnly}
         onCreatePage={() => {
           if (!identity || disabled) return;
           const key = creationKeys(identity, workspaceId).draft;

@@ -91,12 +91,6 @@ export default locale("ja", attentionSoundText, {
   stripIcon: "アイコン",
   stripName: "名前",
   stripSound: "音",
-  iconFrom: {
-    derived: "名前から",
-    letters: "文字",
-    emoji: "絵文字",
-    logo: "ロゴ",
-  },
   nameLabel: (name: string) => `表示名：${name}。変更`,
   nameField: "表示名",
   nameHint: (folder: string) =>

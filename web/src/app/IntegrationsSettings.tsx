@@ -635,7 +635,7 @@ export function IntegrationsSettings({
       const text =
         flow.provider.id === "imap" &&
         (code === "credentials_rejected" || code === "server_unreachable")
-          ? refusals["imap_" + code]
+          ? refusals[`imap_${code}`]
           : refusalText(e);
       if (text)
         setStage({

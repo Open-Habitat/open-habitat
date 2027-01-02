@@ -111,6 +111,8 @@ export function WorkspaceIconPicker({
   isDisabled,
   disabledReason,
   footer,
+  variant = "icon",
+  rowLabel,
 }: {
   model: WorkspaceIconPickerModel;
   onChoose: (value: string) => void;
@@ -118,6 +120,9 @@ export function WorkspaceIconPicker({
   disabledReason?: string;
   /** Below the choices, e.g. asking a model for suggestions. */
   footer?: (close: () => void) => React.ReactNode;
+  /** A square icon button or a settings row with its word. */
+  variant?: "icon" | "row";
+  rowLabel?: string;
 }) {
   const t = useText(workspaceIconPickerText);
   const [open, setOpen] = useState(false);
@@ -164,16 +169,27 @@ export function WorkspaceIconPicker({
         data-testid="workspace-icon-picker"
         size="inline"
         variant="quiet"
-        className="ah-wsip-head"
-        aria-label={t.change}
+        className={variant === "row" ? "cw-open" : "ah-wsip-head"}
+        aria-label={variant === "row" && rowLabel ? rowLabel : t.change}
         title={isDisabled ? disabledReason : t.change}
         isDisabled={isDisabled}
       >
-        <WorkspaceIcon icon={model.icon} size="l" />
-        {isDisabled ? null : (
-          <span className="ah-wsip-pen" aria-hidden="true">
-            <Icon name="pencil" />
-          </span>
+        {variant === "row" ? (
+          <>
+            <span className="cw-mark">
+              <WorkspaceIcon icon={model.icon} size="s" />
+            </span>
+            <span className="cw-title">{rowLabel}</span>
+          </>
+        ) : (
+          <>
+            <WorkspaceIcon icon={model.icon} size="l" />
+            {isDisabled ? null : (
+              <span className="ah-wsip-pen" aria-hidden="true">
+                <Icon name="pencil" />
+              </span>
+            )}
+          </>
         )}
       </ControlButton>
       <Popover

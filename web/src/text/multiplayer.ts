@@ -49,7 +49,7 @@ const fi = {
     "Voit ottaa oikeudet pois heti. Se ei peru sitä, mitä agentti on jo tehnyt.",
   confirm: "Anna täydet oikeudet",
   // Kutsu: every signed-in person on this server.
-  start: "Moninpeli",
+  start: "Kutsu muita",
   startFailed: "Moninpeliä ei voitu aloittaa.",
   startWithoutKey: "Moninpeli ei ole käytettävissä tällä palvelimella.",
   inviteTitle: "Kutsu keskusteluun",
@@ -269,7 +269,7 @@ export const multiplayerText = catalog(
     confirmAfter:
       "You can take the rights back at once. That does not undo what the agent has already done.",
     confirm: "Give full rights",
-    start: "Multiplayer",
+    start: "Invite others",
     startFailed: "Couldn't start multiplayer.",
     startWithoutKey: "Multiplayer isn't available on this server.",
     inviteTitle: "Invite to the conversation",

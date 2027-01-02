@@ -28,6 +28,8 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [app/SwitcherHost.tsx](app--SwitcherHost.tsx.md)
 - [app/ViewHost.tsx](app--ViewHost.tsx.md)
 - [app/WorkspaceEditor.tsx](app--WorkspaceEditor.tsx.md)
+- [app/WorkspaceSettingRows.tsx](app--WorkspaceSettingRows.tsx.md)
+- [app/WorkspacesArchive.tsx](app--WorkspacesArchive.tsx.md)
 - [app/WorkspacesPage.tsx](app--WorkspacesPage.tsx.md)
 - [app/activeDevice.ts](app--activeDevice.ts.md)
 - [app/agentShow.tsx](app--agentShow.tsx.md)

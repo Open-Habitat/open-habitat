@@ -1,27 +1,9 @@
 import { locale } from "../../../i18n";
 import { homeWorkspacesText } from "../../homeWorkspaces";
 export default locale("zh-TW", homeWorkspacesText, {
-  readReply: "查看回覆",
-  reply: "回覆",
-  open: "開啟",
-  newReply: "新回覆",
-  noMessages: "還沒有訊息",
   readOnly: "唯讀",
   archive: "封存",
-  waitingBackground: "正在等待背景工作",
-  waitingOn: (names) => `：${names} · 等待結束後，我會繼續。`,
-  working: "代理工作中",
-  usingTool: " · 正在使用工具",
-  writing: " · 正在撰寫回覆",
-  next: "下一步",
-  recapUnreadable: "無法讀取進展摘要",
-  recapSoon: "剛完成 · 即將產生進展摘要",
   archiveFailed: "未封存。對話已放回清單。",
-  merged: (base) => `已合併到${base}`,
-  ahead: (n) => `領先${n}個提交`,
-  behind: (n) => `落後${n}個提交`,
-  changes: (n) => `${n}項變更`,
-  worktreeBranch: "工作樹代理，分支",
   archiving: "正在封存。",
   archiveUnavailable: "無法使用封存功能。",
 });

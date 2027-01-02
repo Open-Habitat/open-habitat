@@ -1,6 +1,6 @@
-// The page of workspaces' view (how many archive rows are drawn, the query,
-// the workspace filter and where the person was) survives a visit to a
-// conversation in this tab. Työtilat pressed again starts the page anew.
+// The shared archive's view (query, workspace filter, how many rows are
+// drawn and a restored row) survives a visit to a conversation in this tab.
+// Työtilat pressed again starts the archive anew.
 
 export const PAGE_STEP = 60;
 const DAY = 86_400_000;
@@ -39,39 +39,70 @@ export const initialWorkspacesView = (): WorkspacesView => ({
   restored: [],
 });
 
-let memory: { binding: string; view: WorkspacesView } | undefined;
+const memories = new Map<string, WorkspacesView>();
+const places = new Map<string, { id: string; top: number }>();
+const searches = new Map<string, string>();
+const keyOf = (binding: string, scope = "") => `${binding}\u0000${scope}`;
 
 export function readWorkspacesView(
   binding: string,
+  scope = "",
 ): WorkspacesView | undefined {
-  if (!memory || memory.binding !== binding) return undefined;
+  const view = memories.get(keyOf(binding, scope));
+  if (!view) return undefined;
   return {
-    ...memory.view,
-    restored: [...memory.view.restored],
-    lastRow: memory.view.lastRow ? { ...memory.view.lastRow } : undefined,
+    ...view,
+    restored: [...view.restored],
+    lastRow: view.lastRow ? { ...view.lastRow } : undefined,
   };
 }
 
 export function writeWorkspacesView(
   binding: string,
   view: WorkspacesView,
+  scope = "",
 ): void {
-  memory = {
-    binding,
-    view: {
-      ...view,
-      restored: [...view.restored],
-      lastRow: view.lastRow ? { ...view.lastRow } : undefined,
-    },
-  };
+  memories.set(keyOf(binding, scope), {
+    ...view,
+    restored: [...view.restored],
+    lastRow: view.lastRow ? { ...view.lastRow } : undefined,
+  });
+}
+
+/** Where the person stood before opening a conversation, for the way back. */
+export function rememberWorkspacePlace(
+  binding: string,
+  scope: string,
+  id: string,
+  top: number,
+): void {
+  places.set(keyOf(binding, scope), { id, top });
+}
+
+export function readWorkspacePlace(binding: string, scope: string) {
+  return places.get(keyOf(binding, scope));
+}
+
+/** The top search's query survives a visit to a conversation in this tab. */
+export function rememberWorkspaceSearch(binding: string, query: string): void {
+  if (query) searches.set(binding, query);
+  else searches.delete(binding);
+}
+
+export function readWorkspaceSearch(binding: string): string | undefined {
+  return searches.get(binding);
 }
 
 export function resetWorkspacesView(): void {
-  memory = undefined;
+  memories.clear();
+  places.clear();
+  searches.clear();
 }
 
 export function clearWorkspacesViewForTests(): void {
-  memory = undefined;
+  memories.clear();
+  places.clear();
+  searches.clear();
 }
 
 const dayStart = (t: number) => new Date(t).setHours(0, 0, 0, 0);
@@ -147,23 +178,4 @@ export function byArchivedTime(
   const nb = Number.isFinite(b.time) && b.time > 0;
   if (!na || !nb) return na === nb ? 0 : na ? -1 : 1;
   return b.time - a.time;
-}
-
-/** The short age a workspace row shows when nothing waits or runs there. */
-export function workspaceAge(
-  changedAt: number | undefined,
-  now: number,
-):
-  | { unit: "new" }
-  | { unit: "minutes" | "hours" | "days" | "weeks" | "months"; n: number } {
-  if (changedAt === undefined || !Number.isFinite(changedAt))
-    return { unit: "new" };
-  const minutes = Math.max(0, Math.floor((now - changedAt) / 60_000));
-  if (minutes < 60) return { unit: "minutes", n: Math.max(1, minutes) };
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return { unit: "hours", n: hours };
-  const days = Math.floor(minutes / 1440);
-  if (days < 14) return { unit: "days", n: days };
-  if (days < 60) return { unit: "weeks", n: Math.floor(days / 7) };
-  return { unit: "months", n: Math.floor(days / 30) };
 }

@@ -1,8 +1,16 @@
-import { catalog, plural } from "../i18n";
+import { catalog } from "../i18n";
 
-// The workspace page (app/WorkspacePage.tsx): its head, Git line, notices,
-// rename and conversation lists.
+// A workspace's own page (app/WorkspacePage.tsx): its parts, settings,
+// notices, icon writing and conversation rows.
 const fi = {
+  waitingSection: "Odottaa sinua",
+  otherOpen: "Muut avoimet",
+  archive: "Arkisto",
+  archiveGap: "Osa puuttuu",
+  goals: "Esittely ja aiheet",
+  changes: "Muutokset",
+  gitDetails: "Git-tiedot",
+  settings: "Asetukset",
   iconAuto: "automaattinen",
   iconLogo: "repon logo",
   iconImage: "kuva",
@@ -16,17 +24,11 @@ const fi = {
     `${detail} Ehdotukset saa takaisin kuvakkeesta.`,
   undo: "Kumoa",
   suggestions: "Ehdotukset",
-  gitLabel: (branch: string, changes: number) =>
-    `${branch} · ${changes} ${changes === 1 ? "muutos" : "muutosta"}`,
   gitUnknown: "Git-tila ei tiedossa",
-  waiting: (n: number) => `${n} odottaa sinua`,
-  working: (n: number) => `${n} työskentelee`,
-  background: (n: number) => `${n} odottaa taustatyötä`,
   gitUnreadable: "Git-tilaa ei voitu lukea. Näkyvä tila ei ole vahvistettu.",
   directory: "Hakemisto · ei Git-työtilaa",
   iconUnavailable: "Kuvaketta voi vaihtaa, kun työtilan tila on vahvistettu.",
   askModel: "Ehdotuksia mallilta…",
-  iconSource: "Kuvake:",
   hidden: "Piilotettu · tiedostot ja keskustelut säilyvät ·",
   hiddenNotice: "Piilotettu",
   hiddenRail:
@@ -38,12 +40,6 @@ const fi = {
   chooseModel: "Valitse toinen malli",
   modelTitle: "Malli uudelle keskustelulle",
   startWithModel: "Aloita keskustelu valitulla mallilla",
-  rename: "Muuta näyttönimeä…",
-  renameTitle: "Muuta näyttönimeä",
-  displayName: "Näyttönimi",
-  save: "Tallenna",
-  openConversations: "Avoimet keskustelut",
-  open: "Avoimet",
   empty: "Ei avoimia keskusteluja. Aloita uusi keskustelu +:sta.",
   done: (n: number) => `Valmiit · ${n}`,
   // What the icon model is shown.
@@ -57,6 +53,14 @@ const fi = {
 };
 
 export const workspacePageText = catalog(fi, {
+  waitingSection: "Waiting for you",
+  otherOpen: "Other open",
+  archive: "Archive",
+  archiveGap: "Part missing",
+  goals: "Introduction and topics",
+  changes: "Changes",
+  gitDetails: "Git details",
+  settings: "Settings",
   iconAuto: "automatic",
   iconLogo: "repository logo",
   iconImage: "image",
@@ -69,19 +73,13 @@ export const workspacePageText = catalog(fi, {
     `${detail} The icon brings the suggestions back.`,
   undo: "Undo",
   suggestions: "Suggestions",
-  gitLabel: (branch, changes) =>
-    `${branch} · ${changes} ${plural("en", changes, { one: "change", other: "changes" })}`,
   gitUnknown: "Git state unknown",
-  waiting: (n) => `${n} waiting for you`,
-  working: (n) => `${n} working`,
-  background: (n) => `${n} waiting for background work`,
   gitUnreadable:
     "The Git state could not be read. The state shown is not confirmed.",
   directory: "Directory · not a Git workspace",
   iconUnavailable:
     "The icon can be changed once the workspace's state is confirmed.",
   askModel: "Suggestions from a model…",
-  iconSource: "Icon:",
   hidden: "Hidden · files and conversations are kept ·",
   hiddenNotice: "Hidden",
   hiddenRail:
@@ -93,12 +91,6 @@ export const workspacePageText = catalog(fi, {
   chooseModel: "Choose another model",
   modelTitle: "Model for the new conversation",
   startWithModel: "Start the conversation with the chosen model",
-  rename: "Change display name…",
-  renameTitle: "Change display name",
-  displayName: "Display name",
-  save: "Save",
-  openConversations: "Open conversations",
-  open: "Open",
   empty: "No open conversations. Start a new conversation with +.",
   done: (n) => `Done · ${n}`,
   seenAll:

@@ -7,9 +7,6 @@ import { describe, expect, it } from "vitest";
 // A source guard for the agreed minimum, not a computed-layout test. Exact
 // file + selector exceptions keep a new caption beside a mark on the scale.
 const marks: Record<string, string[]> = {
-  "app/WorkspaceHeader.css": [
-    '.ws-header-c2a .ws-icon-square .ah-wsi[data-size="l"][data-kind="glyph"]',
-  ],
   "components/AdaptiveRail.css": [".ah-place-count"],
   "components/BackgroundStrip.css": [".ah-bg-n"],
   "components/ClonePage.css": [".ah-clone-n"],

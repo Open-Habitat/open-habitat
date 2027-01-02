@@ -36,6 +36,7 @@ export function StartMultiplayer({
   identity,
   blocked,
   noticeHost,
+  row = false,
 }: {
   workspace: string;
   csrf: string;
@@ -44,6 +45,8 @@ export function StartMultiplayer({
   /** The row after the strip where a pause or a failed start is told in
    * flow, instead of covering what follows the bar. */
   noticeHost?: HTMLElement | null;
+  /** A settings row instead of the old header button. */
+  row?: boolean;
 }) {
   const t = useText(multiplayerText);
   const navigate = useNavigate();
@@ -135,15 +138,26 @@ export function StartMultiplayer({
     <>
       {(!blocked || busy || id) && site === "allowed" && (
         <ControlButton
-          variant="secondary"
+          variant={row ? "quiet" : "secondary"}
           size="row"
-          className="ah-c2a-multiplayer"
+          className={row ? "cw-open" : "ah-c2a-multiplayer"}
           data-testid="start-multiplayer"
           isDisabled={blocked || busy || !!id}
           onPress={() => void start()}
         >
-          <Icon name="users" />
-          <span>{t.start}</span>
+          {row ? (
+            <>
+              <span className="cw-mark">
+                <Icon name="users" />
+              </span>
+              <span className="cw-title">{t.start}</span>
+            </>
+          ) : (
+            <>
+              <Icon name="users" />
+              <span>{t.start}</span>
+            </>
+          )}
         </ControlButton>
       )}
       {notice

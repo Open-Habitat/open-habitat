@@ -85,12 +85,6 @@ export default locale("zh-TW", attentionSoundText, {
   stripIcon: "圖示",
   stripName: "名稱",
   stripSound: "提示音",
-  iconFrom: {
-    derived: "取自名稱",
-    letters: "字母",
-    emoji: "表情符號",
-    logo: "標誌",
-  },
   nameLabel: (name) => `顯示名稱：${name}。變更`,
   nameField: "顯示名稱",
   nameHint: (folder) => `資料夾${folder}不會改變。名稱留空就會改回資料夾名稱。`,

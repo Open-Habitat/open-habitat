@@ -2,6 +2,14 @@ import { locale } from "../../../i18n";
 import { workspacePageText } from "../../workspacePage";
 
 export default locale("ja", workspacePageText, {
+  waitingSection: "対応を待っています",
+  otherOpen: "ほかの開いている会話",
+  archive: "アーカイブ",
+  archiveGap: "一部が欠けています",
+  goals: "紹介とトピック",
+  changes: "変更",
+  gitDetails: "Gitの詳細",
+  settings: "設定",
   iconAuto: "自動",
   iconLogo: "リポジトリのロゴ",
   iconImage: "画像",
@@ -16,18 +24,13 @@ export default locale("ja", workspacePageText, {
     `${detail}提案は、アイコンからもう一度表示できます。`,
   undo: "元に戻す",
   suggestions: "提案",
-  gitLabel: (branch, changes) => `${branch} · 変更${changes}件`,
   gitUnknown: "Gitの状態は不明",
-  waiting: (n) => `${n}件が返答待ち`,
-  working: (n) => `${n}件が作業中`,
-  background: (n) => `${n}件がバックグラウンド処理を待機中`,
   gitUnreadable:
     "Gitの状態を読み取れませんでした。表示中の状態は確認できていません。",
   directory: "ディレクトリ · Gitのワークスペースではありません",
   iconUnavailable:
     "ワークスペースの状態を確認できると、アイコンを変更できるようになります。",
   askModel: "モデルに提案してもらう…",
-  iconSource: "アイコン：",
   hidden: "非表示 · ファイルと会話は残ります ·",
   hiddenNotice: "非表示にしました",
   hiddenRail:
@@ -39,12 +42,6 @@ export default locale("ja", workspacePageText, {
   chooseModel: "別のモデルを選択",
   modelTitle: "新しい会話のモデル",
   startWithModel: "選んだモデルで会話を始める",
-  rename: "表示名を変更…",
-  renameTitle: "表示名を変更",
-  displayName: "表示名",
-  save: "保存",
-  openConversations: "開いている会話",
-  open: "開いている会話",
   empty: "開いている会話はありません。+から新しい会話を始められます。",
   done: (n) => `完了 · ${n}`,
   seenAll: "名前、READMEの冒頭、スタートページ、言語、ロゴのパス",

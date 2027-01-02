@@ -2,14 +2,12 @@ import { locale } from "../../../i18n";
 import { workspaceActionsText } from "../../workspaceActions";
 
 export default locale("ja", workspaceActionsText, {
-  group: "ワークスペースの操作",
   copyPath: "パスをコピー",
   pathCopied: "パスをコピーしました",
   pathNotCopied: "パスをコピーできませんでした",
   openGitHub: "GitHubで開く",
   openGitHubRepo: (repo) => `GitHubで開く · ${repo}`,
   noOrigin: "このワークスペースにはGitHubのoriginがありません。",
-  rename: "表示名を変更…",
   restore: "ワークスペースを再表示",
   hide: "ワークスペースを非表示",
   restoreHint: "ワークスペースをサイドバーに再表示します",
@@ -23,10 +21,6 @@ export default locale("ja", workspaceActionsText, {
     `ワークスペース「${name}」に新しいワークツリーのエージェントを作成`,
   newWorktreeHint:
     "新しいワークツリーのエージェント：現在のブランチから、専用のワークツリーとブランチを作ります",
-  startConversation: "エージェントとの新しい会話を開始",
-  newConversationIn: (name) => `ワークスペース「${name}」で新しい会話`,
   newConversation: "新しい会話",
-  startConversationWith: (model) =>
-    `エージェントとの新しい会話を開始：${model}`,
   newConversationWith: (model) => `新しい会話：${model}`,
 });

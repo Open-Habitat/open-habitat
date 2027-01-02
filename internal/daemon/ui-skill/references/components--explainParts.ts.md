@@ -421,7 +421,10 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-testid="close-navigation"], .ah-mobile-scrim',
   },
-  S05: { kind: "list", sel: 'section[data-testid="rail-yours"]' },
+  S05: {
+    kind: "list",
+    sel: 'section[data-testid="rail-yours"], [data-testid="fold-waits"], [data-testid^="fold-own:"][data-testid$=":waits"]',
+  },
   S06: { kind: "list", sel: 'section[data-testid="rail-running"]' },
   S07: { kind: "list", sel: '[data-testid="rail-quiet-fold"]' },
   S08: { kind: "menu", sel: '[data-testid="rail-quiet-menu"]' },
@@ -437,10 +440,16 @@ export const parts: Record<CardId, Part> = {
   },
   S12: { kind: "once", sel: '[data-testid="rail-rename-conversation"]' },
   S13: { kind: "once", sel: '[data-testid="rail-archive-conversation"]' },
-  S14: { kind: "list", sel: '[data-testid="workspaces-hidden"]' },
+  S14: {
+    kind: "list",
+    sel: '[data-testid="hidden-workspaces-toggle"]',
+  },
   S15: { kind: "once", sel: '[data-testid="workspace-create"]' },
   S16: { kind: "input", sel: '[data-testid="workspaces-archive-workspace"]' },
-  S18: { kind: "nav", sel: '[data-testid^="workspace-row-"]' },
+  S18: {
+    kind: "list",
+    sel: '[data-testid^="workspace-row-"], [data-testid="fold-spaces"]',
+  },
   S19: { kind: "once", sel: '[data-testid^="workspace-start-"]' },
   S42: { kind: "nav", sel: '[data-testid="menu-feedback"]', opens: true },
   S21: { kind: "menu", sel: '[data-testid="account-menu-trigger"]' },
@@ -476,7 +485,7 @@ export const parts: Record<CardId, Part> = {
   S33: { kind: "once", sel: '[data-testid="rail-not-now-conversation"]' },
   S34: {
     kind: "list",
-    sel: '[data-testid="place-search"], [data-testid="search-door"]',
+    sel: '[data-testid="place-search"], [data-testid="search-door"], [data-testid="find-open"], [data-testid="find-close"]',
     opens: true,
   },
   S35: { kind: "list", sel: '[data-testid="switcher"]' },
@@ -503,11 +512,7 @@ export const parts: Record<CardId, Part> = {
   },
   S40: { kind: "menu", sel: '[data-testid^="rail-quiet-pill-"]' },
   E01: { kind: "info", sel: '[data-testid="workspaces-title"]' },
-  E03: { kind: "info", sel: '[data-testid^="conversation-card-"]' },
   E04: { kind: "info", sel: '[data-testid="card-read-only"]' },
-  E05: { kind: "info", sel: '[data-testid="recap-age"]' },
-  E08: { kind: "once", sel: '[data-testid="recap-dismiss"]' },
-  E06: { kind: "nav", sel: '[data-testid="open-conversation"]' },
   E07: { kind: "list", sel: '[data-testid="workspaces-page-empty"]' },
   T01: {
     kind: "info",
@@ -516,7 +521,6 @@ export const parts: Record<CardId, Part> = {
   T46: { kind: "info", sel: '[data-testid="workspace-path"]' },
   T02: { kind: "once", sel: '[data-testid="copy-path"]' },
   T03: { kind: "nav", sel: '[data-testid="open-github"]' },
-  T04: { kind: "once", sel: '[data-testid="rename-workspace"]' },
   T05: { kind: "once", sel: '[data-testid="workspace-archive"]' },
   T06: { kind: "once", sel: '[data-testid="delete-workspace"]' },
   T07: { kind: "once", sel: '[data-testid="new-worktree"]' },
@@ -525,16 +529,24 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="conversation-start"], [data-testid="workspace-card-new"]',
   },
   T09: {
-    kind: "info",
-    sel: '[data-testid="landing"]:not(.ah-start-page-preview *)',
+    kind: "panel",
+    sel: '[data-testid="landing"]:not(.ah-start-page-preview *), [data-testid^="fold-own:"][data-testid$=":goals"]',
+    opens: true,
   },
   T10: { kind: "once", sel: '[data-testid="landing-more"]' },
   T11: {
     kind: "once",
     sel: '.ah-workspace-page [data-testid="starting-goal"]:not(.ah-start-page-preview *)',
   },
-  T12: { kind: "panel", sel: '[data-testid="workspace-git"]' },
-  T13: { kind: "list", sel: '[data-testid="open-conversations"]' },
+  T12: {
+    kind: "panel",
+    sel: '[data-testid="workspace-git"], [data-testid^="fold-own:"][data-testid$=":git"]',
+    opens: true,
+  },
+  T13: {
+    kind: "list",
+    sel: '[data-testid="open-conversations"], [data-testid^="fold-own:"][data-testid$=":open"]',
+  },
   T15: { kind: "info", sel: '[data-testid="worktrees-heading"]' },
   T16: {
     kind: "info",
@@ -557,12 +569,15 @@ export const parts: Record<CardId, Part> = {
   T23: { kind: "once", sel: '[data-testid="cleanup-worktrees"]', opens: true },
   T14: {
     kind: "list",
-    sel: '[data-testid="workspaces-archive"], [data-testid="workspace-archive-link"], [data-testid="workspaces-archive-jump"]',
+    sel: '[data-testid="workspaces-archive"], [data-testid="fold-archive"], [data-testid^="fold-own:"][data-testid$=":archive"]',
   },
-  T42: { kind: "input", sel: '[data-testid="workspaces-search"]' },
+  T42: {
+    kind: "input",
+    sel: '[data-testid="workspaces-search"], [data-testid="find-field"]',
+  },
   T43: {
     kind: "nav",
-    sel: '[data-testid^="workspace-archive-"]:not([data-testid="workspace-archive-link"])',
+    sel: '[data-testid^="workspace-archive-"]',
   },
   T44: {
     kind: "once",
@@ -598,10 +613,6 @@ export const parts: Record<CardId, Part> = {
   T34: { kind: "list", sel: ".ah-workspace-done" },
   /* The shared dialog's test id is the same in every dialog; this one is
    * the workspace rename by its field. */
-  T35: {
-    kind: "panel",
-    sel: '[data-testid="rename-dialog"]:has([data-testid="workspace-name"])',
-  },
   T36: { kind: "panel", sel: '[data-testid="workspace-delete-dialog"]' },
   T37: { kind: "once", sel: '[data-testid="trash-workspace"]' },
   T38: { kind: "once", sel: '[data-testid="purge-workspace"]' },
@@ -1289,7 +1300,11 @@ export const parts: Record<CardId, Part> = {
   QM08: { kind: "once", sel: '[data-testid="default-model-update-accept"]' },
   QM09: { kind: "once", sel: '[data-testid="default-model-update-undo"]' },
   QM10: { kind: "once", sel: '[data-testid="default-model-update-dismiss"]' },
-  AS03: { kind: "panel", sel: '[data-testid="workspace-strip"]' },
+  AS03: {
+    kind: "panel",
+    sel: '[data-testid^="fold-own:"][data-testid$=":settings"]',
+    opens: true,
+  },
   AS04: { kind: "panel", sel: '[data-testid="strip-icon"]', opens: true },
   AS05: { kind: "input", sel: '[data-testid="strip-name"]' },
   AS06: {
@@ -1581,7 +1596,7 @@ export const parts: Record<CardId, Part> = {
   MP01: { kind: "panel", sel: '[data-testid="people-band-open"]', opens: true },
   MP02: {
     kind: "panel",
-    sel: '[data-testid="people-invite"], [data-testid="people-panel-invite"]',
+    sel: '[data-testid="people-invite"], [data-testid="people-panel-invite"], [data-testid="start-multiplayer"]',
     opens: true,
   },
   MP03: {

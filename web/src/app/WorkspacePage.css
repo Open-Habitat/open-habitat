@@ -1,35 +1,19 @@
-.ah-workspace-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ah-s6);
-  width: 100%;
-  max-width: 860px;
-  container-type: inline-size;
-  margin: 0 auto var(--ah-s6);
+/* A workspace's own page: shell framing, Git layer, notices and its intro. */
+.ah-app-shell:has(.ah-rail) .ah-state:has(.ah-workspace-page) {
+  max-width: none;
 }
-.ah-workspace-icon-source code {
+.ah-shell-body > main:has(.ah-workspace-page) {
+  padding-top: var(--ah-s5);
+}
+.ah-workspace-hidden {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  padding: 2px 4px 2px 8px;
+  border: 1px dashed var(--ah-line-strong);
+  border-radius: var(--ah-r-pill);
   color: var(--ah-ink-2);
   font-size: var(--ah-size-meta);
-}
-.ah-workspace-page h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 var(--ah-s3);
-  font-size: var(--ah-size-meta);
-  color: var(--ah-muted);
-  text-transform: var(--ah-caps);
-  letter-spacing: calc(0.04em * var(--ah-tracking-caps));
-}
-.ah-workspace-page h2 span {
-  color: var(--ah-accent-ink);
-  background: var(--ah-accent-soft);
-  padding: 1px 7px;
-  border-radius: var(--ah-r-pill);
-}
-.ah-workspace-git > button {
-  font-family: var(--ah-mono);
-  font-weight: 500;
 }
 .ah-git-note {
   color: var(--ah-muted);
@@ -56,7 +40,6 @@
 .ah-git-commits code {
   flex: none;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Git layer is a portal, not a workspace heading. */
 .ah-git-commits span {
   flex: 1;
   min-width: 0;
@@ -68,23 +51,15 @@
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
 }
+.ah-workspace-done {
+  margin-top: 8px;
+  padding: 0 8px;
+}
 .ah-workspace-done summary {
   cursor: pointer;
   font-size: 13px;
   color: var(--ah-ink-2);
 }
-.ah-workspace-rename {
-  display: contents;
-}
-.ah-workspace-rename > button {
-  display: none;
-}
-@media (max-width: 700px) {
-  .ah-workspace-page .ah-home-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .ah-git-close {
   display: flex;
   justify-content: flex-end;
@@ -141,22 +116,6 @@
   font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
-
-.ah-workspace-hidden {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 4px;
-  padding: 2px 4px 2px 8px;
-  border: 1px dashed var(--ah-line-strong);
-  border-radius: var(--ah-r-pill);
-  color: var(--ah-ink-2);
-  font-size: var(--ah-size-meta);
-}
-@container (max-width: 760px) {
-  .ah-home-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .ah-workspace-git {
   display: flex;
   align-items: center;
@@ -167,10 +126,44 @@
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
 }
-/* Workspace pages are wider than generic error/onboarding states. */
-.ah-app-shell:has(.ah-rail) .ah-state:has(.ah-workspace-page) {
+/* The start page on the workspace page: the page's full width, above Git and
+   the conversations, which it pushes down rather than competes with. */
+.ah-start.ah-workspace-intro {
   max-width: none;
+  margin: 0;
+  padding: 0 0 var(--ah-s6);
+  border-bottom: 1px solid var(--ah-line-soft);
 }
-.ah-shell-body > main:has(.ah-workspace-page) {
-  padding-top: var(--ah-s5);
+.ah-workspace-page .ah-workspace-intro h2 {
+  display: block;
+  margin: 0;
+  font-size: var(--ah-size-h2);
+  color: var(--ah-ink);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.ah-workspace-intro-body {
+  margin-top: var(--ah-s2);
+}
+.ah-workspace-intro .ah-start-goals {
+  margin-block: 0 var(--ah-s4);
+}
+.ah-workspace-intro .ah-start-hint {
+  margin: 0;
+}
+.ah-workspace-intro-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ah-s2) var(--ah-s4);
+  padding: var(--ah-s4) var(--ah-s5);
+  border: 1px dashed var(--ah-line-strong);
+  border-radius: var(--ah-r-lg);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+}
+.ah-workspace-intro-line p {
+  margin: 0;
+  flex: 1 1 260px;
+  overflow-wrap: anywhere;
 }

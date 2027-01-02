@@ -48,7 +48,7 @@ export default locale("zh-TW", multiplayerText, {
   ],
   confirmAfter: "你可以隨時收回權限，立即生效。但代理已經做的事不會因此復原。",
   confirm: "授予完整存取權",
-  start: "多人對話",
+  start: "邀請他人",
   startFailed: "無法開始多人對話。",
   startWithoutKey: "這台伺服器無法使用多人對話。",
   inviteTitle: "邀請加入對話",

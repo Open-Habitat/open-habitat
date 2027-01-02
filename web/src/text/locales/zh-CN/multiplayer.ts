@@ -48,7 +48,7 @@ export default locale("zh-CN", multiplayerText, {
   ],
   confirmAfter: "你可以随时立即收回权限。但这不会撤销智能体已经完成的操作。",
   confirm: "授予完全访问权限",
-  start: "多人对话",
+  start: "邀请他人",
   startFailed: "未能开始多人对话。",
   startWithoutKey: "此服务器不支持多人对话。",
   inviteTitle: "邀请加入对话",

@@ -326,10 +326,11 @@ import type { DeletionOutcome } from "./WorkspaceDeletion";
 import { WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspacePage } from "./WorkspacePage";
 import { useRailNow, useServer, WorkspaceRailView } from "./WorkspaceRailView";
-import { WorkspaceArchiveLink, WorkspacesPage } from "./WorkspacesPage";
+import { WorkspacesPage } from "./WorkspacesPage";
 import { pendingWakeModels, wakesArchiveDetail } from "./wakesArchive";
 import { markArrivalOpen } from "./windowUse";
 import { WorkerAttentionNotice } from "./workerAttention";
+import { migrateWorkspaceFolds } from "./workspaceFolds";
 import { workspaceIcons } from "./workspaceIcons";
 import {
   allPlaceWorkspaces,
@@ -1967,7 +1968,7 @@ export function App() {
   const selected = workspaces.find(
     (w) => w.workspace_id === selectedId && w.presence === "present",
   );
-  const archivedHere = selected
+  const _archivedHere = selected
     ? (snapshot?.agents.filter(
         (a) =>
           a.workspace_id === selected.workspace_id && a.archive === "archived",
@@ -2471,14 +2472,14 @@ export function App() {
         // sound moves with it.
         if (reply.workspace_id !== id && identity)
           void moveWorkspaceSound(identity, id, reply.workspace_id, writeCSRF);
-        if (
-          reply.workspace_id !== id &&
-          currentRoute.current.pathname === `/workspaces/${id}`
-        )
-          navigate(
-            `/workspaces/${reply.workspace_id}${currentRoute.current.search}`,
-            { replace: true },
-          );
+        if (reply.workspace_id !== id) {
+          if (identity) migrateWorkspaceFolds(identity, id, reply.workspace_id);
+          if (currentRoute.current.pathname === `/workspaces/${id}`)
+            navigate(
+              `/workspaces/${reply.workspace_id}${currentRoute.current.search}`,
+              { replace: true },
+            );
+        }
       },
       refused: t.app.renameRefused,
       reverted: t.app.renameReverted,
@@ -3931,7 +3932,7 @@ export function App() {
         }
       : undefined;
   const workspacePage = (ws: WorkspaceRecord) =>
-    conversationStore ? (
+    conversationStore && snapshot ? (
       <WorkspacePage
         key={ws.workspace_id}
         onVisibility={(hidden) => changeVisibility(ws, hidden)}
@@ -3954,7 +3955,6 @@ export function App() {
         conversations={returnConversations.filter(
           (c) => c.workspaceId === ws.workspace_id,
         )}
-        turns={now.counts.get(ws.workspace_id)}
         csrf={
           phase === "authenticated" && snapshot?.write_state !== "read_only"
             ? csrf
@@ -4016,6 +4016,10 @@ export function App() {
         onIconChanged={(change) => dispatch(hostChanged(change))}
         onLogin={requireLogin}
         refresh={refresh}
+        binding={identity ?? ""}
+        snapshot={snapshot}
+        now={now}
+        daemonSessions={daemonSessions}
         onDeleted={(outcome) => {
           setTrashOutcome(outcome);
           navigate("/workspaces");
@@ -5312,18 +5316,6 @@ export function App() {
               );
             })()
           : null}
-        {!new URLSearchParams(location.search).has("conversation") ? (
-          <WorkspaceArchiveLink
-            workspaceId={selected.workspace_id}
-            count={archivedHere.length}
-            partial={
-              snapshot?.sources.find((f) => f.source === "annotation")
-                ?.state !== "confirmed" ||
-              snapshot?.sources.find((f) => f.source === "pi_history")
-                ?.state !== "confirmed"
-            }
-          />
-        ) : null}
         {source !== "confirmed" ? (
           <PageNotice
             data-testid="catalog-partial"

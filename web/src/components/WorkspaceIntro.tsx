@@ -40,11 +40,14 @@ export function WorkspaceIntro({
   onCreatePage,
   previewHint,
   hint,
+  hideGoalDescriptions = false,
 }: {
   /** Inert editor previews explain their goal navigation instead of starting a conversation. */
   previewHint?: string;
   /** The goal hint for a host that shows the page outside the workspace page. */
   hint?: string;
+  /** The workspace page lists goal names without their descriptions. */
+  hideGoalDescriptions?: boolean;
   page?: StartPage | null;
   state: "loading" | "ready" | "error";
   onRetry: () => void;
@@ -118,6 +121,7 @@ export function WorkspaceIntro({
             onGoal={onGoal}
             preparing={preparing}
             disabled={disabled}
+            showWhen={!hideGoalDescriptions}
           />
           <p className="ah-start-hint">
             {previewHint ?? hint ?? t.introGoalHint(t.newHint)}

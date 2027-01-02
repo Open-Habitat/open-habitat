@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { ControlButton } from "../components/ControlElements";
+import { Icon } from "../components/Icon";
 import { modelSummary } from "../components/ModelChip";
 import { ModelGlyph } from "../components/ModelGlyph";
 import { modelDisplayName } from "../components/modelPresentation";
@@ -17,11 +18,13 @@ export function WorkspaceModelTile({
   csrf,
   selection,
   onEdit,
+  variant = "tile",
 }: {
   workspace: string;
   identity?: string;
   csrf?: string;
   onEdit?: () => void;
+  variant?: "tile" | "row";
   /** What the workspace starts with, read once by the page for the tile and
    * the New conversation button. */
   selection: ReturnType<typeof useWorkspaceModel>;
@@ -47,24 +50,38 @@ export function WorkspaceModelTile({
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
       <Button
-        className="ws-item ws-square ws-model-square"
+        className={
+          variant === "row" ? "cw-open" : "ws-item ws-square ws-model-square"
+        }
         data-testid="strip-model"
         data-own={choice ? "" : undefined}
         aria-label={summary ? t.tile(summary, !choice) : undefined}
         isDisabled={!identity || !csrf || !prefs.loaded}
       >
-        <span className="ws-label">{t.model}</span>
-        <span className="ws-box">
-          <ModelGlyph
-            model={qualified}
-            models={models}
-            thinking={thinking ?? "off"}
-            size={48}
-          />
-        </span>
-        <span className="ws-value">
-          {model && <span className="ws-value-name">{model}</span>}
-        </span>
+        {variant === "row" ? (
+          <>
+            <span className="cw-mark">
+              <Icon name="agent" />
+            </span>
+            <span className="cw-title">{t.model}</span>
+            {model ? <small>{model}</small> : null}
+          </>
+        ) : (
+          <>
+            <span className="ws-label">{t.model}</span>
+            <span className="ws-box">
+              <ModelGlyph
+                model={qualified}
+                models={models}
+                thinking={thinking ?? "off"}
+                size={48}
+              />
+            </span>
+            <span className="ws-value">
+              {model && <span className="ws-value-name">{model}</span>}
+            </span>
+          </>
+        )}
       </Button>
       <Popover
         placement="bottom end"
