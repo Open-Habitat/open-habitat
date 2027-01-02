@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CopyMessageBox,
@@ -79,7 +85,9 @@ describe("a copyable message", () => {
     clipboard();
     render(
       <MarkdownRenderer
-        text={"```message\n<script>alert(1)</script>\nhttps://example.test/link\n```"}
+        text={
+          "```message\n<script>alert(1)</script>\nhttps://example.test/link\n```"
+        }
       />,
     );
     const box = await screen.findByTestId("copy-message");
