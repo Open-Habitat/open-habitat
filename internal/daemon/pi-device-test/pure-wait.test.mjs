@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { closeSync, constants as fsConstants, existsSync, openSync, readFileSync } from 'node:fs';
 import companion, { liveWaitRuns, uncoveredRuns } from '../process-extension.mjs';
 
 const ownID = '01m531x6y92ggdqcmb1exzmn10';
@@ -113,7 +113,7 @@ test('a live wait tree stops without agreement, and live argv still covers its r
         assert.deepEqual(uncovered.map(r => r.run_id), observed === ownID ? [own2ID] : [ownID, own2ID], command);
         const denied = await request(path, { op: 'archive_stop', processes: [] });
         if (automatic) {
-          assert.equal(denied.data.result, 'stopped');
+          assert.equal(denied.data.result, 'stopped', command);
           assert.equal(denied.data.stopped[0].auto_wait, true);
           assert.deepEqual(kills.map(k => k.signal), ['SIGKILL']);
         } else {
@@ -364,10 +364,12 @@ test('a real process tree decides which wrappers stop without agreement', async 
       await request(path, { op: 'archive_release' });
     } finally { await stopGroup(hidden.child); }
 
-    // A jq reading an independent file is not a reader of the wait's output.
+    // A jq reading an independent file is not a reader of the wait's output,
+    // even when it keeps the wait pipe open on another descriptor.
     const fifo = join(dir, 'jq-input.fifo');
     execFileSync('mkfifo', [fifo]);
-    const jqWork = await start(`taskfleet run wait ${ownID} --ignore-context-notices --output json | jq -s 'sort_by(.id)' "${fifo}" > "${join(dir, 'jq-out')}"`);
+    const fifoHolder = openSync(fifo, fsConstants.O_RDWR | fsConstants.O_NONBLOCK);
+    const jqWork = await start(`taskfleet run wait ${ownID} --ignore-context-notices --output json | jq -s 'sort_by(.id)' "${fifo}" 3<&0 > "${join(dir, 'jq-out')}"`);
     try {
       for (let n = 0; n < 200 && !treeHas(jqWork.child.pid, 'jq'); n++) await sleep(10);
       await settleList(jqWork.record, false, 'jq reading an independent file was read as only waiting');
@@ -378,7 +380,24 @@ test('a real process tree decides which wrappers stop without agreement', async 
       assert.equal(agreed.data.result, 'stopped');
       assert.equal(await groupGone(jqWork.child.pid), true, 'jq work tree was left behind');
       await request(path, { op: 'archive_release' });
-    } finally { await stopGroup(jqWork.child); }
+    } finally { await stopGroup(jqWork.child); closeSync(fifoHolder); }
+
+    // A shell reading an unrelated FIFO is work even when it kept the wait
+    // pipe open on another descriptor.
+    const shellFifo = join(dir, 'shell-input.fifo');
+    execFileSync('mkfifo', [shellFifo]);
+    const shellFifoHolder = openSync(shellFifo, fsConstants.O_RDWR | fsConstants.O_NONBLOCK);
+    const shellRead = await start(`taskfleet run wait ${ownID} --ignore-context-notices --output json | (exec 3<&0; IFS= read -r line < "${shellFifo}"; printf '%s' "$line" > "${join(dir, 'shell-read-out')}")`);
+    try {
+      await settleList(shellRead.record, false, 'shell reading an unrelated FIFO was read as only waiting');
+      const refused = await request(path, { op: 'archive_stop', processes: [] });
+      assert.equal(refused.data.result, 'refused');
+      assert.deepEqual(kills, []);
+      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: shellRead.record.id, token: `pt_${shellRead.record.startTime}` }] });
+      assert.equal(agreed.data.result, 'stopped');
+      assert.equal(await groupGone(shellRead.child.pid), true, 'shell read work tree was left behind');
+      await request(path, { op: 'archive_release' });
+    } finally { await stopGroup(shellRead.child); closeSync(shellFifoHolder); }
 
     // The first wait is released while a second process is still being
     // classified. It stays stopped until the stop decision is complete, so

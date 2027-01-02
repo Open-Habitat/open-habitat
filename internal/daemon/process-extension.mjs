@@ -105,8 +105,9 @@ function procTreeStat(raw) {
   const fields = line.slice(end + 2).split(' ');
   const state = fields[0] ?? '';
   const pgrp = Number(fields[2]);
-  if (!state || !Number.isInteger(pgrp) || pgrp < 1) return null;
-  return { state, pgrp };
+  const start = fields[19] ?? '';
+  if (!state || !Number.isInteger(pgrp) || pgrp < 1 || !start) return null;
+  return { state, pgrp, start };
 }
 function jqReadsOnlyItsInput(argv) {
   let filters = 0;
@@ -139,7 +140,7 @@ function groupMemberPids(procRoot, pgid, deadline) {
   }
   return members;
 }
-async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100, includeGroup = false } = {}) {
+async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100, includeGroup = false, shellEvidence = null, reportShells = false, resolveWaits = true } = {}) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || uid === undefined) return null;
   const queue = [pid];
   if (includeGroup) {
@@ -148,8 +149,10 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
     for (const member of members) if (member !== pid) queue.push(member);
   }
   const seen = new Set(), ids = new Set(), waitPipes = new Set(), outputs = [];
+  const nodeStarts = new Map(), shellChecks = [];
   let tasks = 0, waits = 0, unresolved = false, onlyWait = true;
-  const readers = [], pipeWaitingShells = [];
+  const readers = [], shellPipeWaits = [];
+  const evidenceOut = reportShells ? new Map() : null;
   const bounded = async (path, limit) => {
     const file = await open(path, 'r');
     try {
@@ -161,7 +164,7 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
     } finally { await file.close(); }
   };
   const nodePipes = async base => {
-    const readable = new Set(), writable = new Set();
+    const readable = new Set(), writable = new Set(), byFd = new Map();
     const dir = await opendir(`${base}/fd`);
     try {
       let count = 0;
@@ -177,11 +180,13 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
         const flagsMatch = /^flags:\s*([0-7]+)$/m.exec(info);
         if (!flagsMatch) throw new Error('no_flags');
         const access = parseInt(flagsMatch[1], 8) & 3;
-        if (access !== 1) readable.add(match[1]);
-        if (access !== 0) writable.add(match[1]);
+        const pipe = { inode: match[1], read: access !== 1, write: access !== 0 };
+        byFd.set(fd, pipe);
+        if (pipe.read) readable.add(match[1]);
+        if (pipe.write) writable.add(match[1]);
       }
     } finally { await dir.close().catch(() => {}); }
-    return { readable, writable };
+    return { readable, writable, byFd };
   };
   try {
     while (queue.length) {
@@ -199,6 +204,7 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           if (current === pid) return null;
           continue;
         }
+        nodeStarts.set(current, stat.start);
         const raw = await bounded(`${base}/cmdline`, 32768);
         if (!raw.endsWith('\0')) return null;
         const argv = raw.slice(0, -1).split('\0');
@@ -208,17 +214,19 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           const operands = waitArgvOperands(argv);
           if (!operands.length) return null;
           waits++;
-          const pipes = await nodePipes(base);
-          for (const inode of pipes.writable) waitPipes.add(inode);
-          outputs.push({ pid: current, inodes: pipes.writable });
-          for (const op of operands) {
-            let id = op;
-            if (!runPattern.test(op)) {
-              const cwd = await readlink(`${base}/cwd`);
-              id = await waitRunID(op, cwd, deadline);
-              if (!id) { unresolved = true; continue; }
+          if (resolveWaits) {
+            const pipes = await nodePipes(base);
+            for (const inode of pipes.writable) waitPipes.add(inode);
+            outputs.push({ pid: current, inodes: pipes.writable });
+            for (const op of operands) {
+              let id = op;
+              if (!runPattern.test(op)) {
+                const cwd = await readlink(`${base}/cwd`);
+                id = await waitRunID(op, cwd, deadline);
+                if (!id) { unresolved = true; continue; }
+              }
+              ids.add(id);
             }
-            ids.add(id);
           }
           // Taskfleet itself may run short-lived probes. They cannot add
           // operands to this wait, so their exits need not spoil the scan.
@@ -226,30 +234,7 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
         }
         const pipes = await nodePipes(base);
         outputs.push({ pid: current, inodes: pipes.writable });
-        if (waitShells.has(name)) {
-          // A shell qualifies only while blocked waiting for a child or for a
-          // pipe fed by one: a stopped shell keeps its syscall, others name
-          // their wait channel. Builtin work beside a wait stays work.
-          const stopped = stat.state === 'T' || stat.state === 't';
-          let pipeWaiting = false;
-          if (stopped) {
-            const call = (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/)[0];
-            if (waitShellWaitSyscalls.has(call)) pipeWaiting = false;
-            else if (waitShellReadSyscalls.has(call)) pipeWaiting = true;
-            else onlyWait = false;
-          } else {
-            const wchan = (await bounded(`${base}/wchan`, 128)).trim();
-            if (waitShellWaitChannels.has(wchan)) pipeWaiting = false;
-            else if (waitShellPipeChannels.has(wchan)) pipeWaiting = true;
-            else onlyWait = false;
-          }
-          if (pipeWaiting) pipeWaitingShells.push({ pid: current, readable: pipes.readable });
-        } else if (waitReaders.has(name)) {
-          if (name === 'jq' && !jqReadsOnlyItsInput(argv)) onlyWait = false;
-          readers.push({ readable: pipes.readable, writable: pipes.writable });
-        } else if (name !== 'sleep') {
-          onlyWait = false;
-        }
+        const childPids = [];
         const threads = await opendir(`${base}/task`);
         for await (const thread of threads) {
           if (++tasks > 128 || Date.now() > deadline) return null;
@@ -257,33 +242,101 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           const children = await bounded(`${base}/task/${thread.name}/children`, 8192);
           for (const child of children.trim().split(/\s+/).filter(Boolean)) {
             if (!/^[1-9][0-9]*$/.test(child) || queue.length >= 64) return null;
-            queue.push(Number(child));
+            const childPid = Number(child);
+            childPids.push(childPid);
+            queue.push(childPid);
           }
+        }
+        if (waitShells.has(name)) {
+          if (shellEvidence) {
+            shellChecks.push({ pid: current, stat, pipes, ev: shellEvidence.get(current) });
+            continue;
+          }
+          // A shell qualifies only while blocked waiting for a child or for a
+          // specific descriptor fed by one: a stopped shell keeps its syscall,
+          // others name their wait channel. Builtin work beside a wait stays
+          // work, even when an unused inherited pipe descriptor remains open.
+          const stopped = stat.state === 'T' || stat.state === 't';
+          let kind = null, pipeFd = null;
+          const callLine = async () => (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/);
+          if (stopped) {
+            const call = await callLine();
+            if (waitShellWaitSyscalls.has(call[0])) kind = 'wait';
+            else if (waitShellReadSyscalls.has(call[0])) {
+              const fd = Number.parseInt(call[1] ?? '', 16);
+              if (Number.isInteger(fd) && fd >= 0 && fd <= 64) { kind = 'pipe'; pipeFd = fd; }
+              else onlyWait = false;
+            } else onlyWait = false;
+          } else {
+            const wchan = (await bounded(`${base}/wchan`, 128)).trim();
+            if (waitShellWaitChannels.has(wchan)) kind = 'wait';
+            else if (waitShellPipeChannels.has(wchan)) {
+              const call = await callLine();
+              if (waitShellReadSyscalls.has(call[0])) {
+                const fd = Number.parseInt(call[1] ?? '', 16);
+                if (Number.isInteger(fd) && fd >= 0 && fd <= 64) { kind = 'pipe'; pipeFd = fd; }
+                else onlyWait = false;
+              } else onlyWait = false;
+            } else onlyWait = false;
+          }
+          if (kind === 'pipe') {
+            const pipe = pipes.byFd.get(pipeFd);
+            if (!pipe || !pipe.read) { onlyWait = false; kind = null; }
+            else shellPipeWaits.push({ pid: current, inode: pipe.inode });
+          }
+          if (kind && evidenceOut) {
+            const pipe = kind === 'pipe' ? pipes.byFd.get(pipeFd) : null;
+            evidenceOut.set(current, {
+              start: stat.start, children: childPids, kind, fd: pipeFd,
+              inode: pipe?.inode ?? null,
+            });
+          }
+        } else if (waitReaders.has(name)) {
+          if (name === 'jq' && !jqReadsOnlyItsInput(argv)) onlyWait = false;
+          const stdin = pipes.byFd.get(0), stdout = pipes.byFd.get(1);
+          readers.push({ stdin: stdin?.read ? stdin.inode : null, stdout: stdout?.write ? stdout.inode : null });
+        } else if (name !== 'sleep') {
+          onlyWait = false;
         }
       } finally { await dir.close(); }
     }
-    const fedByAnother = (pidWanted, readable) => outputs.some(out =>
-      out.pid !== pidWanted && [...readable].some(inode => out.inodes.has(inode)));
-    for (const shell of pipeWaitingShells) {
-      if (!fedByAnother(shell.pid, shell.readable)) onlyWait = false;
+    for (const check of shellChecks) {
+      const ev = check.ev;
+      if (!ev || ev.start !== check.stat.start) { onlyWait = false; continue; }
+      if (ev.children.some(child => !nodeStarts.has(child))) { onlyWait = false; continue; }
+      if (ev.kind === 'wait') continue;
+      if (ev.kind !== 'pipe') { onlyWait = false; continue; }
+      const pipe = check.pipes.byFd.get(ev.fd);
+      if (!pipe || !pipe.read || pipe.inode !== ev.inode) { onlyWait = false; continue; }
+      shellPipeWaits.push({ pid: check.pid, inode: pipe.inode });
     }
-    // Reader processes qualify only when their input is a pipe fed by the
-    // wait (directly or through another qualified reader).
+    const fedByAnother = (pidWanted, inode) => outputs.some(out =>
+      out.pid !== pidWanted && out.inodes.has(inode));
+    for (const shell of shellPipeWaits) {
+      if (!fedByAnother(shell.pid, shell.inode)) onlyWait = false;
+    }
+    // Reader processes qualify only when their own standard input is a pipe
+    // fed by the wait (directly or through another qualified reader).
     const connected = new Set(waitPipes);
     let pending = readers;
     for (let progress = true; progress && pending.length;) {
       progress = false;
       const next = [];
       for (const reader of pending) {
-        if ([...reader.readable].some(inode => connected.has(inode))) {
-          for (const inode of reader.writable) connected.add(inode);
+        if (reader.stdin && connected.has(reader.stdin)) {
+          if (reader.stdout) connected.add(reader.stdout);
           progress = true;
         } else next.push(reader);
       }
       pending = next;
     }
     if (pending.length) onlyWait = false;
-    return { ids: [...ids], unresolved, onlyWait: onlyWait && waits > 0 };
+    if (evidenceOut) {
+      for (const ev of evidenceOut.values()) {
+        ev.children = ev.children.filter(child => nodeStarts.has(child));
+      }
+    }
+    return { ids: [...ids], unresolved, onlyWait: onlyWait && waits > 0, ...(evidenceOut ? { shellEvidence: evidenceOut } : {}) };
   } catch { return null; } // exits, permissions and exhausted bounds are unknown
 }
 async function scanWaitTreeRetry(pid, deadline = Date.now() + 100, options = {}) {
@@ -309,12 +362,14 @@ async function processWaitRuns(wait, deadline = Date.now() + 100) {
   return scan && !scan.unresolved ? scan.ids : null;
 }
 async function inventoryWaitDetails(records, options = {}) {
-  const deadline = Date.now() + 200;
+  const total = options.includeGroup ? 800 : 200;
+  const each = options.includeGroup ? 400 : 100;
+  const deadline = Date.now() + total;
   const result = [];
   for (const p of records) {
     let ids = null, known = false, onlyWait = false;
     if (live(p)) {
-      const scan = await scanWaitTreeRetry(p.pid, Math.min(deadline, Date.now() + 100), options);
+      const scan = await scanWaitTreeRetry(p.pid, Math.min(deadline, Date.now() + each), options);
       if (scan) {
         onlyWait = scan.onlyWait;
         known = !scan.unresolved && scan.ids.length <= 200;
@@ -3017,10 +3072,19 @@ export default function (pi) {
           }
           if (mismatched.length) return { result: 'refused', processes: mismatched.map(processBrief) };
         } else {
-          // Freeze each managed group first so the tree and every same-group
-          // member stay unchanged while the stop decision is read. Work groups
-          // resume before SIGTERM; waits stay stopped until SIGKILL. Every exit
-          // resumes anything left stopped.
+          // Read which shells are blocked on children before freezing each
+          // group; a stopped shell loses its blocked syscall arguments. Then
+          // freeze every managed group so the tree and every same-group member
+          // stay unchanged while the stop decision is read. Work groups resume
+          // before SIGTERM; waits stay stopped until SIGKILL. Every exit resumes
+          // anything left stopped.
+          const preDeadline = Date.now() + 1000;
+          const shellEvidence = new Map();
+          for (const p of liveRecords) {
+            if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
+            const pre = await scanWaitTreeRetry(p.pid, Math.min(preDeadline, Date.now() + 450), { reportShells: true, resolveWaits: false });
+            for (const [pid, evidence] of pre?.shellEvidence ?? []) shellEvidence.set(pid, evidence);
+          }
           let quiesceFailed = false;
           for (const p of liveRecords) {
             if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
@@ -3032,11 +3096,11 @@ export default function (pi) {
             }
           }
           if (quiesceFailed) return { result: 'refused', processes: liveRecords.map(processBrief) };
-          const classificationDeadline = Date.now() + 250;
+          const classificationDeadline = Date.now() + 1000;
           const waitOnly = new Set();
           for (const p of liveRecords) {
             if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
-            const scan = await scanWaitTreeRetry(p.pid, Math.min(classificationDeadline, Date.now() + 100), { includeGroup: true });
+            const scan = await scanWaitTreeRetry(p.pid, Math.min(classificationDeadline, Date.now() + 450), { includeGroup: true, shellEvidence });
             if (scan?.onlyWait) waitOnly.add(p.id);
           }
           const work = liveRecords.filter(p => !waitOnly.has(p.id) || agreed.get(p.id) === token(p));
