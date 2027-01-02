@@ -159,7 +159,10 @@ for (const width of [1280, 390]) {
     await settings.getByRole("textbox", { name: "Tilauksen nimi" }).fill(label);
     await capture("03-add-sign-in", add);
     await add.click();
-    await expect(assigned.getByRole("heading", { name: label })).toBeVisible();
+    // Cold device sign-in starts Pi and verifies the saved and personal accounts before showing the card.
+    await expect(assigned.getByRole("heading", { name: label })).toBeVisible({
+      timeout: 20_000,
+    });
     await settings.getByRole("button", { name: "Siirrä työtila…" }).click();
     await settings.getByTestId("workspace-subscription-move-workspace").click();
     await page
