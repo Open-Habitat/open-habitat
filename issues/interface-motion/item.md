@@ -29,3 +29,7 @@ The chosen movements should feel like one family, never delay a press or move wh
 ### 2027-01-02T12:12:11Z · @jari
 
 (via conductor) 2.1.2027 on `2027-01-02-message-motion-1`: **2 Laskeutuu, whole** (2-2-2-2-2) for 3-7. It is built, and its idea (new things are laid down and settle, short, no travel) is the ground for the rest of the work list. Next whole by the conductor's choice: the sidebar, 1, 2 and 14.
+
+### 2027-01-02T12:12:57Z · @jari
+
+(via conductor) 2.1.2027, translated: "Then we need to think which of these transitions are looked at next. I would like it to be the different side panels and their opening and the like." Next whole: everything that opens beside or over the conversation: 9, 11, 12, 17, 18.
