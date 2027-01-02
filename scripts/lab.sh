@@ -34,6 +34,7 @@ case "${1:-}" in
     oh_scratch_dir lab_tmp ohl
     printf '%s\n' "$lab_tmp" > "$tmpfile"
     export TMPDIR=$lab_tmp
+    bash scripts/prepare-pi-test-deps.sh
     # Prefer the usual port, but choose a kernel-assigned free port if occupied.
     # The recorded port belongs to this worktree and is reused by url/shoot.
     port=$(LAB_PREFERRED="$preferred" python3 - <<'PYPORT'

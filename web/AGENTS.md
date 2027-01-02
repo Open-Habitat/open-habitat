@@ -268,7 +268,11 @@ switch scenarios and history modes and expire sessions. That switch is process-w
 cross-worker interference and leaked fixture state between cases on the same
 worker. The default suite runs eight workers and the lab suite four, including
 concurrent cases in one spec. The host is
-test-only code, never imported by `cmd/open-habitat`. Its Unix HTTP server uses
+test-only code, never imported by `cmd/open-habitat`. It checks the installed Pi
+SDK against the core pin before serving: credential and settings helpers reject
+another version. Playwright setup and the manual lab prepare the fixture in
+that checkout; the prebuilt gate prepares it once for both browser suites.
+Its Unix HTTP server uses
 the production daemon's five-second write deadline, including after fixture
 restarts; native-operation handlers must extend that deadline themselves.
 The `pi-slow-start` scenario delays fake Pi's initial state response beyond

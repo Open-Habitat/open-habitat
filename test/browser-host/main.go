@@ -187,13 +187,30 @@ func main() {
 	if len(os.Args) >= 4 && os.Args[1] == "--input-type=module" && os.Args[2] == "-e" && strings.HasPrefix(os.Args[3], "// open-habitat icon suggestions") {
 		os.Exit(runFakeIconModel())
 	}
-	guardLifetime(isFakePi(os.Args))
 	if isFakePi(os.Args) {
+		guardLifetime(true)
 		runFakePi(os.Args)
 		return
 	}
-	if len(os.Args) != 2 {
-		log.Fatal("usage: browser-host <built web/dist>")
+	checkPi := len(os.Args) == 3 && os.Args[2] == "--check-pi"
+	if len(os.Args) != 2 && !checkPi {
+		log.Fatal("usage: browser-host <built web/dist> [--check-pi]")
+	}
+	repoRoot, err := filepath.Abs(filepath.Join(os.Args[1], "../.."))
+	if err != nil {
+		log.Fatal(err)
+	}
+	nativePkg, err := pinnedPiFixture(repoRoot)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if checkPi {
+		return
+	}
+	guardLifetime(false)
+	nativeNode, err := exec.LookPath("node")
+	if err != nil {
+		log.Fatal(err)
 	}
 	daemon.UseFixtureAgentTools()
 	u, e := user.Current()
@@ -334,11 +351,8 @@ esac
 	fakePiScenario := filepath.Join(tmp, "fakepi-scenario")
 	// The pi-snapshots scenario runs the recorder's module with this node,
 	// from this checkout (snapshots.go).
-	if node, err := exec.LookPath("node"); err == nil {
-		repo, _ := filepath.Abs(filepath.Join(os.Args[1], "../.."))
-		_ = os.WriteFile(filepath.Join(tmp, "fakepi-node"), []byte(node), 0600)
-		_ = os.WriteFile(filepath.Join(tmp, "fakepi-repo"), []byte(repo), 0600)
-	}
+	_ = os.WriteFile(filepath.Join(tmp, "fakepi-node"), []byte(nativeNode), 0600)
+	_ = os.WriteFile(filepath.Join(tmp, "fakepi-repo"), []byte(repoRoot), 0600)
 	if story {
 		if e := os.WriteFile(filepath.Join(tmp, storyFile), []byte("readme"), 0600); e != nil {
 			log.Fatal(e)
@@ -602,7 +616,6 @@ esac
 			}
 			return "usable"
 		}
-		repoRoot, _ := filepath.Abs(filepath.Join(os.Args[1], "../.."))
 		githubHost := fixtureGitHubCodeHost(home, repoRoot, cfg.Provider)
 		if githubHost != nil {
 			mux.Handle(daemon.RepoCatalogPath, daemon.LocalGitHubCatalog(cfg, trusted, githubHost))
@@ -642,8 +655,6 @@ esac
 		mux.Handle(daemon.RepoCloneEventsPath, cloneJobs.Events())
 		mux.Handle(daemon.RepoObservePath, daemon.RepoObserveHandlerWithFixtureGit(cfg, trusted, home, gitProgram, cloneJobs))
 		mux.Handle("GET /api/v1/onboarding/pi/status", daemon.PiStatusHandler(cfg, trusted, status))
-		nativePkg, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/node_modules/@earendil-works/pi-coding-agent"))
-		nativeNode, _ := exec.LookPath("node")
 		credentialDevice := &daemon.PiDevice{Home: home, Node: nativeNode, Entry: filepath.Join(nativePkg, "dist/index.js"), Manifest: filepath.Join(nativePkg, "package.json"), FixtureHome: true, SiteRules: readRules}
 		if mode := os.Getenv("BROWSER_HOST_DEFAULT_UPDATE"); mode != "" {
 			if err := defaultModelUpdateFixture(credentialDevice, mode); err != nil {
@@ -689,7 +700,7 @@ esac
 		mux.Handle("/api/v1/pi/claude-login", daemon.ClaudeLoginHandler(cfg, trusted, credentialDevice))
 		// The real Google plan sign-in through the pinned Pi, against a synthetic
 		// Google token endpoint: no real sign-in happens.
-		googleStub, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/google-fetch-stub.mjs"))
+		googleStub := filepath.Join(repoRoot, "internal/daemon/pi-device-test/google-fetch-stub.mjs")
 		mux.Handle("/api/v1/pi/google-login", daemon.GoogleLoginHandlerWithFixture(cfg, trusted, credentialDevice, googleStub))
 
 		attempt := &atomic.Value{}
