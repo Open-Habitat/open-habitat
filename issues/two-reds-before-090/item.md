@@ -22,3 +22,9 @@ The ordinary browser suite on `a2f27c1ce`, 2027-01-02, with six workers: 1753 pa
 
 - [ ] For each it is known whether a person would meet the defect, and the cause is shown by controlling the order of events.
 - [ ] The repaired cases pass repeatedly under load, without longer timeouts or weaker assertions.
+
+## Comments
+
+### 2027-01-02T10:15:35Z · @conductor
+
+The lab suite on the same commit: 546 passed, 13 skipped, two more failed. lab-new-conversation-start-page.spec.ts:524, six goals and 8 workspaces: 8 visible goals instead of 6. lab-phone-rail-lists.spec.ts:53: the Quiet section is folded where the case expects it open.
