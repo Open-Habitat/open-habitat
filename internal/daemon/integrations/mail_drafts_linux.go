@@ -80,10 +80,11 @@ func (d mailDraft) valid() bool {
 }
 
 type savedDraft struct {
-	ID        string `json:"id,omitempty"`
-	Mailbox   string `json:"mailbox"`
-	MessageID string `json:"message_id,omitempty"`
-	Reused    bool   `json:"reused"`
+	ID         string `json:"id,omitempty"`
+	Mailbox    string `json:"mailbox"`
+	MessageID  string `json:"message_id,omitempty"`
+	Reused     bool   `json:"reused"`
+	receiptUID string // IMAP UID to remember across calls; never part of the reply
 }
 
 type draftFailure string
@@ -140,11 +141,50 @@ func (c *Catalog) mailDraft(w http.ResponseWriter, r *http.Request) {
 	}{1, saved})
 }
 
-// Only the digests and one status byte live here. The mailbox is the only
-// store of the draft and its identifier. Keep receipts for the connection's
-// life: absence from Drafts cannot tell a first call from a permanent delete.
+// A receipt keeps the request digest, one status byte and, once the first
+// save returned one, the draft's IMAP UID. The mailbox is still the only store
+// of the draft and its header is checked before a UID is trusted. Keep
+// receipts for the connection's life: absence from Drafts cannot tell a first
+// call from a permanent delete.
+type draftReceipt struct {
+	complete bool
+	digest   string
+	uid      string
+}
+
+func parseDraftReceipt(data []byte) (draftReceipt, bool) {
+	if len(data) < 65 || (data[0] != '?' && data[0] != '+') {
+		return draftReceipt{}, false
+	}
+	receipt := draftReceipt{complete: data[0] == '+', digest: string(data[1:65])}
+	if len(data) == 65 {
+		return receipt, true
+	}
+	uid, ok := strings.CutPrefix(string(data[65:]), "\nuid=")
+	if !ok || !draftIMAPID.MatchString(uid) {
+		return draftReceipt{}, false
+	}
+	receipt.uid = uid
+	return receipt, true
+}
+
+func formatDraftReceipt(complete bool, digest, uid string) []byte {
+	status := byte('?')
+	if complete {
+		status = '+'
+	}
+	out := make([]byte, 0, 65+len(uid)+5)
+	out = append(out, status)
+	out = append(out, digest...)
+	if uid != "" {
+		out = append(out, "\nuid="...)
+		out = append(out, uid...)
+	}
+	return out
+}
+
 func withDraftReceipt(ctx context.Context, home, base, account string, d mailDraft,
-	perform func(mark string, repeat bool) (savedDraft, error)) (savedDraft, error) {
+	perform func(mark string, repeat bool, receipt draftReceipt) (savedDraft, error)) (savedDraft, error) {
 	parent, err := openHomeDir(home, false, splitPath(base)...)
 	if err != nil {
 		return savedDraft{}, draftUnavailable
@@ -175,17 +215,19 @@ func withDraftReceipt(ctx context.Context, home, base, account string, d mailDra
 	}
 	body, _ := json.Marshal(d)
 	digest := draftDigest(string(body))
-	pending, complete := []byte("?"+digest), []byte("+"+digest)
-	found, err := readFileAt(dir, mark, 65)
+	found, err := readFileAt(dir, mark, 256)
 	repeat := err == nil
+	receipt := draftReceipt{}
 	switch {
 	case repeat:
-		if len(found) != 65 || (found[0] != '?' && found[0] != '+') {
+		parsed, ok := parseDraftReceipt(found)
+		if !ok {
 			return savedDraft{}, draftUnavailable
 		}
-		if string(found[1:]) != digest {
+		if parsed.digest != digest {
 			return savedDraft{}, draftConflict
 		}
+		receipt = parsed
 	case !errors.Is(err, unix.ENOENT):
 		return savedDraft{}, draftUnavailable
 	case ctx.Err() != nil:
@@ -193,16 +235,17 @@ func withDraftReceipt(ctx context.Context, home, base, account string, d mailDra
 	default:
 		// Write intent *before* remote mutation. If the process dies after
 		// this point, a later call may look but must never send another write.
-		if writeFileAt(dir, mark, pending, 0o600) != nil {
+		if writeFileAt(dir, mark, formatDraftReceipt(false, digest, ""), 0o600) != nil {
 			return savedDraft{}, draftUnavailable
 		}
 	}
 
-	saved, err := perform(mark, repeat)
+	saved, err := perform(mark, repeat, receipt)
 	switch {
 	case err == nil:
-		_ = writeFileAt(dir, mark, complete, 0o600)
+		_ = writeFileAt(dir, mark, formatDraftReceipt(true, digest, saved.receiptUID), 0o600)
 		saved.Reused = repeat
+		saved.receiptUID = ""
 	case err == draftNotReady && repeat:
 		err = draftUnknown
 	case err == draftNotReady:
@@ -210,7 +253,7 @@ func withDraftReceipt(ctx context.Context, home, base, account string, d mailDra
 		if unix.Unlinkat(dir, mark, 0) == nil {
 			_ = unix.Fsync(dir)
 		}
-	case err == draftGone && (!repeat || found[0] != '+'):
+	case err == draftGone && (!repeat || !receipt.complete):
 		err = draftUnknown
 	}
 	return saved, err

@@ -15,6 +15,7 @@ import (
 )
 
 const draftMessageLimit = 8 << 20
+const draftCandidateLimit = 64
 
 func (h *himalaya) saveDraft(ctx context.Context, env Env, d mailDraft) (savedDraft, error) {
 	if env.paused(IMAP) {
@@ -32,7 +33,7 @@ func (h *himalaya) saveDraft(ctx context.Context, env Env, d mailDraft) (savedDr
 		base := []string{"--config", procPath(env.Home, splitPath(himalayaDir)...) + "/" + d.Address + ".toml", "--account", d.Address, "--backend", "imap", "--log-level", "off"}
 		return env.runBounded(ctx, Command{Path: tool, Args: append(base, args...)}, input, limit)
 	}
-	return withDraftReceipt(ctx, env.Home, himalayaDir, d.Address, d, func(mark string, repeat bool) (savedDraft, error) {
+	return withDraftReceipt(ctx, env.Home, himalayaDir, d.Address, d, func(mark string, repeat bool, receipt draftReceipt) (savedDraft, error) {
 		notReady := draftNotReady
 		if repeat {
 			notReady = draftUnknown
@@ -46,36 +47,73 @@ func (h *himalaya) saveDraft(ctx context.Context, env Env, d mailDraft) (savedDr
 		messageID := "<habitat-draft." + mark + "@" + domain + ">"
 		saved := savedDraft{Mailbox: folder, MessageID: messageID}
 		if repeat {
-			// Search for a candidate, then check the exact header. A copied
-			// quote containing this ID is not a matching draft.
-			out, err := run(nil, 8192, "imap", "search", "--mailbox="+folder, "--text="+messageID, "--draft", "--undeleted", "--json")
-			var hits struct {
-				UID bool `json:"uid_mode"`
-				IDs []struct {
-					ID uint32 `json:"id"`
-				} `json:"ids"`
+			read := func(uid string) (bool, bool) {
+				raw, err := run(nil, draftMessageLimit, "message", "read", "--mailbox="+folder, "--raw", uid)
+				if err != nil {
+					return false, false
+				}
+				msg, parseErr := mail.ReadMessage(bytes.NewReader(raw))
+				if parseErr != nil {
+					return false, false
+				}
+				return msg.Header.Get("Message-ID") == messageID, true
 			}
-			if err != nil || json.Unmarshal(out, &hits) != nil || !hits.UID || hits.IDs == nil || len(hits.IDs) > 16 {
+			// A known UID is read directly, but the header is the proof: a
+			// recycled UID or a changed UIDVALIDITY must not reuse another draft.
+			if receipt.uid != "" {
+				if match, ok := read(receipt.uid); ok && match {
+					saved.ID, saved.receiptUID = receipt.uid, receipt.uid
+					return saved, nil
+				}
+			}
+			search := func() ([]string, bool) {
+				out, err := run(nil, 8192, "imap", "search", "--mailbox="+folder, "--draft", "--undeleted", "--json")
+				var hits struct {
+					UID bool `json:"uid_mode"`
+					IDs []struct {
+						ID uint32 `json:"id"`
+					} `json:"ids"`
+				}
+				if err != nil || json.Unmarshal(out, &hits) != nil || !hits.UID || hits.IDs == nil || len(hits.IDs) > draftCandidateLimit {
+					return nil, false
+				}
+				ids := make([]string, 0, len(hits.IDs))
+				for _, h := range hits.IDs {
+					if h.ID == 0 {
+						return nil, false
+					}
+					ids = append(ids, fmt.Sprint(h.ID))
+				}
+				return ids, true
+			}
+			// Without a known UID, search by a criterion servers index (the
+			// draft flag), then check the exact header. A copied quote
+			// containing this ID is not a matching draft.
+			ids, ok := search()
+			if !ok {
 				return savedDraft{}, draftUnknown
 			}
-			for _, h := range hits.IDs {
-				uid := fmt.Sprint(h.ID)
-				raw, err := run(nil, draftMessageLimit, "message", "read", "--mailbox="+folder, "--raw", uid)
-				msg, parseErr := mail.ReadMessage(bytes.NewReader(raw))
-				if err != nil || parseErr != nil || h.ID == 0 {
-					return savedDraft{}, draftUnknown
+			uncertain := false
+			for _, uid := range ids {
+				match, ok := read(uid)
+				if !ok {
+					uncertain = true
+					continue
 				}
-				if msg.Header.Get("Message-ID") == messageID {
+				if match {
 					if saved.ID != "" {
 						return savedDraft{}, draftUnknown
 					}
-					saved.ID = uid
+					saved.ID, saved.receiptUID = uid, uid
 				}
 			}
-			if saved.ID == "" {
-				return savedDraft{}, draftGone
+			if saved.ID != "" {
+				return saved, nil
 			}
-			return saved, nil
+			if uncertain {
+				return savedDraft{}, draftUnknown
+			}
+			return savedDraft{}, draftGone
 		}
 
 		args := []string{"message", "compose", "--subject=" + d.Subject}
@@ -118,6 +156,9 @@ func (h *himalaya) saveDraft(ctx context.Context, env Env, d mailDraft) (savedDr
 			return savedDraft{}, draftUnknown
 		}
 		saved.ID = added.ID // UIDPLUS is optional; the Message-ID still identifies this draft.
+		if added.ID != "" {
+			saved.receiptUID = added.ID
+		}
 		return saved, nil
 	})
 }
