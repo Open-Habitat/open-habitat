@@ -219,6 +219,7 @@ export function WorkspaceIconSuggestions({
               editorAvailability={{ state: "enabled" }}
               idlePlaceholder={t.wishPlaceholder}
               field={{ label: t.wishLabel, testId: "workspace-icon-wish" }}
+              auxiliary
               onSendNow={send}
               onSteer={send}
               onFollowUp={send}

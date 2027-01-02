@@ -1493,7 +1493,7 @@ describe("composer speech input", () => {
         value="kettu"
         onChange={noop}
         speech={{ onOpenSettings: noop, deps }}
-        field={{ label: "Wish", testId: "workspace-icon-wish" }}
+        auxiliary
       />,
     );
     fireEvent.keyDown(document, {

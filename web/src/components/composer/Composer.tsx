@@ -592,6 +592,7 @@ export function Composer({
   onDictating,
   waiting,
   field: purpose,
+  auxiliary = false,
   enterMakesLine = false,
   namedSend,
   onCloseField,
@@ -676,10 +677,10 @@ export function Composer({
   /** A dictation is under way, or ending into a send: its text is not yet
    * in the draft or not yet sent. */
   onDictating?: (active: boolean) => void;
-  /** A field that is not a message to the agent (the icon wish) has its own
-   * name and hook, so the page's message field stays the only one: focus
-   * returning to the work must not land in it. */
+  /** A named field (for example a question answer) has its own label and hook. */
   field?: { label: string; testId: string };
+  /** Keep local controls but do not claim page-wide file and dictation shortcuts. */
+  auxiliary?: boolean;
   /** Leave Enter to the editor; Ctrl/⌘+Enter sends. */
   enterMakesLine?: boolean;
   /** A writing field whose destination is clearer in words than an arrow. */
@@ -707,7 +708,6 @@ export function Composer({
   const ft = useText(fieldListText);
   const guideText = useText(agentShowText);
   const MODE = t.modes;
-  const auxiliary = !!purpose;
   // The draft is what the agent receives: the person's text with one
   // attachment reference per line after it. The field edits only the text;
   // the attachments show as chips (Jari 24.10.2026).
