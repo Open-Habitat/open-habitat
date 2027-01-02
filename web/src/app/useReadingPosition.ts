@@ -802,8 +802,12 @@ export function useFollowLatest({
       touchY = y;
     };
     const keys = (event: KeyboardEvent) => {
-      const up = ["ArrowUp", "PageUp", "Home"].includes(event.key);
-      const down = ["ArrowDown", "PageDown", "End", " "].includes(event.key);
+      // Space pages down, Shift+Space up.
+      const up =
+        ["ArrowUp", "PageUp", "Home"].includes(event.key) ||
+        (event.key === " " && event.shiftKey);
+      const down =
+        !up && ["ArrowDown", "PageDown", "End", " "].includes(event.key);
       if (up || (down && !atEnd())) intent();
       if (up || down) clearLayoutSpace?.();
     };

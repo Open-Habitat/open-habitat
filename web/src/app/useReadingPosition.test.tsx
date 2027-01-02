@@ -481,6 +481,32 @@ it("lets a reader cancel a paged return without visiting an automatic tail", () 
   }
 });
 
+it.each([
+  ["Shift+Space at the end reads upwards", true],
+  ["Space at the end goes on following", false],
+])("%s", (_, shiftKey) => {
+  const resizes: (() => void)[] = [];
+  const restore = geometry(resizes);
+  try {
+    const store = new ConversationStore(`reader-space-${shiftKey}`);
+    const pages = Array.from({ length: 10 }, (_, i) => entry(`reply-${i}`));
+    const view = render(
+      <Reader id="controlled" entries={pages} store={store} />,
+    );
+    const viewport = view.container.querySelector<HTMLElement>(".viewport");
+    if (!viewport) throw new Error("missing viewport");
+    viewport.scrollTop = 700;
+    fireEvent.keyDown(viewport, { key: " ", shiftKey });
+    // The first step of a smooth scroll is still close to the end.
+    if (shiftKey) viewport.scrollTop = 690;
+    Object.defineProperty(viewport, "scrollHeight", { get: () => 1400 });
+    for (const resize of resizes) resize();
+    expect(viewport.scrollTop).toBe(shiftKey ? 690 : 1400);
+  } finally {
+    restore();
+  }
+});
+
 it("keeps reading anchors on native messages rather than day separators", () => {
   const restore = geometry();
   try {
