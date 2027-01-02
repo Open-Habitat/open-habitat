@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { StatusBellProvider, type StatusItem } from "../components/StatusBell";
 import { formatNumber, liveText, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
+import { claudeEndText } from "../text/claudeEnd";
 import { serverResourcesText } from "../text/serverResources";
 import { siteAPIKeysText } from "../text/siteAPIKeys";
 import { statusText } from "../text/status";
@@ -12,6 +13,8 @@ import {
   reloadForNewBundle,
   useBundleState,
 } from "./bundleRelease";
+import { claudeProvider } from "./claudeEnd";
+import { claudeEndBellItem } from "./claudeEndNotice";
 import type { GitHubWarning } from "./githubConnection";
 import { usePlaceNavigation } from "./placeNavigation";
 import {
@@ -275,6 +278,7 @@ function useStatusItems({
   const serverStorage = useServerStorage(administrator);
   const release = useServerReleaseItem();
   const aiSignIn = useAISignIn();
+  const claudeTxt = useText(claudeEndText);
   const siteKeys = useSiteAPIHealth(administrator);
   const version: StatusItem | undefined =
     bundle.status === "newer" && !bundle.dismissed
@@ -305,7 +309,12 @@ function useStatusItems({
       : undefined;
   return [
     storage,
-    ...aiSignIn.refused.map((p) => aiBellItem(p, () => aiSignIn.open(p))),
+    ...aiSignIn.refused
+      .filter((p) => p !== claudeProvider || !aiSignIn.claude?.paused)
+      .map((p) => aiBellItem(p, () => aiSignIn.open(p))),
+    claudeEndBellItem(aiSignIn.claude, claudeTxt, () =>
+      aiSignIn.open(claudeProvider),
+    ),
     githubItem(github, onReconnect),
     version,
     ...siteKeyItems(siteKeys.value, (id) => {

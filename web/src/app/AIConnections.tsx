@@ -27,11 +27,12 @@ import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { WorkspaceSubscriptionSettings } from "../components/WorkspaceSubscriptions";
-import { formatCalendarDate, liveText } from "../i18n";
+import { formatCalendarDate, liveText, useText } from "../i18n";
 import { colon } from "../i18n/facts";
 import { accountText } from "../text/account";
 import { aiConnectionsText } from "../text/aiConnections";
 import { aiSignInText } from "../text/aiSignIn";
+import { claudeEndText } from "../text/claudeEnd";
 import { piCredentialsText } from "../text/piCredentials";
 import { serverAIText } from "../text/serverAI";
 import { useAISignIn } from "./AISignIn";
@@ -46,6 +47,8 @@ import {
 } from "./aiConnectionRoutes";
 import { aiProvider, announceSignedIn } from "./aiSignIn";
 import { ClaudeSignIn } from "./ClaudeSignIn";
+import { claudeProvider } from "./claudeEnd";
+import { claudeEndTitle } from "./claudeEndNotice";
 import { GoogleSignIn } from "./GoogleSignIn";
 import { writeOutcome } from "./mutations";
 import { readSiteOnboarding, type SiteOnboarding } from "./onboardingConfig";
@@ -671,7 +674,9 @@ function Subscriptions({
   options: Parameters<typeof Offers>[0]["options"];
   workspaceSignIns?: WorkspaceSignInSettings;
 }) {
-  const aiRefused = useAISignIn().refused;
+  const signIns = useAISignIn();
+  const aiRefused = signIns.refused;
+  const claudeTxt = useText(claudeEndText);
   const { data: catalog, refresh: refreshModels } = usePiModels();
   const nativeRoute = (id: string) =>
     server.routes.find(
@@ -868,10 +873,21 @@ function Subscriptions({
       blocked={unavailable(server, claude) || !!claude.rule_off}
       onSignedIn={() => signIn("claude-bridge")}
       refused={!claude.rule_off && aiRefused.includes("claude-bridge")}
+      onRenew={
+        signIns.claude?.end ? () => signIns.open(claudeProvider) : undefined
+      }
       settingsLayout={layout}
       settingsDetails={(ended) => (
         <>
           <Billing route={claude} />
+          {!ended &&
+            !claude.rule_off &&
+            !unavailable(server, claude) &&
+            signIns.claude?.end && (
+              <p className="s-desc" data-testid="claude-sign-in-last-day">
+                {claudeEndTitle(signIns.claude, claudeTxt)}
+              </p>
+            )}
           {unavailable(server, claude) && (
             <p className="s-desc s-bad">{t.unavailableRow}</p>
           )}

@@ -16,13 +16,19 @@ import {
   thinkingDisplayName,
 } from "../components/modelPresentation";
 import { Menu } from "../components/Overlays";
+import { PageNotice } from "../components/PageNotice";
 import { PlaceHeader } from "../components/PlaceHeader";
 import { ServiceFailureRow } from "../components/ServiceFailureRow";
 import { Badge } from "../components/Status";
 import { formatNumber, useText } from "../i18n";
 import { factSeparator, fullStop, gapAfter } from "../i18n/facts";
+import { claudeEndText } from "../text/claudeEnd";
 import { schedulesText } from "../text/schedules";
+import { useAISignIn } from "./AISignIn";
 import { agentTitle } from "./agentTitle";
+import { claudeProvider } from "./claudeEnd";
+import { claudeEndTitle } from "./claudeEndNotice";
+import type { ClaudeEndState } from "./claudeEndState";
 import { pickerRoutes, useModelPickerServer } from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
 import {
@@ -159,6 +165,12 @@ export function SchedulesPage({
   const navigatePlace = usePlaceNavigation();
   const [params, setParams] = usePlaceSearchParams();
   const state = useSchedules(true, 20_000);
+  const signIn = useAISignIn();
+  const claudeTxt = useText(claudeEndText);
+  const claude = signIn.claude;
+  const risks = new Map(
+    claude?.risks.map(({ schedule, risk }) => [schedule.id, risk]),
+  );
   // Until measured, don't automatically open (and mark seen) a schedule.
   const [page, narrow] = useCompactPlace(801, true);
   const [said, setSaid] = useState<string>();
@@ -198,6 +210,24 @@ export function SchedulesPage({
         >
           {list?.enabled ? <p>{t.lead(active, attention)}</p> : null}
         </PlaceHeader>
+        {claude && risks.size > 0 && (
+          <PageNotice
+            data-testid="schedules-claude-end"
+            tone={claude.ended ? "danger" : "warning"}
+            title={
+              claude.ended ? claudeTxt.scheduleEnded : claudeTxt.scheduleTitle
+            }
+            description={claudeEndTitle(claude, claudeTxt)}
+            actions={[
+              {
+                testId: "claude-warning-renew",
+                label: claudeTxt.renew,
+                availability: { state: "enabled" },
+                onPress: () => signIn.open(claudeProvider),
+              },
+            ]}
+          />
+        )}
         {said ? (
           <p className="sc-said" role="status" data-testid="schedules-said">
             {said}
@@ -242,6 +272,7 @@ export function SchedulesPage({
                         s={s}
                         current={chosen?.id === s.id}
                         enabled={list.enabled}
+                        claudeRisk={risks.get(s.id)}
                         workspace={workspaceName(snapshot, s.workspace_id)}
                         onOpen={() => select(s.id)}
                       />
@@ -362,16 +393,19 @@ function ListRow({
   s,
   current,
   enabled,
+  claudeRisk,
   workspace,
   onOpen,
 }: {
   s: Schedule;
   current: boolean;
   enabled: boolean;
+  claudeRisk?: ClaudeEndState["risks"][number]["risk"];
   workspace: string;
   onOpen: () => void;
 }) {
   const t = useText(schedulesText);
+  const claudeTxt = useText(claudeEndText);
   const display = useScheduleModelDisplay();
   const latest = s.runs?.[0] ?? s.last_run;
   return (
@@ -437,6 +471,22 @@ function ListRow({
                 )
               : noRunsText(s, enabled)}
         </span>
+        {enabled && claudeRisk && (
+          <span
+            className="sc-row-meta sc-row-claude"
+            data-testid="schedule-claude-end"
+            data-state={claudeRisk}
+          >
+            <Icon name="clock" />
+            <span>
+              {claudeRisk === "fallback"
+                ? claudeTxt.scheduleFallback
+                : claudeRisk === "ended"
+                  ? claudeTxt.scheduleStopped
+                  : claudeTxt.scheduleRisk}
+            </span>
+          </span>
+        )}
       </button>
     </li>
   );

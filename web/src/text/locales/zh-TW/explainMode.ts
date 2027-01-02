@@ -371,6 +371,11 @@ export default locale("zh-TW", explainModeText, {
       lead: "更正或移除代理程式記住的這項內容。",
       know: "原始訊息不會變更。",
     },
+    SR28: {
+      name: "Claude 登入",
+      lead: "Claude 登入狀態可能影響這個排程的下次執行。",
+      know: "這一列會說明該次執行是否有備用模型。",
+    },
     SR27: { name: "取消", lead: "關閉更正或移除操作，不變更筆記。" },
     WK01: {
       name: "預定喚醒",
@@ -886,6 +891,11 @@ export default locale("zh-TW", explainModeText, {
     Y42: {
       name: "取消",
       lead: "關閉提問，不停止處理程序，也不封存對話。",
+    },
+    Y47: {
+      name: "重新登入",
+      lead: "在目前頁面上開啟 Claude 登入視窗。",
+      know: "你可以在目前登入失效前更新。",
     },
     Y43: {
       name: "封存並停止",

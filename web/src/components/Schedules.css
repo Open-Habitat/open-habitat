@@ -458,6 +458,20 @@ button.sc-run:focus-visible {
   display: block;
 }
 .sc-run-fallback,
+.sc-row-claude {
+  --sc-claude-mark: var(--ah-warn);
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  color: var(--ah-ink);
+  white-space: normal;
+}
+.sc-row-claude[data-state="ended"] {
+  --sc-claude-mark: var(--ah-err);
+}
+.sc-row-claude svg {
+  margin-top: 0.18em;
+  color: var(--sc-claude-mark);
+}
 .sc-row-fallback {
   color: var(--ah-ink);
 }

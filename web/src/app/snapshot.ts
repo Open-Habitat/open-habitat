@@ -20,6 +20,7 @@ import workspaceSubscriptions from "../../../contracts/v1/workspace-subscription
 import type { GitSummaryFacts } from "../components/GitStatus";
 import type { UpgradeSchedule } from "../components/UpgradeNotice";
 import type { AIProvider } from "./aiSignIn";
+import type { ClaudeEnd } from "./claudeEnd";
 import { LazyAjv } from "./lazyAjv";
 import type {
   ConversationSubscription,
@@ -304,6 +305,7 @@ export interface Snapshot {
     provider: "github" | "google" | "local" | "oidc";
     /** AI providers refusing the person's sign-in now (aiSignIn.ts). */
     ai_refused?: { provider: AIProvider; since: string }[];
+    claude_sign_in_end?: ClaudeEnd;
     native_github: {
       state:
         | "connected"

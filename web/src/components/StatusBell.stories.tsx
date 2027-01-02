@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { claudeEndText } from "../text/claudeEnd";
 import { StatusBell, type StatusItem } from "./StatusBell";
 
 // The top bar's bell (proto-notification-bell, Tila), with the production
@@ -50,6 +51,24 @@ const overcommit: StatusItem = {
   actions: [{ label: "Palvelin › Levytila", primary: true }],
 };
 
+const claude = claudeEndText.fi;
+const claudeWeek: StatusItem = {
+  key: "claude-sign-in-ends",
+  tone: "warning",
+  icon: "clock",
+  group: "own",
+  short: claude.bell,
+  shortCompact: claude.phone,
+  title: claude.byDay("to 11.3."),
+  body: claude.afterDay,
+  actions: [{ label: claude.renew, primary: true }],
+};
+const claudeUrgent: StatusItem = {
+  ...claudeWeek,
+  attention: "words",
+  title: claude.byToday,
+};
+
 const meta = {
   title: "Production/Status bell",
   component: StatusBell,
@@ -73,4 +92,12 @@ export const Full: Story = { args: { items: [full] } };
 /** Several, an administrator's server group among them. */
 export const Several: Story = {
   args: { items: [nearFull, version, overcommit] },
+};
+export const ClaudeWeek: Story = { args: { items: [claudeWeek] } };
+export const ClaudeUrgent: Story = { args: { items: [claudeUrgent] } };
+export const ClaudeSecondary: Story = {
+  args: { items: [{ ...claudeUrgent, attention: "badge" }] },
+};
+export const ClaudeWithMoreSeriousCondition: Story = {
+  args: { items: [claudeUrgent, version, { ...full, group: "server" }] },
 };

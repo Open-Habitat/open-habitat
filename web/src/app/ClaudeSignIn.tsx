@@ -45,6 +45,7 @@ export function ClaudeSignIn({
   blocked = false,
   settingsLayout,
   settingsDetails,
+  onRenew,
 }: {
   csrf?: string;
   /** Nothing new may be connected here now. A pending attempt can still be
@@ -64,6 +65,7 @@ export function ClaudeSignIn({
   /** Keep the same sign-in control mounted between a quick choice and a row. */
   settingsLayout?: (showRow: boolean, content: ReactNode) => ReactNode;
   settingsDetails?: (ended: boolean) => ReactNode;
+  onRenew?: () => void;
 }) {
   const [login, setLogin] = useState<Login>();
   const windowed = !!inWindow;
@@ -473,7 +475,10 @@ export function ClaudeSignIn({
         busy || !csrf || blocked || !login || login.state === "unavailable"
       }
       data-testid="claude-sign-in-start"
-      onPress={() => void action("POST")}
+      onPress={() => {
+        if (login?.state === "completed" && !needsSignIn && onRenew) onRenew();
+        else void action("POST");
+      }}
     >
       {needsSignIn || login?.state === "completed"
         ? txt.signInAgain

@@ -405,6 +405,11 @@ const fi = {
       lead: "Korjaa tai poista tämä rivi agentin muistista.",
       know: "Alkuperäiset viestit eivät muutu.",
     },
+    SR28: {
+      name: "Claude-kirjautuminen",
+      lead: "Claude-kirjautuminen voi vaikuttaa tämän ajastuksen seuraavaan ajoon.",
+      know: "Riviltä näet, onko ajolla käytettävissä toinen malli.",
+    },
     SR27: {
       name: "Peruuta",
       lead: "Sulkee korjauksen tai poiston muuttamatta muistiinpanoa.",
@@ -938,6 +943,11 @@ const fi = {
     Y42: {
       name: "Peruuta",
       lead: "Sulkee kysymyksen pysäyttämättä prosesseja tai arkistoimatta keskustelua.",
+    },
+    Y47: {
+      name: "Kirjaudu uudelleen",
+      lead: "Avaa Claude-kirjautumisen tämän sivun päälle.",
+      know: "Voit uusia kirjautumisen ennen kuin se päättyy.",
     },
     Y43: {
       name: "Arkistoi ja pysäytä",
@@ -4225,6 +4235,11 @@ export const explainModeText = catalog(
         lead: "Corrects or removes this row from the agent's memory.",
         know: "The original messages don't change.",
       },
+      SR28: {
+        name: "Claude sign-in",
+        lead: "Your Claude sign-in could affect this schedule's next run.",
+        know: "The row tells you whether the run has a fallback model.",
+      },
       SR27: {
         name: "Cancel",
         lead: "Closes the correction or removal without changing the note.",
@@ -4758,6 +4773,11 @@ export const explainModeText = catalog(
       Y42: {
         name: "Cancel",
         lead: "Closes the question without stopping processes or archiving the conversation.",
+      },
+      Y47: {
+        name: "Sign in again",
+        lead: "Opens the Claude sign-in dialog over this page.",
+        know: "You can renew your sign-in before it ends.",
       },
       Y43: {
         name: "Archive and stop",

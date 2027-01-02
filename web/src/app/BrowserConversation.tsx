@@ -139,6 +139,7 @@ import { workspaceModelText } from "../text/workspaceModel";
 import {
   AISignedInNotice,
   AISignInWarning,
+  ClaudeRenewedNotice,
   useAISignIn,
   useOpenConversation,
   wentAfterSignIn,
@@ -593,6 +594,7 @@ function BrowserConversationContent({
   newShellPlace,
   newShellPlaceShown = false,
   focusNewDraft = false,
+  showClaudeRenewal = false,
   newShellBack,
 }: {
   /** Opens Settings on the conversation links row, over this view. */
@@ -607,6 +609,7 @@ function BrowserConversationContent({
   /** The place is on screen, so the explanation offer and back spacer give way. */
   newShellPlaceShown?: boolean;
   focusNewDraft?: boolean;
+  showClaudeRenewal?: boolean;
   /** Where a new conversation opened from another conversation returns. */
   newShellBack?: { href: string; name: string };
   /** Names the view instead of the conversation ID; see BrowserConversation. */
@@ -6728,6 +6731,7 @@ function BrowserConversationContent({
                 />
               )}
             <NoticeStack />
+            {showClaudeRenewal && <ClaudeRenewedNotice inline />}
             {storagePressure.full ? (
               <WarningBanner
                 data-testid="storage-full-notice"

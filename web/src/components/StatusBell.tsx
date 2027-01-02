@@ -46,6 +46,9 @@ export type StatusItem = {
   group: "own" | "server";
   /** The words the bell shows for a serious item, without opening it. */
   short: string;
+  shortCompact?: string;
+  /** An urgent warning colours the bell and row even before anything breaks. */
+  attention?: "badge" | "words";
   /** A condition with its own body, such as the worktree rule's controls. */
   content?: ReactNode;
   icon?: IconName;
@@ -58,7 +61,15 @@ export type StatusItem = {
   data?: Record<string, string>;
 };
 
-const rank: Record<StatusTone, number> = { danger: 0, warning: 1, info: 2 };
+function rank(item: StatusItem) {
+  return item.tone === "danger"
+    ? 0
+    : item.tone === "warning"
+      ? item.attention
+        ? 1
+        : 2
+      : 3;
+}
 
 /** What holds now, provided once by the app and read wherever a bell sits. */
 export const StatusItems = createContext<StatusItem[]>([]);
@@ -151,6 +162,7 @@ function Item({ item, close }: { item: StatusItem; close: () => void }) {
       data-testid="status-item"
       data-key={item.key}
       data-tone={item.tone}
+      data-attention={item.attention}
     >
       {item.content ? (
         item.content
@@ -187,9 +199,7 @@ function Item({ item, close }: { item: StatusItem; close: () => void }) {
  * until closed, so a condition resolved from the panel is seen to go. */
 export function StatusBell({ items: given }: { items?: StatusItem[] }) {
   const provided = useContext(StatusItems);
-  const items = [...(given ?? provided)].sort(
-    (a, b) => rank[a.tone] - rank[b.tone],
-  );
+  const items = [...(given ?? provided)].sort((a, b) => rank(a) - rank(b));
   const [open, setOpen] = useState(false);
   // The bell swings once when a condition arrives that was not there before.
   const [rings, setRings] = useState(0);
@@ -201,21 +211,33 @@ export function StatusBell({ items: given }: { items?: StatusItem[] }) {
     known.current = now;
   }, [keys]);
   if (!items.length && !open) return null;
-  const danger = items.find((i) => i.tone === "danger");
+  const top = items[0];
+  const danger = top?.tone === "danger";
+  const urgent = top?.tone === "warning" && !!top.attention;
+  const words =
+    danger || (urgent && top.attention === "words") ? top.short : undefined;
   const n = items.length;
-  const label = txt.bellLabel(n, danger?.short);
-  const groups = [...new Set(items.map((i) => i.group))];
+  const label = txt.bellLabel(n, words);
+  // Keep the list in severity order even when the groups interleave.
+  const groups: { group: StatusItem["group"]; items: StatusItem[] }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last?.group === item.group) last.items.push(item);
+    else groups.push({ group: item.group, items: [item] });
+  }
   const close = () => setOpen(false);
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
       <ControlButton
         data-testid="status-bell"
-        data-tone={danger ? "danger" : n ? "neutral" : "clear"}
+        data-tone={
+          danger ? "danger" : urgent ? "warning" : n ? "neutral" : "clear"
+        }
         data-count={n}
         size="row"
         variant={danger ? "danger-subtle" : "quiet"}
-        presentation={danger ? undefined : "icon"}
-        className={`ah-bell${danger ? " ah-bell-serious" : ""}`}
+        presentation={words ? undefined : "icon"}
+        className={`ah-bell${words ? " ah-bell-serious" : ""}`}
         aria-label={label}
         title={label}
       >
@@ -225,12 +247,19 @@ export function StatusBell({ items: given }: { items?: StatusItem[] }) {
           name="bell"
           className={rings ? "ah-bell-icon ah-bell-ring" : "ah-bell-icon"}
         />
-        {danger ? (
+        {words ? (
           <span className="ah-bell-words" aria-hidden="true">
-            {danger.short}
+            {top.shortCompact ? (
+              <>
+                <span className="ah-bell-wide-word">{words}</span>
+                <span className="ah-bell-compact-word">{top.shortCompact}</span>
+              </>
+            ) : (
+              words
+            )}
           </span>
         ) : null}
-        {n && (!danger || n > 1) ? (
+        {n && (!words || n > 1) ? (
           <span className="ah-bell-count" aria-hidden="true">
             {n}
           </span>
@@ -252,9 +281,9 @@ export function StatusBell({ items: given }: { items?: StatusItem[] }) {
             </Heading>
           </header>
           {n ? (
-            groups.map((group) => (
+            groups.map(({ group, items: related }) => (
               <section
-                key={group}
+                key={related[0].key}
                 aria-label={group === "own" ? txt.ownGroup : txt.serverGroup}
               >
                 {groups.length > 1 ? (
@@ -262,11 +291,9 @@ export function StatusBell({ items: given }: { items?: StatusItem[] }) {
                     {group === "own" ? txt.ownGroup : txt.serverGroup}
                   </h3>
                 ) : null}
-                {items
-                  .filter((i) => i.group === group)
-                  .map((item) => (
-                    <Item key={item.key} item={item} close={close} />
-                  ))}
+                {related.map((item) => (
+                  <Item key={item.key} item={item} close={close} />
+                ))}
               </section>
             ))
           ) : (

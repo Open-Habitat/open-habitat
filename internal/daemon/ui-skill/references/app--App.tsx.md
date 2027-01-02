@@ -79,7 +79,7 @@ import { AccountProfileOnboarding } from "./AccountProfileOnboarding";
 import { AdaptiveRailPlaces } from "./AdaptiveRailPlaces";
 import { AdminConfirmation } from "./AdminConfirmation";
 import { AgentResourcesPage } from "./AgentResourcesPage";
-import { AISignInProvider } from "./AISignIn";
+import { AISignInProvider, ClaudeRenewedNotice } from "./AISignIn";
 import { AntigravityConversation } from "./AntigravityConversation";
 import {
   adoptLanguage,
@@ -542,6 +542,10 @@ export function App() {
       : undefined;
   const location = placeOver ?? visibleRoute;
   const [refreshKey, setRefreshKey] = useState(0);
+  const [snapshotObservation, setSnapshotObservation] = useState<{
+    id?: string;
+    startedAt: number;
+  }>();
   const [piCheckFailed, setPiCheckFailed] = useState(false);
   const [landingFailure, setLandingFailure] =
     useState<LandingFailure>("network");
@@ -1628,6 +1632,7 @@ export function App() {
                   "X-Open-Habitat-Worker-Attention": "1",
                   "X-Open-Habitat-Wire-Additions": "1",
                   "X-Open-Habitat-Workspace-Birth": "1",
+                  "X-Open-Habitat-Claude-End": "1",
                 },
               },
             ),
@@ -1727,6 +1732,10 @@ export function App() {
           !!earlyCatalog,
         );
         if (!ready()) return;
+        setSnapshotObservation({
+          id: next.snapshot_id,
+          startedAt: readStarted,
+        });
         dispatch(authenticated(next));
         if (earlyCatalog) setDaemonSessions(earlyCatalog);
         if (
@@ -4797,6 +4806,7 @@ export function App() {
         viewKey={`${identity}:first`}
         serverTitle={serverTitle}
         focusNewDraft={!settingsOver && !placeOver}
+        showClaudeRenewal={!settingsLayer && !placeLayer}
         creation={{
           firstMessage: {
             title: t.newShellFirst.title,
@@ -5032,6 +5042,7 @@ export function App() {
                     serverTitle={serverTitle}
                     creation={creation}
                     newShellPlaceShown={newShellPlaceShown}
+                    showClaudeRenewal={!settingsLayer && !placeLayer}
                     focusNewDraft={
                       newShellDeferred && !settingsOver && !placeOver
                     }
@@ -5331,6 +5342,17 @@ export function App() {
                   ? snapshot?.auth?.ai_refused
                   : undefined
               }
+              claudeEnd={
+                phase === "authenticated" || phase === "stale"
+                  ? snapshot?.auth?.claude_sign_in_end
+                  : undefined
+              }
+              snapshotStartedAt={
+                snapshotObservation?.id === snapshot?.snapshot_id
+                  ? snapshotObservation?.startedAt
+                  : undefined
+              }
+              showSchedules={visibleRoute.pathname === "/schedules"}
               titles={aiSignInTitle}
               onRefresh={refresh}
             >
@@ -5357,6 +5379,7 @@ export function App() {
                   modeBar={
                     <>
                       <ExplainMode />
+                      <ClaudeRenewedNotice />
                       <OrdinaryExplanations
                         locationKey={`${location.pathname}${location.search}`}
                       />

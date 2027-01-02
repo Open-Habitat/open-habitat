@@ -4,19 +4,23 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Callout } from "../components/Callout";
 import { ControlButton } from "../components/ControlElements";
 import {
   PiDeviceSignIn,
   type PiDeviceSignInView,
 } from "../components/PiDeviceSignIn";
+import { ToastRegion } from "../components/Status";
 import { WarningBanner } from "../components/WarningBanner";
-import { liveText } from "../i18n";
+import { liveText, useText } from "../i18n";
 import { aiSignInText } from "../text/aiSignIn";
+import { claudeEndText } from "../text/claudeEnd";
 import {
   type AIProvider,
   announceSignedIn,
@@ -31,6 +35,8 @@ import {
   writeWaiting,
 } from "./aiSignIn";
 import { ClaudeSignIn } from "./ClaudeSignIn";
+import { type ClaudeEnd, claudeProvider, lastSureDayLabel } from "./claudeEnd";
+import { type ClaudeEndState, useClaudeEndState } from "./claudeEndState";
 import { NotAdmitted, send } from "./conversations";
 import { GoogleSignIn } from "./GoogleSignIn";
 import { PiCredentials } from "./PiCredentials";
@@ -50,6 +56,10 @@ type Context = {
   /** Providers refusing the person's sign-in now. */
   refused: AIProvider[];
   open: (provider: AIProvider) => void;
+  claude?: ClaudeEndState;
+  claudeRenewedDay?: string;
+  inlineRenewalNotices?: number;
+  registerInlineRenewal?: () => () => void;
 };
 export const AISignInContext = createContext<Context>({
   refused: [],
@@ -78,6 +88,9 @@ export function AISignInProvider({
   identity,
   csrf,
   reported,
+  claudeEnd,
+  snapshotStartedAt,
+  showSchedules = false,
   titles,
   onRefresh,
   children,
@@ -86,6 +99,10 @@ export function AISignInProvider({
   csrf?: string;
   /** The snapshot's auth.ai_refused. */
   reported?: { provider: AIProvider; since: string }[];
+  claudeEnd?: ClaudeEnd;
+  /** Local monotonic start of the validated read, never the server's clock. */
+  snapshotStartedAt?: number;
+  showSchedules?: boolean;
   /** Conversation titles for the window's list of waiting messages. */
   titles: (id: string) => string | undefined;
   onRefresh: () => void;
@@ -102,8 +119,42 @@ export function AISignInProvider({
     [reported, cleared],
   );
   const [shown, setShown] = useState<AIProvider>();
-  const latest = useRef({ identity, csrf, reported, onRefresh });
-  latest.current = { identity, csrf, reported, onRefresh };
+  const [renewedAt, setRenewedAt] = useState<number>();
+  const [claudeRenewedDay, setClaudeRenewedDay] = useState<string>();
+  const [inlineRenewalNotices, setInlineRenewalNotices] = useState(0);
+  const registerInlineRenewal = useCallback(() => {
+    setInlineRenewalNotices((count) => count + 1);
+    return () => setInlineRenewalNotices((count) => count - 1);
+  }, []);
+  const proactiveRenewal = useRef(false);
+  const latest = useRef({ identity, csrf, reported, onRefresh, claudeEnd });
+  latest.current = { identity, csrf, reported, onRefresh, claudeEnd };
+  const open = useCallback((provider: AIProvider) => {
+    proactiveRenewal.current =
+      provider === claudeProvider && !!latest.current.claudeEnd;
+    setShown(provider);
+  }, []);
+  // A snapshot that was already on its way when sign-in completed can
+  // still report the old login. Wait for a new read, not a different date.
+  const awaitingRenewal =
+    renewedAt !== undefined &&
+    (snapshotStartedAt === undefined || snapshotStartedAt < renewedAt);
+  const claude = useClaudeEndState(
+    awaitingRenewal ? undefined : claudeEnd,
+    refused.includes(claudeProvider),
+    showSchedules,
+  );
+  useEffect(() => {
+    if (renewedAt === undefined || awaitingRenewal) return;
+    setRenewedAt(undefined);
+    if (claudeEnd?.state === "dated" && !claude.paused)
+      setClaudeRenewedDay(claudeEnd.last_sure_day);
+  }, [awaitingRenewal, claude.paused, claudeEnd, renewedAt]);
+  useEffect(() => {
+    if (!claudeRenewedDay) return;
+    const timer = setTimeout(() => setClaudeRenewedDay(undefined), 12_000);
+    return () => clearTimeout(timer);
+  }, [claudeRenewedDay]);
   // The host no longer reporting a refusal is the provider back: signed in
   // elsewhere, or answering again.
   const before = useRef<AIProvider[]>([]);
@@ -175,11 +226,22 @@ export function AISignInProvider({
       ownSignIn.current.add(provider);
       setCleared((old) => new Map(old).set(provider, since));
     }
+    if (provider === claudeProvider && proactiveRenewal.current) {
+      setClaudeRenewedDay(undefined);
+      setRenewedAt(performance.now());
+    }
     setShown(undefined);
     announceSignedIn(provider);
     latest.current.onRefresh();
   }, []);
-  const value = useMemo(() => ({ refused, open: setShown }), [refused]);
+  const value = {
+    refused,
+    open,
+    claude,
+    claudeRenewedDay,
+    inlineRenewalNotices,
+    registerInlineRenewal,
+  };
   return (
     <AISignInContext.Provider value={value}>
       {children}
@@ -187,11 +249,41 @@ export function AISignInProvider({
         identity={identity}
         csrf={csrf}
         provider={shown}
+        proactive={
+          shown === claudeProvider &&
+          proactiveRenewal.current &&
+          !refused.includes(claudeProvider)
+        }
         titles={titles}
         onClose={() => setShown(undefined)}
         onDone={done}
       />
     </AISignInContext.Provider>
+  );
+}
+
+/** The initiating page tells the new day once, not every tab that gets the
+ * snapshot invalidation and not every time the page is opened. */
+export function ClaudeRenewedNotice({ inline = false }: { inline?: boolean }) {
+  const { claudeRenewedDay, inlineRenewalNotices, registerInlineRenewal } =
+    useAISignIn();
+  const t = useText(claudeEndText);
+  // A read-only view or a route overlay may have no visible composer.
+  // Suppress the toast only when an actual inline recipient has mounted.
+  useLayoutEffect(
+    () => (inline ? registerInlineRenewal?.() : undefined),
+    [inline, registerInlineRenewal],
+  );
+  if (!claudeRenewedDay || (!inline && inlineRenewalNotices)) return null;
+  const message = t.renewed(lastSureDayLabel(claudeRenewedDay));
+  return inline ? (
+    <Callout data-testid="claude-sign-in-renewed" tone="ok">
+      {message}
+    </Callout>
+  ) : (
+    <ToastRegion
+      message={<span data-testid="claude-sign-in-renewed">{message}</span>}
+    />
   );
 }
 
@@ -268,6 +360,7 @@ function SignInWindow({
   identity,
   csrf,
   provider,
+  proactive,
   titles,
   onClose,
   onDone,
@@ -275,6 +368,7 @@ function SignInWindow({
   identity: string;
   csrf?: string;
   provider?: AIProvider;
+  proactive: boolean;
   titles: (id: string) => string | undefined;
   onClose: () => void;
   onDone: (provider: AIProvider) => void;
@@ -305,36 +399,40 @@ function SignInWindow({
           {provider && s ? (
             <>
               <Heading slot="title">{s.heading}</Heading>
-              <div className="ah-sign-in-queue" data-testid="window-waiting">
-                <p className="s-desc">
-                  {waiting.length
-                    ? keyProvider(provider)
-                      ? txt.windowListKey
-                      : txt.windowList
-                    : txt.windowNone}
-                </p>
-                {waiting.length ? (
-                  <ul>
-                    {waiting.map((w) => (
-                      <li key={w.id} data-conversation={w.id}>
-                        <span className="ah-sign-in-queue-title">
-                          {titles(w.id) || txt.untitled}
-                          {w.draft !== w.waiting.text ? (
-                            <span className="ah-sign-in-queue-edited">
-                              {" "}
-                              · {txt.edited}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="ah-sign-in-queue-text">{w.draft}</span>
-                        <span className="ah-sign-in-queue-fate">
-                          {txt.goes}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
+              {(!proactive || waiting.length > 0) && (
+                <div className="ah-sign-in-queue" data-testid="window-waiting">
+                  <p className="s-desc">
+                    {waiting.length
+                      ? keyProvider(provider)
+                        ? txt.windowListKey
+                        : txt.windowList
+                      : txt.windowNone}
+                  </p>
+                  {waiting.length ? (
+                    <ul>
+                      {waiting.map((w) => (
+                        <li key={w.id} data-conversation={w.id}>
+                          <span className="ah-sign-in-queue-title">
+                            {titles(w.id) || txt.untitled}
+                            {w.draft !== w.waiting.text ? (
+                              <span className="ah-sign-in-queue-edited">
+                                {" "}
+                                · {txt.edited}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="ah-sign-in-queue-text">
+                            {w.draft}
+                          </span>
+                          <span className="ah-sign-in-queue-fate">
+                            {txt.goes}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              )}
               {provider === "claude-bridge" ? (
                 <ClaudeSignIn
                   csrf={csrf}

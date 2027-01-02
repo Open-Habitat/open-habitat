@@ -174,6 +174,7 @@ export const parts: Record<CardId, Part> = {
   },
   SR26: { kind: "once", sel: '[data-testid="schedule-memory-save"]' },
   SR27: { kind: "nav", sel: '[data-testid="schedule-memory-cancel"]' },
+  SR28: { kind: "info", sel: '[data-testid="schedule-claude-end"]' },
   WK01: { kind: "panel", sel: '[data-testid="wake-chip"]', opens: true },
   WK02: { kind: "info", sel: '[data-testid="wake-list"]' },
   WK03: { kind: "panel", sel: '[data-testid="wake-change"]', opens: true },
@@ -400,6 +401,11 @@ export const parts: Record<CardId, Part> = {
   },
   Y42: { kind: "once", sel: '[data-testid="archive-process-cancel"]' },
   Y43: { kind: "once", sel: '[data-testid="archive-process-confirm"]' },
+  Y47: {
+    kind: "nav",
+    sel: '[data-testid="claude-warning-renew"]',
+    opens: true,
+  },
   S01: { kind: "nav", sel: '[data-testid="menu-home"]', opens: true },
   S03: {
     kind: "nav",

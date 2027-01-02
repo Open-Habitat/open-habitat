@@ -132,6 +132,7 @@ Do not offer their controls, commands or Explain cards; their source may still a
 - [text/capacityRefusal.ts](text--capacityRefusal.ts.md)
 - [text/chatOnly.ts](text--chatOnly.ts.md)
 - [text/choiceList.ts](text--choiceList.ts.md)
+- [text/claudeEnd.ts](text--claudeEnd.ts.md)
 - [text/claudeSignIn.ts](text--claudeSignIn.ts.md)
 - [text/clonePage.tsx](text--clonePage.tsx.md)
 - [text/cloneProgress.ts](text--cloneProgress.ts.md)

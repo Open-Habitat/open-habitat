@@ -1,6 +1,5 @@
-/* The top bar's bell (proto-notification-bell, Tila). Quiet while what holds
-   is a warning or news; a serious item turns it into a red pill that says
-   it in words, so storage full is readable without opening anything. */
+/* The most serious condition owns the bell. An urgent warning uses yellow;
+   red is for something already broken. */
 .ah-bell {
   --i-fg: var(--ah-ink-2);
   position: relative;
@@ -9,6 +8,19 @@
 }
 .ah-bell[aria-expanded="true"] {
   --i-bg: var(--ah-surface-press);
+}
+.ah-bell[data-tone="warning"] {
+  --i-bg: var(--ah-warn-soft);
+  --i-fg: var(--ah-ink);
+  --i-border: var(--ah-warn-line);
+  --i-hover: color-mix(in srgb, var(--ah-warn-soft) 92%, var(--ah-warn-line));
+  --i-pressed: color-mix(in srgb, var(--ah-warn-soft) 86%, var(--ah-warn-line));
+}
+.ah-bell[data-tone="warning"] .ah-bell-icon {
+  color: var(--ah-warn);
+}
+.ah-bell-compact-word {
+  display: none;
 }
 .ah-bell-serious {
   font-size: var(--ah-size-meta);
@@ -32,6 +44,12 @@
   background: var(--ah-err);
   color: var(--ah-on-err);
   box-shadow: none;
+}
+.ah-bell[data-tone="warning"] .ah-bell-count {
+  background: var(--ah-warn-soft);
+  color: var(--ah-ink);
+  border: 1px solid var(--ah-warn-line);
+  line-height: 13px;
 }
 .ah-bell-ring {
   animation: ah-bell-ring 520ms ease-out;
@@ -105,6 +123,9 @@
 .ah-bell-item[data-tone="danger"] {
   background: var(--ah-err-soft);
 }
+.ah-bell-item[data-tone="warning"][data-attention] {
+  background: var(--ah-warn-soft);
+}
 .ah-bell-item[data-tone="danger"] + .ah-bell-item {
   border-top-color: transparent;
 }
@@ -116,6 +137,9 @@
 .ah-bell-item-icon svg {
   width: 17px;
   height: 17px;
+}
+.ah-bell-item[data-attention] .ah-bell-item-icon {
+  color: var(--ah-warn);
 }
 .ah-bell-item[data-tone="info"] .ah-bell-item-icon {
   color: var(--ah-accent-ink);
@@ -164,6 +188,12 @@
   .ah-rail .ah-bell,
   .ah-fallback-account .ah-bell {
     display: none;
+  }
+  .ah-bell-wide-word {
+    display: none;
+  }
+  .ah-bell-compact-word {
+    display: inline;
   }
   .ah-bell-words {
     max-width: 92px;

@@ -369,6 +369,11 @@ export default locale("zh-CN", explainModeText, {
       lead: "更正或移除智能体记住的这条内容。",
       know: "不会更改原始消息。",
     },
+    SR28: {
+      name: "Claude 登录",
+      lead: "Claude 登录状态可能影响此计划的下次运行。",
+      know: "这一行会说明该次运行是否有备用模型。",
+    },
     SR27: { name: "取消", lead: "关闭更正或移除操作，不更改笔记。" },
     WK01: {
       name: "唤醒",
@@ -884,6 +889,11 @@ export default locale("zh-CN", explainModeText, {
     Y42: {
       name: "取消",
       lead: "关闭提问，不停止进程，也不归档对话。",
+    },
+    Y47: {
+      name: "重新登录",
+      lead: "在当前页面上打开 Claude 登录窗口。",
+      know: "你可以在当前登录失效前续期。",
     },
     Y43: {
       name: "归档并停止",
