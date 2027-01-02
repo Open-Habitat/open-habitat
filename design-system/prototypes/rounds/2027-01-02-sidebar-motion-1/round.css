@@ -1,0 +1,437 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 68px;
+	box-sizing: border-box;
+	container: review / inline-size;
+}
+html[data-joined] #root {
+	padding-bottom: 0;
+}
+.review {
+	position: relative;
+	z-index: 5;
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	font-size: var(--ah-size-meta);
+}
+.tools,
+.moments,
+.settings {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.review :is(button, select) {
+	cursor: pointer;
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: 4px 9px;
+	font: inherit;
+	min-height: 30px;
+}
+.review :is(button, select):hover:not(:disabled) {
+	background: var(--ah-hover, var(--ah-surface-2));
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review .main,
+.review [aria-pressed="true"],
+.review .main:hover {
+	background: var(--ah-accent);
+	color: var(--ah-on-accent);
+	border-color: transparent;
+}
+.review .main {
+	font-weight: 650;
+}
+.review :focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+#mix {
+	flex: 1;
+	padding-inline: 4px;
+	font-size: var(--ah-size-ui);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.moments fieldset {
+	display: flex;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.moments button {
+	border-radius: var(--ah-r-md) 0 0 var(--ah-r-md);
+	border-right: 0;
+	white-space: nowrap;
+}
+.moments select {
+	min-width: 0;
+	border-radius: 0 var(--ah-r-md) var(--ah-r-md) 0;
+}
+.moments [data-now] button {
+	background: var(--ah-accent-soft);
+	color: var(--ah-accent-ink);
+}
+.settings {
+	position: absolute;
+	inset: 100% 0 auto;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	box-shadow: 0 10px 20px rgb(0 0 0 / 0.12);
+}
+@container review (max-width: 700px) {
+	.review {
+		padding: 6px 8px;
+		gap: 4px;
+	}
+	.tools {
+		gap: 4px;
+	}
+	.review :is(button, select) {
+		padding: 3px 7px;
+	}
+	#mix {
+		order: -1;
+		flex-basis: 100%;
+		padding-inline: 2px;
+	}
+	.moments {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+	}
+	.moments fieldset {
+		flex-direction: column;
+	}
+	.moments button {
+		border: 1px solid var(--ah-line-strong);
+		border-bottom: 0;
+		border-radius: var(--ah-r-md) var(--ah-r-md) 0 0;
+		padding-inline: 1px;
+	}
+	.moments select {
+		width: 100%;
+		padding-inline: 3px;
+		border-radius: 0 0 var(--ah-r-md) var(--ah-r-md);
+	}
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+	background: var(--ah-surface-2);
+}
+.fit {
+	flex: none;
+	height: 100%;
+	position: relative;
+	overflow: hidden;
+}
+.product {
+	position: absolute;
+	left: 0;
+	top: 0;
+	isolation: isolate;
+	contain: layout paint;
+	transform-origin: 0 0;
+	background: var(--ah-bg);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-view-page > .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage[data-still] *,
+.stage[data-still] *::before,
+.stage[data-still] *::after {
+	animation: none !important;
+	transition: none !important;
+}
+.hint {
+	position: fixed;
+	bottom: 78px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 40;
+	max-width: 85vw;
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	font-size: var(--ah-size-ui);
+}
+
+/* ---- a row that can be lifted ---- */
+.product .ah-agent-item,
+.product .ah-now-dots li {
+	position: relative;
+}
+.product :is(.ah-now-row, .ah-now-dot) {
+	position: relative;
+	isolation: isolate;
+}
+/* Its shade, and its own ground while it is above the others. */
+.product :is(.ah-now-row, .ah-now-dot, .ah-message, .ah-turn-strip)::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: var(--ah-r-nav);
+	box-shadow:
+		0 9px 18px -5px rgb(0 0 0 / 0.34),
+		0 2px 6px rgb(0 0 0 / 0.16);
+	opacity: 0;
+	pointer-events: none;
+}
+.product :is(.ah-now-row, .ah-now-dot)::after {
+	background: var(--ah-rail);
+}
+.product .ah-now-row:has([aria-current="page"])::after {
+	background: var(--ah-current);
+}
+.product .ah-message {
+	position: relative;
+	isolation: isolate;
+}
+.product .ah-turn-strip::after {
+	content: none;
+}
+/* The place of a row without the row. */
+.product .ah-rail li[data-testid^="agent-item-"]::before {
+	content: "";
+	position: absolute;
+	inset: 1px 1px;
+	border-radius: var(--ah-r-nav);
+	background: color-mix(in srgb, var(--ah-ink) 7%, transparent);
+	box-shadow: inset 0 1px 3px color-mix(in srgb, black 20%, transparent);
+	opacity: 0;
+	pointer-events: none;
+}
+.product .ah-rail li[data-hollow]::before {
+	opacity: 1;
+}
+.product li[data-phase="gone"] > * {
+	visibility: hidden;
+}
+.product li[data-phase="done"] :is(.ah-list-row-indicator, .ah-list-row-content) {
+	opacity: 0.42;
+}
+.product li[data-phase="done"] :is(.ah-nav-archive, .ah-nav-time, .ah-list-row-trailing) {
+	display: none !important;
+}
+.product .sm-undo.sm-undo {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 2px;
+	height: auto;
+	min-height: 0;
+	color: var(--ah-accent);
+	font-weight: 600;
+	background: var(--ah-rail);
+	border-radius: var(--ah-r-nav);
+}
+.product[data-phone] .sm-undo.sm-undo {
+	min-width: 72px;
+}
+/* What is true already, over a list that has not settled yet. */
+.product [data-sm-count] {
+	font-size: 0;
+}
+.product [data-sm-count]::before {
+	content: attr(data-sm-count);
+	font-size: var(--ah-size-meta);
+}
+.product .ah-rail-count-attention[data-sm-count]::before {
+	font-size: 11px;
+}
+.product [data-sm-count=""] {
+	visibility: hidden;
+}
+.sm-new {
+	padding: 0 7px;
+	border-radius: var(--ah-r-pill);
+	background: var(--ah-accent-soft);
+	color: var(--ah-accent-ink);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+	letter-spacing: 0;
+	text-transform: none;
+}
+.product li[data-draft] .ah-nav-label {
+	font-style: italic;
+	color: var(--ah-muted);
+}
+
+/* ---- names ---- */
+.product [data-unnamed] :is(.ah-nav-label, [data-testid="workspace-title"]),
+.product .ah-mobile-title[data-unnamed] {
+	color: transparent !important;
+	position: relative;
+}
+.product [data-unnamed] :is(.ah-nav-label, [data-testid="workspace-title"])::before,
+.product .ah-mobile-title[data-unnamed]::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	top: 50%;
+	height: 1.15em;
+	translate: 0 -50%;
+	border-inline-start: 2px solid var(--ah-accent);
+}
+.sm-mask {
+	position: absolute;
+	z-index: 1;
+	overflow: hidden;
+	pointer-events: none;
+	white-space: nowrap;
+}
+.sm-mask > :not(.sm-caret) {
+	position: absolute;
+	inset-inline: 0 3px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	background: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.sm-caret {
+	position: absolute;
+	left: 0;
+	top: 50%;
+	height: 1.15em;
+	margin-top: -0.575em;
+	border-inline-start: 2px solid var(--ah-accent);
+}
+
+/* ---- the hand ---- */
+.product[data-phone] .ah-agent-item {
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.product .ah-now-row[data-swipe]::after {
+	opacity: var(--sm-up, 0);
+}
+.product .ah-now-row[data-swipe] {
+	z-index: 2;
+}
+.product li[data-pulled]::before {
+	opacity: 1;
+}
+.sm-under {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 12px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--ah-muted);
+	font-size: 13px;
+}
+li[data-ready] .sm-under {
+	color: var(--ah-ink);
+	font-weight: 600;
+}
+.sm-pointer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: 60;
+	pointer-events: none;
+	line-height: 0;
+}
+.sm-pointer svg {
+	margin: -2px 0 0 -3px;
+	transition: scale 80ms;
+	transform-origin: 3px 2px;
+}
+.sm-pointer[data-press] svg {
+	scale: 0.84;
+}
+.sm-pointer[data-finger] {
+	width: 40px;
+	height: 40px;
+	margin: -20px 0 0 -20px;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--ah-ink) 16%, transparent);
+	box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ah-ink) 45%, transparent);
+	opacity: 0.55;
+}
+.sm-pointer[data-finger][data-press] {
+	opacity: 1;
+}
+/* The drawn hand shows what the real one would. */
+.ah-agent-item[data-hover] .ah-nav-archive {
+	opacity: 1;
+}
+.ah-agent-item[data-hover] .ah-nav-time {
+	display: none;
+}
+.ah-agent-item[data-hover] .ah-nav-link {
+	padding-inline-end: 30px;
+}
+.product .sm-talk {
+	display: contents;
+}
+
+/* The list keeps its full height, so that rows still on their way up are not cut. */
+.product .ah-rail-convs {
+	flex-grow: 1;
+}
+/* show() opens the drawer without a press; the ring would be for the keyboard. */
+.product[data-phone] .ah-rail {
+	outline: none;
+}
