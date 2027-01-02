@@ -1,6 +1,6 @@
 ---
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 type: feature
 reporter: jari
 status: testing
@@ -29,3 +29,9 @@ The connection dialog recognises the refusal where Microsoft makes it knowable, 
 - [ ] What the device-code sign-in shows and returns on this refusal is recorded.
 - [ ] A person without administrator rights gets a message and link they can forward from the connection dialog.
 - [ ] The link asks for the permissions of the level the person chose, no more.
+
+## Decisions
+
+### 2027-01-02T04:27:20Z · @jari
+
+(via conductor) 2.1.2027 on round 1, translated: "This could be thought of from the point of view that the agent handles it. So the agent can for example draft the message into the e-mail and so on. So let us riff on this with that idea." Next: a round where the agent does the asking with the person.
