@@ -16,7 +16,9 @@ The first full focused browser pass had 90 green and four red cases. It exposed 
 
 The grey choices in the first screenshots were a real delay: at 2× Chromium CPU throttling and up to 150 ms reply jitter they took 1,083–1,450 ms to enable after appearing. With the previous ordinary POST reply deliberately held, the old build kept the choices disabled; the repaired card accepted the choice, dismissed the question, and delivered the choice once. All 24 focused browser checks passed on the repaired build, including the four cases that failed in the first full focused pass. The screenshot fixture still showed a transient 783–1,050 ms delay under the same test stress; the retaken rest pictures show enabled choices.
 
-`scripts/test-web-fast.sh` passed all 3,336 tests with the handoff fix. The generated UI reference and Project View checks passed.
+The next full focused run passed 93 of 95. The slow detail-page journey ran out of time after the retained draft had appeared; it no longer does a redundant initial reload. The phone journey caught a real failure: a snapshot taken during a Pi append had no question list, then the next snapshot showed the remaining question. The panel had already closed. The daemon now emits an empty list for a completed scan with no questions; an omitted list keeps the last complete live projection and its cursor, without reopening the answer on its way.
+
+`scripts/test-web-fast.sh` passed all 3,336 tests with the projection fix. The focused daemon question tests, generated UI reference and Project View checks passed.
 
 The daemon admits a stopped conversation's answer to its held queue before launching Pi. Native confirmation then waits for the resumed process and its readiness exchange. The browser does not need that confirmation to move on. Typing in an own answer uses the ordinary pre-wake behavior for resting conversations; it does not start every stopped agent whose card is opened. No live startup timings were measured in this run.
 
