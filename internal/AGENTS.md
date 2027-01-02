@@ -944,9 +944,10 @@ Identity and authority:
 - For explicit browser repair of organisation sign-in, the per-user daemon
   can replace the active `github.com` file credential. Normally it rechecks
   that the repository's SAML refusal named GitHub CLI's OAuth client ID.
-  For an OIDC session, the old credential may be from the former site's
-  OAuth app: require the SAML refusal and prove that the staged CLI
-  credential reads that exact repository before switching apps. The gateway
+  For a GitHub broker subject signed in directly with OIDC, the old
+  credential may be from the former site's OAuth app: require the SAML
+  refusal and prove that the staged CLI credential reads that exact
+  repository before switching apps. The gateway
   asserts the OIDC session on the trusted daemon request, never from a
   browser-provided header. This is not a sign-in or a binding change. A
   GitHub broker subject retained after migration still pins the GitHub

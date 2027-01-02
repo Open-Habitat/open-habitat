@@ -163,7 +163,7 @@ type Config struct {
 	BindingFile string `json:"binding_file,omitempty"`
 }
 
-// OIDCCodeHost checks the gateway's assertion on its trusted listener only.
+// OIDCCodeHost reads the gateway's assertion; callers first verify its peer.
 func OIDCCodeHost(r *http.Request) bool { return r.Header.Get(gateway.OIDCCodeHostHeader) == "1" }
 
 func socketOK(path string) bool {

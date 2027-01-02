@@ -160,7 +160,7 @@ func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, h
 			switch state {
 			case "restricted_saml", "restricted_oauth_app":
 				reply := map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")}
-				if orgs.canRenewCLI(r, state, clientID) {
+				if orgs.canRenewCLI(r, cfg.Provider, state, clientID) {
 					reply["cli_renew"] = true
 				}
 				historyJSON(w, reply)
@@ -401,7 +401,7 @@ func repoLookupHandlerAt(cfg transport.Config, trusted func(*http.Request) bool,
 				break
 			}
 			reply := map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")}
-			if orgs.canRenewCLI(r, state, clientID) {
+			if orgs.canRenewCLI(r, cfg.Provider, state, clientID) {
 				reply["cli_renew"] = true
 			} else if state == "restricted_saml" && clientID != "" && clientID == r.Header.Get(githubSiteClientHeader) {
 				reply["site_reconnect"] = true

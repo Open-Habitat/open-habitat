@@ -258,6 +258,9 @@ func TestRepoLookupOffersRenewalOnlyForTheIdentifiedApp(t *testing.T) {
 			w := httptest.NewRecorder()
 			orgs := newGitHubOrgs(nil)
 			orgs.cliRenewal = func() bool { return tc.file }
+			if tc.oidc && orgs.canRenewCLI(request, "oidc", "restricted_saml", "retired-fixture-app") {
+				t.Fatal("an OIDC-created account could switch unrelated apps")
+			}
 			repoLookupHandlerAt(cfg, func(*http.Request) bool { return true }, run, RepoLookupPath, orgs).ServeHTTP(w, request)
 			body := w.Body.String()
 			if w.Code != 200 || !strings.Contains(body, `"restriction":"saml"`) ||

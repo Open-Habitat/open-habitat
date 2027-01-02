@@ -29,7 +29,7 @@ git.example.test:
 `
 
 func TestRenewalIsolatesAndConditionallyReplacesTheActiveCLIAccount(t *testing.T) {
-	for _, name := range []string{"success", "wrong account", "wrong id", "fewer scopes", "changed meanwhile", "busy clone", "expired", "abandoned", "not refused", "other app", "keyring"} {
+	for _, name := range []string{"success", "staged access", "staged refusal", "wrong account", "wrong id", "fewer scopes", "changed meanwhile", "busy clone", "expired", "abandoned", "not refused", "other app", "keyring"} {
 		t.Run(name, func(t *testing.T) {
 			newLogin, newID, newScopes := "alice", "42", "repo, read:org, workflow"
 			oldClient, repoStatus := CLIClientID, "403"
@@ -50,7 +50,14 @@ func TestRenewalIsolatesAndConditionallyReplacesTheActiveCLIAccount(t *testing.T
 printf '%s\n' "$*" >>"$HOME/calls"
 case "$*" in
 'api --hostname github.com --method GET --include /repos/team/project')
-    [ -z "${GH_CONFIG_DIR-}" ]
+    if [ -n "${GH_CONFIG_DIR-}" ]; then
+        if [ '`+name+`' = 'staged access' ]; then
+            printf '%s\n' 'HTTP/2.0 200 OK' '' 'staged proof'
+            exit 0
+        fi
+        printf '%s\n' 'HTTP/2.0 403 Forbidden' '' '{}'
+        exit 1
+    fi
     printf '%s\n' 'HTTP/2.0 `+repoStatus+`' 'X-OAuth-Client-Id: `+oldClient+`' 'X-GitHub-SSO: required' '' '{}'
     if [ '`+repoStatus+`' = 200 ]; then exit 0; else exit 1; fi ;;
 'api --hostname github.com --method GET --include /user')
@@ -94,10 +101,14 @@ esac`)
 			var code string
 			expected := old
 			done := make(chan error, 1)
+			var verify func([]byte) bool
+			if name == "staged access" || name == "staged refusal" {
+				verify = func(raw []byte) bool { return strings.HasSuffix(string(raw), "\n\nstaged proof\n") }
+			}
 			go func() {
 				done <- c.RenewDevice(ctx, "team/project", func(raw []byte) bool {
 					return strings.HasPrefix(string(raw), "HTTP/2.0 403\nX-OAuth-Client-Id: "+CLIClientID+"\n")
-				}, nil, func(prompt string) {
+				}, verify, func(prompt string) {
 					code = prompt
 					if got, err := os.ReadFile(path); err != nil || string(got) != old {
 						t.Error("active credential did not remain readable during sign-in")
@@ -122,7 +133,7 @@ esac`)
 			}
 			var wantErr error
 			switch name {
-			case "success":
+			case "success", "staged access":
 				expected = strings.ReplaceAll(old, "fixture-only", "fixture-new")
 			case "wrong account", "wrong id":
 				wantErr = ErrRenewalWrongAccount
@@ -148,7 +159,7 @@ esac`)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if name == "success" {
+			if name == "success" || name == "staged access" {
 				var actual, want any
 				if yaml.Unmarshal(got, &actual) != nil || yaml.Unmarshal([]byte(expected), &want) != nil || !reflect.DeepEqual(actual, want) {
 					t.Fatal("renewal did not preserve the other accounts, hosts and settings")

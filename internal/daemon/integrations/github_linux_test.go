@@ -3,6 +3,8 @@ package integrations
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +57,18 @@ func TestGitHubDeviceRelayOwnsPromptAndCancellation(t *testing.T) {
 	}
 	if code, out, raw := call(t, browser, "DELETE", LoginPath, ownerA, cancel); code != 200 || out["state"] != "failed" || out["user_code"] != nil {
 		t.Fatalf("owner failed to cancel and clear prompt: %d %s", code, raw)
+	}
+}
+
+func TestOIDCGitHubConnectionCannotDisconnect(t *testing.T) {
+	c := testCatalog(t, newHome(t), nil, WithGitHubCodeHost(heldGitHubLogin{}))
+	r := httptest.NewRequest("DELETE", GitHubPath, strings.NewReader(`{"generation":"`+strings.Repeat("0", 64)+`"}`))
+	r.Header.Set("X-Agent-Host-OIDC-Code-Host", "1")
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	c.Handler(allow).ServeHTTP(w, r)
+	if w.Code != 403 {
+		t.Fatalf("OIDC connection reached passkey-only disconnect: %d %s", w.Code, w.Body)
 	}
 }
 

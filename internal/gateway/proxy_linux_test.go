@@ -427,6 +427,20 @@ func TestOIDCCodeHostProxy(t *testing.T) {
 	if code := request("GET", integrationLoginPath+"?provider=github", ""); code != 200 || got.Load() != "1" {
 		t.Fatalf("OIDC session lost marker after migration: %d %q", code, got.Load())
 	}
+	if code := request("GET", integrationGitHubPath, ""); code != 200 || got.Load() != "1" {
+		t.Fatalf("OIDC code host read lost the session assertion: %d %q", code, got.Load())
+	}
+	s.method = "link"
+	a.sessions[key] = s
+	got.Store("")
+	if code := request("GET", integrationGitHubPath, ""); code != 403 || got.Load() != "" {
+		t.Fatalf("device-link session reached the code-host connection route: %d %q", code, got.Load())
+	}
+	if code := request("GET", integrationLoginPath+"?provider=github", ""); code != 200 || got.Load() != "" {
+		t.Fatalf("device-link session inherited the direct OIDC assertion: %d %q", code, got.Load())
+	}
+	s.method = "oidc"
+	a.sessions[key] = s
 	got.Store("")
 	if code := request("POST", integrationLoginPath, "wrong"); code != 403 || got.Load() != "" {
 		t.Fatalf("OIDC write without CSRF reached the daemon: %d %q", code, got.Load())

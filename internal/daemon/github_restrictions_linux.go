@@ -77,8 +77,8 @@ func githubCLIRefusal(raw []byte) bool {
 	return state == "restricted_saml" && client == nativegh.CLIClientID
 }
 
-func (g *githubOrgs) canRenewCLI(r *http.Request, state, client string) bool {
-	return state == "restricted_saml" && (client == nativegh.CLIClientID || transport.OIDCCodeHost(r)) && g != nil && g.cliRenewal != nil && g.cliRenewal()
+func (g *githubOrgs) canRenewCLI(r *http.Request, provider, state, client string) bool {
+	return state == "restricted_saml" && (client == nativegh.CLIClientID || provider == subject.ProviderGitHub && transport.OIDCCodeHost(r)) && g != nil && g.cliRenewal != nil && g.cliRenewal()
 }
 
 // GitHubRenewalOption wires the native device flow into the browser relay.
@@ -89,11 +89,13 @@ func GitHubRenewalOption(provider string, host *nativegh.CodeHost) integrations.
 	return integrations.WithGitHubRenewal(provider == subject.ProviderGitHub, func(ctx context.Context, repo string, oidc bool, prompt func(string), commit func(func() error) error) error {
 		refused := githubCLIRefusal
 		var verify func([]byte) bool
-		if oidc {
+		if oidc && provider == subject.ProviderGitHub {
 			refused = func(raw []byte) bool {
 				_, state, _ := repoLookupReply(raw, true)
 				return state == "restricted_saml"
 			}
+		}
+		if oidc {
 			verify = func(raw []byte) bool {
 				item, state, _ := repoLookupReply(raw, false)
 				return state == "found" && strings.EqualFold(item.FullName, repo)

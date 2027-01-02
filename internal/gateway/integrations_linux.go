@@ -97,7 +97,11 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == integrationGitHubPath && !localPasskeySession(s) && !a.oidcCodeHost(s) {
-		safe(w, 403, "passkey_sign_in_required")
+		code := "passkey_sign_in_required"
+		if s.oidcSource != "" {
+			code = "oidc_sign_in_required"
+		}
+		safe(w, 403, code)
 		return
 	}
 	if r.Method != http.MethodGet {
