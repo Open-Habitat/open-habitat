@@ -2017,7 +2017,13 @@ export function App() {
   // a settled fault, the confirmation once it works again, and the one
   // repair, which returns to this same page.
   const nativeGitHub = snapshot?.auth?.native_github;
-  const githubWarning = githubFault(nativeGitHub?.state, nativeGitHub?.retry);
+  const githubIssue = githubFault(nativeGitHub?.state, nativeGitHub?.retry);
+  // Only a GitHub sign-in can repair a generally rejected credential by
+  // signing in again. Repository SSO repair below is a separate action.
+  const githubWarning =
+    signInProvider === "oidc" && githubIssue?.fault === "expired"
+      ? { ...githubIssue, text: githubIssue.place, fix: undefined }
+      : githubIssue;
   const githubBound =
     signInProvider === "github" || snapshot?.auth?.provider === "github";
   const localGitHub =

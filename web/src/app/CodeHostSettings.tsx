@@ -541,7 +541,11 @@ export function CodeHostSettings({
                 className="s-editor"
                 status={state.serviceStatus}
                 message={state.label}
-                detail={state.description}
+                detail={
+                  oidcSignIn && nativeState === "expired"
+                    ? undefined
+                    : state.description
+                }
                 action={connectAction}
               />
             ) : (

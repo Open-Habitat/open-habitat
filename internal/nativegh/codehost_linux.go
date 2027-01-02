@@ -29,7 +29,7 @@ const ghProgram = "/usr/bin/gh"
 type CodeHost struct {
 	home, program string
 	mu            sync.RWMutex
-	site          *Adapter // only on a GitHub-sign-in daemon
+	site          *Adapter // only for a GitHub broker subject, including after OIDC migration
 }
 
 func NewCodeHost(home string) *CodeHost { return &CodeHost{home: home, program: ghProgram} }

@@ -114,7 +114,7 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 const OIDCCodeHostHeader = "X-Agent-Host-OIDC-Code-Host"
 
 func (a *Auth) oidcCodeHost(s session) bool {
-	return a.cfg.SignIn == SignInOIDC && s.method == "oidc"
+	return a.cfg.SignIn == SignInOIDC && s.method == "oidc" && s.oidcSource != ""
 }
 
 func localPasskeySession(s session) bool {
