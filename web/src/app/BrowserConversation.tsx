@@ -1200,7 +1200,7 @@ function BrowserConversationContent({
     [id],
   );
   const {
-    restoreReturned,
+    restoreReturned: restoreReturnedDirect,
     hidden: hiddenReturned,
     prepareSend: prepareReturnedSend,
     detachReturned,
@@ -1217,6 +1217,20 @@ function BrowserConversationContent({
     restoreReply: restoreReturnedReply,
     onLogin,
   });
+  const restoreReturned = useCallback<typeof restoreReturnedDirect>(
+    (items, merge) => {
+      restoreReturnedDirect(items, merge);
+      // Stop can return the daemon's copy before the status read that
+      // acknowledged it. The message field owns the return, not two drafts.
+      updateQuestionPanel((memory) =>
+        items.reduce(
+          (next, item) => withOwnedQuestionAnswer(next, item.message_id),
+          memory,
+        ),
+      );
+    },
+    [restoreReturnedDirect, updateQuestionPanel],
+  );
   // What the daemon holds or shows as not delivered is drawn from there, not
   // from this tab's record of having sent it.
   const daemonKey = [

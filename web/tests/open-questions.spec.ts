@@ -1464,6 +1464,45 @@ test("@own-answer-order cold Pi admits an answer before startup and native histo
   await expect(notice(page)).toHaveCount(0);
 });
 
+test("@own-answer-order Stop returns a cold answer to only one field before status shows it held", async ({
+  page,
+}) => {
+  const { conversation, text } = await prepareRecoverySend(page, "own", false);
+  expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
+    204,
+  );
+  expect((await page.request.get("/fixture/pi-start-hold?on=1")).status()).toBe(
+    204,
+  );
+  await page.reload();
+  const question = await recoveryQuestionPage(page);
+  const path = `/api/v1/conversations/${conversation.replace(/^pi:/, "")}/status`;
+  await page.route(`**${path}*`, async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    await route.fulfill({ response, json: { ...status, held: [] } });
+  });
+  const posted = page.waitForResponse((response) =>
+    response.url().endsWith("/send"),
+  );
+  await question.getByTestId("open-question-send-answer").click();
+  expect((await posted).ok()).toBe(true);
+  await expect(panel(page)).not.toBeVisible();
+  const stop = page
+    .getByTestId("composer-stop")
+    .and(page.locator('[data-stop-target="unsent"]'));
+  await stop.click();
+  await expect(page.getByTestId("message-input")).toHaveValue(text);
+  await expect(notice(page)).toHaveAttribute("data-open-count", "1");
+  if (!(await panel(page).isVisible())) await notice(page).click();
+  await expect(
+    panel(page).getByTestId("open-question-inline-answer"),
+  ).toHaveValue("");
+  expect((await page.request.get("/fixture/pi-start-hold?on=0")).status()).toBe(
+    204,
+  );
+});
+
 for (const kind of recoveryKinds) {
   test(`@question-send-receipt a dropped ${kind} send returns an actionable draft after its repeat also misses`, async ({
     page,
