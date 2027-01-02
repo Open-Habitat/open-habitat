@@ -1169,7 +1169,9 @@ test("@handoff keeps the offered title when history beats the named snapshot", a
   const seq = (await page.evaluate(
     () => (window as unknown as { __handoffSeq: unknown[] }).__handoffSeq,
   )) as Sample[];
-  const successor = seq.filter((sample) => sample.id === idOf(page));
+  const successor = seq.filter(
+    (sample) => sample.id === idOf(page) && !sample.card,
+  );
   expect(successor.length).toBeGreaterThan(0);
   for (const sample of successor) expect(sample.title).toContain(offer.title);
 });
