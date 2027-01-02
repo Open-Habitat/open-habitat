@@ -1211,6 +1211,12 @@ const fi = {
       know: "Keskustelu alkaa vasta, kun lähetät viestin.",
       try: "Avaa viestikenttä",
     },
+    S47: {
+      name: "Muut uudet työtilat",
+      lead: "Näyttää muut uudet työtilat tai piilottaa ne taas.",
+      know: "Uudet työtilat ovat työtiloja, joissa ei ole vielä keskustelua.",
+      try: "Näytä tai piilota muut",
+    },
     S45: {
       name: "Palvelin",
       lead: "Avaa palvelimen tilan: muistin, suorittimen, levytilan ja varoituksen.",
@@ -5040,6 +5046,12 @@ export const explainModeText = catalog(
         lead: "Opens a message field in this workspace.",
         know: "The conversation only starts when you send a message.",
         try: "Open message field",
+      },
+      S47: {
+        name: "Other new workspaces",
+        lead: "Shows the other new workspaces or hides them again.",
+        know: "New workspaces are workspaces with no conversation yet.",
+        try: "Show or hide the rest",
       },
       S45: {
         name: "Server",

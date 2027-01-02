@@ -211,6 +211,34 @@ for (const width of [1440, 390]) {
       isMobile: phone,
     });
 
+    for (const language of ["fi", "en-US"] as const) {
+      test(`@lab explains the New workspaces disclosure at ${width} (${language})`, async ({
+        page,
+      }) => {
+        await signIn(page, language);
+        await page.goto("/workspaces");
+        if (phone) await page.getByTestId("navigation-open").click();
+        const more = page.getByTestId("rail-new-more");
+        await expect(more).toBeVisible();
+        await page.getByTestId("account-menu-trigger").click();
+        await page.getByTestId("menu-explain").click();
+        if (phone) await more.tap();
+        else await more.hover();
+        const card = page.getByTestId("explain-card");
+        await expect(card).toHaveAttribute("data-card", "S47");
+        await expect(card).toBeInViewport({ ratio: 1 });
+        const dir = process.env.OH_CAPTURE_DIR;
+        if (dir && process.env.OH_VISUAL_CAPTURE === "1") {
+          await snapshot(page, `${dir}/explain-S47-${width}-${language}`, {
+            labOrigin,
+          });
+        }
+        if (phone) await more.tap();
+        else await more.click();
+        await expect(more).toHaveAttribute("aria-expanded", "true");
+      });
+    }
+
     test(`@lab explain cards cover home and navigation at ${width}`, async ({
       page,
     }) => {

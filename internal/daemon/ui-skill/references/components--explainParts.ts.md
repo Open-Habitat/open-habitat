@@ -495,6 +495,7 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   S46: { kind: "nav", sel: '[data-testid="rail-new-workspace"]', opens: true },
+  S47: { kind: "list", sel: '[data-testid="rail-new-more"]' },
   S45: {
     kind: "nav",
     sel: '[data-testid="place-server"]',
