@@ -544,6 +544,9 @@ for (const count of [1, 3, 8]) {
           (w: Workspace) => w.workspace_id === workspace_id,
         ) ?? example),
         workspace_id,
+        // These are established workspaces, not recent clones. The lab's
+        // directory birth time would also mark copies of this row as new.
+        directory_created_at: undefined,
         name:
           i < 3
             ? body.workspaces.find(

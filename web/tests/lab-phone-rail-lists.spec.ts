@@ -22,9 +22,18 @@ async function open(page: Page) {
   await expect(page.getByTestId("navigation-open")).toBeVisible();
   await page.route("**/api/v1/snapshot", async (route) => {
     const response = await route.fetch();
+    const world = rewrite(await response.json(), WORLD);
     await route.fulfill({
       response,
-      json: rewrite(await response.json(), WORLD),
+      json: {
+        ...world,
+        // This layout has only established workspaces. Fresh lab folders
+        // would add a New section above Quiet and change its available room.
+        workspaces: world.workspaces.map((workspace) => ({
+          ...workspace,
+          directory_created_at: undefined,
+        })),
+      },
     });
   });
   await page.reload();
@@ -59,7 +68,8 @@ test("@phone-rail the drawer gives its conversations the room under compact plac
   await expect(conversations.first()).toBeVisible();
   // The workspaces are the page's, not the drawer's.
   await expect(nav.locator(".ah-workspace-row")).toHaveCount(0);
-  // Without the old workspace list the drawer has room for Hiljaiset.
+  await expect(nav.getByTestId("rail-new")).toHaveCount(0);
+  // This inventory leaves enough room to open Hiljaiset automatically.
   const quiet = nav.getByTestId("rail-quiet-fold");
   await expect(quiet).toHaveAttribute("aria-expanded", "true");
 
