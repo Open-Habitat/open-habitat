@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: feature
 reporter: jari
-status: in-progress
+status: testing
 priority: normal
 related: ['@workspaces-page-too-much-text', '@workspaces-page']
 lane: unlaned
