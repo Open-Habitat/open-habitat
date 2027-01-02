@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 related: ['@unsent-question-answer-locked', '@answered-question-lingers', '@open-question-card-look']
 lane: unlaned
