@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 lane: unlaned
 preparation: ready
@@ -19,7 +19,7 @@ The link from a source to its successor is already stored. The refusal should us
 
 ## Acceptance Criteria
 
-- [ ] When an archived receiver was handed over, the refusal names the conversation where the work went on (its title and ID, the last one in a chain of handovers that is open) and gives the command that sends the message there. It does not advise restoring the old one.
-- [ ] Nothing is sent to the successor by itself: the sender sees that the receiver is another conversation and decides.
-- [ ] An archived conversation without a successor, or whose successor cannot be read or is archived too, keeps today's answer or says what is known.
-- [ ] `conversation show` of the old conversation tells the same.
+- [x] When an archived receiver was handed over, the refusal names the conversation where the work went on (its title and ID, the last one in a chain of handovers that is open) and gives the command that sends the message there. It does not advise restoring the old one.
+- [x] Nothing is sent to the successor by itself: the sender sees that the receiver is another conversation and decides.
+- [x] An archived conversation without a successor, or whose successor cannot be read or is archived too, keeps today's answer or says what is known.
+- [x] `conversation show` of the old conversation tells the same.
