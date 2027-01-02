@@ -105,4 +105,25 @@ describe("the way back from a conversation", () => {
     expect(readWorkspacePlace("alice", "list")).toBeUndefined();
     expect(readWorkspaceSearch("alice")).toBeUndefined();
   });
+
+  it("remembers an archive row and an expanded search for the tab", async () => {
+    const {
+      readWorkspacePlace,
+      rememberWorkspacePlace,
+      rememberWorkspaceSearchExpanded,
+      readWorkspaceSearchExpanded,
+    } = await import("./workspacesPageState");
+    rememberWorkspacePlace("alice", "list", "pi:3", 90, true);
+    expect(readWorkspacePlace("alice", "list")).toEqual({
+      id: "pi:3",
+      top: 90,
+      archive: true,
+    });
+    rememberWorkspaceSearchExpanded("alice", true);
+    expect(readWorkspaceSearchExpanded("alice")).toBe(true);
+    rememberWorkspaceSearchExpanded("alice", false);
+    expect(readWorkspaceSearchExpanded("alice")).toBe(false);
+    resetWorkspacesView();
+    expect(readWorkspacePlace("alice", "list")).toBeUndefined();
+  });
 });

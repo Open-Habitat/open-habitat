@@ -40,8 +40,9 @@ export const initialWorkspacesView = (): WorkspacesView => ({
 });
 
 const memories = new Map<string, WorkspacesView>();
-const places = new Map<string, { id: string; top: number }>();
+const places = new Map<string, { id: string; top: number; archive?: true }>();
 const searches = new Map<string, string>();
+const expandedSearches = new Map<string, boolean>();
 const keyOf = (binding: string, scope = "") => `${binding}\u0000${scope}`;
 
 export function readWorkspacesView(
@@ -75,8 +76,12 @@ export function rememberWorkspacePlace(
   scope: string,
   id: string,
   top: number,
+  archive = false,
 ): void {
-  places.set(keyOf(binding, scope), { id, top });
+  places.set(
+    keyOf(binding, scope),
+    archive ? { id, top, archive: true } : { id, top },
+  );
 }
 
 export function readWorkspacePlace(binding: string, scope: string) {
@@ -93,16 +98,30 @@ export function readWorkspaceSearch(binding: string): string | undefined {
   return searches.get(binding);
 }
 
+export function rememberWorkspaceSearchExpanded(
+  binding: string,
+  expanded: boolean,
+): void {
+  if (expanded) expandedSearches.set(binding, true);
+  else expandedSearches.delete(binding);
+}
+
+export function readWorkspaceSearchExpanded(binding: string): boolean {
+  return expandedSearches.get(binding) ?? false;
+}
+
 export function resetWorkspacesView(): void {
   memories.clear();
   places.clear();
   searches.clear();
+  expandedSearches.clear();
 }
 
 export function clearWorkspacesViewForTests(): void {
   memories.clear();
   places.clear();
   searches.clear();
+  expandedSearches.clear();
 }
 
 const dayStart = (t: number) => new Date(t).setHours(0, 0, 0, 0);

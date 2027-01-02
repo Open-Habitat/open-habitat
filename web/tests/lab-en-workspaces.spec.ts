@@ -36,7 +36,7 @@ test("@lab @ui-language the workspace views speak English to an English browser"
   await expect(page.getByTestId("workspaces-title")).toHaveText("Workspaces");
   await expect(
     main.getByRole("button").and(page.getByTestId("workspace-create")),
-  ).toHaveText("New workspace");
+  ).toHaveAccessibleName("New workspace");
   await expect(main).not.toContainText(finnish);
 
   await openWorkspacePage(page, "aurinkokello");

@@ -75,7 +75,10 @@ import {
   previewIcon,
 } from "./workspaceIcons";
 import { commitNote, useWorkspaceIconWrite } from "./workspaceIconWrite";
-import { rememberWorkspacePlace } from "./workspacesPageState";
+import {
+  readWorkspacesView,
+  rememberWorkspacePlace,
+} from "./workspacesPageState";
 import { ConversationLine, Fold, useReturnFocus } from "./workspacesParts";
 import "./WorkspaceCalm.css";
 import "./WorkspacePage.css";
@@ -361,9 +364,14 @@ export function WorkspacePage({
     </ControlButton>
   ) : undefined;
 
-  const goto = (id: string, href: string) => {
+  const goto = (
+    id: string,
+    href: string,
+    _row?: unknown,
+    archive?: boolean,
+  ) => {
     const main = document.getElementById("main");
-    rememberWorkspacePlace(binding, scope, id, main?.scrollTop ?? 0);
+    rememberWorkspacePlace(binding, scope, id, main?.scrollTop ?? 0, !!archive);
     navigate(href);
   };
   useEffect(() => {
@@ -435,6 +443,12 @@ export function WorkspacePage({
       "confirmed" ||
     snapshot.sources.find((f) => f.source === "pi_history")?.state !==
       "confirmed";
+  const savedArchive = readWorkspacesView(binding, scope);
+  const showArchive =
+    archivedHere.length > 0 ||
+    archiveIncomplete ||
+    !!savedArchive?.lastRow ||
+    (savedArchive?.restored.length ?? 0) > 0;
 
   const markOf = (c: HomeConversation) => {
     if (brokenIds.has(c.id)) return <HabitatMark state="error" size={16} />;
@@ -724,12 +738,29 @@ export function WorkspacePage({
                   />
                 ) : null}
                 {done.length ? (
-                  <details className="ah-workspace-done">
+                  <details
+                    className="ah-workspace-done"
+                    open={folds.isOpen(`own:${workspace.workspace_id}:done`)}
+                    onToggle={(event) => {
+                      const key = `own:${workspace.workspace_id}:done`;
+                      if (event.currentTarget.open !== folds.isOpen(key))
+                        folds.toggle(key);
+                    }}
+                  >
                     <summary>{pageTxt.done(done.length)}</summary>
                     <ul>
                       {done.map((c) => (
-                        <li key={c.id}>
-                          <LinkRow href={c.href}>{c.title}</LinkRow>
+                        <li key={c.id} data-matter={c.id}>
+                          <div className="cw-row">
+                            <LinkRow
+                              href={c.href}
+                              kind="inline"
+                              className="cw-open"
+                              onNavigate={() => goto(c.id, c.href)}
+                            >
+                              {c.title}
+                            </LinkRow>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -739,7 +770,7 @@ export function WorkspacePage({
             )}
           </Fold>
         ) : null}
-        {archivedHere.length > 0 || archiveIncomplete ? (
+        {showArchive ? (
           <Fold
             id={`own:${workspace.workspace_id}:archive`}
             name={pageTxt.archive}

@@ -735,7 +735,11 @@ test.describe("@new-shell", () => {
     );
     await page.unroute("**/api/v1/snapshot");
     await page.route("**/api/v1/snapshot", (route) =>
-      rewrite(route, { keep: [archivedId] }),
+      rewrite(route, {
+        keep: [archivedId],
+        withArchive: false,
+        withFixtureArchive: false,
+      }),
     );
     await page.goBack();
     await expect(page.getByTestId("workspaces-page")).toBeVisible();

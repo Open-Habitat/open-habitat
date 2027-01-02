@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ControlButton, LinkRow } from "../components/ControlElements";
 import { HabitatMark } from "../components/HabitatMark";
@@ -338,7 +345,12 @@ export function WorkspacesArchive({
   fixedWorkspaceId?: string;
   /** Saves the page's place and opens the row; without it the page is left
    * through the ordinary router. */
-  onOpen?: (id: string, href: string, row?: SavedArchiveRow) => void;
+  onOpen?: (
+    id: string,
+    href: string,
+    row?: SavedArchiveRow,
+    archive?: boolean,
+  ) => void;
 }) {
   const t = useText(newShellText);
   const language = useLanguage();
@@ -507,8 +519,29 @@ export function WorkspacesArchive({
     };
     setView(next);
     writeWorkspacesView(binding, next, scope);
-    if (onOpen) onOpen(id, href, row);
+    if (onOpen) onOpen(id, href, row, true);
     else navigate(href);
+  };
+
+  const lineKeys = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.defaultPrevented) return;
+    const step = ({ ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[
+      event.key
+    ];
+    if (!step) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, select")) return;
+    const all = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        ".ws-line > .ws-line-open",
+      ),
+    ];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const next = all[at + step];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
   };
 
   const updateView = (partial: Partial<WorkspacesView>) =>
@@ -571,11 +604,13 @@ export function WorkspacesArchive({
     : t.page.archiveEmpty;
 
   return (
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Arrow keys move between the archive's rows, as on the page.
     <section
       className="ws-archive"
       aria-label={t.page.archiveHeading}
       data-testid="workspaces-archive"
       data-weekly={view.ws ?? ""}
+      onKeyDown={lineKeys}
     >
       <div className="ws-archive-head">
         <h2>

@@ -23,8 +23,11 @@ import { workspaceIcons } from "./workspaceIcons";
 import { useWorkspaceSearch } from "./workspaceSearch";
 import {
   readWorkspaceSearch,
+  readWorkspaceSearchExpanded,
+  readWorkspacesView,
   rememberWorkspacePlace,
   rememberWorkspaceSearch,
+  rememberWorkspaceSearchExpanded,
 } from "./workspacesPageState";
 import { ConversationLine, Fold, useReturnFocus } from "./workspacesParts";
 import "./WorkspaceCalm.css";
@@ -213,6 +216,8 @@ function SearchResults({
   daemonSessions,
   onLogin,
   onOpen,
+  all,
+  onAllChange,
 }: {
   query: string;
   snapshot: Snapshot;
@@ -222,9 +227,10 @@ function SearchResults({
   daemonSessions: { agent_id: string; workspace_id: string }[];
   onLogin?: () => void;
   onOpen: (id: string, href: string) => void;
+  all: boolean;
+  onAllChange: (all: boolean) => void;
 }) {
   const t = useText(newShellText);
-  const [all, setAll] = useState(false);
   const workspaces = useMemo(() => {
     const map = new Map<string, Workspace>();
     for (const w of snapshot.workspaces)
@@ -249,26 +255,24 @@ function SearchResults({
     return terms.every((term) => name.includes(term));
   });
   if (!terms.length) return null;
-  if (!search.groups.length && !places.length)
-    return (
-      <p
-        className="cw-none"
-        role="status"
-        data-testid="workspaces-search-empty"
-      >
-        {t.page.noResults(query.trim())}
-      </p>
-    );
   const shown = all ? search.groups : search.groups.slice(0, 12);
   return (
     <div className="cw-found" data-testid="workspaces-found">
       {search.failed ? (
-        <p className="cw-none" role="status">
+        <p
+          className="cw-none"
+          role="status"
+          data-testid="workspaces-search-failed"
+        >
           {t.page.searchFailed}
         </p>
       ) : null}
       {search.building ? (
-        <p className="cw-none" role="status">
+        <p
+          className="cw-none"
+          role="status"
+          data-testid="workspaces-search-building"
+        >
           {t.page.searchBuilding}
         </p>
       ) : null}
@@ -348,12 +352,24 @@ function SearchResults({
           );
         })}
       </ul>
+      {!places.length &&
+      !search.groups.length &&
+      !search.failed &&
+      !search.building ? (
+        <p
+          className="cw-none"
+          role="status"
+          data-testid="workspaces-search-empty"
+        >
+          {t.page.noResults(query.trim())}
+        </p>
+      ) : null}
       {search.groups.length > shown.length ? (
         <button
           type="button"
           className="cw-rest"
           data-testid="find-more"
-          onClick={() => setAll(true)}
+          onClick={() => onAllChange(true)}
         >
           {t.page.findMore(search.groups.length - shown.length)}
         </button>
@@ -399,9 +415,17 @@ export function WorkspacesPage({
   const [find, setFind] = useState<string | null>(
     () => readWorkspaceSearch(binding) ?? null,
   );
+  const [all, setAllState] = useState<boolean>(() =>
+    readWorkspaceSearchExpanded(binding),
+  );
+  const setAll = (value: boolean) => {
+    setAllState(value);
+    rememberWorkspaceSearchExpanded(binding, value);
+  };
   useEffect(() => {
     rememberWorkspaceSearch(binding, find ?? "");
-  }, [binding, find]);
+    rememberWorkspaceSearchExpanded(binding, all);
+  }, [binding, find, all]);
   const findButton = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -413,14 +437,20 @@ export function WorkspacesPage({
   }, [binding, snapshot]);
 
   const mainTop = () => document.getElementById("main")?.scrollTop ?? 0;
-  const openRow = (id: string, href: string) => {
-    rememberWorkspacePlace(binding, "list", id, mainTop());
+  const openRow = (
+    id: string,
+    href: string,
+    _row?: unknown,
+    archive?: boolean,
+  ) => {
+    rememberWorkspacePlace(binding, "list", id, mainTop(), !!archive);
     navigate(href);
   };
 
   useReturnFocus(binding, "list");
 
   const closeFind = () => {
+    setAll(false);
     setFind(null);
     requestAnimationFrame(() =>
       findButton.current?.querySelector("button")?.focus(),
@@ -497,7 +527,12 @@ export function WorkspacesPage({
       ? t.page.over(Math.max(10, Math.floor(allArchived.length / 10) * 10))
       : undefined
     : formatNumber(allArchived.length);
-  const showArchive = allArchived.length > 0 || archiveIncomplete;
+  const savedArchive = readWorkspacesView(binding, "list");
+  const showArchive =
+    allArchived.length > 0 ||
+    archiveIncomplete ||
+    !!savedArchive?.lastRow ||
+    (savedArchive?.restored.length ?? 0) > 0;
 
   // A result found in the archive links to the shared archive with its query
   // when opened from the archive fold; the top search opens the row itself.
@@ -586,7 +621,10 @@ export function WorkspacesPage({
             <h1 className="ah-visually-hidden">{t.page.title}</h1>
             <SearchField
               value={find}
-              onChange={(value) => setFind(value)}
+              onChange={(value) => {
+                if (!value) setAll(false);
+                setFind(value);
+              }}
               onClose={closeFind}
             />
           </>
@@ -602,6 +640,8 @@ export function WorkspacesPage({
           daemonSessions={daemonSessions}
           onLogin={onLogin}
           onOpen={openRow}
+          all={all}
+          onAllChange={setAll}
         />
       ) : (
         <div className="cw-parts">

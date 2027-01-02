@@ -233,11 +233,13 @@ export function useReturnFocus(binding: string, scope: string) {
     let observer: MutationObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let done = false;
+    const id = CSS.escape(place.id);
+    const selector = place.archive
+      ? `[data-testid="workspaces-archive"] [data-matter="${id}"] .ws-line-open`
+      : `[data-matter="${id}"] .cw-open`;
     const attempt = () => {
       if (done) return;
-      const target = document.querySelector<HTMLElement>(
-        `[data-matter="${CSS.escape(place.id)}"] .cw-open, [data-matter="${CSS.escape(place.id)}"] .ws-line-open`,
-      );
+      const target = document.querySelector<HTMLElement>(selector);
       if (!target) return;
       done = true;
       target.focus({ preventScroll: true });
