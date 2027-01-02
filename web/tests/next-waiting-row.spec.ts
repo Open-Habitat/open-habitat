@@ -26,15 +26,16 @@ async function sendSettled(page: Page, text: string) {
   if (!id) throw new Error("missing conversation identity");
   const accepted = apiReply(page, "POST", `/api/v1/conversations/${id}/send`);
   await send(page, text);
-  expect((await accepted).ok()).toBe(true);
+  const sendReply = await accepted;
+  expect(sendReply.ok()).toBe(true);
+  const command = sendReply.request().postDataJSON().command_id;
+  expect(command).toEqual(expect.any(String));
   // Empty conversations also occupy Your turn and offer Not now. Require
-  // that this prompt's native reply, not an earlier turn, has settled.
+  // this prompt's rendered reply and the completed state of its send.
   const reply = page
     .locator('.ah-feed > li[data-kind="assistant"][data-away-entry]')
     .filter({ hasText: text });
   await expect(reply).toHaveCount(1, { timeout: 25000 });
-  const key = await reply.getAttribute("data-away-entry");
-  if (!key) throw new Error("missing native reply key");
   await expect
     .poll(
       async () => {
@@ -42,11 +43,15 @@ async function sendSettled(page: Page, text: string) {
           `/api/v1/conversations/${id}/status`,
         );
         expect(response.ok()).toBe(true);
-        return (await response.json()).turn_settled;
+        return response.json();
       },
       { timeout: 25000 },
     )
-    .toMatchObject({ state: "settled", native_key: key });
+    .toMatchObject({
+      command_id: command,
+      run_active: false,
+      turn_settled: { state: "settled" },
+    });
 }
 async function create(page: Page) {
   await openWorkspacePage(page, "ordinary-dir");
