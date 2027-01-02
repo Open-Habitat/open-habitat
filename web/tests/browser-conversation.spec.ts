@@ -1956,6 +1956,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
         path !== `/api/v1/conversations/${firstId.slice(3)}/members` &&
         // These are periodic observations, not conversation reloads.
         path !== "/api/v1/server/resources" &&
+        path !== "/api/v1/browser" &&
         path !== showPresencePath &&
         // The workspace page shows the authored start page (file-only read).
         path !== "/api/v1/workspaces/start_page" &&
@@ -1965,11 +1966,13 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   ).toEqual([handoffPath(firstId)]);
   expect(controlledRecapReads).toEqual([]);
   // The return claims foreground delivery once; its 1.8 s heartbeat keeps
-  // the tab eligible. Server measurements poll across all routes at 2 s.
+  // the tab eligible. Server measurements and idle browser status also
+  // poll across routes; bound them separately from conversation reads.
   const observedMs = performance.now() - observedSince;
   for (const [path, period] of [
     [showPresencePath, 1800],
     ["/api/v1/server/resources", 2000],
+    ["/api/v1/browser", 8000],
   ] as const) {
     expect(
       requests.filter((request) => request === path).length,

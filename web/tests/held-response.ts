@@ -15,6 +15,7 @@ export async function holdResponse(
     status: number | undefined;
     postData: string | undefined;
     release: () => Promise<void>;
+    drop: () => Promise<void>;
   }) => void;
   const reply = new Promise<Parameters<typeof resolve>[0]>((done) => {
     resolve = done;
@@ -34,6 +35,12 @@ export async function holdResponse(
       release: async () => {
         await session.send("Fetch.continueRequest", {
           requestId: event.requestId,
+        });
+      },
+      drop: async () => {
+        await session.send("Fetch.failRequest", {
+          requestId: event.requestId,
+          errorReason: "Failed",
         });
       },
     });

@@ -301,11 +301,20 @@ func runFakePi(args []string) {
 			s.thinking = req.Level
 			emit(map[string]any{"type": "response", "id": req.ID, "command": req.Type, "success": true})
 		case "get_state":
-			mode, _ := os.ReadFile(filepath.Join(filepath.Dir(home), "fakepi-scenario"))
-			if strings.TrimSpace(string(mode)) == "pi-slow-start" {
+			scenarioPath := filepath.Join(filepath.Dir(home), "fakepi-scenario")
+			mode, _ := os.ReadFile(scenarioPath)
+			switch strings.TrimSpace(string(mode)) {
+			case "pi-slow-start":
 				// Native extension initialization can outlast the socket server's
 				// five-second default deadline. Delay the RPC, not the HTTP client.
 				time.Sleep(6 * time.Second)
+			case "pi-hold-start":
+				// The held-send restart test owns this transition: Pi must never
+				// become ready just because Chromium is slow to observe the POST.
+				for strings.TrimSpace(string(mode)) == "pi-hold-start" {
+					time.Sleep(20 * time.Millisecond)
+					mode, _ = os.ReadFile(scenarioPath)
+				}
 			}
 			level := s.thinking
 			if level == "" {

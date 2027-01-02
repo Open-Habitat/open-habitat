@@ -496,7 +496,6 @@ for (const restart of [false, true]) {
     const page = restart ? await context.newPage() : fixturePage;
     await signIn(page);
     const creating = deferred<void>();
-    const admitted = deferred<{ id: string; command: string }>();
     await page.route("**/api/v1/conversations", async (route) => {
       if (route.request().method() === "POST") await creating.promise;
       await route.continue();
@@ -522,29 +521,20 @@ for (const restart of [false, true]) {
         (entry) => entry.kind === "user" && entry.content?.text === original,
       ).length;
     };
-    const held = restart
-      ? await holdResponse(page, "*/api/v1/conversations/*/send", "POST")
-      : undefined;
-    if (held) {
-      context.on("request", (request) => {
-        if (request.method() === "POST" && request.url().endsWith("/send"))
-          posts++;
-      });
-    } else
-      await context.route("**/api/v1/conversations/*/send", async (route) => {
+    context.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        /^\/api\/v1\/conversations\/[^/]+\/send$/.test(
+          new URL(request.url()).pathname,
+        )
+      )
         posts++;
-        if (posts !== 1) return route.continue();
-        const reply = await route.fetch();
-        expect(reply.ok()).toBe(true);
-        const id =
-          new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
-        await expect.poll(() => historyCount(id)).toBe(1);
-        await route.abort();
-        admitted.resolve({
-          id,
-          command: route.request().postDataJSON().command_id,
-        });
-      });
+    });
+    const held = await holdResponse(
+      page,
+      "*/api/v1/conversations/*/send",
+      "POST",
+    );
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
     const editor = page.getByTestId("message-input");
     const send = page
@@ -558,15 +548,13 @@ for (const restart of [false, true]) {
     await expect(editor).toHaveValue(original);
     await send.click();
     creating.resolve();
-    const admission = async () => {
-      if (!held) return admitted.promise;
-      const reply = await held.reply;
-      expect(reply.status).toBe(200);
-      const id = new URL(reply.url).pathname.split("/").at(-2) ?? "";
-      await expect.poll(() => historyCount(id)).toBe(1);
-      return { id, command: JSON.parse(reply.postData ?? "{}").command_id };
-    };
-    const { id, command } = await admission();
+    const reply = await held.reply;
+    expect(reply.status).toBe(200);
+    const id = new URL(reply.url).pathname.split("/").at(-2) ?? "";
+    const command = JSON.parse(reply.postData ?? "{}").command_id;
+    await expect.poll(() => historyCount(id)).toBe(1);
+    // Lose the answer on the wire, or close while the real response is held.
+    if (!restart) await reply.drop();
     await expect(page).toHaveURL(/conversation=pi:/);
     const url = page.url();
     let reopened = page;

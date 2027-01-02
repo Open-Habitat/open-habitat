@@ -220,8 +220,8 @@ test("a held message stays waiting over a restart and goes once", async ({
   await field.fill("ensimmäinen");
   await send.click();
   await expect(agentTurns(page)).toHaveCount(1, { timeout: 30000 });
-  // The restart leaves the agent resting; the next send is held and starts
-  // it, slowly enough that the second restart comes before Pi has it.
+  // The next send starts the resting agent. Keep that Pi unready until the
+  // second restart, so it cannot take the message before that restart.
   expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
     204,
   );
@@ -232,7 +232,9 @@ test("a held message stays waiting over a restart and goes once", async ({
   await expect
     .poll(async () => (await statusOf()).state, { timeout: 30000 })
     .toBe("stopped");
-  await page.request.get("/fixture/scenario?value=pi-slow-start");
+  expect(
+    (await page.request.get("/fixture/scenario?value=pi-hold-start")).status(),
+  ).toBe(204);
   const path = `/api/v1/conversations/${id.slice(3)}/send`;
   let posts = 0;
   page.on("request", (request) => {
@@ -245,6 +247,7 @@ test("a held message stays waiting over a restart and goes once", async ({
   await send.click();
   const reply = await held.reply;
   try {
+    expect(reply.status).toBe(200);
     expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
       204,
     );

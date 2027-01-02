@@ -580,15 +580,35 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
   expect(
     (await page.request.get("/fixture/history?mode=search-return")).status(),
   ).toBe(204);
+  const paint = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => done()));
+        }),
+    );
+  let previousRow: string | undefined;
+  let olderPages = 0;
   await page.route(`**/api/v1/agents/${long}/history?*`, async (route) => {
     const url = new URL(route.request().url());
-    url.searchParams.set(
-      "messages",
-      url.searchParams.has("before") ? "8" : "16",
-    );
-    // Give each intermediate page a paint before the next page can land.
-    await new Promise((resolve) => setTimeout(resolve, 180));
-    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+    const older = url.searchParams.has("before");
+    url.searchParams.set("messages", older ? "8" : "16");
+    const response = await route.fetch({ url: url.href });
+    expect(response.ok()).toBe(true);
+    const { entries } = (await response.json()) as {
+      entries: { kind: string; entry_key: string }[];
+    };
+    if (older && previousRow) {
+      // Do not deliver another page until the last page got a paint, even
+      // if the renderer is still hiding the timeline during positioning.
+      await expect(
+        page.locator(`[data-away-entry="${previousRow}"]`),
+      ).toBeAttached();
+      await paint();
+    }
+    previousRow = entries.find((entry) => entry.kind === "user")?.entry_key;
+    if (older) olderPages++;
+    await route.fulfill({ response });
   });
   await page.addInitScript(() => {
     const positions: number[] = [];
@@ -597,32 +617,22 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
     const sampleTop = (values: number[], top: number) => {
       if (Math.abs(top - (values.at(-1) ?? Infinity)) >= 2) values.push(top);
     };
-    let start: number | undefined;
-    const sample = (now: number) => {
+    const sample = () => {
       const feed = document.querySelector<HTMLElement>(
         ".ah-conversation-stream",
       );
       const timeline = feed?.querySelector(".ah-feed");
       if (feed && timeline?.querySelector('li[data-kind="user"]')) {
-        start ??= now;
-        if (now - start < 3000) sampleTop(positions, feed.scrollTop);
+        sampleTop(positions, feed.scrollTop);
         if (getComputedStyle(timeline).visibility === "visible")
           sampleTop(painted, feed.scrollTop);
       }
-      if (start === undefined || now - start < 3000 || !painted.length)
-        requestAnimationFrame(sample);
+      requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
   });
   await page.goto(`/agents/${long}`);
   await expect(page.getByTestId("new-since-away-divider")).toBeAttached();
-  // The trace lasts through the staged reads, not just the successful placement.
-  const positions = await page.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    return (window as typeof window & { openingTrace: { positions: number[] } })
-      .openingTrace.positions;
-  });
-  expect(positions.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
   // Older pages can fill the space above the anchor. The original row must
   // keep its offset, even if it is no longer the first native row in view.
   if (!left) throw new Error("no place was left");
@@ -643,15 +653,18 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
       }, left),
     )
     .toBe(true);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (window as typeof window & { openingTrace: { painted: number[] } })
-            .openingTrace.painted,
-      ),
-    )
-    .toHaveLength(1);
+  await paint();
+  expect(olderPages).toBeGreaterThan(0);
+  const { positions, painted } = await page.evaluate(
+    () =>
+      (
+        window as typeof window & {
+          openingTrace: { positions: number[]; painted: number[] };
+        }
+      ).openingTrace,
+  );
+  expect(positions.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
+  expect(painted).toHaveLength(1);
 });
 
 test("@conversation-return a controlled conversation keeps its place, and its end keeps following", async ({
