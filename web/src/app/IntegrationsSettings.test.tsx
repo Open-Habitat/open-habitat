@@ -709,7 +709,10 @@ const deviceView = {
 };
 
 function approvalHost(
-  options: { onDelete?: () => Response | Promise<Response> } = {},
+  options: {
+    onDelete?: () => Response | Promise<Response>;
+    view?: unknown;
+  } = {},
 ) {
   const calls: string[] = [];
   vi.stubGlobal(
@@ -738,7 +741,7 @@ function approvalHost(
           accounts: [],
         });
       if (url === "/api/v1/integrations/login" && init?.method === "POST")
-        return json(deviceView);
+        return json(options.view ?? deviceView);
       if (url === "/api/v1/integrations/login" && init?.method === "DELETE") {
         if (options.onDelete) return options.onDelete();
         return json({
@@ -749,7 +752,8 @@ function approvalHost(
           failure: "cancelled",
         });
       }
-      if (url === "/api/v1/integrations/login") return json(deviceView);
+      if (url === "/api/v1/integrations/login")
+        return json(options.view ?? deviceView);
       return new Response("", { status: 404 });
     }),
   );
@@ -808,7 +812,14 @@ it("cancels the browser sign-in before handing over and stays in the dialog with
   const onAgentApproval = vi.fn(async () => {
     handed = true;
     deleteSeenBeforeHand = calls.includes("DELETE /api/v1/integrations/login");
-    return { ok: false as const, reason: "send" as const };
+    return {
+      ok: false as const,
+      reason: "send" as const,
+      conversation: {
+        workspace: "ws_fixturework",
+        agent: "pi:11111111-1111-4111-8111-111111111111",
+      },
+    };
   });
   render(
     <IntegrationsSettings csrf="session-a" onAgentApproval={onAgentApproval} />,
@@ -823,12 +834,46 @@ it("cancels the browser sign-in before handing over and stays in the dialog with
   expect(deleteSeenBeforeHand).toBe(true);
   const error = await within(dialog).findByTestId("integration-handover-error");
   expect(error.textContent).toContain("perillemenoa");
+  expect(
+    within(error)
+      .getByTestId("integration-handover-conversation")
+      .getAttribute("href"),
+  ).toBe(
+    "/workspaces/ws_fixturework?conversation=pi%3A11111111-1111-4111-8111-111111111111",
+  );
   expect(dialog).toBeTruthy();
   expect(onAgentApproval).toHaveBeenCalledWith(
     "drafts",
     "Luonnokset, muu vain luku",
     expect.any(Function),
   );
+});
+
+it("says why a level cannot be approved on this site instead of offering the buttons", async () => {
+  approvalHost({
+    view: {
+      ...deviceView,
+      approval: {
+        schema_version: 1,
+        provider: "microsoft",
+        level: "drafts",
+        level_name: "Drafts, otherwise read only",
+        possible: false,
+        reason: "site_rule",
+        message: "The site's Microsoft 365 rule does not allow this level.",
+        allows: approval.allows,
+        unverified: approval.unverified,
+        personal_account: approval.personal_account,
+      },
+    },
+  });
+  const dialog = await openMicrosoftDialog();
+  const reason = await within(dialog).findByTestId(
+    "integration-approval-reason",
+  );
+  expect(reason.textContent).toContain(askAdminText.fi.cannotApprove.site_rule);
+  expect(within(dialog).queryByTestId("integration-agent-take")).toBeNull();
+  expect(within(dialog).queryByTestId("integration-show-message")).toBeNull();
 });
 
 it("a late handoff result does not replace a replacement sign-in dialog", async () => {

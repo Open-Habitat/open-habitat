@@ -3686,6 +3686,10 @@ const fi = {
       name: "Sulje kirjautumisikkuna",
       lead: "Sulkee ikkunan ja peruu keskeneräisen kirjautumisen.",
     },
+    MS21: {
+      name: "Avaa keskustelu",
+      lead: "Avaa luodun keskustelun, johon tehtävää ei voitu vahvistaa lähetetyksi.",
+    },
     N01: {
       name: "Työtilan lähde",
       lead: "Valitse, kloonataanko työtila valmiista reposta vai luodaanko uusi tyhjä hakemisto.",
@@ -7546,6 +7550,10 @@ export const explainModeText = catalog(
       MS20: {
         name: "Close the sign-in dialog",
         lead: "Closes the dialog and cancels a sign-in in progress.",
+      },
+      MS21: {
+        name: "Open the conversation",
+        lead: "Opens the created conversation to which the task could not be confirmed as sent.",
       },
       N01: {
         name: "Workspace source",

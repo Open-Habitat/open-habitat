@@ -450,7 +450,10 @@ it("keeps the person in place on a failed send and checks the receipt instead of
   });
   const input = args();
   vi.mocked(send).mockRejectedValueOnce(new Error("lost reply"));
-  await expect(start(input)).rejects.toMatchObject({ stage: "send" });
+  await expect(start(input)).rejects.toMatchObject({
+    stage: "send",
+    conversation: { workspace: ws, agent: "pi:example" },
+  });
   expect(input.open).not.toHaveBeenCalled();
   expect(createTracked).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledTimes(1);

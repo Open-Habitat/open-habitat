@@ -3575,6 +3575,10 @@ export default locale("zh-CN", explainModeText, {
       name: "关闭登录窗口",
       lead: "关闭窗口并取消正在进行的登录。",
     },
+    MS21: {
+      name: "打开对话",
+      lead: "打开已创建但无法确认任务是否已送达的对话。",
+    },
     N01: {
       name: "工作区来源",
       lead: "选择从现有代码仓库克隆工作区，还是新建一个空文件夹。",

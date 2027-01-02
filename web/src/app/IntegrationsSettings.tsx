@@ -200,6 +200,7 @@ export function IntegrationsSettings({
   const [handover, setHandover] = useState<{
     busy?: boolean;
     error?: string;
+    conversation?: { workspace: string; agent: string };
   }>();
   const [removing, setRemoving] = useState<{
     account: Account;
@@ -826,7 +827,7 @@ export function IntegrationsSettings({
           : result.reason === "conversation"
             ? ask.conversationError
             : ask.unavailable;
-    setHandover({ error: message });
+    setHandover({ error: message, conversation: result.conversation });
   };
 
   const loginWrite = async (control: Parameters<typeof controlLogin>[1]) => {
@@ -1268,6 +1269,7 @@ export function IntegrationsSettings({
           }}
           handoverBusy={!!handover?.busy}
           handoverError={handover?.error}
+          handoverConversation={handover?.conversation}
           onAgentTake={
             onAgentApproval
               ? (level, levelName) => void handOver(level, levelName)

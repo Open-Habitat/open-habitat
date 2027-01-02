@@ -499,19 +499,19 @@ const fi = {
     "Kirjautuminen säilyi, joten tilin muut palvelut toimivat jo. Voit sulkea tämän ja jatkaa ilman tiedostoja, tai aloittaa alusta ja valita vähemmän kansioita.",
   kept: "Kirjautuminen säilyi. Vapauta tilaa, tai aloita alusta ja valitse vähemmän kansioita.",
   moreSpace: "Lisää tilaa saat ylläpitäjältä.",
-  consentLead: "Organisaatiosi vaatii ylläpitäjän luvan.",
+  consentLead: "Organisaatiosi vaatii pääkäyttäjän luvan.",
   consentBody:
-    "Käyttäjät eivät voi itse sallia sovelluksille pääsyä postiin, kalenteriin tai tiedostoihin. Ylläpitäjän pitää hyväksyä tämän palvelimen sovellus kerran koko organisaatiolle.",
+    "Käyttäjät eivät voi itse sallia sovelluksille pääsyä postiin, kalenteriin tai tiedostoihin. Pääkäyttäjän pitää hyväksyä tämän palvelimen sovellus kerran koko organisaatiolle.",
   sendLink:
-    "Lähetä tämä linkki organisaatiosi ylläpitäjälle. Hän näkee, mitä sovellus pyytää, ennen kuin hyväksyy.",
-  consentLink: "ylläpitäjän hyväksyntälinkki",
+    "Lähetä tämä linkki organisaatiosi pääkäyttäjälle. Hän näkee, mitä sovellus pyytää, ennen kuin hyväksyy.",
+  consentLink: "pääkäyttäjän hyväksyntälinkki",
   afterConsent:
     "Kun lupa on annettu, kirjaudu uudelleen. Mitään ei tallennettu.",
   nothingGrantedLead: "Kirjautuminen ei myöntänyt yhtään käytettävää oikeutta.",
   nothingGrantedBody: (site: string) =>
     `${site} ei myöntänyt Habitatille mitään, mitä agentit voisivat käyttää, joten tiliä ei yhdistetty. Mitään ei tallennettu.`,
   grantOne:
-    "Kirjaudu uudelleen ja myönnä vähintään yksi palvelu, tai pyydä organisaatiosi ylläpitäjää sallimaan sovelluksen oikeudet.",
+    "Kirjaudu uudelleen ja myönnä vähintään yksi palvelu, tai pyydä organisaatiosi pääkäyttäjää sallimaan sovelluksen oikeudet.",
   levelNotChanged: "Tasoa ei vaihdettu.",
   finalSyncFailed: (google: boolean) =>
     `Ennen vaihtoa tiedostot piti synkronoida vielä kerran molempiin suuntiin, mutta se ei onnistunut. Tili toimii entisellä tasolla${google ? ", eikä vanhaa kirjautumista peruttu." : ", ja uusi kirjautuminen peruttiin."}`,
@@ -541,7 +541,7 @@ const fi = {
     </>
   ),
   allowDevice:
-    "Organisaatiosi ylläpitäjä voi sallia laitekoodikirjautumisen tälle sovellukselle.",
+    "Organisaatiosi pääkäyttäjä voi sallia laitekoodikirjautumisen tälle sovellukselle.",
   expired:
     "Kirjautuminen vanheni ennen kuin se valmistui. Mitään ei yhdistetty.",
   authorizationUnavailable: (gen: string) =>
@@ -553,7 +553,7 @@ const fi = {
   microsoftIdentityPermissionMissing:
     "Microsoft ei antanut Habitatille lupaa tunnistaa kirjautunutta tiliä. Uutta yhteyttä ei otettu käyttöön.",
   microsoftIdentityPermissionNext:
-    "Pyydä organisaatiosi Microsoft 365 -ylläpitäjää tarkistamaan, että sovelluksella on lupa lukea kirjautuneen käyttäjän profiili. Kirjaudu sitten uudelleen.",
+    "Pyydä organisaatiosi Microsoft 365 -pääkäyttäjää tarkistamaan, että sovelluksella on lupa lukea kirjautuneen käyttäjän profiili. Kirjaudu sitten uudelleen.",
   redirectRejected: (site: string) =>
     `${site} ei hyväksynyt liitettyä osoitetta. Se voi olla vanhan kirjautumisen osoite. Mitään ei yhdistetty.`,
   accountMismatch: (address: string): ReactNode => (
@@ -639,9 +639,9 @@ const fi = {
   requestedAccess: (site: string) =>
     `Valitsemasi taso määrää, mitä pyydetään. Agentit näkevät kirjautumistiedot, mutta voivat käyttää vain ${site} myöntämiä oikeuksia. Viesteissä ja tiedostoissa voi olla ohjeita, joita agentit yrittävät noudattaa.`,
   workAccountApproval:
-    "Työpaikan tilillä organisaation ylläpitäjä voi joutua hyväksymään sovelluksen ensin.",
+    "Työpaikan tilillä organisaation pääkäyttäjä voi joutua hyväksymään sovelluksen ensin.",
   howDevice: (gen: string) =>
-    `Kirjaudut ${gen} sivulla lyhyellä koodilla. Työpaikan tilillä organisaation ylläpitäjä voi joutua hyväksymään sovelluksen ensin.`,
+    `Kirjaudut ${gen} sivulla lyhyellä koodilla. Työpaikan tilillä organisaation pääkäyttäjä voi joutua hyväksymään sovelluksen ensin.`,
   howPaste: (site: string) =>
     `${site} avautuu uuteen välilehteen. Hyväksymisen jälkeen kopioit sen osoitteen, johon päädyit, takaisin tänne.`,
   howPassword:

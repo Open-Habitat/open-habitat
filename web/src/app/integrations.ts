@@ -261,6 +261,8 @@ export type ApprovalHandoverResult =
   | {
       ok: false;
       reason: "workspace" | "conversation" | "send" | "unavailable";
+      /** The conversation already created when its send was not confirmed. */
+      conversation?: { workspace: string; agent: string };
     };
 
 export type MicrosoftApproval = {

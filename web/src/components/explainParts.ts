@@ -1508,6 +1508,11 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-testid="integration-approval-close"]',
   },
+  MS21: {
+    kind: "nav",
+    sel: '[data-testid="integration-handover-conversation"]',
+    opens: true,
+  },
   N01: {
     kind: "menu",
     sel: 'fieldset[data-testid="segmented-choice"]:has([data-testid="segment-directory"])',

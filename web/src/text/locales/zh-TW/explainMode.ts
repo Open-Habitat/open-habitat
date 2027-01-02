@@ -3575,6 +3575,10 @@ export default locale("zh-TW", explainModeText, {
       name: "關閉登入視窗",
       lead: "關閉視窗並取消正在進行的登入。",
     },
+    MS21: {
+      name: "開啟對話",
+      lead: "開啟已建立但無法確認任務是否已送達的對話。",
+    },
     N01: {
       name: "工作區來源",
       lead: "選擇從現有的儲存庫複製（clone）工作區，或建立新的空白資料夾。",

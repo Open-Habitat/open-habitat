@@ -17,7 +17,10 @@ import { readSnapshot } from "./snapshot";
 import { draftModelKey, writeDraftModelChoice } from "./useDraftModelChoice";
 
 export class NoteStartError extends Error {
-  constructor(readonly stage: "workspace" | "conversation" | "send") {
+  constructor(
+    readonly stage: "workspace" | "conversation" | "send",
+    readonly conversation?: { workspace: string; agent: string },
+  ) {
     super(stage);
   }
 }
@@ -69,6 +72,7 @@ export function noteStarter(options?: {
       ? `${baseRecoveryKey}:${recoveryId}`
       : baseRecoveryKey;
     let attemptKey: string | undefined;
+    let made: { workspace: string; agent: string } | undefined;
     try {
       if (binding?.identity !== identity) binding = undefined;
       if (binding) {
@@ -154,7 +158,10 @@ export function noteStarter(options?: {
           }
           if (options?.openOnSendFailure !== false)
             open(recovery.workspace, recovery.agent);
-          throw new NoteStartError("send");
+          throw new NoteStartError("send", {
+            workspace: recovery.workspace,
+            agent: recovery.agent,
+          });
         }
       }
       const response = await fetch("/api/v1/snapshot", {
@@ -275,6 +282,7 @@ export function noteStarter(options?: {
         throw error;
       });
       if (!session || !current()) return false;
+      made = { workspace, agent: session.agent_id };
       stage = "send";
       const command = crypto.randomUUID();
       sessionStorage.setItem(
@@ -318,7 +326,9 @@ export function noteStarter(options?: {
         (binding && error instanceof FirstMessageStorageError)
       )
         throw error;
-      if (current() || stage === "send") throw new NoteStartError(stage);
+      if (error instanceof NoteStartError) throw error;
+      if (current() || stage === "send")
+        throw new NoteStartError(stage, stage === "send" ? made : undefined);
       return false;
     } finally {
       busy = false;

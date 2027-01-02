@@ -92,6 +92,7 @@ import { MicrosoftPin } from "./MicrosoftPin";
 import { Checkbox, TextField } from "./Primitives";
 
 const txt = liveText(integrationsText);
+const ask = liveText(askAdminText);
 const microsoftText = liveText(microsoftLevelsText);
 const rules = liveText(siteRulesText);
 const microsoftSitePaused = (a: Account) =>
@@ -1998,13 +1999,14 @@ function readyMessage(approval: MicrosoftApproval): ReadyMessage | undefined {
   return {
     head: `${t.messageIntro}\n\n`,
     url,
-    tail: `\n\n${t.messageLevel(levelName("microsoft", approval.level))}\n\n${t.allows[approval.level]}\n\n${t.unverified}\n\n${t.messageAppId(approval.client_id)}\n\n${t.messageThanks}`,
+    tail: `\n\n${t.messageLevel(levelName("microsoft", approval.level))}\n\n${t.allows[approval.level]}\n\n${t.unverified}\n${t.messageAppId(approval.client_id)}\n\n${t.messageThanks}`,
   };
 }
 
 function ApprovalLine({
   failed,
   approval,
+  sentence,
   busy,
   testId = "integration-approval-line",
   onTake,
@@ -2012,46 +2014,65 @@ function ApprovalLine({
 }: {
   failed: boolean;
   approval?: MicrosoftApproval;
+  sentence?: string;
   busy?: boolean;
   testId?: string;
   onTake?: () => void;
   onShow?: () => void;
 }) {
   const t = liveText(askAdminText);
+  const reason =
+    approval && !approval.possible
+      ? t.cannotApprove[approval.reason ?? "tool_unavailable"]
+      : undefined;
+  if (reason)
+    return (
+      <div className="ig-approval-line" data-testid={testId} data-approval-line>
+        <p
+          className="ig-fine"
+          role="status"
+          data-testid="integration-approval-reason"
+        >
+          {reason}
+        </p>
+      </div>
+    );
   const canShow =
     !!onShow &&
     !!approval?.possible &&
     !!approval.client_id &&
     !!approval.consent_url;
-  if (!onTake && !canShow) return null;
+  if (!onTake && !canShow && !sentence) return null;
   return (
     <div className="ig-approval-line" data-testid={testId} data-approval-line>
-      <p className="ig-fine">{t.line(failed)}</p>
-      <div className="ig-approval-choice">
-        {onTake ? (
-          <ControlButton
-            data-testid="integration-agent-take"
-            size="row"
-            variant="secondary"
-            isPending={busy}
-            isDisabled={busy}
-            onPress={onTake}
-          >
-            <Icon name="message" />
-            {t.take}
-          </ControlButton>
-        ) : null}
-        {canShow ? (
-          <ControlButton
-            data-testid="integration-show-message"
-            size="inline"
-            variant="quiet"
-            onPress={onShow}
-          >
-            {onTake ? t.showMessage : t.showMessageThem}
-          </ControlButton>
-        ) : null}
-      </div>
+      <p className="ig-fine">{sentence ?? t.line(failed)}</p>
+      {onTake || canShow ? (
+        <div className="ig-approval-choice">
+          {onTake ? (
+            <ControlButton
+              data-testid="integration-agent-take"
+              size="row"
+              variant="secondary"
+              isPending={busy}
+              isDisabled={busy}
+              onPress={onTake}
+            >
+              <Icon name="message" />
+              {t.take}
+            </ControlButton>
+          ) : null}
+          {canShow ? (
+            <ControlButton
+              data-testid="integration-show-message"
+              size="inline"
+              variant="quiet"
+              onPress={onShow}
+            >
+              {t.showMessage}
+            </ControlButton>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -2859,6 +2880,7 @@ function FailedStep({
 }) {
   const copy = providerCopy[view.provider ?? "google"];
   const consent = safeHttps(view.consent_url);
+  const ask = liveText(askAdminText);
   const takeLevel = approval?.level ?? level;
   const take =
     onAgentTake && takeLevel
@@ -2868,6 +2890,17 @@ function FailedStep({
     view.provider === "microsoft" ? (
       <ApprovalLine
         failed
+        approval={approval}
+        busy={handoverBusy}
+        onTake={take}
+        onShow={onShowMessage}
+      />
+    ) : null;
+  const consentLine =
+    view.provider === "microsoft" ? (
+      <ApprovalLine
+        failed={false}
+        sentence={ask.consentRequired}
         approval={approval}
         busy={handoverBusy}
         onTake={take}
@@ -2889,12 +2922,7 @@ function FailedStep({
       </ControlButton>
     </div>
   );
-  const restart = (
-    <>
-      {line}
-      {buttons}
-    </>
-  );
+  const restart = buttons;
   if (view.provider === "iprally" && view.failure === "permission_refused") {
     const text = liveText(iprallyText);
     return (
@@ -2925,22 +2953,14 @@ function FailedStep({
     const named = level ? levelName("microsoft", level) : undefined;
     switch (view.failure) {
       case "consent_required":
-        if (named)
-          return (
-            <OrganisationRefusal
-              lead={txt.org.consentLead(o, named)}
-              body={txt.org.consentBody}
-              ask={txt.org.ask(o, named, consent)}
-              restart={restart}
-            />
-          );
+        if (named) return <>{consentLine}</>;
         break;
       case "not_in_organisation":
         return (
           <OrganisationRefusal
             lead={txt.org.notInLead(o)}
             body={txt.org.notInBody}
-            restart={restart}
+            restart={buttons}
           />
         );
       case "device_code_blocked":
@@ -2948,7 +2968,7 @@ function FailedStep({
           <OrganisationRefusal
             lead={txt.org.blockedLead(o)}
             body={txt.org.blockedBody}
-            restart={restart}
+            restart={buttons}
           />
         );
       case "expired":
@@ -2959,8 +2979,17 @@ function FailedStep({
             lead={txt.org.expiredLead}
             body={txt.org.expiredBody}
             extra={organisation.own ? undefined : txt.org.expiredClient}
-            ask={organisation.own || !named ? undefined : txt.org.ask(o, named)}
-            restart={restart}
+            ask={
+              organisation.own || !named
+                ? undefined
+                : txt.org.ask(o, named, consent)
+            }
+            restart={
+              <>
+                {line}
+                {buttons}
+              </>
+            }
           />
         );
     }
@@ -2978,22 +3007,19 @@ function FailedStep({
             <span>{txt.org.notInHere}</span>
           </p>
           <p className="ig-p">{txt.org.notInBody}</p>
-          {restart}
+          {buttons}
         </>
       );
     case "quota_unavailable":
       return (
-        <>
-          {line}
-          <ServiceFailureRow
-            status="waiting"
-            announce="alert"
-            data-testid="integration-quota-refusal"
-            message={txt.quotaUnknown}
-            detail={txt.quotaCheckFailed(others)}
-            action={buttons}
-          />
-        </>
+        <ServiceFailureRow
+          status="waiting"
+          announce="alert"
+          data-testid="integration-quota-refusal"
+          message={txt.quotaUnknown}
+          detail={txt.quotaCheckFailed(others)}
+          action={buttons}
+        />
       );
     case "quota_insufficient":
       return (
@@ -3009,37 +3035,12 @@ function FailedStep({
           <p className="ig-p">
             {sentences(others ? txt.keptOthers : txt.kept, txt.moreSpace)}
           </p>
-          {restart}
+          {buttons}
         </>
       );
 
     case "consent_required":
-      return (
-        <>
-          <p className="ig-result bad" role="alert">
-            <Icon name="warning" />
-            <span>
-              <b>{txt.consentLead}</b>
-              {gapAfter(txt.consentLead)}
-              {txt.consentBody}
-            </span>
-          </p>
-          {consent ? (
-            <>
-              <p className="ig-p">{txt.sendLink}</p>
-              <div className="ig-url">
-                <code data-testid="integration-consent-link">{consent}</code>
-                <CopyButton value={consent} label={txt.consentLink} />
-              </div>
-              {view.provider === "microsoft" && (
-                <p className="ig-p">{microsoftText.consentReturn}</p>
-              )}
-            </>
-          ) : null}
-          <p className="ig-p">{txt.afterConsent}</p>
-          {restart}
-        </>
-      );
+      return <>{consentLine}</>;
     case "nothing_granted":
       return (
         <>
@@ -3056,7 +3057,7 @@ function FailedStep({
             </span>
           </p>
           <p className="ig-p">{txt.grantOne}</p>
-          {restart}
+          {buttons}
         </>
       );
     case "cloud_site_rule":
@@ -3069,34 +3070,28 @@ function FailedStep({
       );
     case "microsoft_site_rule":
       return (
-        <>
-          {line}
-          <ServiceFailureRow
-            announce="alert"
-            status="info"
-            message={rules.microsoft.above}
-          />
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          status="info"
+          message={rules.microsoft.above}
+        />
       );
     case "final_sync_failed":
       return (
-        <>
-          {line}
-          <ServiceFailureRow
-            announce="alert"
-            data-testid="integration-final-sync-failed"
-            status="info"
-            message={txt.levelNotChanged}
-            detail={
-              <>
-                {txt.finalSyncFailed(view.provider === "google")}
-                {gapAfter(txt.finalSyncFailed(view.provider === "google"))}
-                {txt.checkFiles}
-              </>
-            }
-            action={buttons}
-          />
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-final-sync-failed"
+          status="info"
+          message={txt.levelNotChanged}
+          detail={
+            <>
+              {txt.finalSyncFailed(view.provider === "google")}
+              {gapAfter(txt.finalSyncFailed(view.provider === "google"))}
+              {txt.checkFiles}
+            </>
+          }
+          action={buttons}
+        />
       );
     case "permission_refused":
       if (hasApprovalHelp(view.provider))
@@ -3107,20 +3102,17 @@ function FailedStep({
               <span>{liveText(mcpText[view.provider]).refused}</span>
             </p>
             <ApprovalHelp provider={view.provider} />
-            {restart}
+            {buttons}
           </>
         );
       return (
-        <>
-          {line}
-          <p className="ig-err" role="alert">
-            {
-              liveText<{ refused: string }>(
-                mcpText[isMCP(view.provider) ? view.provider : "atlassian"],
-              ).refused
-            }
-          </p>
-        </>
+        <p className="ig-err" role="alert">
+          {
+            liveText<{ refused: string }>(
+              mcpText[isMCP(view.provider) ? view.provider : "atlassian"],
+            ).refused
+          }
+        </p>
       );
     case "already_connected":
       return (
@@ -3137,22 +3129,19 @@ function FailedStep({
                 : txt.alreadyConnected()}
             </span>
           </p>
-          {restart}
+          {buttons}
         </>
       );
     case "revoke_failed":
       return (
-        <>
-          {line}
-          <ServiceFailureRow
-            announce="alert"
-            data-testid="integration-revoke-failed"
-            status="info"
-            message={txt.revokeFailed(copy.gen)}
-            detail={txt.tryLater}
-            action={buttons}
-          />
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-revoke-failed"
+          status="info"
+          message={txt.revokeFailed(copy.gen)}
+          detail={txt.tryLater}
+          action={buttons}
+        />
       );
     case "device_code_blocked":
       return (
@@ -3162,7 +3151,6 @@ function FailedStep({
             <span>{txt.deviceBlocked(copy.site)}</span>
           </p>
           <p className="ig-p">{txt.allowDevice}</p>
-          {line}
           <div className="ig-row">
             <ControlButton
               data-testid="dialog-close"
@@ -3182,7 +3170,8 @@ function FailedStep({
             <Icon name="clock" />
             <span>{txt.expired}</span>
           </p>
-          {restart}
+          {line}
+          {buttons}
         </>
       );
     case "microsoft_setup_failed":
@@ -3190,39 +3179,33 @@ function FailedStep({
       const permission =
         view.failure === "microsoft_identity_permission_missing";
       return (
-        <>
-          {line}
-          <ServiceFailureRow
-            announce="alert"
-            data-testid="integration-microsoft-setup-failed"
-            status="waiting"
-            message={
-              permission
-                ? txt.microsoftIdentityPermissionMissing
-                : txt.microsoftSetupFailed
-            }
-            detail={
-              permission
-                ? txt.microsoftIdentityPermissionNext
-                : txt.microsoftSetupNext
-            }
-            action={buttons}
-          />
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-microsoft-setup-failed"
+          status="waiting"
+          message={
+            permission
+              ? txt.microsoftIdentityPermissionMissing
+              : txt.microsoftSetupFailed
+          }
+          detail={
+            permission
+              ? txt.microsoftIdentityPermissionNext
+              : txt.microsoftSetupNext
+          }
+          action={buttons}
+        />
       );
     }
     case "authorization_unavailable":
       return (
-        <>
-          {line}
-          <ServiceFailureRow
-            announce="alert"
-            data-testid="integration-authorization-unavailable"
-            status="waiting"
-            message={txt.authorizationUnavailable(copy.gen)}
-            action={buttons}
-          />
-        </>
+        <ServiceFailureRow
+          announce="alert"
+          data-testid="integration-authorization-unavailable"
+          status="waiting"
+          message={txt.authorizationUnavailable(copy.gen)}
+          action={buttons}
+        />
       );
     case "redirect_rejected":
       return (
@@ -3231,7 +3214,7 @@ function FailedStep({
             <Icon name="warning" />
             <span>{txt.redirectRejected(copy.site)}</span>
           </p>
-          {restart}
+          {buttons}
         </>
       );
     case "account_mismatch":
@@ -3241,7 +3224,7 @@ function FailedStep({
             <Icon name="warning" />
             <span>{txt.accountMismatch(view.email ?? view.address ?? "")}</span>
           </p>
-          {restart}
+          {buttons}
         </>
       );
     case "cancelled":
@@ -3251,7 +3234,22 @@ function FailedStep({
             <Icon name="cross" />
             <span>{txt.cancelled}</span>
           </p>
-          {restart}
+          {buttons}
+        </>
+      );
+    case "tool_failed":
+      return (
+        <>
+          <p
+            className="ig-result bad"
+            role="alert"
+            data-testid="integration-login-failed"
+          >
+            <Icon name="warning" />
+            <span>{error ?? txt.failed}</span>
+          </p>
+          {line}
+          {buttons}
         </>
       );
     default:
@@ -3265,6 +3263,7 @@ function FailedStep({
             <Icon name="warning" />
             <span>{error ?? txt.failed}</span>
           </p>
+          {line}
           {restart}
         </>
       );
@@ -4067,12 +4066,14 @@ export function ConnectDialog({
   accounts = [],
   handoverBusy,
   handoverError,
+  handoverConversation,
   onAgentTake,
 }: {
   provider?: Provider;
   stage: ConnectStage;
   handoverBusy?: boolean;
   handoverError?: string;
+  handoverConversation?: { workspace: string; agent: string };
   onAgentTake?: (level: Level, levelName: string) => void;
   /** Chooses the organisation of a new Microsoft connection. */
   onOrganisation?: (tenant: string) => void;
@@ -4503,14 +4504,23 @@ export function ConnectDialog({
               />
             ) : null}
             {handoverError ? (
-              <p
-                className="ig-err"
+              <div
+                className="ig-err ig-approval-error"
                 role="alert"
                 data-testid="integration-handover-error"
               >
                 <Icon name="warning" />
                 <span>{handoverError}</span>
-              </p>
+                {handoverConversation ? (
+                  <a
+                    className="ig-link"
+                    data-testid="integration-handover-conversation"
+                    href={`/workspaces/${handoverConversation.workspace}?conversation=${encodeURIComponent(handoverConversation.agent)}`}
+                  >
+                    {ask.openConversation}
+                  </a>
+                ) : null}
+              </div>
             ) : null}
             {body}
           </div>

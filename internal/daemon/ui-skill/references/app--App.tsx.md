@@ -4171,7 +4171,13 @@ export function App() {
           return { ok: false, reason: "unavailable" };
         }
         if (error instanceof NoteStartError)
-          return { ok: false, reason: error.stage };
+          return {
+            ok: false,
+            reason: error.stage,
+            ...(error.stage === "send" && error.conversation
+              ? { conversation: error.conversation }
+              : {}),
+          };
       }
       return { ok: false, reason: "conversation" };
     } finally {

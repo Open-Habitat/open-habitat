@@ -989,3 +989,11 @@
   align-items: baseline;
   gap: 0 6px;
 }
+.ig-approval-error {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 8px;
+}
+.ig-approval-error > span {
+  min-width: 0;
+}

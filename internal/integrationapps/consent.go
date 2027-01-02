@@ -67,14 +67,14 @@ var MicrosoftLevelNames = map[string]string{
 var MicrosoftLevelAbilities = map[string]string{
 	"full":   "Agents can read and edit mail, calendar, contacts and files, read Teams messages, and send mail or Teams messages in the person's name. Every send asks the person for permission first; a calendar change still sends invitations and a file can be shared.",
 	"nosend": "Agents can read and edit mail, calendar, contacts and files and read Teams messages, and can write mail drafts, but cannot send mail or Teams messages. A calendar change still sends invitations and a file can be shared.",
-	"drafts": "Agents can read mail, Teams messages, calendar, contacts and files, organise mail and write mail drafts. Nothing leaves the account: no mail, Teams message, calendar invitation or sharing link.",
+	"drafts": "Agents can read mail, Teams messages, calendar, contacts and files, sort mail and write mail drafts. Nothing leaves the account: no mail, Teams message, calendar invitation or sharing link.",
 	"read":   "Agents can read mail, Teams messages, calendar, contacts and files, but cannot change or send anything.",
 }
 
 // MicrosoftUnverified is what Microsoft's “Unverified” mark means, as the
 // product's own Microsoft setup guide explains it, in words the agent can
 // pass to the person and the administrator.
-const MicrosoftUnverified = "Microsoft shows “Unverified” when it has not verified the publisher's identity for the app. It does not say whether the app is safe. Before approving, check that the application ID in the message matches the link's client_id, or confirm the app with the site's operator; if the ID or the requested permissions do not match the chosen level, stop. After approval, Microsoft's page may warn about phishing and say “This is not the right page.” That is expected after this redirect. Close that page without sharing its address."
+const MicrosoftUnverified = "Microsoft's page may say “Unverified” because the publisher is not verified. Compare the application ID below with the one on the page. After approval the page may say “This is not the right page”; that is expected and it can be closed."
 
 // MicrosoftPersonalAccount is why a personal Microsoft account cannot be
 // approved: there is no organisation administrator to ask.

@@ -876,21 +876,39 @@ describe("sign-in dialog", () => {
     expect(view.queryByTestId("integration-sync-skip")).toBeNull();
   });
 
-  it("shows an administrator consent link as text to send, never as a sign-in", () => {
-    const view = dialog({
-      schema_version: 1,
-      state: "failed",
-      attempt_id: "20261019T094000.000000001",
-      provider: "microsoft",
-      failure: "consent_required",
-      consent_url:
-        "https://login.example.test/contoso/adminconsent?client_id=x",
-    });
-    expect(
-      view.getByText(
-        "https://login.example.test/contoso/adminconsent?client_id=x",
-      ),
-    ).toBeTruthy();
+  it("shows consent as a ready message with the help buttons, never as a sign-in link", () => {
+    const view = dialog(
+      {
+        schema_version: 1,
+        state: "failed",
+        attempt_id: "20261019T094000.000000001",
+        provider: "microsoft",
+        failure: "consent_required",
+        consent_url:
+          "https://login.example.test/contoso/adminconsent?client_id=x",
+        approval: {
+          schema_version: 1,
+          provider: "microsoft",
+          level: "read",
+          level_name: "Read only",
+          possible: true,
+          allows: "Agents can read.",
+          unverified: "Unverified.",
+          personal_account: "Personal.",
+          organisation: {
+            tenant_id: "00000000-0000-4000-8000-000000000001",
+            own: true,
+          },
+          client_id: "00000000-0000-4000-8000-000000000002",
+          consent_url:
+            "https://login.example.test/contoso/adminconsent?client_id=x",
+        },
+      },
+      { onAgentTake: noop },
+    );
+    expect(view.queryByTestId("integration-consent-link")).toBeNull();
+    expect(view.getByTestId("integration-show-message")).toBeTruthy();
+    expect(view.getByTestId("integration-agent-take")).toBeTruthy();
     expect(view.queryByRole("link")).toBeNull();
   });
 });

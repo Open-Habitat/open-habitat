@@ -211,34 +211,21 @@ for (const width of [1280, 390]) {
       await expect(dialog).toHaveCount(0);
       await integrations(page, "action=outcome&value=");
 
-      // A site rule limits the level ladder; the ready message still matches
-      // the level actually offered and used.
-      await setRule(page, "microsoft.max_level", "read");
+      // A site rule can make the chosen level unapprovable after the code is
+      // shown. The dialog says why instead of offering either button.
       await page.goto("/settings/agent-data");
       await expect(page.getByTestId("integrations-loading")).toHaveCount(0);
-      await page
-        .getByTestId("integration-tile-microsoft")
-        .getByTestId("integration-connect-open")
-        .click();
-      dialog = page.getByTestId("integration-dialog");
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByTestId("integration-level-full")).toHaveCount(0);
-      await dialog.getByTestId("integration-level-read").click();
-      await dialog.getByTestId("integration-continue").click();
-      await expect(dialog.getByTestId("integration-device-code")).toBeVisible();
-      const ruleLine = dialog.locator("[data-approval-line]");
-      await expect(ruleLine).toBeVisible();
-      await ruleLine.scrollIntoViewIfNeeded();
+      dialog = await openMicrosoft(page, "drafts");
+      await setRule(page, "microsoft.max_level", "read");
+      const reason = dialog.getByTestId("integration-approval-reason");
+      await expect(reason).toBeVisible({ timeout: 8000 });
+      await expect(dialog.getByTestId("integration-agent-take")).toHaveCount(0);
+      await expect(dialog.getByTestId("integration-show-message")).toHaveCount(
+        0,
+      );
+      await reason.scrollIntoViewIfNeeded();
       await shot(page, "site-rule", width, theme);
-      await dialog.getByTestId("integration-show-message").click();
-      panel = dialog.getByTestId("integration-approval-message");
-      await expect(panel.getByTestId("copy-message-url")).toHaveText(
-        new RegExp(`client_id=${readClient}`),
-      );
-      await expect(panel.getByTestId("copy-message-text")).toContainText(
-        readClient,
-      );
-      await panel.getByTestId("integration-approval-close").click();
+      await dialog.getByTestId("dialog-close").first().click();
       await expect(dialog).toHaveCount(0);
       await setRule(page, "microsoft.max_level");
 
