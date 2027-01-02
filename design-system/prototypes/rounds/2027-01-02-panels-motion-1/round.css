@@ -1,0 +1,746 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 68px;
+	box-sizing: border-box;
+	container: review / inline-size;
+}
+html[data-joined] #root {
+	padding-bottom: 0;
+}
+.review {
+	position: relative;
+	z-index: 5;
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	font-size: var(--ah-size-meta);
+}
+.tools,
+.moments,
+.settings {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.review :is(button, select) {
+	cursor: pointer;
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: 4px 9px;
+	font: inherit;
+	min-height: 30px;
+}
+.review :is(button, select):hover:not(:disabled) {
+	background: var(--ah-hover, var(--ah-surface-2));
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review .main,
+.review [aria-pressed="true"],
+.review .main:hover {
+	background: var(--ah-accent);
+	color: var(--ah-on-accent);
+	border-color: transparent;
+}
+.review .main {
+	font-weight: 650;
+}
+.review :focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+#mix {
+	flex: 1;
+	padding-inline: 4px;
+	font-size: var(--ah-size-ui);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.moments fieldset {
+	display: flex;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.moments button {
+	border-radius: var(--ah-r-md) 0 0 var(--ah-r-md);
+	border-right: 0;
+	white-space: nowrap;
+}
+.moments select {
+	min-width: 0;
+	border-radius: 0 var(--ah-r-md) var(--ah-r-md) 0;
+}
+.moments [data-now] button {
+	background: var(--ah-accent-soft);
+	color: var(--ah-accent-ink);
+}
+.settings {
+	position: absolute;
+	inset: 100% 0 auto;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	box-shadow: 0 10px 20px rgb(0 0 0 / 0.12);
+}
+@container review (max-width: 700px) {
+	.review {
+		padding: 6px 8px;
+		gap: 4px;
+	}
+	.tools {
+		gap: 4px;
+	}
+	.review :is(button, select) {
+		padding: 3px 7px;
+	}
+	.moments button {
+		font-size: 11px;
+	}
+	.review .wide {
+		display: none;
+	}
+	#mix {
+		order: -1;
+		flex-basis: 100%;
+		padding-inline: 2px;
+	}
+	.moments {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 4px;
+	}
+	.moments fieldset {
+		flex-direction: column;
+	}
+	.moments button {
+		border: 1px solid var(--ah-line-strong);
+		border-bottom: 0;
+		border-radius: var(--ah-r-md) var(--ah-r-md) 0 0;
+		padding-inline: 1px;
+	}
+	.moments select {
+		width: 100%;
+		padding-inline: 3px;
+		border-radius: 0 0 var(--ah-r-md) var(--ah-r-md);
+	}
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+	background: var(--ah-surface-2);
+}
+.fit {
+	flex: none;
+	height: 100%;
+	position: relative;
+	overflow: hidden;
+}
+.product {
+	position: absolute;
+	left: 0;
+	top: 0;
+	isolation: isolate;
+	contain: layout paint;
+	transform-origin: 0 0;
+	background: var(--ah-bg);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-view-page > .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage[data-still] *,
+.stage[data-still] *::before,
+.stage[data-still] *::after {
+	animation: none !important;
+	transition: none !important;
+}
+.hint {
+	position: fixed;
+	bottom: 78px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 40;
+	max-width: 85vw;
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	font-size: var(--ah-size-ui);
+}
+
+/* ---- the room: everything stays mounted and keeps its size ---- */
+.product main > .ah-view-split {
+	height: 100%;
+}
+.product .ah-view-split.ah-view-split {
+	display: flex;
+	position: relative;
+	container: none;
+	overflow: clip;
+}
+.product .ah-view-split:not(.ah-view-expanded) > .ah-view-conversation.ah-view-conversation {
+	display: flex;
+	position: relative;
+	isolation: isolate;
+	overflow: visible;
+	background: var(--ah-bg);
+}
+.product .ah-view-page > .ah-state {
+	width: 100%;
+	min-width: 0;
+}
+.product .ah-conversation-frame {
+	min-width: 0;
+	overflow: clip;
+	container: none;
+}
+.product .ah-conversation-stream {
+	overflow-x: hidden;
+	position: relative;
+}
+.pm-said {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+/* Closed is out of sight, never out of the page: a frame keeps what it has. */
+.product .ah-view-slot,
+.product .ah-view-slot[hidden] {
+	display: block;
+	position: relative;
+	z-index: 3;
+	box-sizing: border-box;
+}
+.product .ah-view-slot[hidden] {
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: var(--ah-view-width);
+	visibility: hidden;
+	pointer-events: none;
+}
+.product .ah-view-slot[hidden][data-moving] {
+	visibility: visible;
+}
+.product .ah-view-divider {
+	z-index: 4;
+}
+.product[data-cover] .ah-view-slot,
+.product[data-cover] .ah-view-slot[hidden] {
+	position: absolute;
+	inset: 0;
+	width: auto;
+	border-left: 0;
+	z-index: 5;
+}
+.product[data-cover] :is(.ah-view-divider, [data-testid="expand-view"], [data-testid="hide-conversation"]) {
+	display: none;
+}
+.product[data-cover] .ah-view-open > .ah-view-conversation {
+	visibility: hidden;
+}
+.product[data-cover] .ah-view-split[data-moving] > .ah-view-conversation {
+	visibility: visible;
+}
+/* The conversation is what moves: it lies over what it gives room to. */
+.product[data-cover] .ah-view-split[data-moving][data-over="talk"] > .ah-view-conversation {
+	z-index: 6;
+	box-shadow: 0 0 24px rgb(0 0 0 / 0.3);
+}
+.product main:has(> .ah-view-split[data-moving][data-over="talk"]) > .ah-mobile-toolbar {
+	z-index: 7;
+}
+.pm-residents,
+.pm-res,
+.pm-body {
+	position: absolute;
+	inset: 0;
+}
+.pm-res {
+	visibility: hidden;
+	display: flex;
+	flex-direction: column;
+	background: var(--ah-surface);
+}
+.pm-res[data-item="questions"] {
+	background: var(--ah-bg);
+}
+.pm-body {
+	position: relative;
+	inset: auto;
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.ah-view-open .pm-res:is([data-top], [data-above], [data-under], [data-held]),
+.ah-view-slot[data-moving] .pm-res[data-held] {
+	visibility: visible;
+}
+.ah-view-slot[data-moving][hidden] .pm-res:is([data-top], [data-left]) {
+	visibility: visible;
+}
+.pm-res[data-top] {
+	z-index: 4;
+}
+.pm-res[data-under] {
+	z-index: calc(1 + var(--level));
+}
+.pm-res[data-half] {
+	bottom: 50%;
+}
+.pm-res[data-lower] {
+	top: 50%;
+	border-top: 1px solid var(--ah-line-strong);
+}
+.product iframe {
+	pointer-events: auto;
+}
+.product[data-finger] iframe,
+.product :is([data-moving], [data-held]) iframe {
+	pointer-events: none;
+}
+
+/* ---- the pile: what is under shows an edge that leads back ---- */
+.pm-res {
+	top: calc(var(--level, 0) * 36px);
+}
+.pm-res[data-lower] {
+	top: 50%;
+}
+.pm-hem {
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: 2;
+	height: 36px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 12px;
+	border: 0;
+	box-shadow: inset 0 -1px var(--ah-line);
+	background: var(--ah-surface-2);
+	color: var(--ah-ink-2);
+	font: 500 var(--ah-size-ui) / 1.3 var(--ah-font);
+	text-align: start;
+	cursor: pointer;
+}
+.pm-hem:hover {
+	background: var(--ah-hover);
+	color: var(--ah-ink);
+}
+.pm-hem:focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: -2px;
+}
+.pm-hem svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
+.pm-hem span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.product[data-p="4"]:not([data-cover]) .pm-res[data-top]:not([style*="level: 0"]),
+.product[data-cover][data-f="4"] .ah-view-slot {
+	box-shadow: 0 -4px 14px rgb(0 0 0 / 0.16);
+}
+.product[data-cover][data-f="4"] .ah-view-slot,
+.product[data-cover][data-f="4"] .ah-view-slot[hidden] {
+	inset: 44px 0 0;
+}
+.product[data-cover][data-f="4"] .ah-view-open > .ah-view-conversation {
+	visibility: visible;
+}
+.pm-hem-talk {
+	height: 44px;
+	z-index: 8;
+	padding-left: 14px;
+}
+.product[data-cover][data-f="4"] main:has(> .ah-view-open) > .ah-mobile-toolbar {
+	visibility: hidden;
+}
+
+/* ---- the card that opened the pane keeps hold of it ---- */
+.product[data-p="2"]:not([data-cover]) .ah-offer[data-open] {
+	position: relative;
+	overflow: visible;
+}
+.product[data-p="2"]:not([data-cover]) .ah-offer[data-open]::after {
+	content: "";
+	position: absolute;
+	left: calc(100% + 1px);
+	top: -1px;
+	bottom: -1px;
+	width: 100vw;
+	border-block: 1px solid var(--ah-accent-line);
+	background: var(--ah-accent-soft);
+	pointer-events: none;
+}
+
+/* ---- questions in their own place ---- */
+.pm-questions {
+	display: flex;
+	flex-direction: column;
+}
+.pm-questions .ah-question-panel-body {
+	position: relative;
+}
+.pm-questions .ah-question-panel-body:not([data-open]) .ah-question-empty {
+	visibility: hidden;
+}
+.product .ah-conversation-frame > .pm-sheet.pm-sheet {
+	position: absolute;
+	z-index: 1;
+	left: 0;
+	right: 0;
+	bottom: calc(var(--ah-composer-height, 120px) + var(--pm-dock, 0px));
+	width: calc(min(100%, var(--ah-conversation-width)) - 2 * var(--ah-column-pad-inline)) !important;
+	max-width: none;
+	height: min(420px, 58%);
+	margin-inline: auto;
+	box-sizing: border-box;
+	visibility: hidden;
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-lg) var(--ah-r-lg) 0 0;
+	background: var(--ah-bg);
+	overflow: hidden;
+}
+.product .ah-conversation-frame > .pm-sheet.pm-sheet:is([data-open], [data-moving]) {
+	visibility: visible;
+}
+.pm-sheet::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.pm-sheet [data-testid="expand-view"] {
+	display: none;
+}
+.pm-sheet > .ah-editor-header {
+	border-radius: var(--ah-r-lg) var(--ah-r-lg) 0 0;
+}
+/* What slides down goes behind the field. */
+.product .ah-composer-stack {
+	position: relative;
+	z-index: 2;
+	background: var(--ah-bg);
+}
+
+/* ---- the terminal ---- */
+.product .ah-conversation-frame > .pm-dock.pm-dock.pm-dock {
+	position: relative;
+	display: block;
+	z-index: 3;
+	width: 100% !important;
+	max-width: none;
+	margin: 0 !important;
+	background: var(--ah-bg);
+}
+.pm-dock > .ah-terminal-dock {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	height: var(--ah-terminal-height, 280px);
+	border-top: 1px solid var(--ah-line-strong);
+}
+.product .ah-conversation-frame:not([data-terminal-dock]) > .pm-dock.pm-dock.pm-dock {
+	position: absolute;
+	inset: auto 0 0;
+	visibility: hidden;
+}
+.product .ah-conversation-frame > .pm-dock.pm-dock.pm-dock[data-moving] {
+	visibility: visible;
+}
+.product:not([data-dockcover]) .ah-conversation-frame > .ah-conversation-stream {
+	display: flex;
+}
+.product[data-t="2"]:not([data-dockcover]) .ah-conversation-frame {
+	& > .ah-agent-header {
+		order: -2;
+		position: relative;
+		z-index: 4;
+	}
+	& > .pm-dock.pm-dock.pm-dock {
+		order: -1;
+	}
+	&:not([data-terminal-dock]) > .pm-dock.pm-dock.pm-dock {
+		inset: var(--ah-header-height, 50px) 0 auto;
+	}
+	& .ah-terminal-grip {
+		top: auto;
+		bottom: -5px;
+	}
+	& .ah-terminal-dock {
+		border-top: 0;
+		border-bottom: 1px solid var(--ah-line-strong);
+	}
+}
+.product[data-dockcover] .ah-conversation-frame > .pm-dock.pm-dock.pm-dock {
+	position: absolute;
+	inset: var(--ah-header-height, 50px) 0 0;
+}
+.product[data-dockcover] .pm-dock > .ah-terminal-dock {
+	height: 100%;
+	border-top: 0;
+}
+.product[data-dockcover] .ah-conversation-frame[data-terminal-dock] > :is(.ah-conversation-stream, .ah-composer-stack) {
+	display: flex;
+	visibility: hidden;
+}
+.product[data-dockcover] .ah-conversation-frame[data-moving] > :is(.ah-conversation-stream, .ah-composer-stack) {
+	visibility: visible;
+}
+.product[data-dockcover] .ah-conversation-frame[data-moving][data-over="talk"] > :is(.ah-conversation-stream, .ah-composer-stack) {
+	z-index: 4;
+	background: var(--ah-bg);
+}
+.product .ah-conversation-frame > .ah-agent-header {
+	position: relative;
+	z-index: 5;
+}
+.pm-shell {
+	overflow: auto;
+	white-space: pre-wrap;
+	line-height: 1.55;
+	color: var(--ah-ink);
+}
+.pm-shell b {
+	color: var(--ah-accent-ink);
+	font-weight: 600;
+}
+.pm-shell label {
+	display: flex;
+	white-space: pre;
+}
+.pm-shell-in {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	outline: 0 !important;
+	background: none;
+	color: inherit;
+	font: inherit;
+	caret-color: var(--ah-accent);
+}
+
+/* ---- small surfaces ---- */
+.product .pm-menu {
+	position: absolute;
+}
+.pm-menu [data-ah-primitive="menu-item"] {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.pm-menu [role="menu"] svg {
+	width: 16px;
+	height: 16px;
+}
+/* The dimming is a layer of its own, so that it can come and go by itself. */
+.product .pm-dialog.ah-overlay {
+	position: absolute;
+	background: none;
+}
+.pm-dialog::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--ah-scrim);
+}
+.pm-dialog .ah-modal {
+	position: relative;
+	width: min(420px, 100%);
+}
+.pm-dialog .ah-dialog {
+	padding: var(--ah-s6);
+}
+.pm-dialog form {
+	display: grid;
+	gap: var(--ah-s5);
+	margin-top: var(--ah-s4);
+}
+.pm-dialog .ah-dialog-actions {
+	justify-content: flex-end;
+	gap: var(--ah-s3);
+}
+.product .pm-toast {
+	position: absolute;
+}
+
+/* ---- the phone's menu ---- */
+.pm-scrim.pm-scrim {
+	z-index: 51;
+	background: var(--ah-scrim);
+	opacity: 0;
+}
+.pm-scrim[data-on] {
+	opacity: 1;
+}
+.product:not([data-phone]) .pm-scrim {
+	display: none;
+}
+.product .ah-mobile-scrim {
+	--i-bg: transparent;
+	--i-hover: transparent;
+	--i-pressed: transparent;
+	background: transparent;
+}
+.product[data-phone] .ah-shell-body > .ah-rail-slot[data-moving] {
+	display: flex;
+	position: absolute;
+	z-index: 52;
+	inset: 0 auto 0 0;
+	width: min(316px, calc(100% - 44px));
+}
+.product[data-phone] .ah-shell-body.ah-mobile-open > .ah-rail-slot {
+	width: min(316px, calc(100% - 44px));
+}
+.product[data-phone] .ah-rail-slot[data-moving] {
+	& .ah-rail {
+		width: 100%;
+		height: 100%;
+	}
+	& .ah-rail-head {
+		padding-top: var(--ah-s2);
+	}
+	& .ah-rail-actions {
+		min-height: var(--ah-control-row);
+		padding-inline-end: calc(var(--ah-control-row) + var(--ah-s2));
+	}
+}
+.product[data-f="3"][data-phone] .ah-shell-body:is(.ah-mobile-open, :has(> .ah-rail-slot[data-moving])) {
+	& > main {
+		z-index: 53;
+		box-shadow: 0 0 24px rgb(0 0 0 / 0.3);
+	}
+	& > .pm-scrim {
+		z-index: 54;
+	}
+	& > .ah-mobile-scrim {
+		z-index: 55;
+		left: min(316px, calc(100% - 44px));
+	}
+}
+
+/* ---- layers for pictures of what left ---- */
+.pm-layer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.pm-low {
+	z-index: 2;
+}
+.pm-high {
+	z-index: 4;
+	overflow: clip;
+}
+.pm-top {
+	z-index: 60;
+}
+.pm-clip {
+	position: absolute;
+	overflow: hidden;
+	background: var(--ah-bg);
+}
+.pm-pos.pm-pos {
+	position: absolute;
+	display: flex;
+	background: none;
+}
+.pm-pos > .pm-copy.pm-copy {
+	position: relative;
+	inset: auto;
+	flex: 1;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	box-sizing: border-box;
+	visibility: visible;
+}
+.pm-pos > .ah-conversation-stream {
+	scrollbar-color: transparent transparent;
+}
+.pm-edge {
+	position: absolute;
+	width: 1px;
+	background: var(--ah-line-strong);
+	box-shadow: -6px 0 16px rgb(0 0 0 / 0.2);
+}
+/* The shade of a thing above the table: drawn once, only its strength moves. */
+:is(.ah-view-slot, .pm-res, .pm-dock, .pm-sheet, .ah-rail-slot)::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	opacity: 0;
+	box-shadow:
+		0 24px 44px -8px rgb(0 0 0 / 0.4),
+		0 0 18px rgb(0 0 0 / 0.16);
+}
+
+/* ---- fingers ---- */
+.product[data-phone] :is(.ah-editor-header, .pm-hem, .ah-terminal-bar) {
+	touch-action: none;
+}
+.product[data-phone] :is(.ah-conversation-stream, .ah-rail-slot) {
+	touch-action: pan-y;
+}
+/* An answered question on its way out is no longer in its list. */
+.ah-question-panel-body > .ah-question-item {
+	list-style: none;
+}
