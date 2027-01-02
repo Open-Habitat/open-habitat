@@ -2819,7 +2819,9 @@ for (const width of [390, 900, 1280]) {
       await expect.poll(height).toBe(restHeight);
       await field.click();
       const held = await holdResponse(page, recoverySendRoute, "POST");
-      await field.press("Control+Enter");
+      if (width === 390)
+        await card.getByTestId("open-question-send-answer").click();
+      else await field.press("Control+Enter");
       await expect(card).toHaveCount(0);
       await expect(
         next.getByTestId("open-question-inline-answer"),

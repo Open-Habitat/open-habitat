@@ -6,7 +6,11 @@ The card's *Own answer* row is the same editor as on the details page. Both read
 
 ## Evidence
 
-The idle regression failed before the repair with the answer already in native history and both the POST reply and receipt/status confirmation held back. The closed projection still left this tab an unsent-draft notice. Astra independently found the corresponding ownership gap on a lost cold-start reply and a refusal that was invisible from the inline field; both paths now pass their outcome to the card.
+The idle regression failed before the repair with the answer already in native history and both the POST reply and receipt/status confirmation held back. The closed projection still left this tab an unsent-draft notice. The first fix passed all 20 targeted recovery cases at 2× Chromium CPU throttling and up to 100 ms of reply jitter.
+
+Astra independently found the corresponding ownership gap on a lost cold-start reply and a refusal that was invisible from the inline field. The command now conveys its outcome before its local held copy is removed, and the card shows the refusal. Follow-up review found the eight-marker cap and a stale empty refusal masking a later real one; both were fixed. The verification receipts are `2027-01-02-llm-review-own-answer-offered-as-unsent` and `2027-01-02-llm-review-own-answer-follow-up`.
+
+`scripts/test-web-fast.sh` passed all 3,332 tests on the rebased branch. The generated UI reference and Project View checks passed.
 
 The daemon admits a stopped conversation's answer to its held queue before launching Pi. Native confirmation then waits for the resumed process and its readiness exchange. The browser does not need that confirmation to move on. Typing in an own answer uses the ordinary pre-wake behavior for resting conversations; it does not start every stopped agent whose card is opened. No live startup timings were measured in this run.
 
