@@ -118,6 +118,13 @@ for (const [width, height, device, scheme] of [
       });
       const blocks = reply.locator("figure.ah-markdown-code");
       await expect(blocks).toHaveCount(8, { timeout: 30000 });
+      // Playwright's scroll-into-view moves the viewport without taking it
+      // out of following mode. Scroll up as a reader before testing the rail.
+      await page
+        .getByTestId("conversation-stream")
+        .hover({ position: { x: 4, y: 80 } });
+      await page.mouse.wheel(0, -2000);
+      await expect(page.getByTestId("jump-latest")).toBeVisible();
       const [plain, medium, language, unbroken, many, listed, quoted, short] = [
         0, 1, 2, 3, 4, 5, 6, 7,
       ].map((n) => blocks.nth(n));
