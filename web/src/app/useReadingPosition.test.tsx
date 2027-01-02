@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { showMissedEvents } from "./BrowserConversation";
@@ -674,12 +674,42 @@ it("returns to a stored place on a read-only history return", async () => {
       offset: -47,
     });
     first.unmount();
-    const returned = renderArchive();
-    const feed = returned.container.querySelector<HTMLElement>(
-      ".ah-conversation-stream",
-    );
-    await waitFor(() => expect(feed?.scrollTop).toBe(47));
-    returned.unmount();
+    const frames: FrameRequestCallback[] = [];
+    const frame = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+    const cancelFrame = vi
+      .spyOn(window, "cancelAnimationFrame")
+      .mockImplementation(() => {});
+    const flushFrame = () =>
+      act(() => {
+        for (const run of frames.splice(0)) run(0);
+      });
+    try {
+      const returned = renderArchive();
+      const feed = returned.container.querySelector<HTMLElement>(
+        ".ah-conversation-stream",
+      );
+      if (!feed) throw new Error("missing returned read-only stream");
+      // The opening holds the retained transcript for two frames before it
+      // commits. Step those frames rather than racing a wall-clock wait.
+      expect(feed.querySelectorAll(".ah-feed > li")).toHaveLength(0);
+      flushFrame();
+      expect(feed.querySelectorAll(".ah-feed > li")).toHaveLength(0);
+      flushFrame();
+      await waitFor(() => expect(feed.scrollTop).toBe(47));
+      expect(store.position(agent.agent_id)).toMatchObject({
+        key: "reply-1",
+        offset: -47,
+      });
+      returned.unmount();
+    } finally {
+      frame.mockRestore();
+      cancelFrame.mockRestore();
+    }
   } finally {
     restore();
   }
