@@ -209,6 +209,7 @@ const QuestionsSlotContext = createContext<{
   toggle: (opener: HTMLElement) => void;
   close: () => void;
   closeEmpty: () => void;
+  reopen: (opener: HTMLElement) => boolean;
   revealConversation: () => void;
 } | null>(null);
 export const useQuestionsSlot = () => useContext(QuestionsSlotContext);
@@ -1188,6 +1189,14 @@ export function ViewHost({
     if (editor instanceof HTMLTextAreaElement)
       focusReturn.current = { opener: null, editor, from };
   }, [close, phone]);
+  const reopenQuestions = useCallback(
+    (opener: HTMLElement) => {
+      // A refused answer must not replace a panel the person then opened.
+      if (!questionsAllowed || residentRef.current) return false;
+      return activate({ kind: "questions", opener }) === true;
+    },
+    [activate, questionsAllowed],
+  );
   const questionsSlot = useMemo(
     () => ({
       host: questionsHost,
@@ -1195,6 +1204,7 @@ export function ViewHost({
       toggle: toggleQuestions,
       close,
       closeEmpty: closeEmptyQuestions,
+      reopen: reopenQuestions,
       revealConversation,
     }),
     [
@@ -1203,6 +1213,7 @@ export function ViewHost({
       toggleQuestions,
       close,
       closeEmptyQuestions,
+      reopenQuestions,
       revealConversation,
     ],
   );
