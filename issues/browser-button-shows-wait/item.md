@@ -1,6 +1,6 @@
 ---
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 type: improvement
 reporter: jari
 status: testing
@@ -44,3 +44,9 @@ The maintainer chooses the attention form of the browser's icon from round 4 (Pu
 - [x] The maintainer has chosen a direction from a prototype.
 - [x] While the agent waits for the person in the browser, the way there stands out in the strip and on a phone, and returns to normal when the wait ends.
 - [x] The state is readable with reduced motion and by a screen reader.
+
+## Decisions
+
+### 2027-01-02T04:21:47Z · @jari
+
+(via conductor) 2.1.2027 on round 4, translated: "I think Pudotus is perhaps the nicest. But looking at this I liked that the slower animation was actually nicer. Then we could also look at how the text under the icon changes. So let's riff on it." Chosen: Pudotus. Next round: its pace, and how the label below the icon changes with it.
