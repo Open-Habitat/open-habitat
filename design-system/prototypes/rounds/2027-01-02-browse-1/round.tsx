@@ -27,8 +27,8 @@ const names = ["Kenttä", "Rivit", "Jakauma", "Kysymys"];
 const lines = [
 	"Kaikki on yhtenä luettelona yhden kentän alla. Kirjoitettu rajaa heti, ja ehdotus muuttuu palaksi kenttään.",
 	"Erillistä hakupaikkaa ei ole. Rivin työtila, päivä ja tuotos sekä ajan otsikko rajaavat, kun niitä painaa.",
-	"Oma paikka, jossa kapea palsta näyttää lukuina, miten osumat jakautuvat. Puhelimessa palsta on kolmen sanan takana.",
-	"Kirjoitetaan omin sanoin. Yläpuolella lukee, miten se ymmärrettiin, ja jokaisen kohdan voi vaihtaa.",
+	"Oma paikka, jossa kapea palsta näyttää lukuina, miten osumat jakautuvat. Puhelimessa palsta on kolmen painikkeen takana.",
+	"Kirjoitetaan omin sanoin. Kentän alla lukee, miten se ymmärrettiin, ja jokaisen kohdan voi vaihtaa.",
 ];
 const widths = [390, 760, 900, 1280, 1920];
 const html = document.documentElement;

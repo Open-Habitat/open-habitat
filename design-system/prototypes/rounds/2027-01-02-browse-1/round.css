@@ -665,7 +665,9 @@ body {
 }
 .br-clear {
 	position: absolute;
-	top: 6px;
+	top: 0;
+	bottom: 0;
+	margin-block: auto;
 	inset-inline-end: 6px;
 	display: grid;
 	place-items: center;
@@ -889,9 +891,6 @@ body {
 .br-ask {
 	min-height: 58px;
 }
-.br-ask .br-clear {
-	top: 10px;
-}
 .br-ask input {
 	font-size: 18px;
 }
@@ -1091,7 +1090,6 @@ body {
 	}
 	.br-clear,
 	.br-ask .br-clear {
-		top: 3px;
 		inset-inline-end: 3px;
 	}
 	.br-tag.br-kind {
