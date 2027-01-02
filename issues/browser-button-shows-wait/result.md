@@ -6,9 +6,11 @@
 
 Kesken kääntyvä liike jatkuu siitä, mikä on näkyvissä, eikä toinen pyyntö käynnistä uudelleen jo käynnissä olevaa aikaa. Jo ladattaessa odottava pyyntö ja vähennetty liike näyttävät valmiin tilan ilman liikettä. Ruudunlukija kuulee tilan kerran saavutettavana nimenä ja ilmoituksena, ei yksittäisinä kirjaimina.
 
+**Poikkeama kierroksen 4 otsikkoon:** otsikkomerkki saapuu samalla Siirrolla kuin rivimerkki ja valmiilla kuvakkeella, mutta odotuksen päättyessä se vain katoaa. Otsikko lyhenee heti tavallisessa asettelussa, eikä erillistä poistuvaa merkkiä, otsikon kopiota, aktiviteettimerkin siirtoa tai niiden tilaa ole. Conductor pyysi tämän yksinkertaistuksen katselmuksen jälkeen; katselmuksen kohta otsikkomerkin poistumisesta poistui samalla.
+
 **Näyttö:** Tyypit, Biome, UI-viite ja kielikatalogitarkistukset läpi. `scripts/test-web-fast.sh` ajoi 3300 Vitest-testiä läpi; `AttachmentPreview` ei latautunut työpuun linkitetyn `node_modules`in takia, joten se ajettiin päähakemistossa (6 läpi). Uusi liikespec läpäisi kaksi testiä ja `--repeat-each 3` kuormassa (CPU ×4, 250 ms viivejitter) kuusi testiä. Vanhat lipun tekstit ja valitsimet tarkistaneet viisi selainspec-tiedostoa ajoivat 67 testiä läpi ja ohittivat 12. Hetket 0, 300, 820, 1080, 1400, 1620, 1820, 2060 ja 2220 ms sekä lepo molempiin suuntiin, vaaleana ja tummana, 1280 ja 390 px:n leveydellä ja niiden arkki ovat hakemistossa `~/.local/state/oh-conductor/day-0102/browser-wait/`; lasketut paikat, koot ja tyylit vastaavat prototyyppiä (390 px:n rivillä sana on 1 px korkeampi ympäröivän rivin leveyseron vuoksi).
 
-**Katselmus:** Astra (`/llm-review`, löytäjä `25470080ec8a463f8fbd55d430ad9ded` ja koko diffin jatko `4f5220b76c4641109102d4920027afd5`) löysi viisi todellista kohtaa: paluusanan sijainti, keskiliikkeen kääntyminen, palautetun rivimerkin saapuminen, liikkeen testin valitsin ja keskeytyvän otsikkomerkin välähdys. Kaikki korjattiin ja tarkistettiin paikallisesti; havainnot ja korjaukset ovat `history/review-browser-wait.md`-tiedostossa.
+**Katselmus:** Astra (`/llm-review`, löytäjä `25470080ec8a463f8fbd55d430ad9ded` ja koko diffin jatko `4f5220b76c4641109102d4920027afd5`) löysi viisi todellista kohtaa: paluusanan sijainti, keskiliikkeen kääntyminen, palautetun rivimerkin saapuminen, liikkeen testin valitsin ja keskeytyvän otsikkomerkin välähdys. Kaikki korjattiin ja tarkistettiin paikallisesti; havainnot ja korjaukset ovat `history/review-browser-wait.md`-tiedostossa. Otsikon liike poistettiin myöhemmin conductorin pyynnöstä.
 
 ### Changelog
 

@@ -4,7 +4,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 import { useLanguage, useText } from "../i18n";
 import { serverBrowserText } from "../text/serverBrowser";
@@ -170,20 +169,22 @@ function momentOf(el: Element) {
   };
 }
 
+const returnStyleKeys = [
+  "position",
+  "left",
+  "top",
+  "right",
+  "bottom",
+  "width",
+  "height",
+  "margin",
+] as const;
+type ReturnStyleKey = (typeof returnStyleKeys)[number];
+
 function clearReturn(el: Element, word: HTMLElement | null) {
   el.removeAttribute("data-wait-returning");
   if (!word) return;
-  for (const key of [
-    "position",
-    "left",
-    "top",
-    "right",
-    "bottom",
-    "width",
-    "height",
-    "margin",
-  ])
-    word.style.removeProperty(key);
+  for (const key of returnStyleKeys) word.style.removeProperty(key);
 }
 
 function neighbours(el: Element) {
@@ -215,6 +216,48 @@ const simple = (
   ms: span[1],
   frames: [{ ...from, easing }, { ...to }],
 });
+
+type PlaceLayout = {
+  rect: DOMRect;
+  pic: number;
+  name: number;
+  below: number[];
+  wordRect?: DOMRect;
+};
+
+function snapshotPlace(
+  el: HTMLElement,
+  pic: HTMLElement | null,
+  name: HTMLElement | null,
+  word: HTMLElement | null,
+  rows: boolean,
+): PlaceLayout {
+  const nameNode = rows
+    ? name
+    : (el.querySelector<HTMLElement>(".wait-name") ?? name);
+  return {
+    rect: el.getBoundingClientRect(),
+    pic: pic ? layoutY(pic) : 0,
+    name: nameNode ? layoutY(nameNode) : 0,
+    below: neighbours(el).map(layoutY),
+    wordRect: word?.getBoundingClientRect(),
+  };
+}
+
+const siirtoFrames: Keyframe[] = [
+  { opacity: 0, transform: "translateX(18px)" },
+  { opacity: 1, transform: "none" },
+];
+
+function slideMarkIn(
+  el: Element | null | undefined,
+  delay: number,
+  name: string,
+) {
+  if (reduced() || !canAnimate(el)) return undefined;
+  const animation = animate(el, siirtoFrames, delay, 310, name, ease);
+  return () => animation?.cancel();
+}
 
 export type BrowserWaitPlace = {
   testId: string;
@@ -257,55 +300,32 @@ export function BrowserWaitPlaceButton({
   if (!waiting) ordinary.current = p.stateText;
   const ordinaryText = waiting ? ordinary.current : p.stateText;
 
-  const renderedWaiting = useRef(waiting);
-  const pending = useRef<
-    | {
-        oldWaiting: boolean;
-        rect: DOMRect;
-        pic: number;
-        name: number;
-        below: number[];
-        wordRect?: DOMRect;
-        now: ReturnType<typeof momentOf>;
-      }
-    | undefined
-  >(undefined);
-  if (renderedWaiting.current !== waiting) {
-    const el = button.current;
-    if (el) {
-      const picEl = pic.current;
-      const nameEl = rows
-        ? name.current
-        : (el.querySelector<HTMLElement>(".wait-name") ?? name.current);
-      pending.current = {
-        oldWaiting: renderedWaiting.current,
-        rect: el.getBoundingClientRect(),
-        pic: picEl ? layoutY(picEl) : 0,
-        name: nameEl ? layoutY(nameEl) : 0,
-        below: neighbours(el).map(layoutY),
-        wordRect: word.current?.getBoundingClientRect(),
-        now: momentOf(el),
-      };
-    }
-    renderedWaiting.current = waiting;
-  }
+  const previousWaiting = useRef(waiting);
+  const resting = useRef<PlaceLayout | undefined>(undefined);
+  const keyCount = (rows ? words.wholeKeys : words.restKeys).length;
 
+  // The transition effect reads first: it needs the resting layout of the
+  // previous state before the snapshot effect records the new one.
   useLayoutEffect(() => {
-    const before = pending.current;
-    pending.current = undefined;
+    const wasWaiting = previousWaiting.current;
+    if (wasWaiting === waiting) return;
+    previousWaiting.current = waiting;
     const el = button.current;
     const wordEl = word.current;
-    if (!before || !el) return;
+    if (!el) return;
+    const before = resting.current;
+    const now = momentOf(el);
     cancelRun(el);
     clearReturn(el, wordEl);
     // A page opened while the request already waits shows the finished state.
-    if (waiting && !before.oldWaiting && wait.restored) return;
-    if (reduced() || before.oldWaiting === waiting) return;
+    if (!before) return;
+    if (waiting && !wasWaiting && wait.restored) return;
+    if (reduced()) return;
     const to = waiting;
     if (!to && before.wordRect && wordEl) {
       const rect = el.getBoundingClientRect();
       el.setAttribute("data-wait-returning", "");
-      Object.assign(wordEl.style, {
+      const styles: Record<ReturnStyleKey, string> = {
         position: "absolute",
         left: `${before.wordRect.left - rect.left}px`,
         top: `${before.wordRect.top - rect.top}px`,
@@ -314,14 +334,22 @@ export function BrowserWaitPlaceButton({
         width: `${before.wordRect.width}px`,
         height: `${before.wordRect.height}px`,
         margin: "0",
-      });
+      };
+      for (const key of returnStyleKeys)
+        wordEl.style.setProperty(key, styles[key]);
     }
-    const n = (rows ? words.wholeKeys : words.restKeys).length;
-    const current = before.now?.pace ?? (to ? pace : home);
+    const after = snapshotPlace(
+      el,
+      pic.current,
+      name.current,
+      word.current,
+      rows,
+    );
+    const n = keyCount;
+    const current = now?.pace ?? (to ? pace : home);
     const total = end(current, n);
     const k = to ? 1 : current.back / total;
-    const from =
-      (before.now ? (to ? before.now.p : 1 - before.now.p) : 0) * total * k;
+    const from = (now ? (to ? now.p : 1 - now.p) : 0) * total * k;
     const animations: Animation[] = [];
     const add = (a: Animation | undefined) => {
       if (a) animations.push(a);
@@ -386,16 +414,16 @@ export function BrowserWaitPlaceButton({
       ground: "var(--ah-turn-soft)",
       line: "inset 3px 0 var(--ah-turn)",
     };
-    const aInk = before.now?.ink ?? (to ? plain.ink : blue.ink);
+    const aInk = now?.ink ?? (to ? plain.ink : blue.ink);
     const bInk = to ? blue.ink : plain.ink;
-    const aGround = before.now?.ground ?? (to ? plain.ground : blue.ground);
+    const aGround = now?.ground ?? (to ? plain.ground : blue.ground);
     const bGround = to ? blue.ground : plain.ground;
-    const aLine = before.now?.line ?? (to ? plain.line : blue.line);
+    const aLine = now?.line ?? (to ? plain.line : blue.line);
     const bLine = to ? blue.line : plain.line;
     const [colourAt, colourMs] = to
       ? current.colour
       : ([0, total * 0.8] as const);
-    const colourStart = before.now ? 0 : colourAt * k;
+    const colourStart = now ? 0 : colourAt * k;
     add(
       animate(
         el,
@@ -421,35 +449,33 @@ export function BrowserWaitPlaceButton({
       ),
     );
 
-    const rect = el.getBoundingClientRect();
-    const scale = rect.width / el.offsetWidth;
-    const shift = (beforeY: number, afterY: number, here = true) => {
+    const scale = after.rect.width / el.offsetWidth;
+    const shift = (beforeY: number, afterY: number) => {
       const d = (beforeY - afterY) / scale;
       if (Math.abs(d) < 0.3) return undefined;
       const span = to ? d : -d;
-      const [a, b] = here === to ? [span, 0] : [0, -span];
+      const [a, b] = to ? [span, 0] : [0, -span];
       return simple(
         current.room,
         { transform: `translateY(${a}px)` },
         { transform: `translateY(${b}px)` },
       );
     };
-    const picEl = pic.current;
-    if (picEl) runPart(picEl, shift(before.pic, layoutY(picEl)), "room");
+    if (pic.current) runPart(pic.current, shift(before.pic, after.pic), "room");
     if (!rows) {
       // Move only the name text, not the box that holds the returning word:
       // a transformed ancestor would become the word's containing block.
       const nameEl =
         el.querySelector<HTMLElement>(".wait-name") ?? name.current;
-      if (nameEl) runPart(nameEl, shift(before.name, layoutY(nameEl)), "room");
+      if (nameEl) runPart(nameEl, shift(before.name, after.name), "room");
     }
-    neighbours(el).forEach((n, i) => {
-      if (before.below[i] !== undefined)
-        runPart(n, shift(before.below[i], layoutY(n)), "room");
+    neighbours(el).forEach((node, i) => {
+      if (before.below[i] !== undefined && after.below[i] !== undefined)
+        runPart(node, shift(before.below[i], after.below[i]), "room");
     });
     if (!rows) {
-      const top = (before.rect.top - rect.top) / scale;
-      const bottom = (rect.bottom - before.rect.bottom) / scale;
+      const top = (before.rect.top - after.rect.top) / scale;
+      const bottom = (after.rect.bottom - before.rect.bottom) / scale;
       if (Math.abs(top) + Math.abs(bottom) > 0.3) {
         if (to) {
           const cut = (a: number, b: number) => ({
@@ -496,7 +522,19 @@ export function BrowserWaitPlaceButton({
       );
     }
     typed(el.querySelector(".wait-word .w"), keys);
-  }, [waiting, wait.restored, words.wholeKeys, words.restKeys, rows]);
+  }, [waiting, wait.restored, keyCount, rows]);
+
+  useLayoutEffect(() => {
+    const el = button.current;
+    if (el)
+      resting.current = snapshotPlace(
+        el,
+        pic.current,
+        name.current,
+        word.current,
+        rows,
+      );
+  });
 
   useEffect(
     () => () => {
@@ -571,17 +609,7 @@ export function BrowserWaitPlaceButton({
 }
 
 // ---------------------------------------------------------------------------
-// The header's mark: Siirto, with the icon already finished.
-
-type HeaderSnap = {
-  oldWaiting: boolean;
-  headerRect?: DOMRect;
-  headerOpacity?: number;
-  headerTransform?: string;
-  title?: { rect: DOMRect; copy: HTMLElement; width: number };
-  activity?: { rect: DOMRect };
-  frame?: HTMLElement | null;
-};
+// The row and header marks: Siirto, with the icon already finished.
 
 export function BrowserWaitHeader({
   open,
@@ -593,342 +621,31 @@ export function BrowserWaitHeader({
   restored?: boolean;
 }) {
   const txt = useText(serverBrowserText);
-  const anchor = useRef<HTMLSpanElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const renderedWaiting = useRef(waiting);
-  const pending = useRef<HeaderSnap | undefined>(undefined);
-  const leaving = useRef(false);
-  const [, refresh] = useState(0);
-  const animations = useRef(new Set<Animation>());
-  const ghosts = useRef(new Set<HTMLElement>());
-
-  if (renderedWaiting.current !== waiting) {
-    const anchorEl = anchor.current;
-    const frame =
-      anchorEl?.closest<HTMLElement>(".ah-agent-header") ??
-      anchorEl?.parentElement ??
-      null;
-    const title = frame?.querySelector<HTMLElement>(".ah-title-row") ?? null;
-    const activity =
-      frame?.querySelector<HTMLElement>(".ah-header-activity") ?? null;
-    const btn = button.current;
-    const titleRect = title?.offsetWidth
-      ? title.getBoundingClientRect()
-      : undefined;
-    const opacity = btn
-      ? Number.parseFloat(getComputedStyle(btn).opacity)
-      : undefined;
-    const transform = btn ? getComputedStyle(btn).transform : undefined;
-    pending.current = {
-      oldWaiting: renderedWaiting.current,
-      headerRect: btn?.getBoundingClientRect(),
-      headerOpacity:
-        opacity !== undefined && Number.isFinite(opacity) ? opacity : 1,
-      headerTransform:
-        transform && transform !== "none" ? transform : undefined,
-      title:
-        title && titleRect
-          ? {
-              rect: titleRect,
-              copy: title.cloneNode(true) as HTMLElement,
-              width: titleRect.width,
-            }
-          : undefined,
-      activity: activity?.offsetWidth
-        ? { rect: activity.getBoundingClientRect() }
-        : undefined,
-      frame,
-    };
-    renderedWaiting.current = waiting;
-  }
-  const show =
-    waiting ||
-    leaving.current ||
-    (pending.current?.oldWaiting && !waiting) ||
-    false;
-
+  const ref = useRef<HTMLButtonElement>(null);
+  const previous = useRef(waiting);
   useLayoutEffect(() => {
-    const snap = pending.current;
-    pending.current = undefined;
-    if (!snap) return;
-    const btn = button.current;
-    const stop = () => {
-      for (const a of animations.current) a.cancel();
-      animations.current.clear();
-      for (const g of ghosts.current) g.remove();
-      ghosts.current.clear();
-    };
-    stop();
-    if (waiting && !snap.oldWaiting && restored) {
-      leaving.current = false;
-      if (btn) {
-        btn.style.removeProperty("position");
-        btn.style.removeProperty("left");
-        btn.style.removeProperty("top");
-        btn.style.removeProperty("width");
-        btn.style.removeProperty("height");
-        btn.style.removeProperty("margin");
-        btn.style.removeProperty("z-index");
-        btn.style.removeProperty("pointer-events");
-      }
-      return;
-    }
-    if (reduced()) {
-      leaving.current = false;
-      if (!waiting) refresh((n) => n + 1);
-      return;
-    }
-    const to = waiting;
-    if (to) {
-      leaving.current = false;
-      if (btn) {
-        for (const key of [
-          "position",
-          "left",
-          "top",
-          "width",
-          "height",
-          "margin",
-          "z-index",
-          "pointer-events",
-        ])
-          btn.style.removeProperty(key);
-        const continuing = !!snap.headerRect;
-        const a = animate(
-          btn,
-          [
-            {
-              opacity: continuing ? (snap.headerOpacity ?? 1) : 0,
-              transform: continuing
-                ? (snap.headerTransform ?? "none")
-                : "translateX(18px)",
-            },
-            { opacity: 1, transform: "none" },
-          ],
-          continuing ? 0 : 260,
-          310,
-          "header-slide",
-        );
-        if (a) animations.current.add(a);
-      }
-    } else {
-      leaving.current = true;
-      if (btn && snap.headerRect) {
-        const r = snap.headerRect;
-        Object.assign(btn.style, {
-          position: "fixed",
-          left: `${r.left}px`,
-          top: `${r.top}px`,
-          width: `${r.width}px`,
-          height: `${r.height}px`,
-          margin: "0",
-          zIndex: "3",
-          pointerEvents: "none",
-        });
-        const a = animate(
-          btn,
-          [
-            {
-              opacity: snap.headerOpacity ?? 1,
-              transform: snap.headerTransform ?? "none",
-            },
-            { opacity: 0, transform: "translateY(-8px)" },
-          ],
-          0,
-          190,
-          "header-leave",
-        );
-        if (a) {
-          animations.current.add(a);
-          a.onfinish = () => {
-            if (animations.current.has(a)) animations.current.delete(a);
-            const el = button.current;
-            if (el) {
-              for (const key of [
-                "position",
-                "left",
-                "top",
-                "width",
-                "height",
-                "margin",
-                "z-index",
-                "pointer-events",
-              ])
-                el.style.removeProperty(key);
-            }
-            leaving.current = false;
-            refresh((n) => n + 1);
-          };
-        } else {
-          leaving.current = false;
-          refresh((n) => n + 1);
-        }
-      } else {
-        leaving.current = false;
-      }
-    }
-    const frame = snap.frame;
-    if (!frame) return;
-    const titleNode = frame.querySelector<HTMLElement>(".ah-title-row");
-    const titleRect = titleNode?.offsetWidth
-      ? titleNode.getBoundingClientRect()
-      : undefined;
-    const titleChanged =
-      !!snap.title &&
-      !!titleNode &&
-      !!titleRect &&
-      Math.abs(snap.title.width - titleRect.width) > 1;
-    const delay = to ? 200 : 0;
-    const cut = (width: number) => `inset(0 ${width}px 0 0)`;
-    const titleParent = titleNode?.parentElement ?? frame;
-    if (titleChanged && snap.title && titleNode && titleRect) {
-      const phone =
-        typeof window !== "undefined" &&
-        !!window.matchMedia?.("(max-width: 800px)").matches;
-      const prior = snap.title.copy;
-      prior.inert = true;
-      prior.setAttribute("aria-hidden", "true");
-      prior.classList.add("sb-wait-title-ghost");
-      for (const node of [prior, ...prior.querySelectorAll("*")]) {
-        node.removeAttribute("id");
-        node.removeAttribute("data-testid");
-        node.removeAttribute("href");
-      }
-      Object.assign(prior.style, {
-        position: "fixed",
-        left: `${snap.title.rect.left}px`,
-        top: `${snap.title.rect.top}px`,
-        width: `${snap.title.rect.width}px`,
-        height: `${snap.title.rect.height}px`,
-        margin: "0",
-        zIndex: "3",
-        pointerEvents: "none",
-      });
-      titleParent.append(prior);
-      ghosts.current.add(prior);
-      const removePrior = () => {
-        prior.remove();
-        ghosts.current.delete(prior);
-      };
-      const diff = Math.abs(prior.offsetWidth - titleNode.offsetWidth);
-      if (!phone) {
-        const a = animate(
-          prior,
-          [
-            { clipPath: cut(0) },
-            { clipPath: cut(to ? diff + 32 : 32), opacity: 0 },
-          ],
-          delay,
-          230,
-          "shorten",
-          ease,
-        );
-        if (a) {
-          animations.current.add(a);
-          a.onfinish = removePrior;
-        }
-        const b = animate(
-          titleNode,
-          [{ clipPath: cut(to ? 32 : diff + 32) }, { clipPath: cut(0) }],
-          delay + 80,
-          200,
-          "title",
-          ease,
-        );
-        if (b) animations.current.add(b);
-      } else {
-        const a = animate(
-          prior,
-          [{ opacity: 1 }, { opacity: 0 }],
-          delay,
-          160,
-          "shorten",
-          ease,
-        );
-        if (a) {
-          animations.current.add(a);
-          a.onfinish = removePrior;
-        }
-        const b = animate(
-          titleNode,
-          [{ opacity: 0 }, { opacity: 1 }],
-          delay + 50,
-          160,
-          "title",
-          ease,
-        );
-        if (b) animations.current.add(b);
-      }
-    }
-    const activityNode = frame.querySelector<HTMLElement>(
-      ".ah-header-activity",
-    );
-    if (snap.activity && activityNode?.offsetWidth) {
-      const r = activityNode.getBoundingClientRect();
-      const x = snap.activity.rect.left - r.left;
-      const y = snap.activity.rect.top - r.top;
-      if (Math.abs(x) + Math.abs(y) > 0.5) {
-        const a = animate(
-          activityNode,
-          [{ transform: `translate(${x}px,${y}px)` }, { transform: "none" }],
-          delay,
-          260,
-          "shift",
-          ease,
-        );
-        if (a) animations.current.add(a);
-      }
-    }
+    const was = previous.current;
+    previous.current = waiting;
+    if (!waiting || was || restored) return;
+    return slideMarkIn(ref.current, 260, "header-slide");
   }, [waiting, restored]);
-
-  useEffect(
-    () => () => {
-      for (const a of animations.current) a.cancel();
-      animations.current.clear();
-      for (const g of ghosts.current) g.remove();
-      ghosts.current.clear();
-    },
-    [],
-  );
-  useEffect(() => {
-    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (!media) return;
-    const stop = () => {
-      if (!media.matches) return;
-      for (const a of animations.current) a.cancel();
-      animations.current.clear();
-      for (const g of ghosts.current) g.remove();
-      ghosts.current.clear();
-      if (!waiting && leaving.current) {
-        leaving.current = false;
-        refresh((n) => n + 1);
-      }
-    };
-    media.addEventListener?.("change", stop);
-    return () => media.removeEventListener?.("change", stop);
-  }, [waiting]);
-
+  if (!waiting) return null;
   return (
-    <>
-      <span hidden ref={anchor} />
-      {show ? (
-        <ControlButton
-          ref={button}
-          variant="quiet"
-          size="row"
-          presentation="pill"
-          className="sb-wait-header"
-          data-testid="browser-wait-header"
-          aria-label={txt.rail.said.askUnknown}
-          onPress={() => open()}
-        >
-          <span className="sb-wait-flag" aria-hidden="true">
-            <WindowMark waiting size={16} />
-            <span className="sb-wait-words">{txt.waitFlag}</span>
-          </span>
-        </ControlButton>
-      ) : null}
-    </>
+    <ControlButton
+      ref={ref}
+      variant="quiet"
+      size="row"
+      presentation="pill"
+      className="sb-wait-header"
+      data-testid="browser-wait-header"
+      aria-label={txt.rail.said.askUnknown}
+      onPress={() => open()}
+    >
+      <span className="sb-wait-flag" aria-hidden="true">
+        <WindowMark waiting size={16} />
+        <span className="sb-wait-words">{txt.waitFlag}</span>
+      </span>
+    </ControlButton>
   );
 }
 
@@ -946,21 +663,8 @@ export function BrowserRowMark({
   useLayoutEffect(() => {
     const was = previous.current;
     previous.current = state;
-    const el = ref.current;
-    if (!el || state !== "ask" || was === "ask" || restored) return;
-    if (reduced() || !canAnimate(el)) return;
-    const animation = animate(
-      el,
-      [
-        { opacity: 0, transform: "translateX(18px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      220,
-      310,
-      "row-slide",
-      ease,
-    );
-    return () => animation?.cancel();
+    if (!ref.current || state !== "ask" || was === "ask" || restored) return;
+    return slideMarkIn(ref.current, 220, "row-slide");
   }, [state, restored]);
   return (
     <span

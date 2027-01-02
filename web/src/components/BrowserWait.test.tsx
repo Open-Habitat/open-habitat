@@ -36,7 +36,7 @@ describe("the browser wait's Siirto marks", () => {
     delete (Element.prototype as { animate?: unknown }).animate;
   });
 
-  it("brings the header mark in with Siirto and sends it away at once", () => {
+  it("brings the header mark in with Siirto and removes it at once", () => {
     const view = render(<BrowserWaitHeader open={() => {}} waiting={false} />);
     view.rerender(<BrowserWaitHeader open={() => {}} waiting />);
     expect(
@@ -47,28 +47,7 @@ describe("the browser wait's Siirto marks", () => {
     ).toBe(true);
     calls.length = 0;
     view.rerender(<BrowserWaitHeader open={() => {}} waiting={false} />);
-    expect(
-      calls.some(
-        (c) =>
-          c.id === "wait-header-leave" && c.delay === 0 && c.duration === 190,
-      ),
-    ).toBe(true);
-  });
-
-  it("withdraws an arriving header mark from its visible opacity", () => {
-    const view = render(<BrowserWaitHeader open={() => {}} waiting={false} />);
-    view.rerender(<BrowserWaitHeader open={() => {}} waiting />);
-    calls.length = 0;
-    vi.spyOn(window, "getComputedStyle").mockReturnValue({
-      opacity: "0.25",
-      transform: "matrix(1, 0, 0, 1, 8, 0)",
-    } as CSSStyleDeclaration);
-    view.rerender(<BrowserWaitHeader open={() => {}} waiting={false} />);
-    const leave = calls.find((c) => c.id === "wait-header-leave");
-    expect(leave?.frames?.[0]).toEqual({
-      opacity: 0.25,
-      transform: "matrix(1, 0, 0, 1, 8, 0)",
-    });
+    expect(calls).toEqual([]);
   });
 
   it("slides the row's mark in already finished", () => {
