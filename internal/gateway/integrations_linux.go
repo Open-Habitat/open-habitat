@@ -96,7 +96,7 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 		safe(w, 401, "authentication_required")
 		return
 	}
-	if r.URL.Path == integrationGitHubPath && !localPasskeySession(s) {
+	if r.URL.Path == integrationGitHubPath && !localPasskeySession(s) && !a.oidcCodeHost(s) {
 		safe(w, 403, "passkey_sign_in_required")
 		return
 	}
@@ -107,6 +107,14 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.proxy(w, r, s, false)
+}
+
+// OIDCCodeHostHeader distinguishes an OIDC session from the broker binding,
+// which can retain its GitHub or local subject after migration.
+const OIDCCodeHostHeader = "X-Agent-Host-OIDC-Code-Host"
+
+func (a *Auth) oidcCodeHost(s session) bool {
+	return a.cfg.SignIn == SignInOIDC && s.method == "oidc"
 }
 
 func localPasskeySession(s session) bool {

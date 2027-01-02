@@ -35,7 +35,7 @@ func TestRenewalIsolatesAndConditionallyReplacesTheActiveCLIAccount(t *testing.T
 			oldClient, repoStatus := CLIClientID, "403"
 			switch name {
 			case "wrong account":
-				newLogin = "bob"
+				newLogin, newID = "bob", "43"
 			case "wrong id":
 				newID = "53"
 			case "fewer scopes":
@@ -97,7 +97,7 @@ esac`)
 			go func() {
 				done <- c.RenewDevice(ctx, "team/project", func(raw []byte) bool {
 					return strings.HasPrefix(string(raw), "HTTP/2.0 403\nX-OAuth-Client-Id: "+CLIClientID+"\n")
-				}, func(prompt string) {
+				}, nil, func(prompt string) {
 					code = prompt
 					if got, err := os.ReadFile(path); err != nil || string(got) != old {
 						t.Error("active credential did not remain readable during sign-in")
@@ -124,6 +124,8 @@ esac`)
 			switch name {
 			case "success":
 				expected = strings.ReplaceAll(old, "fixture-only", "fixture-new")
+			case "wrong account", "wrong id":
+				wantErr = ErrRenewalWrongAccount
 			case "changed meanwhile":
 				wantErr = ErrRenewalChanged
 			case "expired":
@@ -171,7 +173,7 @@ func TestRenewalDaemonStartupCleansInterruptedAttempt(t *testing.T) {
 		defer cancel()
 		err := c.RenewDevice(ctx, "team/project", func(raw []byte) bool {
 			return strings.Contains(string(raw), "X-OAuth-Client-Id: "+CLIClientID)
-		}, func(string) {}, func(install func() error) error { return install() })
+		}, nil, func(string) {}, func(install func() error) error { return install() })
 		t.Fatalf("expected the worker to be killed during renewal, got %v", err)
 	}
 	c := fakeCodeHost(t, `

@@ -163,6 +163,9 @@ type Config struct {
 	BindingFile string `json:"binding_file,omitempty"`
 }
 
+// OIDCCodeHost checks the gateway's assertion on its trusted listener only.
+func OIDCCodeHost(r *http.Request) bool { return r.Header.Get(gateway.OIDCCodeHostHeader) == "1" }
+
 func socketOK(path string) bool {
 	const prefix = "/run/open-habitat/users/"
 	suffix := strings.TrimPrefix(path, prefix)

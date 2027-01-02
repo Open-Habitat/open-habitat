@@ -15,6 +15,7 @@
     "email": {"$ref": "integrations.schema.json#/$defs/dropbox_email"},
     "tenant_id": {"description": "Microsoft only: the organisation the attempt signs in at, when it was chosen or is the renewed connection's.", "$ref": "integrations.schema.json#/$defs/tenant_id"},
     "relogin": {"type": "boolean"},
+    "repository": {"description": "GitHub renewal only: the exact requested repository, so a client can recover the same attempt after a lost reply.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$"},
     "expires_at": {"type": "string", "format": "date-time"},
     "verification_uri": {"type": "string", "maxLength": 2048, "pattern": "^https://[a-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$"},
     "user_code": {"type": "string", "pattern": "^[A-Z0-9-]{4,16}$"},

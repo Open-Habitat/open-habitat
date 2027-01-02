@@ -6,13 +6,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/nativegh"
+	"github.com/open-habitat/open-habitat/internal/subject"
+	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
 
@@ -73,8 +77,30 @@ func githubCLIRefusal(raw []byte) bool {
 	return state == "restricted_saml" && client == nativegh.CLIClientID
 }
 
-func (g *githubOrgs) canRenewCLI(state, client string) bool {
-	return state == "restricted_saml" && client == nativegh.CLIClientID && g != nil && g.cliRenewal != nil && g.cliRenewal()
+func (g *githubOrgs) canRenewCLI(r *http.Request, state, client string) bool {
+	return state == "restricted_saml" && (client == nativegh.CLIClientID || transport.OIDCCodeHost(r)) && g != nil && g.cliRenewal != nil && g.cliRenewal()
+}
+
+// GitHubRenewalOption wires the native device flow into the browser relay.
+// On an OIDC site the old token may belong to the former site's OAuth app.
+// A SAML refusal is sufficient to try the CLI app, but don't switch apps
+// unless the new token can already read that exact repository.
+func GitHubRenewalOption(provider string, host *nativegh.CodeHost) integrations.Option {
+	return integrations.WithGitHubRenewal(provider == subject.ProviderGitHub, func(ctx context.Context, repo string, oidc bool, prompt func(string), commit func(func() error) error) error {
+		refused := githubCLIRefusal
+		var verify func([]byte) bool
+		if oidc {
+			refused = func(raw []byte) bool {
+				_, state, _ := repoLookupReply(raw, true)
+				return state == "restricted_saml"
+			}
+			verify = func(raw []byte) bool {
+				item, state, _ := repoLookupReply(raw, false)
+				return state == "found" && strings.EqualFold(item.FullName, repo)
+			}
+		}
+		return host.RenewDevice(ctx, repo, refused, verify, prompt, commit)
+	})
 }
 
 // rateLimited is GitHub's documented 403 for a primary or secondary rate

@@ -39,8 +39,9 @@ type attempt struct {
 	provider  Provider
 	// address is the account being signed in again, or the one the tool
 	// signed in once it finished.
-	address string
-	relogin bool
+	address    string
+	relogin    bool
+	repository string // exact repository a GitHub renewal is for
 	// native is a new connection's name when the entry knows it before
 	// consent (a Pi MCP server), so removing another connection spares it.
 	native string
@@ -106,6 +107,7 @@ type LoginView struct {
 	Email            string                 `json:"email,omitempty"`
 	TenantID         string                 `json:"tenant_id,omitempty"`
 	Relogin          *bool                  `json:"relogin,omitempty"`
+	Repository       string                 `json:"repository,omitempty"`
 	ExpiresAt        string                 `json:"expires_at,omitempty"`
 	VerificationURI  string                 `json:"verification_uri,omitempty"`
 	UserCode         string                 `json:"user_code,omitempty"`
@@ -210,7 +212,7 @@ func (r *relay) view(owner string, provider Provider) LoginView {
 		return LoginView{SchemaVersion: 1, State: "none"}
 	}
 	relogin := a.relogin
-	v := LoginView{SchemaVersion: 1, State: a.state, AttemptID: a.id, Provider: a.provider, Relogin: &relogin}
+	v := LoginView{SchemaVersion: 1, State: a.state, AttemptID: a.id, Provider: a.provider, Relogin: &relogin, Repository: a.repository}
 	if a.address != "" && validCatalogAddress(a.provider, a.address) && (a.state != "completing" || a.syncing) {
 		v.Address = catalogAddress(a.provider, a.address)
 	}

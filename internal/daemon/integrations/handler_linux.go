@@ -18,7 +18,9 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
+	"github.com/open-habitat/open-habitat/internal/nativegh"
 	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 const (
@@ -620,7 +622,7 @@ func (c *Catalog) loginRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		provider = p
 	}
-	if provider == GitHub && !c.githubSite && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
+	if provider == GitHub && !c.githubSite && !githubCodeHostSession(r) {
 		fail(w, 403, "cross_user_denied")
 		return
 	}
@@ -654,11 +656,11 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 		}
 		c.relay.mu.Unlock()
 	}
-	if target == GitHub && sessionOwner.MatchString(owner) && !c.githubSite && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
+	if target == GitHub && sessionOwner.MatchString(owner) && !c.githubSite && !githubCodeHostSession(r) {
 		fail(w, 403, "cross_user_denied")
 		return
 	}
-	if in.Repository != "" && (r.Method != http.MethodPost || in.Action != "start" || in.Provider != GitHub) {
+	if in.Repository != "" && (r.Method != http.MethodPost || in.Action != "start" || in.Provider != GitHub || !nativegh.RenewalRepository(in.Repository)) {
 		fail(w, 400, "invalid_request")
 		return
 	}
@@ -669,7 +671,7 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 				fail(w, 400, "invalid_request")
 				return
 			}
-			err = c.startGitHub(owner, in.Repository)
+			err = c.startGitHub(owner, in.Repository, transport.OIDCCodeHost(r))
 			break
 		}
 		e, ok := c.entry(in.Provider).(LoginEntry)

@@ -25,6 +25,7 @@ const CLIClientID = "178c6fc778ccc68e1d6a"
 const renewalDir = ".open-habitat-gh-renewal"
 
 var ErrRenewalChanged = errors.New("native sign-in changed during renewal")
+var ErrRenewalWrongAccount = errors.New("device login authorized a different GitHub account")
 var renewalRepo = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$`)
 
 // SetSiteAdapter shares the sign-in-bound adapter's mutation lock and identity
@@ -166,12 +167,16 @@ func (c *CodeHost) renewalIdentity(ctx context.Context, dir, login string) (uint
 	return user.ID, scopes
 }
 
+func RenewalRepository(repository string) bool {
+	return renewalRepo.MatchString(repository) && !strings.HasSuffix(repository, "/.") && !strings.HasSuffix(repository, "/..")
+}
+
 // RenewDevice rechecks the exact repository with the old file credential
 // before starting the same device login used for a first connection. Only
 // the atomic installation needs the live native mutation locks; running Git
 // and Habitat readers keep using the old credential during device consent.
-func (c *CodeHost) RenewDevice(ctx context.Context, repository string, refused func([]byte) bool, relay func(string), commit func(func() error) error) error {
-	if !renewalRepo.MatchString(repository) || strings.HasSuffix(repository, "/.") || strings.HasSuffix(repository, "/..") || refused == nil || relay == nil || commit == nil {
+func (c *CodeHost) RenewDevice(ctx context.Context, repository string, refused, verify func([]byte) bool, relay func(string), commit func(func() error) error) error {
+	if !RenewalRepository(repository) || refused == nil || relay == nil || commit == nil {
 		return denied
 	}
 	fd, stamp, ok := openRenewalRoot(c.home)
@@ -223,12 +228,21 @@ func (c *CodeHost) RenewDevice(ctx context.Context, repository string, refused f
 		return err
 	}
 	fresh, ok := readRenewalCredential(stage, &stageStamp)
-	if !ok || !strings.EqualFold(before.login, login) || !strings.EqualFold(fresh.login, login) {
+	if !ok || !strings.EqualFold(fresh.login, login) {
 		return denied
 	}
 	newID, newScopes := c.renewalIdentity(ctx, dir, fresh.login)
-	if newID != id || slices.ContainsFunc(scopes, func(scope string) bool { return !slices.Contains(newScopes, scope) }) {
+	if newID != 0 && newID != id {
+		return ErrRenewalWrongAccount
+	}
+	if newID != id || !strings.EqualFold(before.login, fresh.login) || slices.ContainsFunc(scopes, func(scope string) bool { return !slices.Contains(newScopes, scope) }) {
 		return denied
+	}
+	if verify != nil {
+		raw, err := c.renewalAPI(ctx, dir, "/repos/"+repository)
+		if err != nil || !verify(raw) {
+			return denied
+		}
 	}
 	var checked strings.Builder
 	if !stampPrivate(&checked, stage, true) {

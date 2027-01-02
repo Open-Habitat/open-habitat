@@ -230,14 +230,16 @@ func TestRepoLookupOffersRenewalOnlyForTheIdentifiedApp(t *testing.T) {
 	cfg := repoFixtureConfig(t)
 	const cli = "X-OAuth-Client-Id: " + nativegh.CLIClientID + "\r\n"
 	for _, tc := range []struct {
-		name, headers   string
-		file, site, cli bool
+		name, headers         string
+		file, site, cli, oidc bool
 	}{
-		{"site", "x-oauth-client-id: synthetic-site\r\n", true, true, false},
-		{"cli file", cli, true, false, true},
-		{"cli unavailable", cli, false, false, false},
-		{"no id", "", true, false, false},
-		{"ambiguous", cli + "X-OAuth-Client-Id: synthetic-site\r\n", true, false, false},
+		{"site", "x-oauth-client-id: synthetic-site\r\n", true, true, false, false},
+		{"cli file", cli, true, false, true, false},
+		{"cli unavailable", cli, false, false, false, false},
+		{"no id", "", true, false, false, false},
+		{"ambiguous", cli + "X-OAuth-Client-Id: synthetic-site\r\n", true, false, false, false},
+		{"OIDC migrated", "X-OAuth-Client-Id: retired-fixture-app\r\n", true, false, true, true},
+		{"OIDC unavailable", "X-OAuth-Client-Id: retired-fixture-app\r\n", false, false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run := func(_ context.Context, args ...string) ([]byte, error) {
@@ -248,7 +250,11 @@ func TestRepoLookupOffersRenewalOnlyForTheIdentifiedApp(t *testing.T) {
 					"X-GitHub-SSO: required; url=https://example.invalid/non-public\r\n\r\n{}"), &nativeCommandExit{Code: 1}
 			}
 			request := repoGet(RepoLookupPath + "?full_name=example-org%2Fprivate")
-			request.Header.Set(githubSiteClientHeader, "synthetic-site")
+			if tc.oidc {
+				request.Header.Set("X-Agent-Host-OIDC-Code-Host", "1")
+			} else {
+				request.Header.Set(githubSiteClientHeader, "synthetic-site")
+			}
 			w := httptest.NewRecorder()
 			orgs := newGitHubOrgs(nil)
 			orgs.cliRenewal = func() bool { return tc.file }
@@ -257,7 +263,7 @@ func TestRepoLookupOffersRenewalOnlyForTheIdentifiedApp(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, `"restriction":"saml"`) ||
 				strings.Contains(body, `"site_reconnect":true`) != tc.site ||
 				strings.Contains(body, `"cli_renew":true`) != tc.cli ||
-				strings.Contains(body, "example.invalid") || strings.Contains(body, "synthetic-site") || strings.Contains(body, nativegh.CLIClientID) {
+				strings.Contains(body, "example.invalid") || strings.Contains(body, "synthetic-site") || strings.Contains(body, "retired-fixture-app") || strings.Contains(body, nativegh.CLIClientID) {
 				t.Fatalf("%d %s", w.Code, body)
 			}
 		})
@@ -284,12 +290,16 @@ func TestSnapshotTellsOutageRetryAndRestrictedOrgs(t *testing.T) {
 	since := time.Date(2026, 10, 28, 10, 0, 0, 0, time.UTC)
 	obs := nativegh.Observation{State: "unreachable", Login: "alice", Since: since, Attempt: 2, NextAt: since.Add(time.Minute)}
 	h := snapshotHandlerWithController(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, bool, error) { return nil, true, nil }, t.TempDir(), func(context.Context) nativegh.Observation { return obs }, nil, c)
-	read := func() map[string]any {
+	read := func(oidc bool) map[string]any {
 		r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 		r.RequestURI = SnapshotPath
 		r.Header.Set("X-Agent-Host-Identity", opaque("wid_", "github:42"))
 		r.Header.Set("X-Agent-Host-Display-Name", "GitHub user 42")
-		r.Header.Set(githubSiteClientHeader, "synthetic-site")
+		if oidc {
+			r.Header.Set("X-Agent-Host-OIDC-Code-Host", "1")
+		} else {
+			r.Header.Set(githubSiteClientHeader, "synthetic-site")
+		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		if w.Code != 200 {
@@ -319,13 +329,17 @@ func TestSnapshotTellsOutageRetryAndRestrictedOrgs(t *testing.T) {
 			map[string]any{"owner": "sso-org", "restriction": "saml", "reconnect_repository": "sso-org/private"},
 		},
 	}
-	if got := read(); !reflect.DeepEqual(got, want) {
+	if got := read(false); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v", got)
+	}
+	orgs.cliRenewal = func() bool { return true }
+	if got := read(true); !reflect.DeepEqual(got, want) {
+		t.Fatalf("OIDC snapshot lost the Code hosts renewal action: %v", got)
 	}
 	obs = nativegh.Observation{State: "verifying", Since: since, Attempt: 2, NextAt: since}
 	orgs.noteLookup("example-org/private", "found", "")
 	orgs.noteLookup("sso-org/private", "found", "")
-	if got := read(); !reflect.DeepEqual(got, map[string]any{"state": "verifying"}) {
+	if got := read(false); !reflect.DeepEqual(got, map[string]any{"state": "verifying"}) {
 		t.Fatalf("%v", got)
 	}
 }

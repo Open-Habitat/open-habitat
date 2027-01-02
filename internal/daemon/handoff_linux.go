@@ -93,9 +93,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	githubOrgs := newGitHubOrgs(func(ctx context.Context, args ...string) ([]byte, error) { return runRepoGH(ctx, cfg.Home, args...) })
 	githubHost := nativegh.NewCodeHost(cfg.Home)
 	githubHost.CleanRenewal()
-	if cfg.Provider == subject.ProviderGitHub || cfg.Provider == subject.ProviderLocal {
-		githubOrgs.cliRenewal = githubHost.SupportsRenewal
-	}
+	githubOrgs.cliRenewal = githubHost.SupportsRenewal
 	var localGitHub *nativegh.CodeHost
 	if cfg.Provider != subject.ProviderGitHub {
 		localGitHub = githubHost
@@ -333,11 +331,7 @@ func newIntegrations(ctx context.Context, cfg transport.Config, env integrations
 		if cfg.Provider != subject.ProviderGitHub {
 			opts = append(opts, integrations.WithGitHubCodeHost(githubHost))
 		}
-		if cfg.Provider == subject.ProviderGitHub || cfg.Provider == subject.ProviderLocal {
-			opts = append(opts, integrations.WithGitHubRenewal(cfg.Provider == subject.ProviderGitHub, func(ctx context.Context, repo string, prompt func(string), commit func(func() error) error) error {
-				return githubHost.RenewDevice(ctx, repo, githubCLIRefusal, prompt, commit)
-			}))
-		}
+		opts = append(opts, GitHubRenewalOption(cfg.Provider, githubHost))
 	}
 	catalog := integrations.New(env, integrations.Production(), log, opts...)
 	catalog.Start(ctx)

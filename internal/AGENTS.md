@@ -942,11 +942,17 @@ Identity and authority:
   does not become a refresher: an OAuth app that issues expiring tokens is
   an installation defect, which the gateway reports at sign-in.
 - For explicit browser repair of organisation sign-in, the per-user daemon
-  can replace GitHub CLI's active `github.com` file credential. It rechecks
-  the refused repository's OAuth client ID before starting the existing
-  device flow in a private disposable `gh` configuration; the gateway and
-  browser never receive the credential. Only the same GitHub account with
-  all its previous scopes can be installed. Keep the existing file live
+  can replace the active `github.com` file credential. Normally it rechecks
+  that the repository's SAML refusal named GitHub CLI's OAuth client ID.
+  For an OIDC session, the old credential may be from the former site's
+  OAuth app: require the SAML refusal and prove that the staged CLI
+  credential reads that exact repository before switching apps. The gateway
+  asserts the OIDC session on the trusted daemon request, never from a
+  browser-provided header. This is not a sign-in or a binding change. A
+  GitHub broker subject retained after migration still pins the GitHub
+  account by numeric ID. Use a disposable private `gh` configuration; the
+  gateway and browser never receive a credential. Only the same GitHub
+  account with all its previous scopes can be installed. Keep the existing file live
   until the native writer locks are held; compare the refused credential
   immediately before atomically replacing its two active token fields and
   keep all other settings. Native `gh` does not share these locks: the

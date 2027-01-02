@@ -127,7 +127,7 @@ func RepoCatalogHandlerWithFixtureGH(cfg transport.Config, trusted func(*http.Re
 	})
 }
 
-// LocalGitHubCatalog is mounted only on the browser listener of a local daemon.
+// LocalGitHubCatalog is mounted only for daemons without a GitHub broker subject.
 func LocalGitHubCatalog(cfg transport.Config, trusted func(*http.Request) bool, host *nativegh.CodeHost) http.Handler {
 	return repoCatalogHandlerAt(cfg, trusted, nil, RepoCatalogPath, host)
 }
@@ -160,7 +160,7 @@ func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, h
 			switch state {
 			case "restricted_saml", "restricted_oauth_app":
 				reply := map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")}
-				if orgs.canRenewCLI(state, clientID) {
+				if orgs.canRenewCLI(r, state, clientID) {
 					reply["cli_renew"] = true
 				}
 				historyJSON(w, reply)
@@ -181,10 +181,16 @@ func repoLookupHandlerNoting(cfg transport.Config, trusted func(*http.Request) b
 }
 
 // RepoLookupHandlerWithFixtureGH is the offline fixture seam for the lookup.
-func RepoLookupHandlerWithFixtureGH(cfg transport.Config, trusted func(*http.Request) bool, program, home string) http.Handler {
-	return repoLookupHandler(cfg, trusted, func(ctx context.Context, args ...string) ([]byte, error) {
+func RepoLookupHandlerWithFixtureGH(cfg transport.Config, trusted func(*http.Request) bool, program, home string, renewal ...*nativegh.CodeHost) http.Handler {
+	run := func(ctx context.Context, args ...string) ([]byte, error) {
 		return runRepoGHProgram(ctx, home, program, args...)
-	})
+	}
+	if len(renewal) != 0 {
+		orgs := newGitHubOrgs(run)
+		orgs.cliRenewal = renewal[0].SupportsRenewal
+		return repoLookupHandlerNoting(cfg, trusted, orgs)
+	}
+	return repoLookupHandler(cfg, trusted, run)
 }
 
 // boundGitHubUser checks that the installed gh authorization belongs to this
@@ -395,7 +401,7 @@ func repoLookupHandlerAt(cfg transport.Config, trusted func(*http.Request) bool,
 				break
 			}
 			reply := map[string]any{"schema_version": 1, "full_name": name, "state": "restricted", "restriction": strings.TrimPrefix(state, "restricted_")}
-			if orgs.canRenewCLI(state, clientID) {
+			if orgs.canRenewCLI(r, state, clientID) {
 				reply["cli_renew"] = true
 			} else if state == "restricted_saml" && clientID != "" && clientID == r.Header.Get(githubSiteClientHeader) {
 				reply["site_reconnect"] = true

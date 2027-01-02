@@ -67,7 +67,7 @@ func TestGitHubCLIRenewalUsesTheSameOwnedRelay(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			approved := make(chan struct{})
 			installed := make(chan struct{})
-			c := testCatalog(t, newHome(t), nil, WithGitHubRenewal(true, func(ctx context.Context, repo string, prompt func(string), commit func(func() error) error) error {
+			c := testCatalog(t, newHome(t), nil, WithGitHubRenewal(true, func(ctx context.Context, repo string, _ bool, prompt func(string), commit func(func() error) error) error {
 				if repo != "team/project" {
 					t.Error("renewal did not keep the exact repository")
 				}
@@ -122,7 +122,7 @@ func TestGitHubCLIRenewalUsesTheSameOwnedRelay(t *testing.T) {
 }
 
 func TestGitHubCLIReportsTheNativeSignInChanged(t *testing.T) {
-	c := testCatalog(t, newHome(t), nil, WithGitHubRenewal(true, func(context.Context, string, func(string), func(func() error) error) error {
+	c := testCatalog(t, newHome(t), nil, WithGitHubRenewal(true, func(context.Context, string, bool, func(string), func(func() error) error) error {
 		return nativegh.ErrRenewalChanged
 	}))
 	code, out, raw := call(t, c.Handler(allow), "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "github", "repository": "team/project"})

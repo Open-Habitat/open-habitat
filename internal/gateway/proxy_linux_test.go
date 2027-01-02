@@ -396,6 +396,46 @@ func TestProxyGitHubAppEvidenceUsesSiteConfiguration(t *testing.T) {
 	}
 }
 
+func TestOIDCCodeHostProxy(t *testing.T) {
+	var got atomic.Value
+	got.Store("")
+	h, a := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Header.Get(OIDCCodeHostHeader))
+		_, _ = io.WriteString(w, "{}")
+	}))
+	request := func(method, path, csrf string) int {
+		r := httptest.NewRequest(method, "https://host.test"+path, strings.NewReader(""))
+		r.RequestURI = r.URL.RequestURI()
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
+		r.Header.Set(OIDCCodeHostHeader, "1") // browser bit, not an assertion
+		r.Header.Set("Origin", "https://host.test")
+		r.Header.Set("X-Agent-Host-CSRF", csrf)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := request("GET", integrationLoginPath+"?provider=github", ""); code != 200 || got.Load() != "" {
+		t.Fatalf("GitHub session supplied OIDC marker: %d %q", code, got.Load())
+	}
+	// The binding stays GitHub after OIDC migration.
+	a.cfg.SignIn, a.oidcSource = SignInOIDC, "test-issuer"
+	a.oidc = &oidcProvider{}
+	key := a.cookieKey("browser")
+	s := a.sessions[key]
+	s.method, s.oidcSource = "oidc", a.oidcSource
+	a.sessions[key] = s
+	if code := request("GET", integrationLoginPath+"?provider=github", ""); code != 200 || got.Load() != "1" {
+		t.Fatalf("OIDC session lost marker after migration: %d %q", code, got.Load())
+	}
+	got.Store("")
+	if code := request("POST", integrationLoginPath, "wrong"); code != 403 || got.Load() != "" {
+		t.Fatalf("OIDC write without CSRF reached the daemon: %d %q", code, got.Load())
+	}
+	if code := request("GET", "/api/v1/schedules", ""); code != 200 || got.Load() != "" {
+		t.Fatalf("OIDC marker reached an unrelated route: %d %q", code, got.Load())
+	}
+}
+
 func TestProxyEventsAdditionOptInQuery(t *testing.T) {
 	var gotQuery string
 	h, _ := proxyFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

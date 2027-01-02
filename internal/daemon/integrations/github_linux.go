@@ -9,10 +9,15 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/nativegh"
+	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
 const GitHub Provider = "github"
 const GitHubPath = "/api/v1/integrations/github"
+
+func githubCodeHostSession(r *http.Request) bool {
+	return r.Header.Get("X-Agent-Host-Local-Passkey") == "1" || transport.OIDCCodeHost(r)
+}
 
 // A silent or interactive process must not hold the native login slot for
 // the full device window, which is for the person's approval after the code.
@@ -30,7 +35,7 @@ type GitHubCodeHost interface {
 }
 
 func (c *Catalog) githubRequest(w http.ResponseWriter, r *http.Request) {
-	if c.github == nil || r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
+	if c.github == nil || !githubCodeHostSession(r) || r.Method == http.MethodDelete && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
 		fail(w, 403, "cross_user_denied")
 		return
 	}
@@ -79,13 +84,13 @@ func WithGitHubCodeHost(host GitHubCodeHost) func(*Catalog) {
 	return func(c *Catalog) { c.github = host }
 }
 
-type gitHubRenewal func(context.Context, string, func(string), func(func() error) error) error
+type gitHubRenewal func(context.Context, string, bool, func(string), func(func() error) error) error
 
 func WithGitHubRenewal(site bool, renew gitHubRenewal) func(*Catalog) {
 	return func(c *Catalog) { c.githubSite, c.githubRenew = site, renew }
 }
 
-func (c *Catalog) startGitHub(owner, repository string) error {
+func (c *Catalog) startGitHub(owner, repository string, oidc bool) error {
 	r := &c.relay
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -97,7 +102,7 @@ func (c *Catalog) startGitHub(owner, repository string) error {
 	}
 	until := c.now().Add(15 * time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	a := &attempt{owner: owner, id: c.attemptID(), provider: GitHub, relogin: repository != "", state: "starting", cancel: cancel, until: until, done: make(chan struct{})}
+	a := &attempt{owner: owner, id: c.attemptID(), provider: GitHub, relogin: repository != "", repository: repository, state: "starting", cancel: cancel, until: until, done: make(chan struct{})}
 	r.put(a)
 	c.background.Add(1)
 	go func() {
@@ -121,7 +126,7 @@ func (c *Catalog) startGitHub(owner, repository string) error {
 		if repository == "" {
 			_, err = c.github.ConnectDevice(ctx, prompt)
 		} else {
-			err = c.githubRenew(ctx, repository, prompt, func(install func() error) error {
+			err = c.githubRenew(ctx, repository, oidc, prompt, func(install func() error) error {
 				r.mu.Lock()
 				defer r.mu.Unlock()
 				if r.closed || !r.holds(a) || finished(a.state) || ctx.Err() != nil {
@@ -139,6 +144,8 @@ func (c *Catalog) startGitHub(owner, repository string) error {
 			switch {
 			case errors.Is(ctx.Err(), context.DeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
 				a.state, a.failure = "failed", Expired
+			case errors.Is(err, nativegh.ErrRenewalWrongAccount):
+				a.state, a.failure = "failed", AccountMismatch
 			case errors.Is(err, nativegh.ErrRenewalChanged):
 				a.state, a.failure = "failed", SignInChanged
 			case err != nil || ctx.Err() != nil:

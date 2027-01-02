@@ -941,7 +941,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			restricted := make([]map[string]string, 0, len(orgs))
 			for _, o := range orgs {
 				row := map[string]string{"owner": o.Owner, "restriction": o.Kind}
-				if githubOrgs.canRenewCLI("restricted_"+o.Kind, o.clientID) || cfg.Provider == subject.ProviderGitHub && o.Kind == "saml" && o.clientID != "" && o.clientID == r.Header.Get(githubSiteClientHeader) {
+				if githubOrgs.canRenewCLI(r, "restricted_"+o.Kind, o.clientID) || cfg.Provider == subject.ProviderGitHub && o.Kind == "saml" && o.clientID != "" && o.clientID == r.Header.Get(githubSiteClientHeader) {
 					row["reconnect_repository"] = o.Repo
 				}
 				restricted = append(restricted, row)
