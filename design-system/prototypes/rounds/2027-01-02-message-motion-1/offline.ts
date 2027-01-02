@@ -1,0 +1,110 @@
+import { after } from "./clock";
+
+// What the host would answer. The page is one file without a network: an
+// uploaded picture stays in this tab and its address is turned to its bytes.
+let n = 0;
+const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+Object.defineProperty(crypto, "randomUUID", { value: uuid });
+Object.defineProperty(window, "BroadcastChannel", { value: undefined });
+Object.defineProperty(navigator, "clipboard", {
+	value: { writeText: async () => {}, readText: async () => "" },
+});
+window.fetch = async () => new Response("{}", { status: 404 });
+
+const files = new Map<string, string>();
+const address = /^\/api\/v1\/attachments\/([0-9a-f-]{36})(?:\/thumbnail)?$/;
+const bytes = (url: string) => files.get(address.exec(url)?.[1] ?? "") ?? url;
+const put = Element.prototype.setAttribute;
+Element.prototype.setAttribute = function (name: string, value: string) {
+	put.call(this, name, name === "src" ? bytes(value) : value);
+};
+// React sets a mounted picture's address once more, as a property.
+const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
+Object.defineProperty(HTMLImageElement.prototype, "src", {
+	...src,
+	set(value: string) {
+		src.set!.call(this, bytes(value));
+	},
+});
+
+/** An upload of half a second, with the steps a real one reports. */
+class Upload {
+	upload: { onprogress?: (e: { loaded: number }) => void; onload?: () => void } = {};
+	status = 0;
+	response = new ArrayBuffer(0);
+	responseType = "";
+	onload?: () => void;
+	onerror?: () => void;
+	onabort?: () => void;
+	private gone = false;
+	open() {}
+	setRequestHeader() {}
+	getResponseHeader = () => "application/json";
+	abort() {
+		this.gone = true;
+		this.onabort?.();
+	}
+	send(file: File) {
+		const id = uuid();
+		const data = new FileReader();
+		const read = new Promise<void>((ok) => {
+			data.onload = () => {
+				files.set(id, String(data.result));
+				ok();
+			};
+		});
+		data.readAsDataURL(file);
+		const at = (ms: number, fn: () => void) => after(ms, () => this.gone || fn());
+		for (const i of [1, 2, 3])
+			at(i * 110, () => this.upload.onprogress?.({ loaded: (file.size * i) / 4 }));
+		at(440, () => this.upload.onload?.());
+		at(520, () => {
+			void read.then(() => {
+				this.status = 200;
+				this.response = new TextEncoder().encode(
+					JSON.stringify({
+						schema_version: 1,
+						id,
+						path: `/example/attachments/${id}`,
+						content_type: file.type || "application/octet-stream",
+						size: file.size,
+					}),
+				).buffer as ArrayBuffer;
+				this.onload?.();
+			});
+		});
+	}
+}
+window.XMLHttpRequest = Upload as unknown as typeof XMLHttpRequest;
+
+/** A drawn map for the replays; no photograph. */
+export async function picture(): Promise<File> {
+	const c = document.createElement("canvas");
+	c.width = 480;
+	c.height = 320;
+	const g = c.getContext("2d")!;
+	g.fillStyle = "#cfe0c4";
+	g.fillRect(0, 0, 480, 320);
+	g.fillStyle = "#8fb7cf";
+	g.beginPath();
+	g.ellipse(350, 220, 120, 70, -0.3, 0, 7);
+	g.fill();
+	g.fillStyle = "#5f8f5a";
+	for (let i = 0; i < 26; i++) {
+		const x = (i * 97) % 300, y = 20 + ((i * 61) % 260);
+		g.beginPath();
+		g.moveTo(x, y + 26);
+		g.lineTo(x + 11, y);
+		g.lineTo(x + 22, y + 26);
+		g.fill();
+	}
+	g.strokeStyle = "#b4512f";
+	g.lineWidth = 7;
+	g.setLineDash([16, 11]);
+	g.beginPath();
+	g.moveTo(30, 290);
+	g.bezierCurveTo(140, 150, 240, 300, 300, 120);
+	g.stroke();
+	const bytes = Uint8Array.from(atob(c.toDataURL("image/png").split(",")[1]), (x) => x.charCodeAt(0));
+	return new File([bytes], "reitti.png", { type: "image/png" });
+}

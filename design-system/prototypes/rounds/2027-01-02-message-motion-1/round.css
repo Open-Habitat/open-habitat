@@ -1,0 +1,380 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 68px;
+	box-sizing: border-box;
+	container: review / inline-size;
+}
+html[data-joined] #root {
+	padding-bottom: 0;
+}
+.review {
+	position: relative;
+	z-index: 5;
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	font-size: var(--ah-size-meta);
+}
+.tools,
+.moments,
+.settings {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.review :is(button, select) {
+	cursor: pointer;
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: 4px 9px;
+	font: inherit;
+	min-height: 30px;
+}
+.review :is(button, select):hover:not(:disabled) {
+	background: var(--ah-hover, var(--ah-surface-2));
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review .main,
+.review [aria-pressed="true"],
+.review .main:hover {
+	background: var(--ah-accent);
+	color: var(--ah-on-accent);
+	border-color: transparent;
+}
+.review .main {
+	font-weight: 650;
+}
+.review :focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+#mix {
+	flex: 1;
+	padding-inline: 4px;
+	font-size: var(--ah-size-ui);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.moments fieldset {
+	display: flex;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.moments button {
+	border-radius: var(--ah-r-md) 0 0 var(--ah-r-md);
+	border-right: 0;
+	white-space: nowrap;
+}
+.moments select {
+	min-width: 0;
+	border-radius: 0 var(--ah-r-md) var(--ah-r-md) 0;
+}
+.moments [data-now] button {
+	background: var(--ah-accent-soft);
+	color: var(--ah-accent-ink);
+}
+.settings {
+	position: absolute;
+	inset: 100% 0 auto;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	box-shadow: 0 10px 20px rgb(0 0 0 / 0.12);
+}
+@container review (max-width: 700px) {
+	.review {
+		padding: 6px 8px;
+		gap: 4px;
+	}
+	.tools {
+		gap: 4px;
+	}
+	.review :is(button, select) {
+		padding: 3px 7px;
+	}
+	#mix {
+		order: -1;
+		flex-basis: 100%;
+		padding-inline: 2px;
+	}
+	.moments {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 4px;
+	}
+	.moments fieldset {
+		flex-direction: column;
+	}
+	.moments button {
+		border: 1px solid var(--ah-line-strong);
+		border-bottom: 0;
+		border-radius: var(--ah-r-md) var(--ah-r-md) 0 0;
+		padding-inline: 1px;
+	}
+	.moments select {
+		width: 100%;
+		padding-inline: 3px;
+		border-radius: 0 0 var(--ah-r-md) var(--ah-r-md);
+	}
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+	background: var(--ah-surface-2);
+}
+.fit {
+	flex: none;
+	height: 100%;
+	position: relative;
+	overflow: hidden;
+}
+.product {
+	position: absolute;
+	left: 0;
+	top: 0;
+	isolation: isolate;
+	contain: layout paint;
+	transform-origin: 0 0;
+	background: var(--ah-bg);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-view-page > .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage[data-still] *,
+.stage[data-still] *::before,
+.stage[data-still] *::after {
+	animation: none !important;
+	transition: none !important;
+}
+.hint {
+	position: fixed;
+	bottom: 78px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 40;
+	max-width: 85vw;
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	font-size: var(--ah-size-ui);
+}
+.keyboard {
+	position: absolute;
+	inset: auto 0 0;
+	height: 291px;
+	box-sizing: border-box;
+	display: grid;
+	align-content: center;
+	gap: 11px;
+	padding: 8px 4px;
+	background: var(--ah-line);
+}
+.keyboard div {
+	display: flex;
+	justify-content: center;
+	gap: 5px;
+}
+.keyboard i {
+	display: grid;
+	place-items: center;
+	width: 29px;
+	height: 42px;
+	border-radius: 5px;
+	background: var(--ah-surface);
+	font: 400 19px var(--ah-font);
+}
+.keyboard .space {
+	width: 190px;
+}
+
+/* ---- what the movements need of the product's own rules ---- */
+.mm-said {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+/* Offsets are read from these, whatever moves on top of them. */
+.product .ah-conversation-stream,
+.product .ah-cq,
+.product .ah-crow,
+.product .ah-message,
+.product .ah-attachment-chip,
+.product .ah-turn-stage,
+.product .ah-crow-stop {
+	position: relative;
+}
+.product :is(.ah-message, .ah-offer, .ah-attachment-chip, .ah-cq-row, .ah-crow-stop) {
+	isolation: isolate;
+}
+/* The composer lies over the conversation that climbs out of its way. */
+.product .ah-composer-stack {
+	position: relative;
+	z-index: 1;
+}
+/* A chip comes from behind the field, and a falling one is larger than its row. */
+.product .ah-composer > .ah-cbox {
+	z-index: 2;
+}
+.product .ah-attachment-chips-draft {
+	overflow: visible;
+	max-height: none;
+}
+.product .ah-crow-send {
+	position: relative;
+	z-index: 1;
+}
+/* The shade of a thing above the table: drawn once, only its opacity moves. */
+.product :is(.ah-message, .ah-offer, .ah-attachment-chip, .ah-turn-strip, .ah-turn-stage, .ah-turn-stopped, .ah-cq-row)::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: 10px;
+	box-shadow:
+		0 18px 34px -8px rgb(0 0 0 / 0.38),
+		0 5px 12px rgb(0 0 0 / 0.16);
+	opacity: 0;
+	pointer-events: none;
+}
+.product .ah-cq-row {
+	position: relative;
+}
+.product :is(.ah-turn-strip, .ah-turn-stage, .ah-turn-stopped)::after {
+	content: none;
+}
+/* The neck between Stop and Send. */
+.product .ah-crow-stop::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: var(--mm-neck, 0);
+	height: 100%;
+	z-index: -1;
+	border-radius: 16px;
+	background: var(--ah-ink);
+	transform-origin: 0 50%;
+	opacity: 0;
+	pointer-events: none;
+}
+.product .ah-crow-stop svg rect {
+	transform-box: fill-box;
+	transform-origin: center;
+}
+.product .ah-offer-title-text {
+	display: inline;
+}
+
+/* ---- pictures of what left or is on its way ---- */
+.mm-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	overflow: hidden;
+	pointer-events: none;
+}
+.mm-clip {
+	position: absolute;
+	overflow: hidden;
+}
+.mm-pos {
+	position: absolute;
+}
+.mm-layer .mm-chain {
+	display: contents !important;
+}
+.mm-layer .mm-chain::before,
+.mm-layer .mm-chain::after {
+	content: none !important;
+}
+.mm-layer .mm-copy {
+	position: absolute !important;
+	inset: 0 auto auto 0 !important;
+	width: 100% !important;
+	max-width: none !important;
+	height: 100% !important;
+	max-height: none !important;
+	margin: 0 !important;
+	box-sizing: border-box;
+}
+.mm-layer .ah-turn-strip.mm-copy {
+	column-gap: var(--ah-turn-column-gap);
+}
+.mm-layer .mm-bare.mm-bare.mm-bare.mm-bare {
+	background: transparent !important;
+	border-color: transparent !important;
+}
+.mm-plate,
+.mm-old {
+	position: absolute;
+	overflow: hidden;
+}
+.mm-caret {
+	position: absolute;
+	left: 0;
+	top: 0;
+	border-inline-start: 2px solid var(--ah-accent);
+	opacity: 0;
+}
+.mm-light {
+	border-radius: 50%;
+	background: var(--ah-ok);
+}
+.mm-ring::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border: 2px solid var(--ah-ok);
+	border-radius: var(--ah-r-xl);
+}
