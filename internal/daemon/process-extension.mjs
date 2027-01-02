@@ -93,9 +93,7 @@ function waitArgvOperands(words) {
 // the managed process group pi-processes kills.
 const waitShells = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'ash', 'fish']);
 const waitShellWaitChannels = new Set(['do_wait', 'kernel_wait4', 'sys_wait4', 'wait4', 'waitpid', 'do_waitpid']);
-const waitShellPipeChannels = new Set(['pipe_read', 'pipe_wait']);
 const waitShellWaitSyscalls = process.arch === 'x64' ? new Set(['61', '247']) : process.arch === 'arm64' ? new Set(['260', '95']) : new Set();
-const waitShellReadSyscalls = process.arch === 'x64' ? new Set(['0', '19', '295']) : process.arch === 'arm64' ? new Set(['63', '65', '69']) : new Set();
 const waitReaders = new Set(['tee', 'jq']);
 const waitJqFlags = new Set(['-r', '--raw-output', '-c', '--compact-output', '-s', '--slurp', '-S', '--sort-keys', '-e', '--exit-status', '-M', '--monochrome-output', '--unbuffered', '-a', '--ascii-output', '-j', '--join-output']);
 function procTreeStat(raw) {
@@ -148,12 +146,11 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
     if (!members) return null;
     for (const member of members) if (member !== pid) queue.push(member);
   }
-  const seen = new Set(), ids = new Set(), waitPipes = new Set(), outputs = [];
+  const seen = new Set(), ids = new Set(), waitPipes = new Set();
   const nodeStarts = new Map(), shellChecks = [];
   let tasks = 0, waits = 0, unresolved = false, onlyWait = true;
-  const readers = [], shellPipeWaits = [];
+  const readers = [];
   const evidenceOut = reportShells ? new Map() : null;
-  let earlyWaitOutput = false, sawShell = false;
   const bounded = async (path, limit) => {
     const file = await open(path, 'r');
     try {
@@ -165,7 +162,7 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
     } finally { await file.close(); }
   };
   const nodePipes = async base => {
-    const readable = new Set(), writable = new Set(), byFd = new Map();
+    const writable = new Set(), byFd = new Map();
     const dir = await opendir(`${base}/fd`);
     try {
       let count = 0;
@@ -183,11 +180,10 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
         const access = parseInt(flagsMatch[1], 8) & 3;
         const pipe = { inode: match[1], read: access !== 1, write: access !== 0 };
         byFd.set(fd, pipe);
-        if (pipe.read) readable.add(match[1]);
         if (pipe.write) writable.add(match[1]);
       }
     } finally { await dir.close().catch(() => {}); }
-    return { readable, writable, byFd };
+    return { writable, byFd };
   };
   try {
     while (queue.length) {
@@ -215,11 +211,9 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           const operands = waitArgvOperands(argv);
           if (!operands.length) return null;
           waits++;
-          if (!argv.includes('--ignore-context-notices') || argv.includes('--progress')) earlyWaitOutput = true;
           if (resolveWaits) {
             const pipes = await nodePipes(base);
             for (const inode of pipes.writable) waitPipes.add(inode);
-            outputs.push({ pid: current, inodes: pipes.writable });
             for (const op of operands) {
               let id = op;
               if (!runPattern.test(op)) {
@@ -235,7 +229,6 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           continue;
         }
         const pipes = await nodePipes(base);
-        outputs.push({ pid: current, inodes: pipes.writable });
         const childPids = [];
         const threads = await opendir(`${base}/task`);
         for await (const thread of threads) {
@@ -250,51 +243,25 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
           }
         }
         if (waitShells.has(name)) {
-          sawShell = true;
           if (shellEvidence) {
             const call = (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/);
             shellChecks.push({ pid: current, stat, pipes, ev: shellEvidence.get(current), call });
             continue;
           }
-          // A shell qualifies only while blocked waiting for a child or for a
-          // specific descriptor fed by one: a stopped shell keeps its syscall,
-          // others name their wait channel. Builtin work beside a wait stays
-          // work, even when an unused inherited pipe descriptor remains open.
+          // A shell qualifies only while blocked in a child-wait, not while
+          // doing builtin work or reading a pipe: output may arrive before
+          // the wait exits, so a reading shell could already be processing it.
           const stopped = stat.state === 'T' || stat.state === 't';
-          let kind = null, pipeFd = null;
-          const callLine = async () => (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/);
+          let waiting = false;
           if (stopped) {
-            const call = await callLine();
-            if (waitShellWaitSyscalls.has(call[0])) kind = 'wait';
-            else if (waitShellReadSyscalls.has(call[0])) {
-              const fd = Number.parseInt(call[1] ?? '', 16);
-              if (Number.isInteger(fd) && fd >= 0 && fd <= 64) { kind = 'pipe'; pipeFd = fd; }
-              else onlyWait = false;
-            } else onlyWait = false;
+            const call = (await bounded(`${base}/syscall`, 128)).trim().split(/\s+/);
+            waiting = waitShellWaitSyscalls.has(call[0]);
           } else {
             const wchan = (await bounded(`${base}/wchan`, 128)).trim();
-            if (waitShellWaitChannels.has(wchan)) kind = 'wait';
-            else if (waitShellPipeChannels.has(wchan)) {
-              const call = await callLine();
-              if (waitShellReadSyscalls.has(call[0])) {
-                const fd = Number.parseInt(call[1] ?? '', 16);
-                if (Number.isInteger(fd) && fd >= 0 && fd <= 64) { kind = 'pipe'; pipeFd = fd; }
-                else onlyWait = false;
-              } else onlyWait = false;
-            } else onlyWait = false;
+            waiting = waitShellWaitChannels.has(wchan);
           }
-          if (kind === 'pipe') {
-            const pipe = pipes.byFd.get(pipeFd);
-            if (!pipe || !pipe.read) { onlyWait = false; kind = null; }
-            else shellPipeWaits.push({ pid: current, inode: pipe.inode });
-          }
-          if (kind && evidenceOut) {
-            const pipe = kind === 'pipe' ? pipes.byFd.get(pipeFd) : null;
-            evidenceOut.set(current, {
-              start: stat.start, children: childPids, kind, fd: pipeFd,
-              inode: pipe?.inode ?? null,
-            });
-          }
+          if (!waiting) onlyWait = false;
+          else if (evidenceOut) evidenceOut.set(current, { start: stat.start, children: childPids, kind: 'wait' });
         } else if (waitReaders.has(name)) {
           if (name === 'jq' && !jqReadsOnlyItsInput(argv)) onlyWait = false;
           const stdin = pipes.byFd.get(0), stdout = pipes.byFd.get(1);
@@ -306,28 +273,11 @@ async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(),
     }
     for (const check of shellChecks) {
       const ev = check.ev;
-      if (!ev || ev.start !== check.stat.start) { onlyWait = false; continue; }
+      if (!ev || ev.start !== check.stat.start || ev.kind !== 'wait') { onlyWait = false; continue; }
       if (ev.children.some(child => !nodeStarts.has(child))) { onlyWait = false; continue; }
-      if (ev.kind === 'wait') {
-        // Frozen corroboration: a shell that left wait to run builtin work
-        // has another syscall or none, never the child-wait syscall.
-        if (!waitShellWaitSyscalls.has(check.call?.[0])) onlyWait = false;
-        continue;
-      }
-      if (ev.kind !== 'pipe') { onlyWait = false; continue; }
-      if (!waitShellReadSyscalls.has(check.call?.[0])) { onlyWait = false; continue; }
-      const pipe = check.pipes.byFd.get(ev.fd);
-      if (!pipe || !pipe.read || pipe.inode !== ev.inode) { onlyWait = false; continue; }
-      shellPipeWaits.push({ pid: check.pid, inode: pipe.inode });
-    }
-    const fedByAnother = (pidWanted, inode) => outputs.some(out =>
-      out.pid !== pidWanted && out.inodes.has(inode));
-    if (earlyWaitOutput && sawShell) {
-      onlyWait = false;
-      if (evidenceOut) evidenceOut.clear();
-    }
-    for (const shell of shellPipeWaits) {
-      if (!fedByAnother(shell.pid, shell.inode)) onlyWait = false;
+      // Frozen corroboration: a shell that left wait to run builtin work has
+      // another syscall or none, never the child-wait syscall.
+      if (!waitShellWaitSyscalls.has(check.call?.[0])) onlyWait = false;
     }
     // Reader processes qualify only when their own standard input is a pipe
     // fed by the wait (directly or through another qualified reader).

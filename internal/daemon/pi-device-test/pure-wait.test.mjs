@@ -87,13 +87,17 @@ test('a live wait tree stops without agreement, and live argv still covers its r
     await hooks.get('session_start')({}, { cwd: dir, sessionManager: { _persist() {}, getBranch: () => [], getSessionId: () => sessionID } });
     const wait = `taskfleet run wait ${ownID} --ignore-context-notices --output json`;
     const script = join(dir, 'wait.sh');
-    await writeFile(script, `#!/bin/sh\nresult=$(${wait})\nprintf '%s\\n' "$result" | tr -d ' ' \n`);
+    await writeFile(script, `#!/bin/sh\n${wait}\nprintf done\\n`);
     await chmod(script, 0o700);
+    const capture = join(dir, 'capture.sh');
+    await writeFile(capture, `#!/bin/sh\nresult=$(${wait})\nprintf '%s\\n' "$result" | tr -d ' ' \n`);
+    await chmod(capture, 0o700);
     for (const [command, observed, automatic] of [
       [wait, ownID, true],
       ['taskfleet run wait helper --ignore-context-notices', ownID, true],
       [`while true; do ${wait}; sleep 1; done`, ownID, true],
       [script, ownID, true],
+      [capture, ownID, false],
       [`${wait} && printf done`, ownID, true],
       [`taskfleet run wait ${otherID} --ignore-context-notices`, otherID, true],
     ]) {
@@ -314,7 +318,7 @@ test('a real process tree decides which wrappers stop without agreement', async 
     // A shell around a wait that can print progress before exiting is not
     // treated as a harmless reader, because it may already have processed
     // progress lines with shell builtins.
-    const progress = await start(`taskfleet run wait ${ownID} --progress --ignore-context-notices; true`);
+    const progress = await start(`taskfleet run wait ${ownID} --progress --ignore-context-notices | (IFS= read -r line; sleep 60)`);
     try {
       await settleList(progress.record, false, 'shell around a progress wait was read as only waiting');
       const refused = await request(path, { op: 'archive_stop', processes: [] });
