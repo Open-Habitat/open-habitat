@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: bug
 reporter: jari
-status: in-progress
+status: testing
 priority: high
 related: ['@handoff-asks-about-own-waits', '@handoff-asks-about-foreign-wait']
 preparation: ready
@@ -24,6 +24,6 @@ This is the third report of the same dialog (`handoff-asks-about-own-waits`, `ha
 
 ## Acceptance Criteria
 
-- [ ] A process whose live process tree is only waiting for Taskfleet runs stops at handoff and archive without a question, whether it was started plainly, behind a `sleep`, or in a shell script that does something afterward.
-- [ ] A process that is doing something else (a build, a server, a test run) still asks, also when it has a wait beside it.
-- [ ] A process stopped this way, whose command was more than a plain wait, is named to the successor with its command and directory.
+- [x] A process whose live process tree is only waiting for Taskfleet runs stops at handoff and archive without a question, whether it was started plainly, behind a `sleep`, or in a shell script that does something afterward.
+- [x] A process that is doing something else (a build, a server, a test run) still asks, also when it has a wait beside it.
+- [x] A process stopped this way, whose command was more than a plain wait, is named to the successor with its command and directory.
