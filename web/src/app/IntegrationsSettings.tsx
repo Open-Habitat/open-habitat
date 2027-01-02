@@ -174,6 +174,7 @@ export function IntegrationsSettings({
   onAgentApproval?: (
     level: Level,
     levelName: string,
+    stillCurrent?: () => boolean,
   ) => Promise<ApprovalHandoverResult>;
 }) {
   const pinPaused = useExperimentPaused("microsoft-folder-pin");
@@ -191,6 +192,11 @@ export function IntegrationsSettings({
     if (list) reported.current?.(list);
   }, [list]);
   const [flow, setFlow] = useState<Flow>();
+  // A handoff belongs to one sign-in flow; closing or replacing the flow
+  // invalidates its late cancellation or conversation result.
+  const flowGeneration = useRef(0);
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
   const [handover, setHandover] = useState<{
     busy?: boolean;
     error?: string;
@@ -496,6 +502,7 @@ export function IntegrationsSettings({
     tenant?: string,
   ) => {
     if (!csrf) return;
+    flowGeneration.current++;
     setHandover(undefined);
     setFlow({
       provider,
@@ -778,6 +785,14 @@ export function IntegrationsSettings({
       return;
     const sent = csrf;
     const v = flow.stage.view;
+    const generation = flowGeneration.current;
+    const attemptId = v.attempt_id;
+    const stillCurrent = () =>
+      alive.current &&
+      current(sent) &&
+      flowGeneration.current === generation &&
+      flowRef.current?.stage.stage === "login" &&
+      flowRef.current.stage.view.attempt_id === attemptId;
     setHandover({ busy: true });
     let cancelledView: LoginView | undefined;
     if (v.attempt_id && v.state !== "none") {
@@ -788,19 +803,18 @@ export function IntegrationsSettings({
         });
       } catch (e) {
         if (!(e instanceof Refused && e.code === "attempt_not_found")) {
-          if (alive.current && current(sent))
-            setHandover({ error: ask.cancelFailed });
+          if (stillCurrent()) setHandover({ error: ask.cancelFailed });
           return;
         }
       }
     }
-    if (!alive.current || !current(sent)) return;
-    const result = await onAgentApproval(level, levelName);
-    if (!alive.current || !current(sent)) return;
+    if (!stillCurrent()) return;
+    const result = await onAgentApproval(level, levelName, stillCurrent);
+    if (!stillCurrent()) return;
     if (result.ok) return;
     if (cancelledView)
       setFlow((f) =>
-        f && f.stage.stage === "login"
+        f && f.stage.stage === "login" && f.stage.view.attempt_id === attemptId
           ? { ...f, stage: { ...f.stage, view: cancelledView } }
           : f,
       );
@@ -839,6 +853,7 @@ export function IntegrationsSettings({
   };
 
   const close = () => {
+    flowGeneration.current++;
     setHandover(undefined);
     const v = flow?.stage.stage === "login" ? flow.stage.view : undefined;
     const changed =

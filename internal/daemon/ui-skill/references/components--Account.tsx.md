@@ -631,6 +631,7 @@ export function AccountSettings({
   onAgentApproval?: (
     level: Level,
     levelName: string,
+    stillCurrent?: () => boolean,
   ) => Promise<ApprovalHandoverResult>;
   noteBusy?: boolean;
   noteProblem?: string;

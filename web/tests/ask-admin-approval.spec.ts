@@ -146,7 +146,7 @@ for (const width of [1280, 390]) {
         draftsClient,
       );
       await expect(panel.getByTestId("copy-message-text")).toContainText(
-        "Agents can read mail, Teams messages, calendar, contacts and files",
+        "Agentti voi lukea postia",
       );
       await expect(
         panel.getByTestId("integration-approval-admin"),

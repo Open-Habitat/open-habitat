@@ -465,3 +465,68 @@ it("keeps the person in place on a failed send and checks the receipt instead of
     expect.anything(),
   );
 });
+
+it("does not treat a lost reply from another handoff intent as this task's receipt", async () => {
+  const start = noteStarter({
+    recovery: "approval-handover",
+    openOnSendFailure: false,
+  });
+  vi.mocked(readSnapshot).mockResolvedValue({
+    ...snapshot(),
+    workspaces: [
+      {
+        workspace_id: "ws_other1234",
+        presence: "present",
+        visibility: "visible",
+        mutation_state: "allowed",
+        facts: [{ source: "filesystem", state: "confirmed" }],
+      },
+      {
+        workspace_id: ws,
+        presence: "present",
+        visibility: "visible",
+        mutation_state: "allowed",
+        facts: [{ source: "filesystem", state: "confirmed" }],
+      },
+    ],
+  } as never);
+  const first = {
+    ...args(),
+    instruction: "Täysi taso",
+    workspaceId: ws,
+    recoveryId: "full",
+  };
+  vi.mocked(send).mockRejectedValueOnce(new Error("lost reply"));
+  await expect(start(first)).rejects.toMatchObject({ stage: "send" });
+  vi.mocked(createTracked).mockClear();
+  vi.mocked(send).mockClear();
+  vi.mocked(sendReceipt).mockClear();
+  const second = {
+    ...args(),
+    instruction: "Vain luku -taso",
+    workspaceId: "ws_other1234",
+    recoveryId: "read",
+  };
+  expect(await start(second)).toBe(true);
+  expect(createTracked).toHaveBeenCalledTimes(1);
+  expect(createTracked).toHaveBeenCalledWith(
+    "ws_other1234",
+    "csrf",
+    expect.any(String),
+    expect.any(Function),
+    undefined,
+    undefined,
+    undefined,
+    expect.anything(),
+  );
+  expect(send).toHaveBeenCalledWith(
+    "pi:example",
+    "Vain luku -taso",
+    expect.any(String),
+    "csrf",
+    undefined,
+    undefined,
+    expect.anything(),
+  );
+  expect(sendReceipt).not.toHaveBeenCalled();
+});

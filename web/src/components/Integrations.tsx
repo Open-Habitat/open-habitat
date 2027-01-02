@@ -1998,7 +1998,7 @@ function readyMessage(approval: MicrosoftApproval): ReadyMessage | undefined {
   return {
     head: `${t.messageIntro}\n\n`,
     url,
-    tail: `\n\n${t.messageLevel(approval.level_name)}\n\n${approval.allows}\n\n${approval.unverified}\n\n${t.messageAppId(approval.client_id)}\n\n${t.messageThanks}`,
+    tail: `\n\n${t.messageLevel(levelName("microsoft", approval.level))}\n\n${t.allows[approval.level]}\n\n${t.unverified}\n\n${t.messageAppId(approval.client_id)}\n\n${t.messageThanks}`,
   };
 }
 

@@ -44,6 +44,7 @@ export function noteStarter(options?: {
     choice,
     source,
     workspaceId,
+    recoveryId,
     current,
     open,
   }: {
@@ -54,6 +55,8 @@ export function noteStarter(options?: {
     source?: ReturnedDraft;
     /** Prefer this eligible workspace over the note starter's usual one. */
     workspaceId?: string;
+    /** Keeps one handoff's lost-reply recovery apart from another's. */
+    recoveryId?: string;
     current: () => boolean;
     open: (workspace: string, agent: string) => void;
   }): Promise<boolean> => {
@@ -61,7 +64,10 @@ export function noteStarter(options?: {
     busy = true;
     let stage: "workspace" | "conversation" | "send" = "workspace";
     const firstMessage = options?.recovery === "first-message";
-    const recoveryKey = `nah:${identity}:${options?.recovery ?? "note-start"}`;
+    const baseRecoveryKey = `nah:${identity}:${options?.recovery ?? "note-start"}`;
+    const recoveryKey = recoveryId
+      ? `${baseRecoveryKey}:${recoveryId}`
+      : baseRecoveryKey;
     let attemptKey: string | undefined;
     try {
       if (binding?.identity !== identity) binding = undefined;

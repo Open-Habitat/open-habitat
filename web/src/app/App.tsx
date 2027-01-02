@@ -4111,7 +4111,9 @@ export function App() {
   );
   const approvalStarting = useRef(false);
   const startApprovalConversation = async (
+    level: Level,
     levelName: string,
+    stillCurrent?: () => boolean,
   ): Promise<ApprovalHandoverResult> => {
     if (approvalStarting.current) return { ok: false, reason: "unavailable" };
     if (aiGap || !identity || !csrf || phase !== "authenticated")
@@ -4250,7 +4252,11 @@ export function App() {
     void startNoteConversation(noteRequest.instruction);
   }, [noteRequest, snapshot, identity, csrf, defaultStart, phase, route]);
   const approvalAgent:
-    | ((level: Level, levelName: string) => Promise<ApprovalHandoverResult>)
+    | ((
+        level: Level,
+        levelName: string,
+        stillCurrent?: () => boolean,
+      ) => Promise<ApprovalHandoverResult>)
     | undefined =
     !syntheticDemo &&
     identity &&
@@ -4258,7 +4264,8 @@ export function App() {
     !aiGap &&
     snapshot?.write_state !== "read_only" &&
     (phase === "authenticated" || phase === "stale")
-      ? (_level, levelName) => startApprovalConversation(levelName)
+      ? (level, levelName, stillCurrent) =>
+          startApprovalConversation(level, levelName, stillCurrent)
       : undefined;
   const settingsView = (
     <AccountSettings

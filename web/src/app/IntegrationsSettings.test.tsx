@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { askAdminText } from "../text/askAdmin";
 import { IntegrationsSettings } from "./IntegrationsSettings";
 
 // Gitea in Asetukset › Koodipalvelut against a stubbed host: what the
@@ -774,8 +775,8 @@ it("shows Microsoft's approval facts in the dialog and opens the ready message",
   await userEvent.click(within(dialog).getByTestId("integration-show-message"));
   const panel = within(dialog).getByTestId("integration-approval-message");
   expect(panel.textContent).toContain(approval.client_id);
-  expect(panel.textContent).toContain(approval.allows);
-  expect(panel.textContent).toContain(approval.unverified);
+  expect(panel.textContent).toContain(askAdminText.fi.allows.drafts);
+  expect(panel.textContent).toContain(askAdminText.fi.unverified);
   expect(within(panel).getByTestId("copy-message-url").textContent).toBe(
     approval.consent_url,
   );
@@ -826,5 +827,46 @@ it("cancels the browser sign-in before handing over and stays in the dialog with
   expect(onAgentApproval).toHaveBeenCalledWith(
     "drafts",
     "Luonnokset, muu vain luku",
+    expect.any(Function),
   );
+});
+
+it("a late handoff result does not replace a replacement sign-in dialog", async () => {
+  approvalHost();
+  let resolveHandover: (value: { ok: false; reason: "send" }) => void =
+    () => {};
+  const onAgentApproval = vi.fn(
+    () =>
+      new Promise<{ ok: false; reason: "send" }>((resolve) => {
+        resolveHandover = resolve;
+      }),
+  );
+  render(
+    <IntegrationsSettings csrf="session-a" onAgentApproval={onAgentApproval} />,
+  );
+  const tile = await screen.findByTestId("integration-tile-microsoft");
+  await userEvent.click(within(tile).getByTestId("integration-connect-open"));
+  const dialog = await screen.findByTestId("integration-dialog");
+  await userEvent.click(within(dialog).getByTestId("integration-continue"));
+  await within(dialog).findByTestId("integration-device-code");
+  await userEvent.click(within(dialog).getByTestId("integration-agent-take"));
+  await waitFor(() => expect(onAgentApproval).toHaveBeenCalledTimes(1));
+  await userEvent.click(within(dialog).getByTestId("dialog-close"));
+  await waitFor(() =>
+    expect(screen.queryByTestId("integration-dialog")).toBeNull(),
+  );
+  // Open a replacement sign-in while the old handoff is still pending.
+  await userEvent.click(within(tile).getByTestId("integration-connect-open"));
+  const replacement = await screen.findByTestId("integration-dialog");
+  await userEvent.click(
+    within(replacement).getByTestId("integration-continue"),
+  );
+  await within(replacement).findByTestId("integration-device-code");
+  await act(async () => {
+    resolveHandover({ ok: false, reason: "send" });
+  });
+  expect(
+    within(replacement).getByTestId("integration-device-code"),
+  ).toBeTruthy();
+  expect(screen.queryByTestId("integration-handover-error")).toBeNull();
 });
