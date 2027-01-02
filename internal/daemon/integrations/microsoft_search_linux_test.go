@@ -301,10 +301,13 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 				var out []string
 				for _, tool := range reply.Result.Tools {
 					out = append(out, tool.Name)
+					props, required := tool.InputSchema.Properties, tool.InputSchema.Required
+					if tool.Name == "update-mail-message" && (props["If-Match"].Type != "string" || slices.Contains(required, "If-Match")) {
+						t.Error("update-mail-message must offer an optional If-Match header")
+					}
 					if !slices.Contains(deltaTools, tool.Name) {
 						continue
 					}
-					props, required := tool.InputSchema.Properties, tool.InputSchema.Required
 					for _, cursor := range []string{"token", "skiptoken"} {
 						if props[cursor].Type != "string" || slices.Contains(required, cursor) {
 							t.Errorf("%s: %s must be an optional string cursor", tool.Name, cursor)

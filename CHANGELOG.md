@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.
 - Google Calendar availability checks now tell you when a calendar couldn’t be read, instead of treating it as free. Gmail thread search includes labels from replies as well as the first message.
 - If an upgrade interrupts your agent, its next reply also addresses messages that were queued and saved before the restart, without sending them again.
 - Your agent now schedules archiving when you ask it to archive this conversation, and tells you if it couldn’t schedule it.
