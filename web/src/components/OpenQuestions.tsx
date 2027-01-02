@@ -226,8 +226,7 @@ export function OpenQuestionsList({
     ...questions.filter(
       (q) =>
         ((!q.page?.withdrawn && q.pendingAnswer === undefined) ||
-          hasDraft(q.page) ||
-          q.page?.readOnly) &&
+          hasDraft(q.page)) &&
         !missing.some((draft) => draft.id === q.id),
     ),
     ...missing,

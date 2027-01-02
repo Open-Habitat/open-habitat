@@ -342,8 +342,15 @@ it("draws read-only answers as rows without a press or arrow", () => {
     expect(row.querySelector("button")).toBeNull();
   }
   expect(view.queryAllByTestId("open-question-choice")).toHaveLength(0);
+  expect(view.queryByTestId("open-question-inline-answer")).toBeNull();
   fireEvent.click(view.getByTestId("open-question-details"));
   expect(view.getAllByTestId("open-question-read-choice")).toHaveLength(2);
+  view.rerender(
+    <OpenQuestionsList
+      questions={[{ ...question, pendingAnswer: "Monday" }]}
+    />,
+  );
+  expect(view.queryByTestId("open-question-read-choice")).toBeNull();
 });
 
 it("disables answer rows when the connection is lost", () => {
