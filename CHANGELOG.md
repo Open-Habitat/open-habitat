@@ -17,9 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- The browser check for wrapping code now scrolls up like a reader before pressing **Wrap**, so it checks the button without the conversation jumping back to the latest reply.
 - The dictation shortcut works again when you’re answering an agent’s open question. The workspace icon field still doesn’t take over the shortcut.
-- When you run the browser tests after a Pi update, an old Pi test install is now reported up front instead of making settings and sign-in tests fail.
 - When a shell command times out just as it exits, Pi reports how long it actually ran. An expired Google AI Ultra sign-in also asks you to sign in again without naming a terminal command.
 - When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.
 - Google Calendar availability checks now tell you when a calendar couldn’t be read, instead of treating it as free. Gmail thread search includes labels from replies as well as the first message.
