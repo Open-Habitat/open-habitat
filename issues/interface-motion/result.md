@@ -37,3 +37,37 @@ None of these fails today, because nothing moves there yet.
 Outside git in the conductor's prototype store, `proto/message-motion-1`: `view/` (the 85 s video and the live directions on one page), `lahde/` (the video's sources and checks) and `offline.html` (the round alone).
 
 Checked: `check-round.mjs` (all directions, both themes, 1440 and 390 px); the round's `check-view.mjs` at 390, 760, 900, 1280 and 1920 px, again with the CPU slowed to a sixth; the joined page in a sandboxed frame under the host's content policy at 1280, 900 and 390 px, with typing and a pasted picture; the film against the round's own pictures.
+
+## The sidebar: a new row, archiving, the first message, round 1
+
+Round: `design-system/prototypes/rounds/2027-01-02-sidebar-motion-1`. Its `NOTES.md` has the times, the cost of each part, the recommendation and ideas for 8-13 and 15-18.
+
+**Axis:** when the list moves, and what stands there until then. The language is the chosen one, *Laskeutuu*, in all three.
+
+| Direction | What it decides |
+| --- | --- |
+| 1 Nosto | A leaving row is lifted away and a returning one laid back; the list closes once the hand has been still. |
+| 2 Paikka | The list opens a visible place first and the row falls into it. In the first message: message, then row, then the name typed into it. |
+| 3 Rivillään | The change stays on its row. An archived row dims with its own undo and the list settles when the hand has left; a new conversation is a row from the draft on. |
+
+Today's behaviour and the handoff round's *same row* are comparison states. The three moments can be mixed; the page names the mix in one line.
+
+**Recommended:** mix `1-3-2`. Rows arrive often, so the shortest movement; archiving is done in runs, so nothing moves and each can be undone where it was; a conversation is born seldom, so it may have an order.
+
+**Host data assumed:** nothing new. A synthetic agent stands in for the host.
+
+### Questions for Jari
+
+1. Which mix, read from the page's line?
+2. Does a swipe to the left archive on a phone? It is new; the button stays. Recommended: yes.
+3. Does the undo live on the row until the hand leaves (3), or only in the notice at the top (1, 2)? On a phone the notice is behind the open drawer.
+
+### Found on the way, needed by any implementation
+
+- The list is only as tall as its rows, so the last row is cut while a shorter list is still closing.
+- The notice restores only the latest archived conversation of a run.
+- An undo that takes the archive button's place must not take the second half of a double press.
+
+### Evidence
+
+Outside git in the conductor's prototype store, `proto/sidebar-motion-1`: `view/` (the video and the live directions on one page), `lahde/` (the video's sources and checks) and `offline.html` (the round alone).
