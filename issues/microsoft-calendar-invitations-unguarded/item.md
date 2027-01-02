@@ -1,11 +1,12 @@
 ---
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 type: bug
-status: open
+status: wontfix
 priority: normal
 preparation: pending
 lane: unlaned
+closed: 2027-01-02
 ---
 
 # An agent can send Microsoft calendar invitations without asking
@@ -24,3 +25,9 @@ Creating or changing an event that has other people in it asks the person, as se
 
 - [ ] Creating an event with attendees, or changing one that has or gets them, asks the person first, and is refused where nobody can be asked.
 - [ ] Creating and changing the person's own appointment works without a question, also in a worker.
+
+## Decisions
+
+### 2027-01-02T04:17:59Z · @jari
+
+(via conductor) 2.1.2027: left as it is. An agent sends calendar invitations without asking; the guide goes on asking for care.
