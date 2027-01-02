@@ -2,6 +2,12 @@
 
 The browser reuses GitHub CLI's device authorization; there is no second sign-in route, site OAuth app or operator secret. A new OIDC account can connect GitHub under Code hosts. A GitHub-created account still uses its original numeric GitHub ID. On a confirmed repository SSO refusal, Habitat stages the CLI authorization and installs it only after checking that account, the previous scopes and access to the exact repository. A failed or abandoned renewal leaves the existing local credential in place. A lost start reply is read back from the same browser session, not repeated.
 
+## Verification
+
+- Go race checks passed for the gateway, native `gh`, integration relay, and daemon lookup/snapshot paths. These cover cancellation, expiry, an unchanged live credential after refusal, and the session and disconnect gates.
+- The 64 focused Chromium cases passed across GitHub sign-in and warnings, local passkeys, OIDC sign-in and OIDC Code hosts. The separate repeated CPU/reply-jitter check of the reorganized OIDC cases is pending its browser slot.
+- The fast web check passed (3,331 tests), as did the contracts, catalog, and generated UI reference checks. Astra and then Fable independently checked the final authentication-boundary implementation; no material finding remained after the fixes.
+
 ## Before moving a real organization
 
 Use a disposable migration rehearsal and an organization with SAML SSO enforced. The automated provider is a stand-in; it does not prove that the real organization allows the GitHub CLI OAuth app or that GitHub preserves all other grants when the app changes.
