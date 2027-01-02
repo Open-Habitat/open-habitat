@@ -25,3 +25,7 @@ The chosen movements should feel like one family, never delay a press or move wh
 ### 2027-01-02T08:36:42Z · @jari
 
 (via conductor) 2.1.2027: number 19 joins the work list, the transition of the handoff (@handoff-transition). It is riffed now, beside 3-7.
+
+### 2027-01-02T12:12:11Z · @jari
+
+(via conductor) 2.1.2027 on `2027-01-02-message-motion-1`: **2 Laskeutuu, whole** (2-2-2-2-2) for 3-7. It is built, and its idea (new things are laid down and settle, short, no travel) is the ground for the rest of the work list. Next whole by the conductor's choice: the sidebar, 1, 2 and 14.
