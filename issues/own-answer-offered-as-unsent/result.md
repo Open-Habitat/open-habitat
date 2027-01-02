@@ -10,7 +10,9 @@ The idle regression failed before the repair with the answer already in native h
 
 Astra independently found the corresponding ownership gap on a lost cold-start reply and a refusal that was invisible from the inline field. The command now conveys its outcome before its local held copy is removed, and the card shows the refusal. Follow-up review found the eight-marker cap and a stale empty refusal masking a later real one; both were fixed. The verification receipts are `2027-01-02-llm-review-own-answer-offered-as-unsent` and `2027-01-02-llm-review-own-answer-follow-up`.
 
-`scripts/test-web-fast.sh` passed all 3,332 tests on the rebased branch. The generated UI reference and Project View checks passed.
+The ordering matrix also exposed a different flash: if the receipt arrived first, an older snapshot could briefly offer the same still-open question after its safety copy was already retired. The receipt now keeps the answer out of projections behind its journal position. Newer projections still decide, including an answer taken back with Stop or queue restore.
+
+`scripts/test-web-fast.sh` passed all 3,336 tests on the rebased branch. The generated UI reference and Project View checks passed.
 
 The daemon admits a stopped conversation's answer to its held queue before launching Pi. Native confirmation then waits for the resumed process and its readiness exchange. The browser does not need that confirmation to move on. Typing in an own answer uses the ordinary pre-wake behavior for resting conversations; it does not start every stopped agent whose card is opened. No live startup timings were measured in this run.
 
