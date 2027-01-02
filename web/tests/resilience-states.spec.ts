@@ -4,6 +4,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 import {
   noticeSnapshotChange,
+  openWorkspaceConversations,
   openWorkspacePage,
   startEmptyConversation,
   workspaceId,
@@ -85,6 +86,7 @@ test("@resilience failed reads recover in place without claiming an empty catalo
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await expect(page.getByRole("navigation")).toBeVisible();
+  await page.getByTestId("fold-spaces").click();
   const ordinary = await workspaceId(page, "ordinary-dir");
   const ordinaryRow = () =>
     page.locator("main").getByTestId(`workspace-row-${ordinary}`);
@@ -123,6 +125,7 @@ test("@resilience native discovery error retains previously verified content", a
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  await page.getByTestId("fold-spaces").click();
   const ordinary = await workspaceId(page, "ordinary-dir");
   const withoutMetadata = await workspaceId(page, "without-metadata");
   const row = (id: string) =>
@@ -177,6 +180,7 @@ test("@resilience verified session retains workspaces when Retry fails and the h
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  await page.getByTestId("fold-spaces").click();
   const ordinary = await workspaceId(page, "ordinary-dir");
   const ordinaryRow = () =>
     page.locator("main").getByTestId(`workspace-row-${ordinary}`);
@@ -266,6 +270,7 @@ test("@resilience expired session ends the live stream and reaches login even du
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  await page.getByTestId("fold-spaces").click();
   const ordinary = await workspaceId(page, "ordinary-dir");
   await expect(
     page.locator("main").getByTestId(`workspace-row-${ordinary}`),
@@ -299,6 +304,7 @@ test("@resilience populated native history remains readable during outage", asyn
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceConversations(page, "ordinary-dir");
   await page
     .locator('main [data-testid^="home-conversation-"]')
     .filter({ hasText: "Synteettinen viesti 0" })
@@ -448,6 +454,7 @@ test("@resilience restored network retries a failed read without resending work"
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await expect(page.getByRole("navigation")).toBeVisible();
+  await page.getByTestId("fold-spaces").click();
   const ordinary = await workspaceId(page, "ordinary-dir");
   const ordinaryRow = () =>
     page.locator("main").getByTestId(`workspace-row-${ordinary}`);
@@ -470,6 +477,7 @@ test("@resilience an incomplete catalog does not claim a deep-linked conversatio
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceConversations(page);
   const agentLink = page
     .locator('main [data-testid^="home-conversation-"]')
     .filter({ hasText: "Synteettinen viesti 0" });
@@ -503,6 +511,7 @@ test("@resilience missing and partial observations can be refreshed without a re
   const live = waitForLiveStream(page);
   await page.locator('a[href*="code=42"]').click();
   await live;
+  await page.getByTestId("fold-spaces").click();
   const ordinary = await workspaceId(page, "ordinary-dir");
   const bell = page.getByTestId("status-bell").filter({ visible: true });
   const panel = page.getByTestId("status-panel");

@@ -10,7 +10,7 @@ import {
   pressHeaderRow,
 } from "./conversation-view";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspaceConversations, openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -287,7 +287,8 @@ test("@archive the home card asks without reporting an error and stays enabled",
   await page.setViewportSize({ width: 1440, height: 900 });
   const { id } = await openConversationWithProcesses(page);
   await openWorkspacePage(page, "ordinary-dir");
-  const card = page.getByTestId(`conversation-card-${id}`);
+  await openWorkspaceConversations(page, "ordinary-dir");
+  const card = page.locator(`[data-matter="${id}"]`);
   await expect(card).toBeVisible();
   const archive = card.getByTestId("archive-conversation");
   await expect(archive).toBeEnabled();

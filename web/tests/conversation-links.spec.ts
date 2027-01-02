@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { workspaceId } from "./workspaces";
+import { openFold, openWorkspaceSettings, workspaceId } from "./workspaces";
 
 // Conversation links (conversation-links-prefilled-draft): a link
 // `/new/<workspace>#n=<length>&draft=<message>` opens a new conversation in
@@ -286,6 +286,7 @@ test("@conversation-links a hidden workspace starts anyway and offers to restore
   await allowLinks(page);
   await page.goto("/workspaces");
   const id = await workspaceId(page, WS);
+  await page.getByTestId("fold-spaces").click();
   const row = page.getByTestId(`workspace-row-${id}`);
   await row.click();
   const archived = page.waitForResponse(
@@ -293,6 +294,7 @@ test("@conversation-links a hidden workspace starts anyway and offers to restore
       new URL(r.url()).pathname === "/api/v1/workspaces" &&
       r.request().method() === "POST",
   );
+  await openWorkspaceSettings(page);
   await page
     .getByRole("button")
     .and(page.getByTestId("workspace-archive"))
@@ -306,6 +308,7 @@ test("@conversation-links a hidden workspace starts anyway and offers to restore
   await page.getByTestId("link-restore-workspace").click();
   await expect(notice).toHaveCount(0);
   await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await expect(row).toBeVisible();
 });
 

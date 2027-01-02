@@ -28,12 +28,18 @@ test("@lab a named immediate skill goal converges across tabs during its first t
   const goal = (tab: Page) =>
     tab.getByTestId("landing").getByTestId("starting-goal").first();
   await page.goto(landingURL);
+  const goals = page.getByTestId(`fold-own:${ws.workspace_id}:goals`);
+  if ((await goals.getAttribute("aria-expanded")) !== "true")
+    await goals.click();
   await expect(page).toHaveURL(landingURL);
   // The URL can change before the workspace has loaded its start page.
   // Neither tab is testing cold-render latency.
   await expect(goal(page)).toBeVisible({ timeout: 25_000 });
   const second = await context.newPage();
   await second.goto(landingURL);
+  const secondGoals = second.getByTestId(`fold-own:${ws.workspace_id}:goals`);
+  if ((await secondGoals.getAttribute("aria-expanded")) !== "true")
+    await secondGoals.click();
   await expect(goal(second)).toBeVisible({ timeout: 25_000 });
   const snap = await (await page.request.get("/api/v1/snapshot")).json();
   expect(snap.agents.length).toBeGreaterThanOrEqual(32);

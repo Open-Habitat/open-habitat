@@ -68,6 +68,7 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
     if (surface === "home") {
       await page.getByTestId("place-spaces").click();
       await expect(page.getByTestId("workspaces-page")).toBeVisible();
+      await page.getByTestId("fold-spaces").click();
       plus = page
         .locator("main")
         .getByRole("button")
@@ -85,13 +86,9 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
       plus = page
         .getByRole("button")
         .and(page.getByTestId("conversation-start"));
-      const actions = page
-        .getByRole("group")
-        .and(page.getByTestId("workspace-actions"));
-      // Renaming happens in the workspace strip's name and copying beside
-      // its path, not in this group: start, worktree, multiplayer, GitHub,
-      // hide and delete.
-      await expect(actions.getByRole("button")).toHaveCount(6);
+      const id = new URL(workspaceURL).pathname.split("/").pop() ?? "";
+      await page.getByTestId(`fold-own:${id}:settings`).click();
+      await expect(page.getByTestId("workspace-path")).toBeVisible();
       await expect(
         page
           .getByTestId("workspace-path")
@@ -125,16 +122,17 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
       // Conversation-header return and direct-load routes use the same page.
       await page.locator(".ah-header-workspace").click();
       await expect(page).toHaveURL(workspaceURL);
-      await expect(
-        page.getByRole("group").and(page.getByTestId("workspace-actions")),
-      ).toBeVisible();
+      const id = new URL(workspaceURL).pathname.split("/").pop() ?? "";
+      await expect(page.getByTestId(`fold-own:${id}:settings`)).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      await expect(page.getByTestId("workspace-path")).toBeVisible();
       await page.reload();
-      await expect(
-        page
-          .getByRole("group")
-          .and(page.getByTestId("workspace-actions"))
-          .getByRole("button"),
-      ).toHaveCount(6);
+      await expect(page.getByTestId(`fold-own:${id}:settings`)).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
       await expect(
         page.getByRole("button").and(page.getByTestId("conversation-start")),
       ).toBeEnabled();

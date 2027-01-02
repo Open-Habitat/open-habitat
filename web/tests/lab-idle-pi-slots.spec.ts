@@ -81,6 +81,9 @@ test("@idle-pi-slots idle conversations neither fill the limit nor block deletio
   }
   // Deletion goes through without archiving anything first.
   await page.goto(`/workspaces/${id}`);
+  const settings = page.getByTestId(`fold-own:${id}:settings`);
+  if ((await settings.getAttribute("aria-expanded")) !== "true")
+    await settings.click();
   await page
     .getByRole("button")
     .and(page.getByTestId("delete-workspace"))
@@ -119,6 +122,9 @@ test("@idle-pi-slots running turns hold the limit and block deletion by name", a
 
     // Deletion names each working conversation and links to it.
     await page.goto(`/workspaces/${id}`);
+    const settings = page.getByTestId(`fold-own:${id}:settings`);
+    if ((await settings.getAttribute("aria-expanded")) !== "true")
+      await settings.click();
     await page
       .getByRole("button")
       .and(page.getByTestId("delete-workspace"))

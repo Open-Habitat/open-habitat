@@ -119,6 +119,7 @@ test("@lab @a11y a clone succeeds, is opened from its card and the page passes a
   // A fresh clone gets its first conversation (Jari 16.10.2026).
   await expect(page).toHaveURL(/conversation=pi:/, { timeout: 20000 });
   await page.getByTestId("place-spaces").click();
+  await page.getByTestId("fold-spaces").click();
   const workspace = await workspaceId(page, "last");
   await expect(page.getByTestId(`workspace-row-${workspace}`)).toBeVisible();
   // Opening forgets the finished job, including on returning to its page.

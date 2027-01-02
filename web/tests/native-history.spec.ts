@@ -4,7 +4,7 @@ import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromHeader } from "./archive-proof";
 import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
-import { noticeSnapshotChange } from "./workspaces";
+import { noticeSnapshotChange, openWorkspaceConversations } from "./workspaces";
 
 const host = hostOrigin;
 const agent = "pi:11111111-1111-4111-8111-111111111111";
@@ -279,6 +279,7 @@ test("@native-history warm return paints from cache while revalidating history",
   await page.goto(`/agents/${agent}`);
   await expect(page.locator(".ah-feed li")).toHaveCount(101);
   await page.locator("#main").getByTestId("new-conversation-link").click();
+  await openWorkspaceConversations(page);
   const requests: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/api/v1/")) requests.push(request.url());

@@ -15,6 +15,7 @@ test("@lab home sections, workspace menu and directory creation", async ({
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("workspaces-page")).toBeVisible();
   await expect(page.getByTestId("workspaces-title")).toBeVisible();
+  await page.getByTestId("fold-spaces").click();
   await expect(
     page.locator('[data-testid^="workspace-row-ws_"]').first(),
   ).toBeVisible();

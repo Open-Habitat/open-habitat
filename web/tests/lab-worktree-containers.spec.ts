@@ -15,6 +15,7 @@ test("@worktree-containers containers and sibling worktrees never become workspa
   );
   await page.goto("/workspaces");
   await expect(page.getByTestId("workspaces-title")).toBeVisible();
+  await page.getByTestId("fold-spaces").click();
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   expect(
     snapshot.workspaces.some(
@@ -57,6 +58,7 @@ test("@worktree-containers containers and sibling worktrees never become workspa
     page.locator('[data-testid^="workspace-aurinkokello__"]'),
   ).toHaveCount(0);
   await page.goto(`/workspaces/${repository.workspace_id}`);
+  await page.getByTestId(`fold-own:${repository.workspace_id}:git`).click();
   await expect(
     page
       .getByRole("region")

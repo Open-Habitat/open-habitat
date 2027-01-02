@@ -1,7 +1,12 @@
 import { labOrigin } from "../test-ports.mjs";
 import { confirmGitIdentity } from "./git-identity-helper";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import {
+  openFold,
+  openWorkspaceChanges,
+  openWorkspaceConversations,
+  openWorkspacePage,
+} from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -22,6 +27,7 @@ test("@lab shell opens conversations from home and keeps narrow navigation reach
     page.locator('[data-testid^="connection-"][data-state]'),
   ).toHaveCount(0);
   await expect(page.locator("main .ah-workspace-card")).toHaveCount(0);
+  await openFold(page, "spaces");
   await expect
     .poll(() => page.locator('[data-testid^="workspace-row-ws_"]').count())
     .toBeGreaterThan(3);
@@ -79,6 +85,7 @@ test("@lab long native title keeps the original accessible at 390px", async ({
   // Grouping follows observed state, so the target is not necessarily first.
   await expect.poll(() => targetId).not.toBe("");
   await page.goto(`/workspaces/${targetWorkspace}`);
+  await openWorkspaceConversations(page);
   const titledLink = page
     .getByRole("link")
     .and(page.getByTestId(`home-conversation-${targetId}`));
@@ -215,6 +222,7 @@ test("@lab cloned GitHub checkout hides publication; local Git checkout keeps it
     await expect(
       page.getByRole("heading").and(page.getByTestId("workspace-title")),
     ).toBeVisible();
+    await openWorkspaceChanges(page, "last");
     await page.locator(".ah-workspace-git").getByRole("button").click();
     await expect(
       page.getByRole("heading").and(page.getByTestId("publish-title")),
@@ -231,6 +239,7 @@ test("@lab cloned GitHub checkout hides publication; local Git checkout keeps it
       page.getByRole("heading").and(page.getByTestId("archive-title")),
     ).toHaveCount(0);
     await page.goto(`/workspaces/${local.workspace_id}`);
+    await openWorkspaceChanges(page, "tilastoharjoitus");
     await page.locator(".ah-workspace-git").getByRole("button").click();
     await expect(
       page.getByRole("heading").and(page.getByTestId("publish-title")),
@@ -246,6 +255,7 @@ test("@lab cloned GitHub checkout hides publication; local Git checkout keeps it
       .getByRole("button")
       .and(page.getByTestId("dialog-close"))
       .click();
+    await openWorkspaceConversations(page, "tilastoharjoitus");
     await expect(
       page.getByTestId("workspace-conversations-empty"),
     ).toBeVisible();

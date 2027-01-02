@@ -9,7 +9,7 @@ import {
   type Page,
   test,
 } from "./worker-host";
-import { workspaceId } from "./workspaces";
+import { openFold, workspaceId } from "./workspaces";
 
 // The person's server browser (experimental) through the real gateway and
 // the real daemon routes and viewer relay. The browser host is the synthetic
@@ -908,6 +908,7 @@ async function converse(page: Page, words: string, workspace = "git-project") {
   const workspaces = page.getByTestId("workspaces-page");
   if (!(await workspaces.isVisible()))
     await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await workspaces.getByTestId(`workspace-start-${id}`).click();
   await page.getByTestId("composer-model-picker").click();
   await page.getByTestId("quick-pick-openai-codex-gpt-6-luna").click();
@@ -934,6 +935,7 @@ test("@panel-memory leaving a conversation gives the browser back and returning 
   // workspace from it to actually leave the browser-owning conversation.
   const other = await workspaceId(page, "ordinary-dir");
   await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await page.getByTestId(`workspace-row-${other}`).click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${other}$`));
   await expect(page.getByTestId("browser-view")).toHaveCount(0);

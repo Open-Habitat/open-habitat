@@ -189,6 +189,7 @@ test("qualified presentation fixture replaces history and reopens the original o
   );
 
   await page.goto(`/workspaces/${workspace}`);
+  await page.getByTestId(`fold-own:${workspace}:open`).click();
   await page.getByTestId("taskfleet-pi-start").click();
   const body = page.getByTestId("taskfleet-pi-conversation");
   await expect(body).toContainText("The trial conversation is unavailable.");

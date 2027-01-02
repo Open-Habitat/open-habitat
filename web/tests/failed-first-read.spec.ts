@@ -1,6 +1,7 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
 import {
+  openFold,
   openWorkspacePage,
   startEmptyConversation,
   workspaceId,
@@ -110,6 +111,7 @@ test("a failed first model read enables the New conversation control without a r
     await route.continue();
   });
   await signIn(page);
+  await openFold(page, "spaces");
   const start = page.getByTestId(
     `workspace-start-${await workspaceId(page, "ordinary-dir")}`,
   );

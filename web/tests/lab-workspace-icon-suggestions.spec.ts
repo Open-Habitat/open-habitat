@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, openWorkspaceSettings } from "./workspaces";
 
 // Model-suggested workspace icons (workspace-icons, experimental; Sirut)
 // through the real gateway and daemon. The lab's synthetic model answers the
@@ -37,6 +37,7 @@ async function session(page: Page) {
 async function openWorkspace(page: Page, name: string) {
   await openWorkspacePage(page, name);
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
+  await openWorkspaceSettings(page);
   return new URL(page.url()).pathname.split("/").pop() ?? "";
 }
 const icons = (page: Page) =>

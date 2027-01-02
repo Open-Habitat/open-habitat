@@ -48,6 +48,9 @@ for (const language of ["fi", "en-US"]) {
       );
       await page.goto(`/workspaces/${workspace.workspace_id}`);
       await expect(page.locator("html")).toHaveAttribute("lang", language);
+      await page
+        .getByTestId(`fold-own:${workspace.workspace_id}:goals`)
+        .click();
       const created = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === "/api/v1/conversations" &&

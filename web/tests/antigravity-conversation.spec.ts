@@ -101,6 +101,8 @@ test.describe("English desktop", () => {
     await expect(page.getByText("Denied", { exact: true })).toBeVisible();
     await expect(page.getByTestId("acp-choice-model")).toHaveValue("model-two");
     await page.goto(workspace);
+    const wsId = workspace.split("/").pop() ?? "";
+    await page.getByTestId(`fold-own:${wsId}:open`).click();
     await expect(
       page.getByTestId("acp-conversation-list").getByRole("link"),
     ).toHaveCount(1);

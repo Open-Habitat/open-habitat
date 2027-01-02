@@ -27,6 +27,7 @@ test("@a11y keyboard navigation places focus on destination and restores account
   await expect(page.locator("main#main")).toBeFocused();
   const name = "ordinary-dir";
   const id = await workspaceId(page, name);
+  await page.getByTestId("fold-spaces").click();
   const workspace = page.getByTestId(`workspace-row-${id}`);
   await workspace.focus();
   await page.keyboard.press("Enter");

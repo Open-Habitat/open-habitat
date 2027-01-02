@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, openWorkspaceSettings } from "./workspaces";
 
 // The workspace model pop-up holds the whole model list. When the list is
 // taller than the window it must scroll inside the pop-up, so that the last
@@ -73,6 +73,7 @@ for (const [width, height] of sizes) {
       await expect(page.getByTestId("workspace-navigation")).toBeAttached();
       if (width < 760) await page.getByTestId("navigation-open").click();
       await openWorkspacePage(page, "ordinary-dir");
+      await openWorkspaceSettings(page, "ordinary-dir");
       await page.getByTestId("strip-model").click();
       const dialog = page.getByTestId("workspace-model-dialog");
       await expect(dialog).toBeVisible();

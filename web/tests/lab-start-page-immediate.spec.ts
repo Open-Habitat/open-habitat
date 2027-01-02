@@ -2,7 +2,12 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openWorkspaceGoals,
+  openWorkspacePage,
+  openWorkspaceSettings,
+  startEmptyConversation,
+} from "./workspaces";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 
@@ -58,9 +63,12 @@ for (const guide of ["default", "none"] as const) {
         } else {
           await openWorkspacePage(page, "aurinkokello");
           if (entry === "worktree") {
+            await openWorkspaceSettings(page, "aurinkokello");
             await page.locator("main").getByTestId("new-worktree").click();
             await expect(page).toHaveURL(/conversation=new-worktree/);
             await expect(page.getByTestId("worktree-intro")).toBeVisible();
+          } else {
+            await openWorkspaceGoals(page, "aurinkokello");
           }
         }
         await expect(page.getByTestId("starting-goal").first()).toBeVisible();

@@ -1,6 +1,6 @@
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspaceConversations, openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -16,6 +16,7 @@ test("@lab a conversation left at its end opens at latest from its workspace pag
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceConversations(page, "aurinkokello");
   const end = async () => {
     await expect(page.getByTestId("stage-reply").last()).toContainText(
       "Viimeisin vastaus on tässä.",
@@ -50,22 +51,21 @@ test("@lab a conversation left at its end opens at latest from its workspace pag
       )
       .toBeLessThan(2);
     await openWorkspacePage(page, "aurinkokello");
+    await openWorkspaceConversations(page, "aurinkokello");
   };
-  const card = (
+  await (
     await nativeConversationLink(
       page,
       page.locator("main"),
       "Avaamisen tarkistus",
     )
-  ).locator(
-    'xpath=ancestor::article[starts-with(@data-testid, "conversation-card-")]',
-  );
-  await card.getByTestId("open-conversation").click();
+  ).click();
   await end();
   await leave();
   // An ended terminal conversation is not in the sidebar's Nyt lists; its
   // workspace page leads to it.
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceConversations(page, "aurinkokello");
   await (
     await nativeConversationLink(
       page,
@@ -150,6 +150,7 @@ test("@lab a controlled conversation left at its end reopens at latest, not an e
       )
       .toBeLessThan(2);
     await openWorkspacePage(page, "aurinkokello");
+    await openWorkspaceConversations(page, "aurinkokello");
     if (from === "home") {
       await (
         await nativeConversationLink(
@@ -157,12 +158,7 @@ test("@lab a controlled conversation left at its end reopens at latest, not an e
           page.locator("main"),
           "Ohjatun avauksen tarkistus",
         )
-      )
-        .locator(
-          'xpath=ancestor::article[starts-with(@data-testid, "conversation-card-")]',
-        )
-        .getByTestId("open-conversation")
-        .click();
+      ).click();
     } else if (from === "sidebar") {
       await page.getByRole("navigation").locator(`a[href="${href}"]`).click();
     } else {

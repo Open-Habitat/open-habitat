@@ -25,6 +25,8 @@ async function openWorkspace(page: Page, name: string) {
   expect(workspace, name).toBeDefined();
   await page.goto(`/workspaces/${workspace.workspace_id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  const fold = page.getByTestId(`fold-own:${workspace.workspace_id}:settings`);
+  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
   return workspace.workspace_id as string;
 }
 

@@ -27,6 +27,7 @@ async function open(page: Page) {
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const nav = page.getByTestId("workspace-navigation");
   const ordinary = await workspaceId(page, "ordinary-dir");
+  await page.getByTestId("fold-spaces").click();
   await page.getByTestId(`workspace-row-${ordinary}`).click();
   await expect(
     page.getByTestId(/^(new-conversation|conversation-start)$/),

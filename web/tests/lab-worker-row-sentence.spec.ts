@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, openWorkspaceSettings } from "./workspaces";
 
 // The worker-row sentence in the rail, through the real gateway, daemon and
 // native Git: a worktree conversation says its work by default,
@@ -34,6 +34,7 @@ test("@worker-row-sentence a worktree conversation in the rail says its work by 
   ).toBeTruthy();
   await page.reload();
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceSettings(page, "aurinkokello");
   const main = page.locator("main");
   await main.getByRole("button").and(page.getByTestId("new-worktree")).click();
   await page

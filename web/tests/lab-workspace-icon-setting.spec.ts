@@ -3,7 +3,11 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openWorkspacePage,
+  openWorkspaceSettings,
+  startEmptyConversation,
+} from "./workspaces";
 
 // Setting the workspace icon from its page (workspace-icons, experimental;
 // proto-workspace-icon-setting's Otsikko) through the real gateway, daemon
@@ -45,6 +49,7 @@ async function git(page: Page, id: string): Promise<GitRead> {
 async function openWorkspace(page: Page, name: string) {
   await openWorkspacePage(page, name);
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
+  await openWorkspaceSettings(page);
   return new URL(page.url()).pathname.split("/").pop() ?? "";
 }
 
@@ -80,6 +85,7 @@ test("@workspace-icons the heading's icon sets the workspace icon and commits on
     ).ok(),
   ).toBeTruthy();
   await page.reload();
+  await openWorkspaceSettings(page);
   await expect(picker).toBeVisible();
   await expect(page.getByTestId("strip-icon")).toBeVisible();
   const before = await git(page, id);

@@ -23,6 +23,7 @@ async function open(page: Page) {
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   const ordinary = await workspaceId(page, "ordinary-dir");
+  await page.getByTestId("fold-spaces").click();
   await page.getByTestId(`workspace-row-${ordinary}`).click();
   await expect(page.getByTestId("conversation-start")).toBeEnabled();
   await expect

@@ -3,7 +3,11 @@ import type { Spinoff } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { createHostTest, expect } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openWorkspaceArchive,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 const captureAlignment = process.env.OH_RESTORE_ALIGNMENT_CAPTURE === "1";
 const capture = process.env.OH_VISUAL_CAPTURE === "1" || captureAlignment;
@@ -123,8 +127,7 @@ test("helpers confirm before archive, stay discoverable, and return without star
   // The archived conversation is found through the shared archive, and its
   // own foot names the helpers it left behind.
   await openWorkspacePage(page, workspaceName);
-  await page.getByTestId("workspace-archive-link").click();
-  await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await openWorkspaceArchive(page, workspaceName);
   const row = page.locator(`[data-matter="${id}"] .ws-line-open`);
   await expect(row).toBeVisible();
   await row.click();
@@ -196,7 +199,7 @@ test("helpers confirm before archive, stay discoverable, and return without star
   await expect(rail).toHaveCount(0);
   await expect(page.getByTestId("archive-notice")).toBeVisible();
   await openWorkspacePage(page, workspaceName);
-  await page.getByTestId("workspace-archive-link").click();
+  await openWorkspaceArchive(page, workspaceName);
   await page.locator(`[data-matter="${id}"] .ws-line-open`).click();
   await expect(page.getByTestId("helper-restore-note")).toHaveCount(0);
   await expect.poll(() => writes).toBe(3);

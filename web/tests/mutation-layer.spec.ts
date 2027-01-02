@@ -1,6 +1,11 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage, workspaceId } from "./workspaces";
+import {
+  openFold,
+  openWorkspacePage,
+  openWorkspaceSettings,
+  workspaceId,
+} from "./workspaces";
 
 // ADR 0023 in the browser: optimistic workspace commands show at once at the
 // live route's latency, confirm from the reply without a snapshot read, say
@@ -20,6 +25,7 @@ async function openWorkspace(page: Page, latency = 0) {
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceSettings(page, "ordinary-dir");
   await expect(page.getByTestId("workspace-archive")).toBeEnabled();
   if (latency) {
     // The live route costs ~0.2 s per round trip through the tunnel.
@@ -195,6 +201,7 @@ test("@mutation-layer a lost reply stays pending until the next read decides", a
   );
   await expect(page.getByTestId("workspace-restore")).toBeVisible();
   await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await expect(page.getByTestId(`workspace-row-${id}`)).toHaveCount(0);
 });
 

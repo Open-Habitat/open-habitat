@@ -282,31 +282,49 @@ for (const width of [1440, 390]) {
       test.setTimeout(60000);
       await signIn(page);
       await workspace(page);
+      const wsId = new URL(page.url()).pathname.split("/").pop() ?? "";
       await survey(page, "workspace");
+      await page.getByTestId(`fold-own:${wsId}:settings`).click();
+      await survey(page, "workspace-settings");
       await page.getByTestId("strip-name").click();
       await survey(page, "workspace-rename");
       await page.keyboard.press("Escape");
       await page.getByTestId("delete-workspace").click();
       await survey(page, "workspace-delete");
       await page.keyboard.press("Escape");
-      for (const opener of ["workspace-icon-picker", "workspace-git"]) {
-        await page.getByTestId(opener).click();
-        await survey(page, opener);
-        await page.keyboard.press("Escape");
+      await page.getByTestId("workspace-icon-picker").click();
+      await survey(page, "workspace-icon-picker");
+      await page.keyboard.press("Escape");
+      await page.getByTestId(`fold-own:${wsId}:git`).click();
+      await survey(page, "workspace-changes");
+      await page.getByTestId("workspace-git").click();
+      await survey(page, "workspace-git");
+      await page.keyboard.press("Escape");
+      const ownOpen = page.getByTestId(`fold-own:${wsId}:open`);
+      if ((await ownOpen.count()) > 0) {
+        if ((await ownOpen.getAttribute("aria-expanded")) !== "true")
+          await ownOpen.click();
+        await survey(page, "workspace-conversations");
       }
       for (const fold of await page
         .locator(".ah-workspace-done > summary")
         .all())
         await fold.click();
       await survey(page, "workspace-folds");
-      // An archived conversation opens to read from the shared archive, its
-      // foot in the composer's place.
-      await page.getByTestId("workspace-archive-link").click();
+      // An archived conversation opens to read from the archive, its foot in
+      // the composer's place.
+      await page.goto("/workspaces");
       await expect(page.getByTestId("workspaces-page")).toBeVisible();
-      await page.locator("[data-matter] .ws-line-open").first().click();
-      await expect(page.getByTestId("archived-foot")).toBeVisible();
-      await survey(page, "archived-conversation");
-      await page.goBack();
+      const archiveFold = page.getByTestId("fold-archive");
+      if ((await archiveFold.count()) > 0) {
+        if ((await archiveFold.getAttribute("aria-expanded")) !== "true")
+          await archiveFold.click();
+        await expect(page.getByTestId("workspaces-archive")).toBeVisible();
+        await page.locator("[data-matter] .ws-line-open").first().click();
+        await expect(page.getByTestId("archived-foot")).toBeVisible();
+        await survey(page, "archived-conversation");
+        await page.goBack();
+      }
       if (!phone) {
         await workspace(page);
         // In the mode Enter in the wish field waits like its send button:

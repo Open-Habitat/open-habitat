@@ -4,7 +4,12 @@ import type { Page } from "@playwright/test";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromConfirmedView } from "./archive-proof";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import {
+  openWorkspaceChanges,
+  openWorkspaceConversations,
+  openWorkspacePage,
+  openWorkspaceSettings,
+} from "./workspaces";
 
 answeringTaskfleet(test);
 
@@ -30,8 +35,9 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  const newWorktree = page.locator("main").getByTestId("new-worktree");
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceSettings(page, "aurinkokello");
+  const newWorktree = page.locator("main").getByTestId("new-worktree");
   await newWorktree.click();
   await expect(page).toHaveURL(/conversation=new-worktree/);
   const picker = page.getByTestId("composer-model-picker");
@@ -80,6 +86,7 @@ test("@draft-model-choice a worktree draft keeps its model until the first messa
   );
 
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceSettings(page, "aurinkokello");
   await newWorktree.click();
   await expect(page).toHaveURL(draftURL);
   await expect(picker).toBeVisible();
@@ -114,6 +121,7 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
   ).toBeTruthy();
   await page.reload();
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceSettings(page, "aurinkokello");
   await page
     .locator("main")
     .getByRole("button")
@@ -257,12 +265,12 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
     path: "test-results-lab/evidence/worktree-agent-desktop-3-merged.png",
   });
 
-  // The workspace page's card says the same.
+  // The workspace page names the same merged worktree in its changes.
   await openWorkspacePage(page, "aurinkokello");
-  const card = main.locator(".ah-home-card", {
-    has: page.locator(".ah-home-card-worktree"),
-  });
-  await expect(card.locator(".ah-home-card-worktree")).toHaveClass(/merged/);
+  await openWorkspaceChanges(page, "aurinkokello");
+  await expect(
+    page.getByTestId("worktrees").locator('[data-state="merged"]'),
+  ).not.toHaveCount(0);
   await page.screenshot({
     path: "test-results-lab/evidence/worktree-agent-desktop-4-page.png",
     fullPage: true,
@@ -270,6 +278,7 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
   await accessible(page, "main");
 
   // A second worktree agent starts empty, not in the one just made.
+  await openWorkspaceSettings(page, "aurinkokello");
   await main.getByRole("button").and(page.getByTestId("new-worktree")).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/conversation=new-worktree/);
@@ -277,10 +286,17 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
 
   // Archiving names the conversation's place, whose directory the daemon
   // checks against the native history.
+  await openWorkspaceConversations(page, "aurinkokello");
+  const row = main
+    .locator("[data-matter]")
+    .filter({
+      has: page.getByTestId("archive-conversation"),
+    })
+    .first();
   await archiveFromConfirmedView(page, () =>
-    card.getByRole("button").and(page.getByTestId("archive-conversation")),
+    row.getByRole("button").and(page.getByTestId("archive-conversation")),
   );
-  await expect(main.locator(".ah-home-card-worktree")).toHaveCount(0);
+  await expect(row).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goBack();

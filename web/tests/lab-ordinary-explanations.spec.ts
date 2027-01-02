@@ -309,7 +309,7 @@ for (const width of [1440, 1280, 900]) {
     await page.setViewportSize({ width, height: 900 });
     await signIn(page);
     await openWorkspacePage(page, "aurinkokello");
-    await expect(page.getByTestId("workspace-strip")).toBeVisible();
+    await expect(page.getByTestId("own-page")).toBeVisible();
     await page.clock.install();
     await sweepRegion(page, ".ah-workspace-page", `workspace page ${width}`);
   });

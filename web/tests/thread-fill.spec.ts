@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspaceConversations, openWorkspacePage } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -142,6 +142,7 @@ test("@thread-fill a short conversation sits on the composer and a tall thread s
   // reachable at the top of the scroll range.
   // A terminal history that has ended is reached through the start page.
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceConversations(page, "ordinary-dir");
   await (
     await nativeConversationLink(
       page,

@@ -1,6 +1,7 @@
 import type { Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
+import { openWorkspaceConversations } from "./workspaces";
 
 // The page holds the conversations it has shown. While another agent of the
 // person writes, each write is answered by a snapshot, and the page used to
@@ -104,6 +105,7 @@ test("@browser-conversation a held conversation is not read while another agent 
   // can step past the synthetic document's first entry into the page
   // visited before it.
   await page.getByTestId("conversation-workspace").click();
+  await openWorkspaceConversations(page);
   const heldRow = page.getByTestId(`home-conversation-${held}`);
   await expect(heldRow).toBeVisible();
   await heldRow.click();

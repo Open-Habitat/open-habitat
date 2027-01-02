@@ -1,7 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { noticeSnapshotChange, openWorkspacePage } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openFold,
+  openWorkspacePage,
+  openWorkspaceSettings,
+} from "./workspaces";
 
 const host = hostOrigin;
 test.use({
@@ -106,6 +111,7 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
       .locator("main h1")
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
   ).toBeLessThanOrEqual(32);
+  await openWorkspaceSettings(page, "git-project");
   await expect(
     page.getByTestId("workspace-path").locator("code"),
   ).toContainText("/src/git-project");
@@ -134,6 +140,7 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
   await openWorkspacePage(page, "ordinary-dir");
   await expect(page.locator("main h1")).toHaveText("ordinary-dir");
   await openWorkspacePage(page, "without-metadata");
+  await openWorkspaceSettings(page, "without-metadata");
   await expect(
     page.getByTestId("workspace-path").locator("code"),
   ).toContainText("/src/without-metadata");
@@ -157,6 +164,7 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
     .getByTestId("place-spaces")
     .click();
   await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await openFold(page, "spaces");
   await expect(
     page
       .locator('[data-testid^="workspace-row-"]')
@@ -216,6 +224,7 @@ test("@workspace-slice confirmed empty, missing, failure, partial and deep link 
   const deep = new URL(page.url()).pathname;
   await scenario(page, "empty");
   await page.goto("/workspaces");
+  await openFold(page, "spaces");
   await expect(page.getByTestId("workspaces-page-empty")).toBeVisible();
   await shot(page, "empty");
   await page.goto(deep);
@@ -236,11 +245,12 @@ test("@workspace-slice confirmed empty, missing, failure, partial and deep link 
   await shot(page, "error");
   await scenario(page, "partial");
   await page.goto("/workspaces");
+  await openFold(page, "spaces");
   const partialRow = page
     .locator('[data-testid^="workspace-row-"]')
     .filter({ hasText: "uncertain" });
   await expect(partialRow).toBeVisible();
-  await expect(page.getByTestId("workspaces-summary")).toBeVisible();
+  await expect(page.getByTestId("fold-spaces")).toBeVisible();
   await shot(page, "partial");
   await partialRow.click();
   await expect(
@@ -291,6 +301,7 @@ test("@workspace-slice identity isolation, forged headers, expiry and loading", 
     await scenario(pa, "delay");
     await pa.goto("/workspaces");
     await expect(pa.locator(".ah-landing").getByRole("status")).toBeVisible();
+    await pa.getByTestId("fold-spaces").click();
     await expect(
       pa
         .locator('[data-testid^="workspace-row-"]')

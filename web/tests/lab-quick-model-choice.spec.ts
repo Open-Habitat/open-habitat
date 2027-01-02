@@ -2,7 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openWorkspacePage,
+  openWorkspaceSettings,
+  startEmptyConversation,
+} from "./workspaces";
 
 test.use({
   baseURL: labOrigin,
@@ -26,6 +30,7 @@ async function signIn(page: Page) {
 
 async function openWorkspace(page: Page) {
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceSettings(page);
   await expect(page.getByTestId("strip-model")).toBeVisible();
   return new URL(page.url()).pathname;
 }

@@ -10,6 +10,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 import {
   noticeSnapshotChange,
+  openWorkspaceConversations,
   openWorkspacePage,
   startEmptyConversation,
 } from "./workspaces";
@@ -480,22 +481,21 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   phase = "spinoff";
   await refresh();
   await expect(worker).toBeVisible();
-  const homeCard = page
-    .getByTestId(/^conversation-card-/)
-    .and(page.locator(`[data-agent-id="${agentId}"]`));
   await openWorkspacePage(page, "ordinary-dir");
-  await expect(page.locator(".ah-home-card").first()).toBeVisible();
+  await openWorkspaceConversations(page, "ordinary-dir");
+  const homeCard = page.locator(`main [data-matter="${agentId}"]`);
   await expect(homeCard).toBeVisible();
   phase = "question";
   await noticeSnapshotChange(page);
-  await expect(homeCard.getByTestId("open-conversation")).toBeVisible();
+  await expect(
+    homeCard.getByTestId(`home-conversation-${agentId}`),
+  ).toBeVisible();
   await expect(
     page
       .getByRole("navigation")
       .getByTestId("agent-link")
       .and(page.locator(`a[href*="conversation=${agentId ?? ""}"]`)),
   ).toBeVisible();
-  await expect(page.locator(".ah-home-card-waiting_background")).toHaveCount(0);
   phase = "working";
   await page.goto(agentUrl);
   await noticeSnapshotChange(page);

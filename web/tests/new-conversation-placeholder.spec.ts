@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage, workspaceId } from "./workspaces";
+import { openFold, openWorkspacePage, workspaceId } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -203,6 +203,7 @@ for (const entry of ["workspace", "sidebar", "workspaces"] as const) {
     else {
       const ordinary = await workspaceId(page, "ordinary-dir");
       await page.goto("/workspaces");
+      await openFold(page, "spaces");
       plus = page.getByTestId(`workspace-start-${ordinary}`);
     }
     const create = await holdCreation(page);

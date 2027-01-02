@@ -14,6 +14,7 @@ async function openWorkspaces(page: Page) {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
+  await page.getByTestId("fold-spaces").click();
   await expect(row(page, "ordinary-dir")).toBeVisible();
 }
 

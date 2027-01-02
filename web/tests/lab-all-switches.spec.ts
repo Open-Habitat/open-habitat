@@ -409,7 +409,7 @@ for (const width of [1440, 390]) {
       .first()
       .click();
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
-    await page.getByTestId("workspaces-archive-jump").click();
+    await page.getByTestId("fold-archive").click();
     const filter = page.getByTestId("workspaces-archive-workspace");
     await filter.selectOption(site.workspace_id);
     const archivedRow = page.locator(`[data-matter="${archivedId}"]`);

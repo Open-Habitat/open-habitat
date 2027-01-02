@@ -233,6 +233,10 @@ test("@workspace-slice browser retains workspaces past 512 in a partial snapshot
     });
   });
   await page.reload();
+  await expect(page.getByTestId("fold-spaces")).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByTestId("fold-spaces").click();
   // Wait for the large authenticated snapshot to finish validation/rendering;
   // "Ladataan" is an in-progress state, not evidence that the list is empty.
   await expect(page.getByTestId("workspace-row-ws_00000512")).toBeVisible({

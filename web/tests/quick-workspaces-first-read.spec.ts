@@ -19,6 +19,7 @@ test("starting in an explicitly chosen unused workspace makes no usage claim", a
   page,
 }) => {
   await signIn(page);
+  await page.getByTestId("fold-spaces").click();
   const row = page
     .getByTestId(/^workspace-row-/)
     .filter({ hasText: "without-metadata" });

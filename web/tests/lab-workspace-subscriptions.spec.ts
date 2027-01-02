@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { labOrigin } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { startEmptyConversation, workspaceId } from "./workspaces";
+import { openFold, startEmptyConversation, workspaceId } from "./workspaces";
 
 const test = createHostTest(true, { BROWSER_HOST_SUBSCRIPTIONS: "1" });
 test.use({
@@ -139,6 +139,7 @@ for (const width of [1280, 390]) {
           .filter({ visible: true })
           .click();
       }
+      await openFold(page, "spaces");
       await workspaces.getByRole("link", { name: /^aurinkokello\b/ }).click();
     };
     const newConversation = () =>

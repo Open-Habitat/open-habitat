@@ -3,7 +3,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expectPhoneMenuPanel } from "./conversation-view";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspaceGoals, openWorkspacePage } from "./workspaces";
 
 // The workspace page shows the repository's start page (Esittely), and a
 // goal chosen there lands in a new conversation with its request already in
@@ -30,6 +30,7 @@ for (const [width, theme] of [
       if (r.method() === "POST") writes.push(new URL(r.url()).pathname);
     });
     await openWorkspacePage(page, "aurinkokello");
+    await openWorkspaceGoals(page, "aurinkokello");
     const landing = page.getByTestId("landing");
     await expect(landing).toBeVisible();
     // Repository-authored content is shown unchanged.
@@ -46,11 +47,6 @@ for (const [width, theme] of [
       "true",
     );
     await expect(landing.getByTestId("starting-goal")).toHaveCount(6);
-    // The landing comes before Git and the conversations.
-    const landingBox = await landing.boundingBox();
-    const openBox = await page.getByTestId("open-conversations").boundingBox();
-    if (!landingBox || !openBox) throw new Error("landing or list missing");
-    expect(landingBox.y + landingBox.height).toBeLessThanOrEqual(openBox.y);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -98,6 +94,7 @@ for (const [width, theme] of [
 
     // Without a start page the landing offers to write one.
     await openWorkspacePage(page, "muistiinpanot");
+    await openWorkspaceGoals(page, "muistiinpanot");
     await expect(page.getByTestId("landing-absent")).toBeVisible();
     await expect(page.getByTestId("landing")).toHaveCount(0);
     const absentAudit = await new AxeBuilder({ page })

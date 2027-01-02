@@ -665,6 +665,7 @@ test("@queued-send Luo työtila gives the new workspace one conversation with fo
   await expect(editor(page)).toBeFocused();
   const wsId = new URL(page.url()).pathname.split("/").pop();
   await page.goto("/workspaces");
+  await page.getByTestId("fold-spaces").click();
   await expect(
     page.locator("main").getByTestId(`workspace-row-${wsId}`),
   ).toBeVisible();

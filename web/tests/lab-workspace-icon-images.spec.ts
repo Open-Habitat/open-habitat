@@ -2,7 +2,11 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage, workspaceId } from "./workspaces";
+import {
+  openWorkspacePage,
+  openWorkspaceSettings,
+  workspaceId,
+} from "./workspaces";
 
 // Real gateway/daemon, synthetic model and homes: references must preview as
 // inert images and selection must survive a reload as a repository icon.
@@ -17,6 +21,7 @@ test("@workspace-icons another workspace logo and an attached image can be selec
   // The repository logo must reach the tool-free model as content and
   // return through the ordinary logo preview, not another workspace's image.
   await openWorkspacePage(page, "kotisivu");
+  await openWorkspaceSettings(page);
   await page.getByTestId("workspace-icon-picker").click();
   await page.getByTestId("workspace-icon-ask-model").click();
   const row = page.getByTestId("workspace-icon-suggestions");
@@ -41,6 +46,7 @@ test("@workspace-icons another workspace logo and an attached image can be selec
       response.request().postDataJSON()?.workspace_id === targetID,
   );
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceSettings(page);
   await targetAnswer;
   await expect(row).toHaveAttribute("data-state", "done");
   await row.getByTestId("workspace-icon-wish").fill("kotisivu logo");
@@ -72,6 +78,7 @@ test("@workspace-icons another workspace logo and an attached image can be selec
     page.locator('[data-testid="archive-notice"][data-kind="workspace-icon"]'),
   ).toBeVisible();
   await page.reload();
+  await openWorkspaceSettings(page);
   const head = page.getByTestId("workspace-icon-picker");
   await expect
     .poll(() =>

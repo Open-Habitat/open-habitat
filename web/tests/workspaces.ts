@@ -87,3 +87,61 @@ async function workspaceIdFor(page: Page, name: string) {
   if (!workspace) throw new Error(`workspace ${name} missing`);
   return workspace.workspace_id;
 }
+
+/** Opens one of the page's closed parts, leaving it open as the person did. */
+export async function openFold(page: Page, id: string) {
+  const button = page.getByTestId(`fold-${id}`);
+  await button.waitFor();
+  if ((await button.getAttribute("aria-expanded")) !== "true")
+    await button.click();
+}
+
+function currentWorkspaceId(page: Page, name?: string) {
+  return name
+    ? workspaceId(page, name)
+    : Promise.resolve(
+        /\/workspaces\/(ws_[^?/]+)/.exec(new URL(page.url()).pathname)?.[1] ??
+          "",
+      );
+}
+
+export async function openWorkspaceSettings(page: Page, name?: string) {
+  const id = await currentWorkspaceId(page, name);
+  if (!id) throw new Error("not on a workspace page");
+  await openFold(page, `own:${id}:settings`);
+}
+
+export async function openWorkspaceChanges(page: Page, name?: string) {
+  const id = await currentWorkspaceId(page, name);
+  if (!id) throw new Error("not on a workspace page");
+  await openFold(page, `own:${id}:git`);
+}
+
+export async function openWorkspaceGoals(page: Page, name?: string) {
+  const id = await currentWorkspaceId(page, name);
+  if (!id) throw new Error("not on a workspace page");
+  await openFold(page, `own:${id}:goals`);
+}
+
+export async function openWorkspaceArchive(page: Page, name?: string) {
+  const id = await currentWorkspaceId(page, name);
+  if (!id) throw new Error("not on a workspace page");
+  await openFold(page, `own:${id}:archive`);
+}
+
+export async function openWorkspaceConversations(page: Page, name?: string) {
+  const id = await currentWorkspaceId(page, name);
+  if (!id) throw new Error("not on a workspace page");
+  for (const key of [`own:${id}:waits`, `own:${id}:open`]) {
+    const button = page.getByTestId(`fold-${key}`);
+    if ((await button.count()) === 0) continue;
+    if ((await button.getAttribute("aria-expanded")) !== "true")
+      await button.click();
+  }
+}
+
+export async function openWorkspaceWaits(page: Page, name?: string) {
+  const id = await currentWorkspaceId(page, name);
+  if (!id) throw new Error("not on a workspace page");
+  await openFold(page, `own:${id}:waits`);
+}

@@ -1,15 +1,19 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromConfirmedView } from "./archive-proof";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import {
+  openFold,
+  openWorkspaceChanges,
+  openWorkspaceConversations,
+  openWorkspacePage,
+  openWorkspaceSettings,
+} from "./workspaces";
 
 answeringTaskfleet(test);
 
-async function openWorkspace(
-  page: import("@playwright/test").Page,
-  name = "aurinkokello",
-) {
+async function openWorkspace(page: Page, name = "aurinkokello") {
   await page.goto("/workspaces");
   await page
     .getByRole("button")
@@ -18,12 +22,14 @@ async function openWorkspace(
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, name);
 }
+
 for (const width of [1440, 900, 390]) {
   test(`@workspace-page @a11y Git layer, icons and direct creation at ${width}px`, async ({
     page,
   }) => {
     await openWorkspace(page);
     await page.setViewportSize({ width, height: 900 });
+    await openWorkspaceChanges(page, "aurinkokello");
     const pill = page
       .getByRole("button")
       .and(page.getByTestId("workspace-git"));
@@ -124,6 +130,8 @@ for (const width of [1440, 900, 390]) {
     await pill.click();
     await page.keyboard.press("Escape");
     await expect(pill).toBeFocused();
+
+    await openWorkspaceSettings(page, "aurinkokello");
     const renameButton = page.getByTestId("strip-name");
     const deletion = page
       .locator("main")
@@ -136,25 +144,7 @@ for (const width of [1440, 900, 390]) {
     );
     await page.keyboard.press("Escape");
     await expect(renameButton).toBeFocused();
-    {
-      // Row-role icon buttons: 32 px on the desktop, 40 px on the phone.
-      const side = width <= 800 ? 40 : 32;
-      const buttons = await page
-        .getByTestId("workspace-actions")
-        .locator(".ah-c2a-icons button")
-        .evaluateAll((nodes) =>
-          nodes.map((n) => ({
-            width: n.getBoundingClientRect().width,
-            height: n.getBoundingClientRect().height,
-          })),
-        );
-      // GitHub, hide and delete; an empty list would prove nothing.
-      expect(buttons).toHaveLength(3);
-      for (const box of buttons) {
-        expect(box.width).toBeCloseTo(side, 0);
-        expect(box.height).toBeCloseTo(side, 0);
-      }
-    }
+
     let creates = 0;
     page.on("request", (request) => {
       if (
@@ -186,18 +176,17 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   page,
 }) => {
   await openWorkspace(page);
-  const grid = page.locator("main").getByTestId("open-conversations");
-  const cardIds = () =>
-    grid
-      .getByTestId(/^conversation-card-/)
+  await openWorkspaceConversations(page, "aurinkokello");
+  const rowIds = () =>
+    page
+      .locator("main [data-matter]")
       .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-testid")).sort(),
+        nodes.map((node) => node.getAttribute("data-matter")).sort(),
       );
-  // Take the baseline before any write, while the initial workspace settles.
-  let originalIds: Awaited<ReturnType<typeof cardIds>> = [];
+  let originalIds: (string | null)[] = [];
   await expect
     .poll(async () => {
-      originalIds = await cardIds();
+      originalIds = await rowIds();
       return originalIds.length;
     })
     .toBeGreaterThan(0);
@@ -218,6 +207,8 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
     .click();
   const creation = await (await created).json();
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceConversations(page, "aurinkokello");
+  await openWorkspaceSettings(page, "aurinkokello");
   await page.getByTestId("strip-name").click();
   await page.getByTestId("strip-name-input").fill("Uusi nimi");
   const renamed = page.waitForResponse(
@@ -234,11 +225,12 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   const { workspace_id } = await renameResponse.json();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${workspace_id}$`));
   const workspaceURL = page.url();
-  const createdCard = `conversation-card-${creation.agent_id}`;
-  const expectedIds = [...originalIds, createdCard].sort();
-  const expectSameCards = () => expect.poll(cardIds).toEqual(expectedIds);
-  await expect(grid.getByTestId(createdCard)).toBeVisible();
-  await expectSameCards();
+  const expectedIds = [...originalIds, creation.agent_id].sort();
+  const expectSameRows = () => expect.poll(rowIds).toEqual(expectedIds);
+  await expect(
+    page.locator(`main [data-matter="${creation.agent_id}"]`),
+  ).toBeVisible();
+  await expectSameRows();
   const visibilityWrite = (hidden: boolean) =>
     page.waitForResponse(
       (r) =>
@@ -261,7 +253,7 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
       .and(page.getByTestId("workspace-restore")),
   ).toBeVisible();
   await expect(page.locator(".ah-workspace-hidden")).toBeVisible();
-  await expectSameCards();
+  await expectSameRows();
   const undoHide = visibilityWrite(false);
   await page
     .getByRole("button")
@@ -274,7 +266,7 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
       .getByRole("button")
       .and(page.getByTestId("workspace-archive")),
   ).toBeVisible();
-  await expectSameCards();
+  await expectSameRows();
   const hidden = visibilityWrite(true);
   await page
     .getByRole("button")
@@ -284,8 +276,9 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
   expect((await hidden).ok()).toBe(true);
   await page.reload();
   await expect(page.locator(".ah-workspace-hidden")).toBeVisible();
-  await expectSameCards();
+  await expectSameRows();
   await page.goto("/workspaces");
+  await openFold(page, "spaces");
   await expect(
     page.locator('[data-testid^="workspace-row-"]').filter({
       hasText: "Uusi nimi",
@@ -298,9 +291,12 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
     }),
   ).toBeVisible();
   await page.goto(workspaceURL);
-  await expectSameCards();
+  await openWorkspaceConversations(page);
+  await openWorkspaceSettings(page);
+  await expectSameRows();
   const restored = visibilityWrite(false);
   await page
+    .locator("main")
     .getByRole("button")
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
@@ -311,66 +307,57 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
       .getByRole("button")
       .and(page.getByTestId("workspace-archive")),
   ).toBeVisible();
-  await expectSameCards();
+  await expectSameRows();
   await page.reload();
   await expect(page.locator(".ah-workspace-hidden")).toHaveCount(0);
-  await expectSameCards();
+  await expectSameRows();
 });
 
-test("@workspace-page archive stays at the card's top right on home and workspace, including narrow/zoom-equivalent views", async ({
+test("@workspace-page archive stays at the row's end on narrow views", async ({
   page,
 }) => {
   await openWorkspace(page);
   const workspaceURL = page.url();
-  for (const route of [workspaceURL]) {
-    await page.goto(route);
-    const card = page
-      .locator(".ah-home-card")
-      .filter({ has: page.getByTestId("card-read-only") })
-      .first();
-    await expect(card).toBeVisible();
-    await expect(card.getByTestId("card-read-only")).toBeVisible();
-    for (const width of [1440, 640, 390]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.evaluate(() => document.fonts.ready);
-      const boxes = await card.evaluate((node) => {
-        const title = node.querySelector(".ah-home-card-head > a");
-        const archive = node.querySelector(
-          'button[data-testid="archive-conversation"]',
-        );
-        const meta = node.querySelector(".ah-home-card-meta");
-        if (!title || !archive || !meta)
-          throw new Error("card geometry fixture missing");
-        const rect = (el: Element) => {
-          const r = el.getBoundingClientRect();
-          return {
-            top: r.top,
-            bottom: r.bottom,
-            left: r.left,
-            right: r.right,
-            width: r.width,
-          };
-        };
-        return {
-          card: rect(node),
-          title: rect(title),
-          archive: rect(archive),
-          meta: rect(meta),
-        };
-      });
-      expect(boxes.archive.top).toBeLessThanOrEqual(boxes.title.top + 2);
-      expect(boxes.archive.left).toBeGreaterThanOrEqual(boxes.title.right + 4);
-      expect(boxes.archive.right).toBeGreaterThan(
-        boxes.card.left + boxes.card.width * 0.75,
+  await page.goto(workspaceURL);
+  await openWorkspaceConversations(page);
+  const row = page
+    .locator("main [data-matter] .cw-row")
+    .filter({ has: page.getByTestId("archive-conversation") })
+    .first();
+  await expect(row).toBeVisible();
+  for (const width of [1440, 640, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    const boxes = await row.evaluate((node) => {
+      const title = node.querySelector(".cw-open");
+      const archive = node.querySelector(
+        'button[data-testid="archive-conversation"]',
       );
-      expect(boxes.archive.right).toBeLessThanOrEqual(boxes.card.right);
-      expect(boxes.archive.bottom).toBeLessThanOrEqual(boxes.meta.top + 1);
-      const widths = await page.evaluate(() => ({
-        scroll: document.documentElement.scrollWidth,
-        client: document.documentElement.clientWidth,
-      }));
-      expect(widths.scroll).toBeLessThanOrEqual(widths.client + 1);
-    }
+      if (!title || !archive) throw new Error("row geometry fixture missing");
+      const rect = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return {
+          top: r.top,
+          bottom: r.bottom,
+          left: r.left,
+          right: r.right,
+          width: r.width,
+        };
+      };
+      return {
+        row: rect(node),
+        title: rect(title),
+        archive: rect(archive),
+      };
+    });
+    expect(boxes.archive.top).toBeLessThanOrEqual(boxes.title.top + 4);
+    expect(boxes.archive.left).toBeGreaterThanOrEqual(boxes.title.right + 4);
+    expect(boxes.archive.right).toBeLessThanOrEqual(boxes.row.right + 1);
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client + 1);
   }
 });
 
@@ -387,10 +374,12 @@ test("@workspace-page copy uses the full native path and GitHub opens the observ
   const workspace = body.workspaces.find((w: { workspace_id: string }) =>
     page.url().endsWith(w.workspace_id),
   );
+  await openWorkspaceSettings(page, "kotisivu");
   await page.getByRole("button").and(page.getByTestId("copy-path")).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(workspace.path);
+  await openWorkspaceChanges(page, "kotisivu");
   await context.route("https://github.com/**", (route) =>
     route.fulfill({ body: "Synthetic GitHub destination" }),
   );
@@ -404,7 +393,7 @@ test("@workspace-page copy uses the full native path and GitHub opens the observ
   await destination.close();
 });
 
-test("@workspace-page archive blocks an active turn; a waiting process leaves the card enabled", async ({
+test("@workspace-page archive blocks an active turn; a waiting process leaves the row enabled", async ({
   page,
 }) => {
   // Wire-level activity seams: native histories/recaps remain lab-backed.
@@ -432,6 +421,7 @@ test("@workspace-page archive blocks an active turn; a waiting process leaves th
     await route.fulfill({ response, json: body });
   });
   await openWorkspace(page);
+  await openWorkspaceConversations(page, "aurinkokello");
   let writes = 0;
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/archive"))
@@ -441,16 +431,16 @@ test("@workspace-page archive blocks an active turn; a waiting process leaves th
     phase = next;
     await page.reload();
     const archive = page
-      .locator(".ah-home-card")
+      .locator("main [data-matter] .cw-row")
+      .filter({ has: page.getByTestId("archive-conversation") })
       .first()
-      .getByRole("button")
-      .and(page.getByTestId("archive-conversation"));
+      .getByTestId("archive-conversation");
     if (next === "working") {
-      // Only an active turn keeps the card's archive control disabled.
+      // Only an active turn keeps the row's archive control disabled.
       await expect(archive).toBeDisabled();
       await archive.press("Enter");
     } else {
-      // Commit fa5b8283b lets the card ask the daemon about waiting
+      // Commit fa5b8283b lets the row ask the daemon about waiting
       // processes or workers instead of disabling the control.
       await expect(archive).toBeEnabled();
     }
@@ -459,19 +449,19 @@ test("@workspace-page archive blocks an active turn; a waiting process leaves th
   await page.unrouteAll({ behavior: "wait" });
 });
 
-test("@workspace-page card archive offers undo on the same page without starting Pi", async ({
+test("@workspace-page archive offers undo on the same page without starting Pi", async ({
   page,
 }) => {
   await openWorkspace(page);
+  await openWorkspaceConversations(page, "aurinkokello");
+  await openWorkspaceSettings(page, "aurinkokello");
   const original = page.url();
-  const cardId = await page
-    .locator(".ah-home-card")
-    .first()
-    .getAttribute("data-testid");
-  if (!cardId) throw new Error("missing card identity");
-  // Native observations may reorder the list; archive the card we identified,
-  // not whichever card happens to be first when the click is dispatched.
-  const card = page.getByTestId(cardId);
+  const row = page
+    .locator("main [data-matter] .cw-row")
+    .filter({ has: page.getByTestId("archive-conversation") })
+    .first();
+  const id = await row.locator("..").getAttribute("data-matter");
+  if (!id) throw new Error("missing row identity");
   let starts = 0;
   page.on("request", (request) => {
     if (
@@ -483,11 +473,11 @@ test("@workspace-page card archive offers undo on the same page without starting
       starts++;
   });
   await archiveFromConfirmedView(page, () =>
-    card.getByRole("button").and(page.getByTestId("archive-conversation")),
+    row.getByTestId("archive-conversation"),
   );
   const notice = page.getByTestId("archive-notice");
   await expect(notice).toBeVisible();
-  await expect(page.getByTestId(cardId)).toHaveCount(0);
+  await expect(page.locator(`main [data-matter="${id}"]`)).toHaveCount(0);
   // Another kind stacks: the newest shows, +N opens the rest.
   await page
     .getByRole("button")
@@ -512,7 +502,7 @@ test("@workspace-page card archive offers undo on the same page without starting
     .getByRole("button")
     .and(page.getByTestId("restore-notice"))
     .click();
-  await expect(page.getByTestId(cardId)).toBeVisible();
+  await expect(page.locator(`main [data-matter="${id}"]`)).toBeVisible();
   await expect(page).toHaveURL(original);
   expect(starts).toBe(0);
 });

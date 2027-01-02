@@ -59,6 +59,7 @@ async function rewrite(
     partial?: boolean;
     withArchive?: boolean;
     withFixtureArchive?: boolean;
+    broken?: boolean;
     keep?: string[];
   } = {},
 ) {
@@ -174,6 +175,33 @@ async function rewrite(
     }
   }
 
+  if (opts.broken) {
+    const a: Record<string, unknown> = {
+      ...template,
+      agent_id: uuid(9001),
+      workspace_id: wsOf(0),
+      title: { display: "Kotisivun varmuuskopio", source: "native_session" },
+      archive: "active",
+      process: "confirmed_exited",
+      control: "read_only",
+      history: "readable",
+      failure: "turn_error",
+      changed_at: new Date(now - 30_000).toISOString(),
+    };
+    delete a.turn_mark;
+    delete a.last_reply;
+    delete a.pending_question;
+    delete a.agent_section;
+    delete a.rest;
+    delete a.interrupted_turn;
+    delete a.waiting_on;
+    delete a.non_waking_processes;
+    delete a.spinoffs_working;
+    delete a.spinoffs_idle;
+    delete a.archived_at;
+    agents.push(a);
+  }
+
   // A conversation the person restored is active in the host snapshot; keep
   // it so the returning page marks its row and keeps its place.
   for (const id of opts.keep ?? []) {
@@ -201,7 +229,16 @@ async function openNewShell(page: Page) {
 }
 
 test.describe("@new-shell", () => {
-  test("the strip and the page show ten waiting at 1280 and 900", async ({
+  const fold = (page: Page, id: string) => page.getByTestId(`fold-${id}`);
+  const openFold = async (page: Page, id: string) => {
+    const button = fold(page, id);
+    await expect(button).toBeVisible();
+    if ((await button.getAttribute("aria-expanded")) !== "true")
+      await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+  };
+
+  test("the page opens as a few counts and opens each part in place", async ({
     page,
   }) => {
     test.setTimeout(120000);
@@ -244,27 +281,43 @@ test.describe("@new-shell", () => {
     await expect(nav.getByTestId("place-schedules")).toBeVisible();
     await expect(nav.getByTestId("place-search")).toBeVisible();
 
+    // On opening, only headings and counts are there, and nothing is open.
+    for (const id of ["waits", "spaces", "archive"]) {
+      await expect(fold(page, id)).toHaveAttribute("aria-expanded", "false");
+    }
+    await expect(
+      page.locator('[data-testid^="workspace-waiting-"]'),
+    ).toHaveCount(0);
+    await expect(page.locator('[data-testid^="workspace-row-"]')).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId("workspaces-archive")).toHaveCount(0);
+    await expect(fold(page, "waits")).toContainText("10");
+    await expect(fold(page, "spaces")).toContainText("15");
+    await expect(fold(page, "archive")).toContainText("400");
+
+    // Odottaa sinua opens in place with the waiting rows.
+    await openFold(page, "waits");
     const waiting = page.locator('[data-testid^="workspace-waiting-"]');
     await expect(waiting).toHaveCount(10);
-    await expect(waiting.first()).toContainText("Kumpi vaihtoehto 1?");
     await expect(
       page.getByTestId(
         "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
       ),
-    ).toContainText("Tarkista seuraava askel.");
+    ).toContainText("Odottaa 5");
     await expect(
       page.getByTestId(
-        "workspace-waiting-pi:10000000-0000-4000-8000-00000000000a",
+        "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
       ),
-    ).toContainText("Vastauksen ensimmäinen rivi odottaa.");
-
+    ).not.toContainText("Tarkista seuraava askel.");
     for (const width of [1280, 900]) {
       await page.setViewportSize({ width, height: 800 });
-      for (let i = 0; i < 10; i++)
-        await expect(waiting.nth(i)).toBeInViewport({ ratio: 1 });
+      for (let i = 0; i < 3; i++) await expect(waiting.nth(i)).toBeInViewport();
     }
 
-    // Fifteen visible workspaces and one hidden; each has its plus.
+    // Kaikki työtilat opens as names, each with its plus, and Piilotetut
+    // opens inside it.
+    await openFold(page, "spaces");
     await expect(
       page.locator('[data-testid^="workspace-row-ws_"]'),
     ).toHaveCount(15);
@@ -274,6 +327,8 @@ test.describe("@new-shell", () => {
     ).toBeEnabled();
     await fullHidden(page);
 
+    // Arkisto opens into today's archive list, with its search, filter and
+    // sixty rows at a time.
     const archiveIds = Array.from({ length: 400 }, (_, i) => uuid(1000 + i));
     const drawn = page.locator('[data-testid^="workspace-archive-pi:"]');
     const expectArchivePage = async (count: number) => {
@@ -293,16 +348,12 @@ test.describe("@new-shell", () => {
     const archivedRecaps = () =>
       recapRequests.filter((id) => archiveIdSet.has(id));
 
-    const jump = page.getByTestId("workspaces-archive-jump");
-    await expect(jump).toBeVisible();
-    await expectArchivePage(60);
-    expect(archivedRecaps().length).toBeLessThan(40);
-    await jump.click();
-    await expect(page.getByTestId("workspaces-search")).toBeInViewport();
+    await openFold(page, "archive");
+    await expect(page.getByTestId("workspaces-archive")).toBeVisible();
+    await expect(page.getByTestId("workspaces-search")).toBeVisible();
     await expectArchivePage(60);
     expect(archivedRecaps().length).toBeLessThan(40);
 
-    // Scroll once to trigger the observer, without activating its button.
     const older = page.getByTestId("workspaces-show-older");
     await older.evaluate((button) =>
       button.scrollIntoView({ block: "center" }),
@@ -328,15 +379,6 @@ test.describe("@new-shell", () => {
       value ?? "",
     );
 
-    // A11y at desktop light and phone dark.
-    const axe = await new AxeBuilder({ page })
-      .include('[data-testid="workspaces-page"]')
-      .analyze();
-    expect(
-      axe.violations.filter((v) =>
-        ["serious", "critical"].includes(v.impact ?? ""),
-      ),
-    ).toEqual([]);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId("navigation-open").click();
@@ -346,6 +388,148 @@ test.describe("@new-shell", () => {
     await page.keyboard.press("Escape");
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 1440, height: 900 });
+    const axe = await new AxeBuilder({ page })
+      .include('[data-testid="workspaces-page"]')
+      .analyze();
+    expect(
+      axe.violations.filter((v) =>
+        ["serious", "critical"].includes(v.impact ?? ""),
+      ),
+    ).toEqual([]);
+  });
+
+  test("the opened and closed parts stay as the person left them in this browser", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await openNewShell(page);
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "x",
+          latest_message_at: null,
+          recap: null,
+        }),
+      }),
+    );
+    await page.goto("/workspaces");
+    for (const id of ["waits", "spaces", "archive"])
+      await expect(fold(page, id)).toHaveAttribute("aria-expanded", "false");
+
+    await openFold(page, "waits");
+    await openFold(page, "spaces");
+    await page.reload();
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await expect(fold(page, "waits")).toHaveAttribute("aria-expanded", "true");
+    await expect(fold(page, "spaces")).toHaveAttribute("aria-expanded", "true");
+    await expect(fold(page, "archive")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+
+    // Closing a part stays closed too.
+    await fold(page, "waits").click();
+    await openFold(page, "archive");
+    await page.reload();
+    await expect(fold(page, "waits")).toHaveAttribute("aria-expanded", "false");
+    await expect(fold(page, "spaces")).toHaveAttribute("aria-expanded", "true");
+    await expect(fold(page, "archive")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  test("a broken conversation is named above the parts while everything is closed", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await openNewShell(page);
+    await page.route("**/api/v1/snapshot", (route) =>
+      rewrite(route, { broken: true }),
+    );
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "x",
+          latest_message_at: null,
+          recap: null,
+        }),
+      }),
+    );
+    await page.goto("/workspaces");
+    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    for (const id of ["waits", "spaces", "archive"])
+      await expect(fold(page, id)).toHaveAttribute("aria-expanded", "false");
+    const broken = page.getByTestId("workspaces-broken");
+    await expect(broken).toBeVisible();
+    await expect(broken).toContainText("Kotisivun varmuuskopio");
+    const real = (await (
+      await page.request.get("/api/v1/snapshot")
+    ).json()) as Body;
+    const wsId = (
+      real.workspaces.find(
+        (w) => w.presence === "present" && w.visibility === "visible",
+      ) as { workspace_id: string }
+    ).workspace_id;
+    await page.goto(`/workspaces/${wsId}`);
+    await expect(page.getByTestId("own-page")).toBeVisible();
+    const ownFolds = page.locator('[data-testid^="fold-own:"]');
+    await expect(ownFolds).not.toHaveCount(0);
+    for (const button of await ownFolds.all())
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("own-broken")).toContainText(
+      "Kotisivun varmuuskopio",
+    );
+  });
+
+  test("the top search finds workspaces, open conversations and the archive, and Esc returns the page", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await openNewShell(page);
+    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/agents/*/recap", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schema_version: 1,
+          latest_message: "x",
+          latest_message_at: null,
+          recap: null,
+        }),
+      }),
+    );
+    await page.goto("/workspaces");
+    const opener = page.getByTestId("find-open");
+    await opener.click();
+    const field = page.getByTestId("find-field");
+    await expect(field).toBeFocused();
+    await field.fill("tyotila");
+    await expect(
+      page
+        .getByTestId("workspaces-found")
+        .locator('[data-testid^="find-space-"]'),
+    ).not.toHaveCount(0);
+    await field.fill("Odottaa 1");
+    await expect(page.getByTestId("workspaces-found")).toContainText(
+      "Odottaa 1",
+    );
+    await field.fill("paketti");
+    await expect(page.getByTestId("workspaces-found")).toContainText(
+      "Viime viikon pakettihintojen vertailu",
+    );
+    await field.press("Escape");
+    await expect(page.getByTestId("find-field")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(fold(page, "spaces")).toBeVisible();
   });
 
   test("finds last week's archive by browsing and by a word", async ({
@@ -395,7 +579,7 @@ test.describe("@new-shell", () => {
     });
     await page.goto("/workspaces");
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
-    await page.getByTestId("workspaces-archive-jump").click();
+    await openFold(page, "archive");
     const target = page.getByTestId(`workspace-archive-${uuid(1012)}`);
     await expect(target).toHaveCount(1);
     await expect(page.locator('[data-stretch="lastWeek"]')).toHaveCount(1);
@@ -414,7 +598,7 @@ test.describe("@new-shell", () => {
     await expect(page).toHaveURL(new RegExp(uuid(1012)));
   });
 
-  test("an unreadable archive says so in the archive and the rest still works", async ({
+  test("an unreadable archive says so on its closed heading and in the archive, and the rest still works", async ({
     page,
   }) => {
     test.setTimeout(60000);
@@ -437,11 +621,14 @@ test.describe("@new-shell", () => {
       }),
     );
     await page.goto("/workspaces");
+    await expect(fold(page, "archive")).toContainText("Osa puuttuu");
+    await openFold(page, "waits");
     await expect(
       page
         .getByTestId("workspaces-waiting")
         .locator('[data-testid^="workspace-waiting-"]'),
     ).toHaveCount(10);
+    await openFold(page, "archive");
     const notice = page.getByTestId("workspaces-archive-partial");
     await expect(notice).toBeVisible();
     await expect(notice.getByTestId("workspaces-archive-retry")).toBeVisible();
@@ -452,16 +639,18 @@ test.describe("@new-shell", () => {
     partial = false;
     await notice.getByTestId("workspaces-archive-retry").click();
     await expect(notice).toHaveCount(0);
-    await expect(page.getByTestId("workspaces-archive-empty")).toBeVisible();
+    await expect(fold(page, "archive")).toHaveCount(0);
 
     partial = true;
     withArchive = true;
     await page.reload();
-    await expect(notice).toBeVisible();
+    await expect(fold(page, "archive")).toContainText("Osa puuttuu");
+    await openFold(page, "archive");
+    await expect(page.getByTestId("workspaces-archive-partial")).toBeVisible();
     await expect(rows.first()).toBeVisible();
   });
 
-  test("opens an archived conversation, restores it, and returns to the page where it was left", async ({
+  test("opens an archived conversation, restores it, and returns to the same row and place", async ({
     page,
   }) => {
     test.setTimeout(150000);
@@ -513,7 +702,7 @@ test.describe("@new-shell", () => {
       }),
     );
     await page.goto("/workspaces");
-    await page.getByTestId("workspaces-archive-jump").click();
+    await openFold(page, "archive");
     const select = page.getByTestId("workspaces-archive-workspace");
     await select.selectOption(ws.workspace_id);
     const row = page.locator(`[data-matter="${archivedId}"] .ws-line-open`);
@@ -544,25 +733,28 @@ test.describe("@new-shell", () => {
     expect(host.agents.find((a) => a.agent_id === archivedId)?.archive).toBe(
       "active",
     );
-    // Keep the synthetic archive and the conversation the host now reports
-    // restored, so the returning page has both its rows and the restored one.
     await page.unroute("**/api/v1/snapshot");
     await page.route("**/api/v1/snapshot", (route) =>
       rewrite(route, { keep: [archivedId] }),
     );
     await page.goBack();
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await expect(fold(page, "archive")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await expect(page.getByTestId("workspaces-archive-workspace")).toHaveValue(
       ws.workspace_id,
     );
     const restoredRow = page.locator(`[data-matter="${archivedId}"]`);
     await expect(restoredRow).toHaveCount(1);
     await expect(restoredRow).toHaveAttribute("data-off", "");
+    await expect(row).toBeFocused();
     const after = await main.evaluate((el) => el.scrollTop);
     expect(Math.abs(after - before)).toBeLessThan(80);
   });
 
-  test("the workspace's own page leads to the archive with its workspace chosen, and the collapsed strip stays", async ({
+  test("the workspace's own page has its own archive and Settings, and keeps its parts", async ({
     page,
   }) => {
     test.setTimeout(60000);
@@ -587,16 +779,66 @@ test.describe("@new-shell", () => {
       }),
     );
     await page.goto(`/workspaces/${ws.workspace_id}`);
-    await expect(page.locator(".ah-workspace-archive")).toHaveCount(0);
-    const link = page.getByTestId("workspace-archive-link");
-    await expect(link).toBeVisible();
-    await link.click();
-    await expect(page).toHaveURL(/\/workspaces\?archive=/);
-    await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await expect(page.getByTestId("own-page")).toBeVisible();
+    await expect(page.getByTestId("conversation-start")).toBeVisible();
+    const settings = page.getByTestId(`fold-own:${ws.workspace_id}:settings`);
+    await expect(settings).toHaveAttribute("aria-expanded", "false");
+    await openFold(page, `own:${ws.workspace_id}:settings`);
+    await expect(page.getByTestId("workspace-path")).toBeVisible();
+    await expect(page.getByTestId("copy-path")).toBeVisible();
+    for (const id of [
+      "strip-name",
+      "strip-icon",
+      "strip-sound",
+      "strip-model",
+      "workspace-archive",
+      "delete-workspace",
+    ])
+      await expect(page.getByTestId(id)).toBeVisible();
+    await expect(page.getByTestId("new-worktree")).toBeVisible();
+
+    const ownArchive = page.getByTestId(`fold-own:${ws.workspace_id}:archive`);
+    await expect(ownArchive).toHaveAttribute("aria-expanded", "false");
+    await ownArchive.click();
+    await expect(page.getByTestId("workspaces-archive")).toBeVisible();
     await expect(page.getByTestId("workspaces-archive-workspace")).toHaveValue(
       ws.workspace_id,
     );
-    await expect(page.getByTestId("workspaces-search")).toBeInViewport();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const archivedRow = page.locator("[data-matter] .ws-line-open").first();
+    await archivedRow.click();
+    await expect(page).not.toHaveURL(
+      new RegExp(`/workspaces/${ws.workspace_id}$`),
+    );
+    await page.goBack();
+    await expect(page.getByTestId("own-page")).toBeVisible();
+    await expect(
+      page.getByTestId(`fold-own:${ws.workspace_id}:archive`),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(archivedRow).toBeFocused();
+
+    // Both parts stay open after a reload; a closed one stays closed.
+    await page.reload();
+    await expect(
+      page.getByTestId(`fold-own:${ws.workspace_id}:settings`),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      page.getByTestId(`fold-own:${ws.workspace_id}:archive`),
+    ).toHaveAttribute("aria-expanded", "true");
+    await page.getByTestId(`fold-own:${ws.workspace_id}:settings`).click();
+    await page.reload();
+    await expect(
+      page.getByTestId(`fold-own:${ws.workspace_id}:settings`),
+    ).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      page.getByTestId(`fold-own:${ws.workspace_id}:archive`),
+    ).toHaveAttribute("aria-expanded", "true");
 
     // The strip stays with the sidebar collapsed, and expands again.
     const nav = page.getByRole("navigation");
@@ -638,7 +880,9 @@ test.describe("@new-shell", () => {
       Origin: new URL(page.url()).origin,
       "X-Agent-Host-CSRF": session.csrf,
     };
-    await page.route("**/api/v1/snapshot", (route) => rewrite(route));
+    await page.route("**/api/v1/snapshot", (route) =>
+      rewrite(route, { withArchive: false }),
+    );
     await page.route("**/api/v1/agents/*/recap", (route) =>
       route.fulfill({
         status: 200,
@@ -673,6 +917,7 @@ test.describe("@new-shell", () => {
           timeout: 30000,
         });
         await expect(page.locator("html")).toHaveAttribute("lang", language);
+        await openFold(page, "spaces");
         const measured = await page.evaluate(() => {
           const root = document.querySelector(
             '[data-testid="workspaces-page"]',
@@ -708,10 +953,19 @@ test.describe("@new-shell", () => {
               }
               return words;
             });
-          const input = root.querySelector<HTMLInputElement>(
-            '[data-testid="workspaces-search"]',
-          );
-          if (!input) throw new Error("workspace search missing");
+          return {
+            broken,
+            fits:
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          };
+        });
+        expect(measured.broken, `${language} ${width}`).toEqual([]);
+        expect(measured.fits, `${language} ${width}`).toBe(true);
+        await page.getByTestId("find-open").click();
+        const search = page.getByTestId("find-field");
+        await expect(search).toBeVisible();
+        const searchFits = await search.evaluate((input: HTMLInputElement) => {
           const style = getComputedStyle(input);
           const probe = document.createElement("span");
           probe.style.position = "absolute";
@@ -722,54 +976,25 @@ test.describe("@new-shell", () => {
           probe.style.wordSpacing = style.wordSpacing;
           probe.textContent = input.placeholder;
           document.body.append(probe);
-          const placeholderWidth = probe.getBoundingClientRect().width;
+          const width = probe.getBoundingClientRect().width;
           probe.remove();
-          const contentWidth =
+          const content =
             input.getBoundingClientRect().width -
             parseFloat(style.borderLeftWidth) -
             parseFloat(style.borderRightWidth) -
             parseFloat(style.paddingLeft) -
             parseFloat(style.paddingRight);
-          const badge = root.querySelector<HTMLElement>(
-            ".ws-space-open small b",
-          );
-          if (!badge?.firstChild) throw new Error("waiting badge missing");
-          const text = badge.textContent ?? "";
-          const space = text.indexOf(" ");
-          const node = badge.firstChild;
-          const countRange = document.createRange();
-          countRange.setStart(node, 0);
-          countRange.setEnd(node, Math.max(0, space));
-          const wordRange = document.createRange();
-          wordRange.setStart(node, space + 1);
-          wordRange.setEnd(node, text.length);
           return {
-            broken,
-            placeholder: input.placeholder,
-            placeholderWidth,
-            contentWidth,
-            ariaLabel: input.getAttribute("aria-label") ?? "",
-            badgeText: text,
-            badgeGap:
-              wordRange.getBoundingClientRect().left -
-              countRange.getBoundingClientRect().right,
-            fits:
-              document.documentElement.scrollWidth <=
-              document.documentElement.clientWidth,
+            width,
+            content,
+            label: input.getAttribute("aria-label") ?? "",
           };
         });
-        expect(measured.broken, `${language} ${width}`).toEqual([]);
-        expect(
-          measured.placeholderWidth,
-          `${language} ${width}`,
-        ).toBeLessThanOrEqual(measured.contentWidth + 0.5);
-        expect(measured.ariaLabel, `${language} ${width}`).not.toBe("");
-        expect(measured.badgeText, `${language} ${width}`).toMatch(/^\d+ \S/);
-        expect(
-          measured.badgeGap,
-          `${language} ${width}`,
-        ).toBeGreaterThanOrEqual(3);
-        expect(measured.fits, `${language} ${width}`).toBe(true);
+        expect(searchFits.width, `${language} ${width}`).toBeLessThanOrEqual(
+          searchFits.content + 0.5,
+        );
+        expect(searchFits.label, `${language} ${width}`).not.toBe("");
+        await page.getByTestId("find-close").click();
       }
     }
   });

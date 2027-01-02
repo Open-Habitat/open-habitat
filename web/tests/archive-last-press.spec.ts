@@ -3,7 +3,11 @@ import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage, workspaceId } from "./workspaces";
+import {
+  openWorkspaceConversations,
+  openWorkspacePage,
+  workspaceId,
+} from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -146,6 +150,7 @@ test("Archive again while a confirmed restore is returning cancels the return an
   await page.getByTestId("conversation-workspace").click();
   await expect(page).toHaveURL(workspaceURL);
   await expect(notice(page)).toBeVisible();
+  await openWorkspaceConversations(page);
   await page.evaluate(() => {
     const push = history.pushState.bind(history);
     let fired = false;
@@ -157,7 +162,7 @@ test("Archive again while a confirmed restore is returning cancels the return an
         // conversation's route is still changing.
         queueMicrotask(() => {
           const archive = document.querySelector<HTMLButtonElement>(
-            '.ah-home-card [data-testid="archive-conversation"]',
+            '.cw-row [data-testid="archive-conversation"]',
           );
           if (!archive) throw new Error("missing conversation card");
           archive.click();

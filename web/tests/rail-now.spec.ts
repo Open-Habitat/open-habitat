@@ -1,7 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openFold,
+  openWorkspaceConversations,
+  openWorkspacePage,
+  startEmptyConversation,
+} from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -32,6 +37,7 @@ test("@rail-now @a11y workspaces stay alphabetical, hidden ones restore from the
     .getByRole("navigation")
     .and(page.getByTestId("workspace-navigation"));
   await expect(page.getByTestId("workspaces-page")).toBeVisible();
+  await page.getByTestId("fold-spaces").click();
   const rows = page.locator('[data-testid^="workspace-row-"]');
   await expect(rows.first()).toBeVisible();
   const names = await rows.evaluateAll((links) =>
@@ -178,6 +184,7 @@ for (const width of [1440, 390]) {
     });
     await page.setViewportSize({ width, height: 900 });
     await page.goto(workspace);
+    await openWorkspaceConversations(page, "ordinary-dir");
     if (width === 390) {
       await page.getByTestId("navigation-open").click();
       await expect(nav.getByTestId("rail-yours")).toBeInViewport();
@@ -187,13 +194,15 @@ for (const width of [1440, 390]) {
       .getByTestId("rail-yours")
       .locator('[data-testid^="agent-item-"]')
       .count();
-    const card = page.getByTestId(`conversation-card-${id}`);
+    const card = page.locator(`main [data-matter="${id}"]`);
     const readLabel = /odottaa vastaustasi|waiting for your reply/i;
     await expect(card).toContainText(readLabel);
-    await expect(page.locator(".ah-workspace-summary")).toContainText(
-      new RegExp(`^${waiting} (odottaa sinua|waiting for you)`),
+    const wsId = new URL(workspace).pathname.split("/").pop() ?? "";
+    await expect(page.getByTestId(`fold-own:${wsId}:waits`)).toContainText(
+      String(waiting),
     );
     await nav.getByTestId("place-spaces").click();
+    await openFold(page, "waits");
     const waitingRow = page.getByTestId(`workspace-waiting-${id}`);
     await expect(waitingRow).toBeVisible();
     await expect(waitingRow).toContainText(readLabel);

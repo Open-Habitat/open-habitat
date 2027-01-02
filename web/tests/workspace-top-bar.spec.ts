@@ -36,7 +36,7 @@ async function preference(page: Page, data: object) {
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-test("no text in the workspace bar is cut across widths and languages", async ({
+test("no text on the workspace page is cut across widths and languages", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -96,6 +96,7 @@ test("no text in the workspace bar is cut across widths and languages", async ({
       },
     },
   });
+  let opened = false;
   for (const language of ["fi", "en-GB", "ja", "zh-CN", "zh-TW"]) {
     await preference(page, { language });
     for (variant of ["long", "nospace"] as const) {
@@ -104,7 +105,12 @@ test("no text in the workspace bar is cut across widths and languages", async ({
         (tag) => document.documentElement.lang === tag,
         language,
       );
-      await page.getByTestId("workspace-strip").waitFor();
+      await expect(page.getByTestId("own-page")).toBeVisible();
+      if (!opened) {
+        await page.getByTestId(`fold-own:${workspaceId}:settings`).click();
+        opened = true;
+      }
+      await expect(page.getByTestId("strip-name")).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const width of [360, 390, 760, 900, 1280]) {
         await page.setViewportSize({ width, height: 900 });
@@ -112,22 +118,13 @@ test("no text in the workspace bar is cut across widths and languages", async ({
           .poll(
             () =>
               page.evaluate(() => {
-                const strip = document.querySelector<HTMLElement>(
-                  '[data-testid="workspace-strip"]',
-                );
-                const notice = document.querySelector<HTMLElement>(
-                  ".ah-workspace-multiplayer-notice",
-                );
-                if (!strip) return [{ strip: "missing" }];
+                const main = document.querySelector("main");
+                if (!main) return [{ page: "missing" }];
                 const selectors =
-                  ".ws-name, .ws-heading-path code, .ws-label, .ws-value, .ws-value-name, .ah-button > span";
-                const elements = [
-                  ...strip.querySelectorAll<HTMLElement>(selectors),
-                  ...(notice?.querySelectorAll<HTMLElement>(
-                    ".ah-c2a-problem",
-                  ) ?? []),
-                ];
-                return elements.flatMap((element) => {
+                  "h1, h2, h3, code, small, .cw-title, .cw-button span";
+                return [
+                  ...main.querySelectorAll<HTMLElement>(selectors),
+                ].flatMap((element) => {
                   const style = getComputedStyle(element);
                   if (style.display === "none" || style.visibility === "hidden")
                     return [];
@@ -175,7 +172,9 @@ test("multiplayer without a server configuration leaves no button or notice, and
   const workspace = snapshot.workspaces.find(
     (w: { name: string }) => w.name === "ordinary-dir",
   );
-  await page.goto(`/workspaces/${workspace.workspace_id}`);
+  const id = workspace.workspace_id as string;
+  await page.goto(`/workspaces/${id}`);
+  await page.getByTestId(`fold-own:${id}:settings`).click();
   await expect(page.getByTestId("start-multiplayer")).toHaveCount(0);
   await expect(page.getByTestId("start-multiplayer-unavailable")).toHaveCount(
     0,
@@ -184,19 +183,14 @@ test("multiplayer without a server configuration leaves no button or notice, and
 
   shared = { site_rule: "off", shares: [] };
   await page.reload();
+  await expect(page.getByTestId(`fold-own:${id}:settings`)).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   const unavailable = page.getByTestId("start-multiplayer-unavailable");
   await expect(unavailable).toBeVisible();
   await expect(page.getByTestId("start-multiplayer")).toHaveCount(0);
   const notice = page.locator(".ah-workspace-multiplayer-notice");
-  const following = page.locator(".ah-workspace-git");
-  const noticeBox = await notice.boundingBox();
-  const followingBox = await following.boundingBox();
-  expect(noticeBox).toBeTruthy();
-  expect(followingBox).toBeTruthy();
-  if (noticeBox && followingBox) {
-    expect(noticeBox.y).toBeGreaterThan(0);
-    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(followingBox.y);
-  }
   expect(await notice.evaluate((el) => getComputedStyle(el).position)).toBe(
     "static",
   );
@@ -222,12 +216,5 @@ test("multiplayer without a server configuration leaves no button or notice, and
   await expect(problem).toBeVisible();
   await expect(problem).toHaveAttribute("role", "alert");
   const problemRow = await notice.boundingBox();
-  const followingAfter = await following.boundingBox();
   expect(problemRow).toBeTruthy();
-  expect(followingAfter).toBeTruthy();
-  if (problemRow && followingAfter) {
-    expect(problemRow.y + problemRow.height).toBeLessThanOrEqual(
-      followingAfter.y,
-    );
-  }
 });

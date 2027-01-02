@@ -1,7 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { noticeSnapshotChange, openWorkspacePage } from "./workspaces";
+import {
+  noticeSnapshotChange,
+  openFold,
+  openWorkspacePage,
+} from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -307,14 +311,9 @@ for (const created of [false, true]) {
       });
     }
     const start = page.getByTestId("conversation-start");
-    // Creation remains singular: one start in the header's action group.
+    // Creation remains singular: one start in the page header.
     await expect(start).toHaveCount(1);
-    await expect(
-      page
-        .getByRole("group")
-        .and(page.getByTestId("workspace-actions"))
-        .getByTestId("conversation-start"),
-    ).toBeVisible();
+    await expect(start).toBeVisible();
     await start.click();
     await expect(page).toHaveURL(/conversation=new$/);
     await page.getByTestId("message-input").fill("epävarma luonti");
@@ -424,6 +423,7 @@ for (const landing of ["home", "workspace"]) {
         : `/workspaces/${workspaces[0].workspace_id}`;
     await page.goto(path);
     if (landing === "home") {
+      await openFold(page, "spaces");
       for (const workspace of workspaces)
         await expect(
           page
@@ -459,6 +459,7 @@ for (const landing of ["home", "workspace"]) {
       )
       .toEqual([null, null]);
     if (landing === "home") {
+      await openFold(page, "spaces");
       for (const workspace of workspaces)
         await expect(
           page

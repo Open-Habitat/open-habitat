@@ -265,6 +265,7 @@ test("an incomplete catalogue still offers its own retry with the sidebar folded
 }) => {
   await signIn(page);
   const id = await workspaceId(page, "aurinkokello");
+  await page.getByTestId("fold-spaces").click();
   const row = page.getByTestId(`workspace-row-${id}`);
   await expect(row).toBeVisible();
   const rail = page.getByTestId("workspace-navigation");

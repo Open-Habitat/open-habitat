@@ -1,6 +1,11 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage, workspaceId } from "./workspaces";
+import {
+  openFold,
+  openWorkspacePage,
+  openWorkspaceSettings,
+  workspaceId,
+} from "./workspaces";
 
 // Archiving a workspace is the host's visibility write. The browser shows the
 // result at once and lets the next snapshot confirm it; a refused write puts
@@ -23,6 +28,7 @@ async function openWorkspace(page: Page, name = "ordinary-dir") {
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, name);
+  await openWorkspaceSettings(page, name);
   await expect(
     page
       .getByRole("button")
@@ -62,6 +68,7 @@ test("@workspace-archive archive shows at once, is findable and restores from th
     ).toBeVisible();
     await page.getByTestId("place-spaces").click();
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await openFold(page, "spaces");
     await expect(listed(page, id)).toHaveCount(0);
     await expect(page.getByTestId("hidden-workspaces-toggle")).toBeVisible();
     await page.getByTestId("hidden-workspaces-toggle").click();
@@ -74,6 +81,7 @@ test("@workspace-archive archive shows at once, is findable and restores from th
 
   // The host keeps it hidden; the hidden section restores it.
   await page.goto("/workspaces");
+  await openFold(page, "spaces");
   await expect(listed(page, id)).toHaveCount(0);
   const toggle = page.getByTestId("hidden-workspaces-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -99,6 +107,7 @@ test("@workspace-archive an interrupted restore puts the hidden row back and say
   await page.getByTestId("workspace-archive").click();
   expect((await written).ok()).toBe(true);
   await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await page.getByTestId("hidden-workspaces-toggle").click();
   await page.route("**/api/v1/workspaces", (route) =>
     route.request().method() === "POST" ? route.abort() : route.continue(),
@@ -138,6 +147,7 @@ test("@workspace-archive a refused archive puts the workspace back and says so",
     page.getByRole("button").and(page.getByTestId("workspace-archive")),
   ).toBeEnabled();
   await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await expect(listed(page, id)).toBeVisible();
   await expect(page.getByTestId("hidden-workspaces-toggle")).toHaveCount(0);
 });
@@ -176,6 +186,7 @@ test("@workspace-archive the host's later answer wins over the overlay", async (
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
   await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await expect(listed(page, id)).toBeVisible();
   await expect(page.getByTestId("hidden-workspaces-toggle")).toHaveCount(0);
 });
@@ -193,6 +204,7 @@ test("@workspace-archive the hidden section toggles on every click and by keyboa
     .click();
   expect((await written).ok()).toBe(true);
   await page.getByTestId("place-spaces").click();
+  await openFold(page, "spaces");
   await expect(listed(page, id)).toHaveCount(0);
   const toggle = page.getByTestId("hidden-workspaces-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");

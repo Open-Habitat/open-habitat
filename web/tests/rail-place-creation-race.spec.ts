@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, openWorkspaceSettings } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -18,6 +18,7 @@ test("Resources stays open as a pending conversation receives its native ID", as
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceSettings(page, "ordinary-dir");
   await expect(page.getByTestId("workspace-path")).toBeVisible();
   await expect(page.getByTestId("place-resources")).toBeVisible();
   const workspace = new URL(page.url()).pathname;

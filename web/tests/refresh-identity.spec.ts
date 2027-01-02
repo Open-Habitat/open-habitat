@@ -2,7 +2,9 @@ import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 import {
   noticeSnapshotChange,
+  openFold,
   openWorkspacePage,
+  openWorkspaceSettings,
   workspaceId,
 } from "./workspaces";
 
@@ -33,6 +35,7 @@ async function openWorkspace(page: Page) {
   await page.request.get("/fixture/scenario?value=ready");
   await login(page);
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceSettings(page, "ordinary-dir");
   await expect(
     page.getByRole("button").and(page.getByTestId("workspace-archive")),
   ).toBeEnabled();
@@ -121,6 +124,7 @@ test("@refresh-identity a snapshot for another identity than the session never r
     // and CSRF beside Bob's cookie: the account would name Alice and this
     // write would be refused.
     await openWorkspacePage(page, "ordinary-dir");
+    await openWorkspaceSettings(page, "ordinary-dir");
     const write = page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === "/api/v1/workspaces" &&
@@ -133,6 +137,7 @@ test("@refresh-identity a snapshot for another identity than the session never r
     expect((await write).ok()).toBe(true);
     await page.goto("/workspaces");
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await openFold(page, "spaces");
     await expect(
       page.locator('[data-testid^="workspace-row-"]').filter({
         hasText: "ordinary-dir",
@@ -178,6 +183,7 @@ test("@refresh-identity workspace navigation does not reread the model catalog",
       .getByTestId("place-spaces")
       .click();
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
+    await openFold(page, "spaces");
     await page
       .getByTestId(`workspace-row-${await workspaceId(page, name)}`)
       .click();

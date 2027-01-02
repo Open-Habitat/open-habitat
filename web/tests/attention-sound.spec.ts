@@ -4,7 +4,9 @@ import { settingsSections } from "../src/app/settingsIndex";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 import {
+  openFold,
   openWorkspacePage,
+  openWorkspaceSettings,
   startEmptyConversation,
   workspaceId,
 } from "./workspaces";
@@ -53,6 +55,7 @@ const plays = (page: Page) =>
 const openWorkspace = async (page: Page, name: string) => {
   await openWorkspacePage(page, name);
   await expect(page.getByTestId("workspace-title")).toBeVisible();
+  await openWorkspaceSettings(page, name);
   return new URL(page.url()).pathname.split("/").pop() ?? "";
 };
 
@@ -88,23 +91,17 @@ test("@attention-sound the strip is available without opting in and renames in p
   await expect.poll(async () => (await sound(page)).enabled).toBe(true);
   await page.goto("/workspaces");
   await openWorkspace(page, "ordinary-dir");
-  const strip = page.getByTestId("workspace-strip");
-  await expect(strip).toBeVisible();
   await expect(page.getByTestId("rename-workspace")).toHaveCount(0);
-  // The composed header has exactly one icon editor.
+  // Asetukset holds exactly one icon editor.
   await expect(page.getByTestId("workspace-icon-picker")).toHaveCount(1);
-  await expect(strip.getByTestId("workspace-icon-picker")).toBeVisible();
-
-  // Nimi edits in place: Esc cancels, Enter saves, and the tile stays put.
-  const name = strip.getByTestId("strip-name");
-  const tile = strip.locator(".ws-header-name");
-  const path = tile.getByTestId("workspace-path");
+  await expect(page.getByTestId("workspace-icon-picker")).toBeVisible();
+  const path = page.getByTestId("workspace-path");
   await expect(path).toBeVisible();
-  const layout = () => Promise.all([tile.boundingBox(), path.boundingBox()]);
-  const before = await layout();
 
+  // Nimi edits in place: Esc cancels, Enter saves.
+  const name = page.getByTestId("strip-name");
   await name.click();
-  const input = strip.getByTestId("strip-name-input");
+  const input = page.getByTestId("strip-name-input");
   await expect(input).toBeFocused();
   await input.fill("Peruttu nimi");
   await input.press("Escape");
@@ -112,44 +109,20 @@ test("@attention-sound the strip is available without opting in and renames in p
     "Peruttu nimi",
   );
   await expect(name).toBeFocused();
-  await expect.poll(layout).toEqual(before);
   await name.press("Enter");
   const longName = "Kotisivun suunnittelu ja saavutettavuuden tarkistus";
   await input.fill(longName);
   const provisionalPath = new URL(page.url()).pathname;
   await input.press("Enter");
-  // The name is optimistic. Only the confirmed durable route tells us the
-  // strip's identity remount is over; opening its picker sooner loses it.
   await expect
     .poll(() => new URL(page.url()).pathname)
     .not.toBe(provisionalPath);
   await expect(page.getByTestId("workspace-title")).toHaveText(longName);
-  await expect(strip.getByTestId("strip-name-value")).toHaveText(longName);
-  // At the original width, the confirmed rename does not move the tile or
-  // path. At a narrower width the longer title wraps above, not over, the path.
-  await expect.poll(layout).toEqual(before);
-  await page.setViewportSize({ width: 900, height: 900 });
-  const value = strip.getByTestId("strip-name-value");
-  await expect
-    .poll(() =>
-      value.evaluate(
-        (el) =>
-          el.getBoundingClientRect().height >
-          Number.parseFloat(getComputedStyle(el).lineHeight),
-      ),
-    )
-    .toBe(true);
-  const wrappedName = await value.boundingBox();
-  const pathBox = await path.boundingBox();
-  if (!wrappedName || !pathBox)
-    throw new Error("Missing name or workspace path");
-  expect(wrappedName.y + wrappedName.height).toBeLessThanOrEqual(pathBox.y);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByTestId("strip-name-value")).toHaveText(longName);
+  await openWorkspaceSettings(page);
 
   // Ääni: the picker chooses on a press; ▶ listens without choosing.
-  // The first rename gives the workspace its durable id, so its sound is
-  // found by value.
-  await strip.getByTestId("strip-sound").click();
+  await page.getByTestId("strip-sound").click();
   const picker = page.getByTestId("strip-sound-picker");
   await expect(picker).toBeVisible();
   await picker.getByTestId("strip-sound-preview-lasit").click();
@@ -169,10 +142,7 @@ test("@attention-sound the strip is available without opting in and renames in p
     .analyze();
   expect(axe.violations).toEqual([]);
   await picker.getByTestId("strip-sound-done").click();
-  await expect(strip.getByTestId("strip-sound")).toHaveAttribute(
-    "data-own",
-    "",
-  );
+  await expect(page.getByTestId("strip-sound")).toHaveAttribute("data-own", "");
   await picker.waitFor({ state: "detached" });
 });
 
@@ -352,6 +322,7 @@ for (const target of [
       target === "other-workspace" ? "git-project" : "ordinary-dir",
     );
     await nav.getByTestId("place-spaces").click();
+    await openFold(page, "spaces");
     await page.getByTestId(`workspace-start-${other}`).click();
     await expect(page).toHaveURL(
       new RegExp(`/workspaces/${other}\\?conversation=new$`),

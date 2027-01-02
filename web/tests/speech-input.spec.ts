@@ -2,7 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
-import { openWorkspacePage, startEmptyConversation } from "./workspaces";
+import {
+  openWorkspacePage,
+  openWorkspaceSettings,
+  startEmptyConversation,
+} from "./workspaces";
 
 // Speech input in the composer (speech-input-composer) through the real
 // gateway and daemon routes against the browser host's synthetic Soniox:
@@ -849,6 +853,7 @@ test("@speech a worktree agent's first message can be dictated and is the messag
   await saveOwnKey(page);
   await page.goto("/workspaces");
   await openWorkspacePage(page, "git-project");
+  await openWorkspaceSettings(page, "git-project");
   await page
     .locator("main")
     .getByRole("button")

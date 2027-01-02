@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspacePage, openWorkspaceSettings } from "./workspaces";
 
 // The quick picker's one list across connected routes, through the real
 // gateway and preference store. The catalog and sign-in are routed in the
@@ -36,6 +36,7 @@ test("a workspace model starts a conversation without writing Pi's default", asy
   });
   await signIn(page);
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceSettings(page, "ordinary-dir");
   const tile = page.getByTestId("strip-model");
   await tile.click();
   const dialog = page.getByTestId("workspace-model-dialog");

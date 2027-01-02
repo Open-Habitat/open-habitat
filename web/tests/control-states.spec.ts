@@ -56,6 +56,7 @@ test("@control-states migrated rail, drawer and text links retain their layout",
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   const id = await workspaceId(page, "ordinary-dir");
+  await page.getByTestId("fold-spaces").click();
   const workspace = page.getByTestId(`workspace-row-${id}`);
   const start = page.getByTestId(`workspace-start-${id}`);
   await expect(workspace).toBeVisible();

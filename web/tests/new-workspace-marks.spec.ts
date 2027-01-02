@@ -23,6 +23,7 @@ test("a native clone appears in both open views until its first message", async 
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   await expect(page.getByTestId("workspace-navigation")).toBeVisible();
+  await page.getByTestId("fold-spaces").click();
   const mobileMenu = page.locator(".ah-navigation-open");
   const menuBadge = () =>
     mobileMenu.locator(".ah-navigation-badge").allTextContents();

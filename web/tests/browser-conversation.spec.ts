@@ -12,6 +12,8 @@ import { recordStopStates, stopStates } from "./stop-states";
 import { expect, test } from "./worker-host";
 import {
   noticeSnapshotChange,
+  openFold,
+  openWorkspaceConversations,
   openWorkspacePage,
   startEmptyConversation,
   workspaceId,
@@ -300,6 +302,7 @@ test("@browser-conversation Workspaces plus starts one native conversation on Se
   await open(page);
   const workspace = await workspaceId(page, "ordinary-dir");
   await page.getByTestId("place-spaces").filter({ visible: true }).click();
+  await openFold(page, "spaces");
   let creates = 0;
   page.on("request", (request) => {
     if (
@@ -1314,6 +1317,7 @@ test("@browser-conversation settings does not recheck the Pi gate; returning and
     "ordinary-dir",
   );
   expect(checks).toBe(0);
+  await openWorkspaceConversations(page, "ordinary-dir");
   await expect(page.getByTestId("open-conversations")).toBeVisible();
   await page.setViewportSize({ width: 750, height: 720 });
   await expect(
@@ -2435,7 +2439,7 @@ test("@browser-conversation idle controlled Pi can archive without stopping its 
 
 async function openSharedArchive(page: import("@playwright/test").Page) {
   await page.getByTestId("place-spaces").filter({ visible: true }).click();
-  await page.getByTestId("workspaces-archive-jump").click();
+  await page.getByTestId("fold-archive").click();
   return page.getByTestId("workspaces-archive");
 }
 
@@ -2690,6 +2694,7 @@ test("@browser-conversation archive reports incomplete history or marks without 
   // With no known rows there is no jump link, but the archive still says
   // that the empty-looking list is incomplete.
   await page.getByTestId("place-spaces").filter({ visible: true }).click();
+  await page.getByTestId("fold-archive").click();
   const archive = page.getByTestId("workspaces-archive");
   const partial = archive.getByTestId("workspaces-archive-partial");
   const count = archive.getByRole("heading", { level: 2 }).locator("span");
@@ -4489,12 +4494,9 @@ test("@browser-conversation workspace card blocks archive during Pi work, shows 
   });
   await openWorkspacePage(page, "ordinary-dir");
   const workspaceURL = page.url();
-  const card = page
-    .getByTestId(/^conversation-card-/)
-    .and(page.locator(`[data-agent-id="${agentId}"]`));
-  const archive = card
-    .getByTestId("archive-conversation")
-    .and(page.locator(':not([data-archive-state="archived"])'));
+  await openWorkspaceConversations(page, "ordinary-dir");
+  const card = page.locator(`[data-matter="${agentId}"]`);
+  const archive = card.getByTestId("archive-conversation");
   await expect(card).toBeVisible();
   await expect(archive).toBeDisabled();
   // React Aria opens hover help only after it has seen the pointer move;
@@ -4641,9 +4643,8 @@ test("@browser-conversation empty conversation closes after Pi's idle stop, from
   await expectHeaderRow(page, "close", "enabled");
   expect((await page.request.get("/fixture/idle-stop")).status()).toBe(204);
   await openWorkspacePage(page, "ordinary-dir");
-  const card = page
-    .getByTestId(/^conversation-card-/)
-    .and(page.locator(`[data-agent-id="${agentId}"]`));
+  await openWorkspaceConversations(page, "ordinary-dir");
+  const card = page.locator(`[data-matter="${agentId}"]`);
   await expect(card).toBeVisible();
   const archive = card.getByTestId("archive-conversation");
   await expect(archive).toBeEnabled();

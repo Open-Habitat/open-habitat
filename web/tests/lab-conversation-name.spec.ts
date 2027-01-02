@@ -5,7 +5,7 @@ import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspaceGoals, openWorkspacePage } from "./workspaces";
 
 // A conversation started from a start-page goal is named after the goal,
 // and the person can name any conversation by hand from its header and from
@@ -24,6 +24,7 @@ async function signIn(page: Page) {
 async function startFromGoal(page: Page, phone = false) {
   if (phone) await page.getByTestId("navigation-open").click();
   await openWorkspacePage(page, "aurinkokello");
+  await openWorkspaceGoals(page, "aurinkokello");
   const goal = page.getByTestId("landing").getByTestId("starting-goal").first();
   // The goal's authored title is repository content, shown unchanged.
   const goalTitle = (await goal.locator("strong").textContent()) ?? "";

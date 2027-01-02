@@ -49,6 +49,7 @@ test("@worktree-cleanup list, prune, remove, save, force and clean merged", asyn
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "aurinkokello",
   );
+  await page.getByTestId(`fold-own:${workspace.workspace_id}:git`).click();
 
   // Buffer the real reply at the network boundary. Chromium can evict a
   // response body from CDP before response.json() reads it during busy runs.

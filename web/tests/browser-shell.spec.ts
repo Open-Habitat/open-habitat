@@ -640,6 +640,7 @@ test("@workspace-trash @a11y resolves product blockers and rechecks without dele
     .and(page.getByTestId("toggle-terminal"))
     .click();
   await page.goto(`/workspaces/${id}`);
+  await page.getByTestId(`fold-own:${id}:settings`).click();
   // Native ancestry and editor group shutdown are checked at the Go boundary.
   // Keep this browser test focused on the real close-shell request, the stop
   // control, and the mandatory fresh check instead of deleting implicitly.

@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
-import { openWorkspacePage } from "./workspaces";
+import {
+  openWorkspaceChanges,
+  openWorkspacePage,
+  openWorkspaceSettings,
+} from "./workspaces";
 
 // The workspace views in English (en-workspaces): an English browser with
 // the server default on System gets home, the workspace page, its Git
@@ -37,11 +41,11 @@ test("@lab @ui-language the workspace views speak English to an English browser"
 
   await openWorkspacePage(page, "aurinkokello");
   await expect(page.getByTestId("workspace-title")).toBeVisible();
-  await expect(page.getByTestId("open-conversations")).toContainText("Open");
-  await expect(
-    main.getByRole("group", { name: "Workspace actions" }),
-  ).toBeVisible();
+  await openWorkspaceSettings(page, "aurinkokello");
+  await expect(page.getByTestId("strip-name")).toBeVisible();
+  await expect(page.getByTestId("strip-sound")).toBeVisible();
   await expect(main).not.toContainText(finnish);
+  await openWorkspaceChanges(page, "aurinkokello");
   await main
     .getByRole("button")
     .and(page.getByTestId("workspace-git"))

@@ -235,6 +235,8 @@ for (const width of [1440, 390]) {
           (w: { name: string }) => w.name === "aurinkokello",
         ).workspace_id;
         await page.goto(`/workspaces/${ws}`);
+        await page.getByTestId(`fold-own:${ws}:settings`).click();
+        await page.getByTestId(`fold-own:${ws}:git`).click();
         await page.getByTestId("workspace-path").waitFor();
         if (width === 390) {
           await page.getByTestId("navigation-open").tap();
@@ -264,6 +266,7 @@ for (const width of [1440, 390]) {
         ]) {
           if (width === 390) {
             const el = page.getByTestId(target).first();
+            await el.scrollIntoViewIfNeeded();
             const box = await el.boundingBox();
             if (!box) throw new Error(`${target} has no box`);
             await page.touchscreen.tap(
