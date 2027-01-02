@@ -4129,12 +4129,24 @@ export function App() {
     const samePerson = () =>
       currentIdentity.current === person &&
       identityGeneration.current === generation;
-    const current = () => samePerson() && currentRoute.current === origin;
+    const current = () =>
+      samePerson() &&
+      currentRoute.current === origin &&
+      (stillCurrent?.() ?? true);
     const under = conversationAt(location.pathname, location.search);
     const underAgent = under ? conversationAgent(under.id) : undefined;
     const workspaceId = underAgent?.workspace_id ?? under?.workspaceId;
     const conversation = underAgent ? agentTitle(underAgent.title) : undefined;
     const instruction = askAdminText[language].task(levelName, conversation);
+    const recoveryId = encodeURIComponent(
+      [
+        language,
+        level,
+        workspaceId ?? "",
+        under?.id ?? "",
+        conversation ?? "",
+      ].join("|"),
+    );
     approvalStarting.current = true;
     try {
       const ok = await startApproval.current({
@@ -4142,6 +4154,7 @@ export function App() {
         csrf,
         instruction,
         workspaceId,
+        recoveryId,
         current,
         open: (workspace, agent) => {
           refresh();
