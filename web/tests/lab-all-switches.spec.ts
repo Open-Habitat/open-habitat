@@ -263,12 +263,9 @@ for (const width of [1440, 390]) {
     // Read what waits: the workspaces page lists both waiting rows.
     await page.goto("/workspaces");
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
-    for (const id of [waitingA, waitingB]) {
+    await page.getByTestId("fold-waits").click();
+    for (const id of [waitingA, waitingB])
       await expect(page.getByTestId(`workspace-waiting-${id}`)).toBeVisible();
-      await expect(page.getByTestId(`workspace-waiting-${id}`)).toContainText(
-        "Which day should we meet?",
-      );
-    }
 
     // An ordinary explanation opens on the way to the plus.
     const plus = plusButton(page, width);

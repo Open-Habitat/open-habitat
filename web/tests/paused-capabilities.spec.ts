@@ -1,5 +1,6 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
+import { openWorkspaceSettings } from "./workspaces";
 
 const test = createHostTest(false, {
   BROWSER_HOST_EDITOR: "1",
@@ -241,12 +242,14 @@ for (const width of [1440, 390]) {
           (w: { name: string }) => w.name === "ordinary-dir",
         );
         await person.goto(`/workspaces/${workspace.workspace_id}`);
+        await openWorkspaceSettings(person);
         await expect(
           person.getByTestId("start-multiplayer-unavailable"),
         ).toContainText("administrator");
         await expect(person.getByTestId("start-multiplayer")).toHaveCount(0);
         await edit("shared_conversations");
         await person.reload();
+        await openWorkspaceSettings(person);
         await expect(person.getByTestId("start-multiplayer")).toBeVisible();
       } finally {
         await context.close();

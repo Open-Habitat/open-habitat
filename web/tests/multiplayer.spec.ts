@@ -3,6 +3,7 @@ import { hostOrigin } from "../test-ports.mjs";
 import { apiReply } from "./api-reply";
 import { experimentLanded } from "./experiment-catalog";
 import { expect, test } from "./worker-host";
+import { openWorkspaceSettings } from "./workspaces";
 
 // Other people in a conversation (ADR 0038), through the real gateway, the
 // owner's real daemon with its guest socket and route table, and the fake
@@ -54,6 +55,7 @@ async function aliceConversation(page: Page) {
     (w: { name: string }) => w.name === "ordinary-dir",
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
+  await openWorkspaceSettings(page);
   await page.getByTestId("start-multiplayer").click();
   const start = page.getByTestId("invite-dialog");
   await expect(start).toBeVisible();
@@ -347,6 +349,7 @@ test("@multiplayer an invitation opens, joins and reloads before anybody has wri
     (w: { name: string }) => w.name === "ordinary-dir",
   );
   await alice.goto(`/workspaces/${workspace.workspace_id}`);
+  await openWorkspaceSettings(alice);
   // Pi takes its time to start, and has not said what model it runs.
   expect(
     (await alice.request.get("/fixture/scenario?value=pi-slow-start")).status(),
@@ -1111,6 +1114,7 @@ test("@multiplayer a rule that pauses the shared model is named to everyone, and
 
     // A new one is refused by the same name.
     await alice.goto(new URL(alice.url()).pathname);
+    await openWorkspaceSettings(alice);
     await alice.getByTestId("start-multiplayer").click();
     await expect(
       alice.getByTestId("start-multiplayer-problem"),

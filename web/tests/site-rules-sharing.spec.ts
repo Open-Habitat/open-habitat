@@ -3,7 +3,7 @@ import type { Browser } from "@playwright/test";
 import { workerHostPort } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
-import { startEmptyConversation } from "./workspaces";
+import { openWorkspaceSettings, startEmptyConversation } from "./workspaces";
 
 // The sharing rules on both sides: Alice administers the server and owns what
 // is shared, an anonymous browser has the link she sent, and Bob is in her
@@ -194,6 +194,7 @@ for (const width of [1440, 390]) {
           (w: { name: string }) => w.name === "ordinary-dir",
         );
         await page.goto(`/workspaces/${workspace.workspace_id}`);
+        await openWorkspaceSettings(page);
         await page.getByTestId("start-multiplayer").click();
         const dialog = page.getByTestId("invite-dialog");
         await dialog
@@ -240,6 +241,7 @@ for (const width of [1440, 390]) {
 
         const workspacePage = await page.context().newPage();
         await workspacePage.goto(`/workspaces/${workspace.workspace_id}`);
+        await openWorkspaceSettings(workspacePage);
         await expect(
           workspacePage.getByTestId("start-multiplayer-unavailable"),
         ).toBeVisible();

@@ -9,6 +9,7 @@ import {
   pressHeaderRow,
 } from "./conversation-view";
 import { expect, test } from "./worker-host";
+import { openWorkspaceSettings } from "./workspaces";
 
 test.use({
   baseURL: hostOrigin,
@@ -118,6 +119,7 @@ async function openSharedConversation(
     (w: { name: string }) => w.name === "ordinary-dir",
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
+  await openWorkspaceSettings(page);
   await page.getByTestId("start-multiplayer").click();
   const start = page.getByTestId("invite-dialog");
   await expect(start).toBeVisible();

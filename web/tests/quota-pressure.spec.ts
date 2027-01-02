@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
-import { openWorkspacePage } from "./workspaces";
+import { openWorkspaceConversations, openWorkspacePage } from "./workspaces";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
 
@@ -55,6 +55,7 @@ test("quota warning, full storage and recovery keep the conversation mounted wit
   await expect(storage(page)).toHaveCount(0);
   // A terminal history is reached through the workspace page.
   await openWorkspacePage(page, "ordinary-dir");
+  await openWorkspaceConversations(page, "ordinary-dir");
   await page.locator(".ah-workspace-done > summary").click();
   await page
     .locator('main a[href*="pi:11111111-1111-4111-8111-111111111111"]')

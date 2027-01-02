@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { experimentLanded } from "./experiment-catalog";
 import { createHostTest } from "./worker-host";
+import { openWorkspaceSettings } from "./workspaces";
 
 const test = createHostTest(true);
 
@@ -41,6 +42,7 @@ test("a hard crash leaves a participant's message for its writer to send once", 
   );
   if (!workspace) throw new Error("Lab notes workspace not found");
   await owner.goto(`/workspaces/${workspace.workspace_id}`);
+  await openWorkspaceSettings(owner);
   await owner.getByTestId("start-multiplayer").click({ timeout: 20_000 });
   await owner.getByTestId("invite-dialog-close").click();
   await send(owner, "Start the shared notebook.");
