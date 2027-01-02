@@ -58,6 +58,7 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="hash-list"]',
     opens: true,
   },
+  NC06: { kind: "nav", sel: ".ncp-go[data-new-workspace]", opens: true },
   SA01: {
     kind: "panel",
     sel: '[data-testid="site-api-keys"]',
@@ -481,6 +482,7 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="place-resources"], [data-testid="rail-resources"]',
     opens: true,
   },
+  S46: { kind: "nav", sel: '[data-testid="rail-new-workspace"]', opens: true },
   S45: {
     kind: "nav",
     sel: '[data-testid="place-server"]',

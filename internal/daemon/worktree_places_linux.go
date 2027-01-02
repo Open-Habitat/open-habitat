@@ -47,39 +47,52 @@ func workspaceIDOf(cfg transport.Config, entry Workspace) string {
 	return opaque("ws_", cfg.QualifiedSubject()+":"+entry.Name)
 }
 
-// readWorktreePlaces lists the places of one discovered main checkout. A
-// registry entry is a place when its checkout is below home and its .git
-// file points back to the same entry. Sibling checkouts directly under ~/src
-// are places too, not separate workspaces. ok is false when the registry
-// could not be read.
+type worktreeRegistryState uint8
+
+const (
+	worktreeRegistryUnavailable worktreeRegistryState = iota
+	worktreeRegistryPartial
+	worktreeRegistryComplete
+)
+
+// readWorktreePlaces lists the known places even if some entries could not be
+// resolved. ok is false when the registry itself could not be read.
 func readWorktreePlaces(home string, entry Workspace, workspaceID string) ([]worktreePlace, bool) {
+	places, state := observeWorktreePlaces(home, entry, workspaceID)
+	return places, state != worktreeRegistryUnavailable
+}
+
+// A registry entry is a place when its checkout is below home and its .git
+// file points back to the same entry. Sibling checkouts directly under ~/src
+// are places too, not separate workspaces.
+func observeWorktreePlaces(home string, entry Workspace, workspaceID string) ([]worktreePlace, worktreeRegistryState) {
 	if entry.Kind != "git_main_worktree" || entry.Error != "" {
-		return nil, true
+		return nil, worktreeRegistryComplete
 	}
 	src, _, err := workspaceSource(transport.Config{Home: home, UID: os.Geteuid()})
 	if err != nil {
-		return nil, false
+		return nil, worktreeRegistryUnavailable
 	}
 	defer unix.Close(src)
 	fd, opened, err := openWorkspace(src, entry.Name)
 	if err != nil {
-		return nil, false
+		return nil, worktreeRegistryUnavailable
 	}
 	defer unix.Close(fd)
 	if uint64(opened.Dev) != entry.dev || opened.Ino != entry.ino {
-		return nil, false
+		return nil, worktreeRegistryUnavailable
 	}
 	trees, err := dir(unix.Openat2, fd, ".git/worktrees", true)
 	if errors.Is(err, unix.ENOENT) {
-		return nil, true
+		return nil, worktreeRegistryComplete
 	}
 	if err != nil {
-		return nil, false
+		return nil, worktreeRegistryUnavailable
 	}
 	defer unix.Close(trees)
 	names, err := readDirNames(trees, 4096)
 	if err != nil {
-		return nil, false
+		return nil, worktreeRegistryUnavailable
 	}
 	sort.Strings(names)
 	wsPath := filepath.Join(home, "src", entry.Name)
@@ -89,19 +102,24 @@ func readWorktreePlaces(home string, entry Workspace, workspaceID string) ([]wor
 		unix.Close(gitDir)
 	}
 	out := []worktreePlace{}
+	state := worktreeRegistryComplete
 	for _, name := range names {
 		if len(out) >= worktreeListLimit {
+			state = worktreeRegistryPartial
 			break
 		}
 		if !validTrashEntry(name) {
+			state = worktreeRegistryPartial
 			continue
 		}
 		if p, ok := placeOf(home, wsPath, trees, name); ok {
 			p.ID, p.WorkspaceID, p.MainBranch = placeID(workspaceID, name), workspaceID, mainBranch
 			out = append(out, p)
+		} else {
+			state = worktreeRegistryPartial
 		}
 	}
-	return out, true
+	return out, state
 }
 
 func placeOf(home, wsPath string, trees int, entry string) (worktreePlace, bool) {

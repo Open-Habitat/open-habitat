@@ -387,6 +387,10 @@
           "minLength": 1,
           "maxLength": 255
         },
+        "directory_created_at": {
+          "description": "Native directory birth time, only when known and the snapshot can account for the workspace's conversations. Sent only to clients requesting X-Open-Habitat-Workspace-Birth: 1.",
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
         "icon": {
           "$ref": "#/$defs/workspaceIcon"
         },

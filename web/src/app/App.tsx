@@ -236,6 +236,7 @@ import { NewConversationTools } from "./NewConversationTools";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import { nameRefusal } from "./namingRefusal";
 import { useNewShellNoticeItems } from "./newShellNotices";
+import { useNewWorkspaceIds } from "./newWorkspaceMarks";
 import { OfflineWork } from "./OfflineWork";
 import { readSiteOnboarding } from "./onboardingConfig";
 import { clearOutboxes } from "./outbox";
@@ -1621,6 +1622,7 @@ export function App() {
                   "X-Open-Habitat-Question-Answer-Pending": "1",
                   "X-Open-Habitat-Worker-Attention": "1",
                   "X-Open-Habitat-Wire-Additions": "1",
+                  "X-Open-Habitat-Workspace-Birth": "1",
                 },
               },
             ),
@@ -1939,6 +1941,10 @@ export function App() {
     (w) => w.visibility === "hidden",
   );
   const source = snapshot ? sourceState(snapshot) : "unknown";
+  const newWorkspaceIds = useNewWorkspaceIds(
+    phase === "authenticated" ? snapshot : undefined,
+    daemonSessions,
+  );
   const selectedId = /^\/workspaces\/(ws_[A-Za-z0-9_-]{8,80})$/.exec(
     location.pathname,
   )?.[1];
@@ -5046,6 +5052,7 @@ export function App() {
                                   : undefined
                               }
                               workspaces={placeWorkspaces}
+                              newWorkspaceIds={newWorkspaceIds}
                               icons={icons}
                               choices={quickChoices.choices}
                               loading={quickChoices.loading}
@@ -5555,6 +5562,8 @@ export function App() {
                               now={now}
                               quietChoice={quietChoice}
                               sectionChoices={sectionChoices}
+                              newWorkspaceIds={newWorkspaceIds}
+                              onOpenNewWorkspace={openNewConversation}
                               newReason={interactiveCreateReason}
                               onNewConversation={
                                 csrf &&

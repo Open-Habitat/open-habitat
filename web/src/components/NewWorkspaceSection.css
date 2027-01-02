@@ -1,0 +1,85 @@
+.ah-rail .ah-rail-new-workspaces .ah-new-workspace-link {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--ah-s2);
+  width: 100%;
+  min-height: var(--ah-conversation-row-height);
+  padding-inline: var(--ah-s2);
+  border-radius: var(--ah-r-nav);
+  --i-bg: transparent;
+  --i-hover: var(--ah-hover);
+  color: var(--ah-ink);
+  font-size: var(--ah-size-ui);
+  font-weight: 400;
+}
+.ah-rail .ah-new-workspace-link[aria-current="page"] {
+  background: var(--ah-current);
+  box-shadow: inset 0 0 0 1.5px var(--ah-accent-line);
+  font-weight: 600;
+}
+.ah-new-workspace-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+.ah-new-workspace-start,
+.ah-new-workspace-plus {
+  flex: none;
+  color: var(--ah-accent-ink);
+}
+.ah-new-workspace-start {
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+}
+.ah-new-workspace-plus {
+  display: grid;
+  width: 16px;
+  place-items: center;
+}
+.ah-new-workspace-plus svg {
+  width: 14px;
+  height: 14px;
+}
+.ah-rail .ah-new-workspace-more {
+  justify-self: start;
+  width: auto;
+  min-height: 26px;
+  padding: 0 var(--ah-s2);
+  border-radius: var(--ah-r-nav);
+  --i-hover: var(--ah-hover);
+  text-align: start;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 400;
+}
+.ah-new-workspace-more svg {
+  width: 12px;
+  height: 12px;
+  margin-inline: 2px;
+}
+.ah-new-workspace-dot-plus {
+  position: absolute;
+  inset-inline-end: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-accent);
+  color: var(--ah-on-accent);
+}
+.ah-new-workspace-dot-plus svg {
+  width: 10px;
+  height: 10px;
+}
+@media (max-width: 800px) {
+  .ah-rail .ah-rail-new-workspaces .ah-new-workspace-link,
+  .ah-rail .ah-new-workspace-more {
+    min-height: 44px;
+  }
+}

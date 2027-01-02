@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   AccountShelf,
@@ -10,6 +10,7 @@ import {
 } from "../components";
 import type { RailPlace } from "../components/AdaptiveRail";
 import { type NewShellPlace, placeIcon } from "../components/NewShellPlaces";
+import { NewWorkspaceSection } from "../components/NewWorkspaceSection";
 import {
   type QuietChoice,
   QuietSection,
@@ -141,6 +142,8 @@ export function WorkspaceRailView({
   collapsed,
   now,
   onNewConversation,
+  onOpenNewWorkspace,
+  newWorkspaceIds,
   newReason,
   onToggle,
   onSettings,
@@ -195,6 +198,8 @@ export function WorkspaceRailView({
   collapsed: boolean;
   now: RailNow;
   onNewConversation?: (workspaceId: string) => void;
+  onOpenNewWorkspace?: (id: string) => void;
+  newWorkspaceIds: readonly string[];
   newReason?: (id: string) => string;
   onToggle: () => void;
   onSettings: (path?: string) => void;
@@ -226,6 +231,16 @@ export function WorkspaceRailView({
       name: w.display_name ?? w.name,
       icon: icons?.get(w.workspace_id),
     }));
+  const newRows = newWorkspaceIds.flatMap(
+    (id) => listed.find((w) => w.id === id) ?? [],
+  );
+  const [pressedRows, holdRows] = useState<typeof newRows>();
+  const releasePress = useRef<() => void>(undefined);
+  useEffect(() => () => releasePress.current?.(), []);
+  const currentNewWorkspace =
+    new URLSearchParams(search).get("conversation") === "new"
+      ? pathname.split("/")[2]
+      : undefined;
   const keyboard = railKeyboardOrder(
     now,
     quietChoice,
@@ -332,6 +347,30 @@ export function WorkspaceRailView({
   return (
     <WorkspaceRail
       newShellPlaces={newShellPlaces}
+      onPointerDownCapture={(e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        // Inserting this section can shift Quiet. Keep the target under
+        // the pointer until the press has reached its click handler.
+        releasePress.current?.();
+        holdRows(newRows);
+        const pointer = e.pointerId;
+        let timer: number | undefined;
+        const release = (event: PointerEvent) => {
+          if (event.pointerId !== pointer) return;
+          timer = window.setTimeout(() => {
+            releasePress.current?.();
+            holdRows(undefined);
+          }, 0);
+        };
+        window.addEventListener("pointerup", release, true);
+        window.addEventListener("pointercancel", release, true);
+        releasePress.current = () => {
+          window.clearTimeout(timer);
+          window.removeEventListener("pointerup", release, true);
+          window.removeEventListener("pointercancel", release, true);
+          releasePress.current = undefined;
+        };
+      }}
       onNew={onNewConversationQuick}
       showNew={
         !!onNewConversationQuick ||
@@ -386,6 +425,14 @@ export function WorkspaceRailView({
         <NowSections
           yours={now.yours}
           running={now.running}
+          newWorkspaces={
+            <NewWorkspaceSection
+              workspaces={pressedRows ?? newRows}
+              current={currentNewWorkspace}
+              collapsed={collapsed}
+              onOpen={onNewConversation ? onOpenNewWorkspace : undefined}
+            />
+          }
           quiet={
             <QuietSection
               rows={now.quiet}

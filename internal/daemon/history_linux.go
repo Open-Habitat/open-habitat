@@ -200,20 +200,26 @@ type historyContent struct {
 // Each file is bounded and opened without following symlinks; invalid sessions never
 // grant an agent identity from a filename alone.
 func nativeSessions(cfg transport.Config) ([]nativeSession, error) {
+	sessions, _, err := observeNativeSessions(cfg)
+	return sessions, err
+}
+
+func observeNativeSessions(cfg transport.Config) ([]nativeSession, bool, error) {
 	return nativeSessionsWith(cfg, readNativeHeader)
 }
 
 // nativeSessionsWith lets the snapshot answer an unchanged file's header from
-// its stamp (sessionFileFacts); every other reader reads each header.
-func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativeSession) ([]nativeSession, error) {
+// its stamp. The separate completeness result does not hide readable sessions.
+func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativeSession) ([]nativeSession, bool, error) {
+	complete := true
 	// An intermediate symlink would cross the mapped user's native source root.
 	for _, parent := range []string{filepath.Join(cfg.Home, ".pi"), filepath.Join(cfg.Home, ".pi/agent")} {
 		info, err := os.Lstat(parent)
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
+			return nil, true, nil
 		}
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("history parent unavailable")
+			return nil, false, fmt.Errorf("history parent unavailable")
 		}
 	}
 	limits := currentHistoryLimits()
@@ -226,12 +232,13 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 			continue
 		}
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("history root unavailable")
+			return nil, false, fmt.Errorf("history root unavailable")
 		}
 		files, omission, err := sessionFilePaths(root, limits)
 		if err != nil {
-			return nil, fmt.Errorf("history root unavailable")
+			return nil, false, fmt.Errorf("history root unavailable")
 		}
+		complete = complete && !omission.any()
 		noteHistoryOmission(cfg.Home, cfg.Username, omission, limits)
 		paths = append(paths, files...)
 		for id := range omission.omittedIDs {
@@ -243,9 +250,11 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 	for _, path := range paths {
 		s := readHeader(path, cfg.UID)
 		if s.id == "" {
+			complete = false
 			continue
 		}
 		if index, found := seenIDs[s.id]; found {
+			complete = false
 			// Neither file can be routed by a shared native identity. Leave
 			// unrelated conversations readable, and refuse this ID.
 			sessions[index].cwd = ""
@@ -261,7 +270,7 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 			sessions[i].state = "unavailable"
 		}
 	}
-	return sessions, nil
+	return sessions, complete, nil
 }
 
 // Read only the bounded header during discovery. Full parsing belongs solely

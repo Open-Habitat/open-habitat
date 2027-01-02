@@ -31,7 +31,7 @@ func TestSnapshotNativeStatusOnlyAfterTrust(t *testing.T) {
 	cfg := transport.Config{GatewayUID: uid, UID: uid, Username: u.Username, Home: u.HomeDir, Provider: "github", Subject: "42", Socket: "/run/open-habitat/users/" + u.Username + "/daemon.sock"}
 	calls := 0
 	status := "connected"
-	h := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, error) { return nil, nil }, t.TempDir(), func(context.Context) nativegh.Observation {
+	h := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, bool, error) { return nil, true, nil }, t.TempDir(), func(context.Context) nativegh.Observation {
 		calls++
 		// The handler, not only the adapter, names a login only beside a
 		// state gh works with.
@@ -49,7 +49,7 @@ func TestSnapshotNativeStatusOnlyAfterTrust(t *testing.T) {
 	if w := request(opaque("wid_", "github:99")); w.Code != 200 || calls != 1 {
 		t.Fatalf("untrusted probe: %d calls=%d", w.Code, calls)
 	}
-	deniedHandler := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return false }, func(transport.Config) Discovery { t.Fatal("untrusted peer reached discovery"); return Discovery{} }, func(transport.Config) ([]nativeSession, error) { return nil, nil }, t.TempDir(), func(context.Context) nativegh.Observation {
+	deniedHandler := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return false }, func(transport.Config) Discovery { t.Fatal("untrusted peer reached discovery"); return Discovery{} }, func(transport.Config) ([]nativeSession, bool, error) { return nil, true, nil }, t.TempDir(), func(context.Context) nativegh.Observation {
 		t.Fatal("untrusted peer reached native status")
 		return nativegh.Observation{}
 	})

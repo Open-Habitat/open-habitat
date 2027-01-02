@@ -613,6 +613,35 @@
 .ncp-more-short {
   display: none;
 }
+.ncp-new-place {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 6px;
+}
+.ncp-new-place > :first-child {
+  grid-column: span 2;
+}
+.ncp-tools .ncp-new-badge {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 1px 5px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-accent-soft);
+  color: var(--ah-accent-ink);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+  line-height: 1.4;
+}
+@media (max-width: 800px) {
+  .ncp-new-place:has(> :nth-child(2)) > :first-child {
+    grid-column: span 1;
+  }
+  .ncp-tools .ncp-five .ncp-go[data-new-workspace] {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}
 
 @container draft-frame (height < 44rem) {
   .ncp-place {
@@ -661,7 +690,7 @@
     grid-column: 1 / -1;
   }
   .ncp-home p,
-  .ncp-tools .ncp-five .ncp-go[aria-pressed="false"],
+  .ncp-tools .ncp-five > .ncp-go[aria-pressed="false"],
   .ncp-more-full {
     display: none;
   }
@@ -670,6 +699,13 @@
   }
   .ncp-five .ncp-go {
     flex: 1;
+  }
+  .ncp-five:has(.ncp-new-place) {
+    flex-wrap: wrap;
+  }
+  .ncp-new-place {
+    display: flex;
+    flex: 0 0 100%;
   }
   .ncp-more-short {
     display: inline;

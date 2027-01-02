@@ -40,7 +40,7 @@ func (c *ConversationController) listNativeConversations(w http.ResponseWriter, 
 	} else if taskfleetBinary(c.home) != "" {
 		runs, runsOK = listTaskfleetRuns(r.Context(), c.home)
 	}
-	observation, _, places := conversationPlaces(c.cfg, c.home, observation, runs, runsOK)
+	observation, _, places, _ := conversationPlaces(c.cfg, c.home, observation, runs, runsOK)
 	byPath := map[string]string{}
 	seen := map[string]bool{}
 	for _, entry := range observation.Entries {

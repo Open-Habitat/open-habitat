@@ -1,21 +1,14 @@
 # Result
 
-Prototype round `design-system/prototypes/rounds/2027-01-01-terminal-clone-1`: three places where a person meets a repository they have just cloned, in the production shell with production components. The decision is the maintainer's; no product code is written.
+A recently created workspace with no conversations now has a row under **New workspaces**, between **Running** and **Quiet**, and a marked button in a new conversation. The row opens the ordinary message field; nothing starts until Send. If the workspace already has a quick button, that button gets the mark without changing the button order. Otherwise the newest has a separate button, and the others come first after the quick choices in **Others**. The phone's waiting count still counts only conversations.
 
-1. **Keskustelu**: a row of its own under the workspace buttons of a new conversation.
-2. **Pääte**: one line above the terminal when the clone ends.
-3. **Sivupalkki**: a row in the sidebar until the first conversation there.
-
-Recommendation: **Sivupalkki**. The repository was looked for there, and the row turns into the conversation when one starts, which also shows what the sidebar lists. Its cost is that the sidebar holds something other than conversations for a while. `NOTES.md` has the costs, the rule for when the mark goes away and the implementation list.
-
-The present product does not answer the question. By the code, a new conversation names an unused repository only when there are at most five workspaces and no saved list. The daemon does not watch `~/src`, so an open page learns of a clone only when something else makes it read the workspaces again. Every direction needs that repaired first. This was read in the code, not measured in a running host.
+Both places use the same seven-day rule. The snapshot reports a directory's native birth time only when checkout readiness and the workspace's conversation inventory can be accounted for. Archived conversations and worktree conversations count. Old pages don't request the new field and their closed snapshot schema still works. A clone-shaped directory can stay in the ordinary workspace list while Git is fetching; the existing watcher keeps looking for completion without marking it as ready.
 
 ## Evidence
 
-`build-round.mjs` and `check-round.mjs` pass. The round's own `check-view.mjs` opens the page in a sandboxed frame with Habitat's content policy, in light and dark at 390, 760, 900, 1280 and 1920 px: every moment in every direction, the way from the mark to a sent first message by keys, several clones, a typed and a played clone, and every visible control at 900 and 390 px. No console error, no request, no horizontal overflow. Checked in Chromium; not on a physical phone.
+- Focused Go race tests covered negotiated and unnegotiated snapshots, native birth versus modified time, unreadable history, missing registered worktrees, archived history, and completion after the watcher's initial grace. The gateway confirmed that only a snapshot requesting the new field receives its opt-in. The contract check passed.
+- Astra found three gaps that were fixed in this change: a slow native fetch fell out of observation; a missing registered checkout could be mistaken for an empty history; and a newly arriving clone could take over a pressed composer button.
 
-Filed on the way: `unused-workspace-called-most-used`.
+## Limits
 
-## Changelog
-
-None; a prototype only.
+The watcher is bounded and Git can look just like a newly made directory before it writes any evidence of cloning. A deliberately indexless checkout doesn't get a mark without positive evidence that it is ready. A pruned, nonstandard worktree with no remaining association to its former parent cannot be reconstructed from a Pi session's path alone.

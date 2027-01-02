@@ -25,6 +25,9 @@ import (
 )
 
 const SnapshotPath = "/api/v1/snapshot"
+
+// Closed v1 schemas in already-open pages also opt into the older wire additions.
+const workspaceBirthHeader = "X-Open-Habitat-Workspace-Birth"
 const MaxSnapshotBytes = 16 << 20
 
 func uuid() (string, bool) {
@@ -92,33 +95,33 @@ func SnapshotHandler(cfg transport.Config, trusted func(*http.Request) bool, dis
 // SnapshotHandlerWithStatus shares the daemon's native adapter with the handoff
 // so a snapshot cannot observe credentials midway through a mutation.
 func SnapshotHandlerWithStatus(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, status func(context.Context) nativegh.Observation) http.Handler {
-	return snapshotHandlerWithStatus(cfg, trusted, discover, nativeSessions, cfg.Home, status)
+	return snapshotHandlerWithStatus(cfg, trusted, discover, observeNativeSessions, cfg.Home, status)
 }
 
 // SnapshotHandlerWithNativeRoot is a disposable fixture seam for cross-package
 // transport tests; the production constructor always reads the mapped home.
 func SnapshotHandlerWithNativeRoot(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, root string) http.Handler {
-	return snapshotHandlerWithStatus(cfg, trusted, discover, func(c transport.Config) ([]nativeSession, error) { c.Home = root; return nativeSessions(c) }, root, unknownGitHub)
+	return snapshotHandlerWithStatus(cfg, trusted, discover, observeNativeSessions, root, unknownGitHub)
 }
 
 // SnapshotHandlerWithNativeRootAndForges is that seam with the fixture's
 // code-host adapters, so workspace origins are matched as production does.
 func SnapshotHandlerWithNativeRootAndForges(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, root string, forges Forges) http.Handler {
-	return snapshotHandlerWithForges(cfg, trusted, discover, func(c transport.Config) ([]nativeSession, error) { c.Home = root; return nativeSessions(c) }, root, unknownGitHub, nil, nil, forges)
+	return snapshotHandlerWithForges(cfg, trusted, discover, observeNativeSessions, root, unknownGitHub, nil, nil, forges)
 }
-func snapshotHandlerWithStatus(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation) http.Handler {
+func snapshotHandlerWithStatus(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, bool, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation) http.Handler {
 	return snapshotHandlerWithJournal(cfg, trusted, discover, sessionsReader, nativeHome, nativeStatus, nil)
 }
-func snapshotHandlerWithJournal(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation, journal *eventJournal) http.Handler {
+func snapshotHandlerWithJournal(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, bool, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation, journal *eventJournal) http.Handler {
 	return snapshotHandlerWithController(cfg, trusted, discover, sessionsReader, nativeHome, nativeStatus, journal, nil)
 }
-func snapshotHandlerWithController(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation, journal *eventJournal, controller *ConversationController) http.Handler {
+func snapshotHandlerWithController(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, bool, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation, journal *eventJournal, controller *ConversationController) http.Handler {
 	return snapshotHandlerWithForges(cfg, trusted, discover, sessionsReader, nativeHome, nativeStatus, journal, controller, Forges{})
 }
 
 // snapshotHandlerWithForges also matches each workspace's origin to the
 // person's connected Gitea and GitLab bases.
-func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation, journal *eventJournal, controller *ConversationController, forges Forges) http.Handler {
+func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request) bool, discover func(transport.Config) Discovery, sessionsReader func(transport.Config) ([]nativeSession, bool, error), nativeHome string, nativeStatus func(context.Context) nativegh.Observation, journal *eventJournal, controller *ConversationController, forges Forges) http.Handler {
 	instance, ok := uuid()
 	if journal != nil {
 		instance, ok = journal.instance, journal.instance != ""
@@ -157,6 +160,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		questionBeforeTurnOptIn := r.Header.Get(questionBeforeTurnHeader) == "1"
 		questionAnswerPendingOptIn := r.Header.Get(questionAnswerPendingHeader) == "1"
 		wireAdditionsOptIn := wantsWireAdditions(r)
+		birthOptIn := r.Header.Get(workspaceBirthHeader) == "1"
 		workerAttentionOptIn := r.Header.Get(workerAttentionHeader) == "1"
 		// Phase durations are measured side by side; they overlap, not add up.
 		started := time.Now()
@@ -214,16 +218,17 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}()
 		var sessions []nativeSession
 		var historyErr error
+		var historyComplete bool
 		sessionsDone := make(chan struct{})
 		go func() {
 			defer close(sessionsDone)
 			defer diagnostic.Phase(r.Context(), "sessions", time.Now())
+			historyCfg := cfg
+			historyCfg.Home = nativeHome
 			if facts != nil {
-				historyCfg := cfg
-				historyCfg.Home = nativeHome
-				sessions, historyErr = facts.sessions.read(historyCfg)
+				sessions, historyComplete, historyErr = facts.sessions.observe(historyCfg)
 			} else {
-				sessions, historyErr = sessionsReader(cfg)
+				sessions, historyComplete, historyErr = sessionsReader(historyCfg)
 			}
 		}()
 		started = time.Now()
@@ -239,7 +244,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// worktrees. Discovery already excludes their containers. A Taskfleet run's worktree
 		// is observed as its spinoff, not listed as a place.
 		started = time.Now()
-		observation, placesOf, placeByPath := conversationPlaces(cfg, nativeHome, observation, taskRuns, taskRunsOK)
+		observation, placesOf, placeByPath, unlistedHistory := conversationPlaces(cfg, nativeHome, observation, taskRuns, taskRunsOK)
 		placeViews := map[string]map[string]any{}
 		diagnostic.Phase(r.Context(), "worktrees", started)
 		workspaces := make([]any, 0, len(observation.Entries))
@@ -307,6 +312,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				mutation = "blocked_unknown"
 			}
 			ws := map[string]any{"path": nativeHome + "/src/" + entry.Name, "workspace_id": id, "observation_token": workspaceToken(cfg, entry), "presence": "present", "name": entry.Name, "display_name": displayName, "kind": kind, "visibility": visible, "mutation_state": mutation, "facts": []any{fact("filesystem", fs), fact("annotation", annotation), fact("git", git)}, "capabilities": map[string]any{"agent_start": map[string]string{"state": "unknown", "reason_code": "adapter_not_verified"}, "workspace_delete": map[string]string{"state": "unsupported", "reason_code": "unsafe_cleanup_not_verified"}}}
+			if birthOptIn && entry.Kind != "unknown" && !entry.createdAt.IsZero() {
+				ws["directory_created_at"] = entry.createdAt.Format(time.RFC3339Nano)
+			}
 			if entry.Icon.Kind != "" {
 				ws["icon"] = iconView(entry.Icon)
 			}
@@ -856,6 +864,25 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				}
 			}
 		}
+		// Only advertise birth time when the browser can also decide whether
+		// these workspaces have a conversation. Keep the ordinary rows on
+		// partial reads, but don't treat missing rows as proof of absence.
+		if birthOptIn {
+			complete := historyErr == nil && historyComplete && visibilityErr == nil && !orphanArchive
+			if complete {
+				for _, session := range sessions {
+					if _, listed := placeByPath[session.cwd]; !listed {
+						unlistedHistory.accountFor(nativeHome, idByPath, session.cwd)
+					}
+				}
+			}
+			for _, raw := range workspaces {
+				ws := raw.(map[string]any)
+				if !complete || unlistedHistory.uncertain[ws["workspace_id"].(string)] {
+					delete(ws, "directory_created_at")
+				}
+			}
+		}
 		// Native observations are not journal-atomic. If an observable native
 		// change arrived during discovery, leave an explicit resnapshot signal
 		// *after* the controller cursor instead of silently consuming it.
@@ -982,6 +1009,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.Header().Add("Vary", questionAnswerPendingHeader)
 		w.Header().Add("Vary", workerAttentionHeader)
 		w.Header().Add("Vary", wireAdditionsHeader)
+		w.Header().Add("Vary", workspaceBirthHeader)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(200)
 		_, _ = w.Write(b)

@@ -74,8 +74,13 @@ type sessionFile struct {
 }
 
 func (f *sessionFileFacts) read(cfg transport.Config) ([]nativeSession, error) {
+	sessions, _, err := f.observe(cfg)
+	return sessions, err
+}
+
+func (f *sessionFileFacts) observe(cfg transport.Config) ([]nativeSession, bool, error) {
 	seen := map[string]bool{}
-	sessions, err := nativeSessionsWith(cfg, func(path string, uid int) nativeSession {
+	sessions, complete, err := nativeSessionsWith(cfg, func(path string, uid int) nativeSession {
 		seen[path] = true
 		return f.header(path, uid)
 	})
@@ -94,7 +99,7 @@ func (f *sessionFileFacts) read(cfg transport.Config) ([]nativeSession, error) {
 		f.mu.Unlock()
 		f.replies.prune(seen)
 	}
-	return sessions, err
+	return sessions, complete, err
 }
 
 func (f *sessionFileFacts) header(path string, uid int) nativeSession {

@@ -16,12 +16,14 @@ import {
 } from "react";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
+import { isImeKey } from "../components/ime";
 import {
   WorkspaceIcon,
   type WorkspaceIconModel,
 } from "../components/WorkspaceIcon";
 import { useText } from "../i18n";
 import { newConversationText } from "../text/newConversation";
+import { newWorkspaceMarksText } from "../text/newWorkspaceMarks";
 import type { ConversationDraft } from "./useConversationDraft";
 import { useDraftValue } from "./useConversationDraft";
 import type { WorkspaceQuickChoices } from "./workspaceQuickChoices";
@@ -174,6 +176,7 @@ export function NewConversationTools({
   fromId,
   fromName,
   workspaces,
+  newWorkspaceIds = [],
   icons,
   choices,
   loading,
@@ -195,6 +198,7 @@ export function NewConversationTools({
   fromId?: string;
   fromName?: string;
   workspaces: readonly PlaceWorkspace[];
+  newWorkspaceIds?: readonly string[];
   icons?: ReadonlyMap<string, WorkspaceIconModel>;
   choices?: WorkspaceQuickChoices;
   loading: boolean;
@@ -210,6 +214,7 @@ export function NewConversationTools({
   answerOffer: (workspaceId: string, answer: "add" | "no") => Promise<boolean>;
 }) {
   const t = useText(newConversationText);
+  const freshText = useText(newWorkspaceMarksText);
   const text = useDraftValue(draft, (value) => value);
   // The draft changes with input, before the place buttons repaint. Read it
   // at activation so a press cannot move an older render's text.
@@ -224,6 +229,16 @@ export function NewConversationTools({
   const one = visible.length <= 1;
   const quick = quickIds(choices, visible);
   const rest = visible.filter((w) => !quick.includes(w.id));
+  const freshRank = new Map(newWorkspaceIds.map((id, i) => [id, i]));
+  const freshRest = newWorkspaceIds.filter((id) =>
+    rest.some((w) => w.id === id),
+  );
+  const [pressedPlace, setPressedPlace] = useState<string>();
+  // The same press must choose the workspace whose name was on the button
+  // when it began, even if a newer clone arrives before release.
+  const freshPlace =
+    pressedPlace ??
+    (freshRest.includes(workspaceId) ? workspaceId : freshRest[0]);
   const [dialog, setDialog] = useState<Dialog>();
   const [pointer, setPointer] = useState(false);
   const [said, setSaid] = useState("");
@@ -338,6 +353,14 @@ export function NewConversationTools({
     query: dialog?.kind === "more" ? (dialog.begin ?? "") : "",
   });
   const moreTerm = dialog?.kind === "more" ? (dialog.begin ?? "") : "";
+  const moreRows = [
+    ...rows.quick,
+    ...[...rows.usual, ...rows.other].sort(
+      (a, b) =>
+        (freshRank.get(a.id) ?? newWorkspaceIds.length) -
+        (freshRank.get(b.id) ?? newWorkspaceIds.length),
+    ),
+  ];
 
   /* ---------- # in the first message ---------- */
   const [token, setToken] = useState<WorkspaceToken>();
@@ -597,11 +620,27 @@ export function NewConversationTools({
     return () => cancelAnimationFrame(id);
   }, [dialogKind, addingPlace]);
 
+  const moreTrigger = useRef<HTMLButtonElement>(null);
+  const freshMoreTrigger = useRef<HTMLButtonElement>(null);
+  const openedMoreFrom = useRef<"all" | "new">("all");
+  const openMore = (from: "all" | "new") => {
+    openedMoreFrom.current = from;
+    setDialog({ kind: "more" });
+  };
+  const closeMore = () => {
+    setDialog(undefined);
+    requestAnimationFrame(() => {
+      const trigger =
+        openedMoreFrom.current === "new" ? freshMoreTrigger.current : undefined;
+      (trigger ?? moreTrigger.current)?.focus({ preventScroll: true });
+    });
+  };
   const keysDialog = (e: KeyboardEvent<HTMLElement>) => {
     e.stopPropagation();
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !isImeKey(e)) {
       e.preventDefault();
-      setDialog(undefined);
+      if (dialogKind === "more") closeMore();
+      else setDialog(undefined);
     } else {
       CycleFocus({ event: e });
     }
@@ -715,7 +754,11 @@ export function NewConversationTools({
           <div className="ncp-why">
             {fromName ? (
               <>
-                <p role="status">{t.changed(fromName)}</p>
+                <p role="status">
+                  {freshRank.has(workspaceId)
+                    ? freshText.noConversations
+                    : t.changed(fromName)}
+                </p>
                 {fromId ? (
                   <ControlButton
                     size="inline"
@@ -730,13 +773,15 @@ export function NewConversationTools({
               </>
             ) : (
               <p role="status">
-                {why === "here"
-                  ? t.here
-                  : why === "usual"
-                    ? t.usual
-                    : why === "home" && !(choices?.list && quick[0])
-                      ? t.home
-                      : ""}
+                {freshRank.has(workspaceId)
+                  ? freshText.noConversations
+                  : why === "here"
+                    ? t.here
+                    : why === "usual"
+                      ? t.usual
+                      : why === "home" && !(choices?.list && quick[0])
+                        ? t.home
+                        : ""}
               </p>
             )}
             <span className="ncp-key">{t.keys(keyHint)}</span>
@@ -827,11 +872,14 @@ export function NewConversationTools({
                 className="ncp-go"
                 data-testid={`place-${id}`}
                 title={nameOf(id)}
+                data-new-workspace={freshRank.has(id) || undefined}
                 aria-pressed={id === workspaceId}
                 aria-label={
-                  id === quick[0]
-                    ? `${nameOf(id)}, ${t.defaultBadge}`
-                    : nameOf(id)
+                  freshRank.has(id)
+                    ? freshText.newPlace(nameOf(id))
+                    : id === quick[0]
+                      ? `${nameOf(id)}, ${t.defaultBadge}`
+                      : nameOf(id)
                 }
                 onPress={() => {
                   if (id !== workspaceId) choosePlace(id);
@@ -842,15 +890,22 @@ export function NewConversationTools({
                   <b>{i + 1}</b>
                 </span>
                 <span className="ncp-btn-name">{nameOf(id)}</span>
+                {freshRank.has(id) ? (
+                  <small className="ncp-new-badge">{freshText.badge}</small>
+                ) : null}
               </ControlButton>
             ))}
             <ControlButton
               size="inline"
               variant="secondary"
               className="ncp-go ncp-more"
+              ref={moreTrigger}
               data-testid="place-more"
               aria-haspopup="dialog"
-              onPress={() => setDialog({ kind: "more" })}
+              aria-expanded={
+                dialogKind === "more" && openedMoreFrom.current === "all"
+              }
+              onPress={() => openMore("all")}
             >
               <span className="ncp-more-full">
                 {rest.length ? t.more(rest.length) : t.moreNew}
@@ -859,6 +914,51 @@ export function NewConversationTools({
                 {t.more(visible.filter((w) => w.id !== workspaceId).length)}
               </span>
             </ControlButton>
+            {freshPlace ? (
+              <div className="ncp-new-place">
+                <ControlButton
+                  size="inline"
+                  variant="secondary"
+                  className="ncp-go"
+                  data-testid="new-place"
+                  data-new-workspace
+                  title={nameOf(freshPlace)}
+                  aria-pressed={freshPlace === workspaceId}
+                  aria-label={freshText.newPlace(nameOf(freshPlace))}
+                  onPressChange={(pressed) =>
+                    setPressedPlace(pressed ? freshPlace : undefined)
+                  }
+                  onPress={() => {
+                    if (
+                      freshPlace !== workspaceId &&
+                      rest.some((w) => w.id === freshPlace)
+                    ) {
+                      choosePlace(freshPlace);
+                    }
+                  }}
+                >
+                  {iconOf(freshPlace, "s")}
+                  <span className="ncp-btn-name">{nameOf(freshPlace)}</span>
+                  <small className="ncp-new-badge">{freshText.badge}</small>
+                </ControlButton>
+                {freshRest.length > 1 ? (
+                  <ControlButton
+                    size="inline"
+                    variant="secondary"
+                    className="ncp-go ncp-more ncp-new-more"
+                    ref={freshMoreTrigger}
+                    data-testid="new-places-more"
+                    aria-haspopup="dialog"
+                    aria-expanded={
+                      dialogKind === "more" && openedMoreFrom.current === "new"
+                    }
+                    onPress={() => openMore("new")}
+                  >
+                    {freshText.moreNew(freshRest.length - 1)}
+                  </ControlButton>
+                ) : null}
+              </div>
+            ) : null}
           </div>
           <div className="ncp-home">
             <p>
@@ -940,7 +1040,7 @@ export function NewConversationTools({
             className="ncp-veil"
             onPointerDown={(e) => {
               e.preventDefault();
-              setDialog(undefined);
+              closeMore();
             }}
           />
           <dialog
@@ -965,7 +1065,7 @@ export function NewConversationTools({
               />
             </label>
             <div className="ncp-rows" role="listbox" aria-label={t.rowsLabel}>
-              {[...rows.quick, ...rows.usual, ...rows.other].map((w) => (
+              {moreRows.map((w) => (
                 <button
                   key={w.id}
                   type="button"
@@ -973,25 +1073,31 @@ export function NewConversationTools({
                   aria-selected={w.id === workspaceId}
                   className="ncp-row"
                   onClick={() => {
-                    setDialog(undefined);
-                    if (w.id !== workspaceId) choosePlace(w.id);
+                    if (w.id === workspaceId) closeMore();
+                    else {
+                      setDialog(undefined);
+                      choosePlace(w.id);
+                    }
                   }}
                 >
                   {iconOf(w.id)}
                   <span>{w.name}</span>
-                  <small>
-                    {w.id === workspaceId
-                      ? t.selectedNow
-                      : w.hidden
-                        ? t.hidden
-                        : t.lastUsed(choices?.usage[w.id]?.last_used_days)}
+                  <small
+                    className={
+                      freshRank.has(w.id) ? "ncp-new-badge" : undefined
+                    }
+                  >
+                    {freshRank.has(w.id)
+                      ? freshText.badge
+                      : w.id === workspaceId
+                        ? t.selectedNow
+                        : w.hidden
+                          ? t.hidden
+                          : t.lastUsed(choices?.usage[w.id]?.last_used_days)}
                   </small>
                 </button>
               ))}
-              {moreTerm &&
-              !rows.quick.length &&
-              !rows.usual.length &&
-              !rows.other.length ? (
+              {moreTerm && !moreRows.length ? (
                 <p className="ncp-none">{t.notFound}</p>
               ) : null}
             </div>
@@ -999,7 +1105,7 @@ export function NewConversationTools({
               size="row"
               variant="secondary"
               className="ncp-close"
-              onPress={() => setDialog(undefined)}
+              onPress={closeMore}
             >
               {t.close}
             </ControlButton>

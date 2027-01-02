@@ -64,7 +64,7 @@ func TestSlowSnapshotRecordsPhases(t *testing.T) {
 		time.Sleep(diagnostic.SlowRead)
 		return nativegh.Observation{State: "connected"}
 	}
-	snapshot := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, error) { return nil, nil }, t.TempDir(), slowGitHub)
+	snapshot := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, bool, error) { return nil, true, nil }, t.TempDir(), slowGitHub)
 	var buf bytes.Buffer
 	r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 	r.RequestURI = SnapshotPath

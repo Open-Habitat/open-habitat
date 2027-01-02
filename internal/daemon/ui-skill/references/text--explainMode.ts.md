@@ -194,6 +194,12 @@ const fi = {
       lead: "Valitsee työtilan viestin alusta.",
       know: "Toimii vain ensimmäisen viestin alussa. Muualla # on tavallista tekstiä.",
     },
+    NC06: {
+      name: "Uusi työtila",
+      lead: "Valitsee, mihin työtilaan ensimmäinen viesti menee.",
+      know: "Uusi-merkki poistuu, kun lähetät ensimmäisen viestin.",
+      try: "Valitse työtila",
+    },
     SA01: {
       name: "Palveluavaimet",
       lead: "Anna agenteille pääsy yhteisiin palveluihin näyttämättä niille avaimia.",
@@ -1188,6 +1194,12 @@ const fi = {
       lead: "Avaa luettelon palveluista ja kansioista, joita agenttisi käyttävät, lajeittain.",
       know: "Kunkin kohdalla lukee, mitä on mukana ja mitä agentti saa tehdä. Kaikki tehdään sinun tunnuksillasi.",
       try: "Avaa Agentin käytössä",
+    },
+    S46: {
+      name: "Aloita keskustelu uudessa työtilassa",
+      lead: "Avaa kentän ensimmäistä viestiä varten tässä työtilassa.",
+      know: "Keskustelu alkaa vasta, kun lähetät viestin.",
+      try: "Avaa viestikenttä",
     },
     S45: {
       name: "Palvelin",
@@ -3992,6 +4004,12 @@ export const explainModeText = catalog(
         lead: "Chooses the workspace at the start of the message.",
         know: "Works only at the start of the first message. Elsewhere # is ordinary text.",
       },
+      NC06: {
+        name: "New workspace",
+        lead: "Chooses where your first message goes.",
+        know: "The new mark goes away when you send the first message.",
+        try: "Choose workspace",
+      },
       SA01: {
         name: "Site API keys",
         lead: "Give agents access to shared services without showing them the keys.",
@@ -4986,6 +5004,12 @@ export const explainModeText = catalog(
         lead: "Opens the services and folders your agents use, by kind.",
         know: "Each one says what is included and what the agent may do. Everything is done with your own accounts.",
         try: "Open Agent resources",
+      },
+      S46: {
+        name: "Start a conversation in a new workspace",
+        lead: "Opens a message field in this workspace.",
+        know: "The conversation only starts when you send a message.",
+        try: "Open message field",
       },
       S45: {
         name: "Server",

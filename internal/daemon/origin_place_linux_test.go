@@ -161,7 +161,7 @@ func TestSiblingPlaceResumeAdoptsCanonicalOrigin(t *testing.T) {
 	if problem != "" {
 		t.Fatalf("retry after launch failure: %s", problem)
 	}
-	_, _, places := conversationPlaces(f.cfg, f.cfg.Home, Discover(f.cfg), nil, false)
+	_, _, places, _ := conversationPlaces(f.cfg, f.cfg.Home, Discover(f.cfg), nil, false)
 	want := places[f.src("side")].ID
 	c.mu.Lock()
 	got := s.workspace

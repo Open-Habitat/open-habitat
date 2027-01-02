@@ -5,6 +5,7 @@ Generated from web/src/components/Navigation.tsx; do not edit.
 ```tsx
 import {
   createContext,
+  type PointerEventHandler,
   type ReactNode,
   useCallback,
   useContext,
@@ -1479,6 +1480,7 @@ function filterable(
 export function NowSections({
   yours,
   running,
+  newWorkspaces,
   quiet,
   collapsed = false,
   yoursChoice,
@@ -1502,6 +1504,7 @@ export function NowSections({
   /** Hiljaiset (QuietSection), under Käynnissä; the narrow rail leaves it
    * out. */
   quiet?: ReactNode;
+  newWorkspaces?: ReactNode;
   collapsed?: boolean;
   /** Absent where the rail offers no archive (a story). */
   archive?: RailArchive;
@@ -1550,6 +1553,7 @@ export function NowSections({
           ))}
         </ul>
         {running.length ? <hr /> : null}
+        {newWorkspaces}
       </div>
     );
   return (
@@ -1668,6 +1672,7 @@ export function NowSections({
           />
         ) : null}
       </section>
+      {newWorkspaces}
       {quiet}
     </RailRenamingContext.Provider>
   );
@@ -1686,6 +1691,7 @@ export function WorkspaceRail({
   unsentDraft = false,
   sessionActions,
   onToggle,
+  onPointerDownCapture,
 }: {
   collapsed: boolean;
   newShellPlaces?: readonly NewShellPlace[];
@@ -1706,6 +1712,7 @@ export function WorkspaceRail({
   phoneLayout?: boolean;
   sessionActions?: ReactNode;
   onToggle: () => void;
+  onPointerDownCapture?: PointerEventHandler<HTMLElement>;
   /** The status bell on a page without a top bar of its own. */
   bell?: ReactNode;
 }) {
@@ -1728,6 +1735,7 @@ export function WorkspaceRail({
   const rail = (
     <nav
       data-testid="workspace-navigation"
+      onPointerDownCapture={onPointerDownCapture}
       data-rail-motion={motion?.enabled ? "" : undefined}
       aria-label={t.railLabel}
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown"

@@ -24,6 +24,7 @@ const questionBeforeTurnHeader = "X-Open-Habitat-Question-Before-Turn"
 const questionAnswerPendingHeader = "X-Open-Habitat-Question-Answer-Pending"
 const workerAttentionHeader = "X-Open-Habitat-Worker-Attention"
 const wireAdditionsHeader = "X-Open-Habitat-Wire-Additions"
+const workspaceBirthHeader = "X-Open-Habitat-Workspace-Birth"
 
 func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path string) {
 	if r.Method != http.MethodGet || !a.exact(r, path) {
@@ -38,6 +39,7 @@ func (a *Auth) snapshotOrPiStatus(w http.ResponseWriter, r *http.Request, path s
 		w.Header().Add("Vary", questionAnswerPendingHeader)
 		w.Header().Add("Vary", workerAttentionHeader)
 		w.Header().Add("Vary", wireAdditionsHeader)
+		w.Header().Add("Vary", workspaceBirthHeader)
 	}
 	s, ok := a.authenticated(r)
 	if !ok {

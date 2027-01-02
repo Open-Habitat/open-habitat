@@ -37,6 +37,8 @@ func TestSnapshotTwoMappedUnixListeners(t *testing.T) {
 	gotQuestionAnswerPending.Store("")
 	var gotWireAdditions atomic.Value
 	gotWireAdditions.Store("")
+	var gotWorkspaceBirth atomic.Value
+	gotWorkspaceBirth.Store("")
 	var snapshotMode atomic.Value
 	snapshotMode.Store("")
 	for i, m := range mappings {
@@ -62,6 +64,7 @@ func TestSnapshotTwoMappedUnixListeners(t *testing.T) {
 			gotQuestionBeforeTurn.Store(r.Header.Get("X-Open-Habitat-Question-Before-Turn"))
 			gotQuestionAnswerPending.Store(r.Header.Get("X-Open-Habitat-Question-Answer-Pending"))
 			gotWireAdditions.Store(r.Header.Get("X-Open-Habitat-Wire-Additions"))
+			gotWorkspaceBirth.Store(r.Header.Get(workspaceBirthHeader))
 			if r.URL.RequestURI() == "/api/v1/onboarding/pi/status" {
 				b := `{"schema_version":1,"pi":{"state":"missing"}}`
 				if piStatusLeaked.Load() {
@@ -150,6 +153,18 @@ func TestSnapshotTwoMappedUnixListeners(t *testing.T) {
 	}
 	if w := send("0", "/api/v1/snapshot", map[string]string{"X-Open-Habitat-Reply-Line": "2", "X-Open-Habitat-Question-Before-Turn": "2", "X-Open-Habitat-Question-Answer-Pending": "2", "X-Open-Habitat-Wire-Additions": "2"}); w.Code != 200 || gotReplyLine.Load() != "" || gotQuestionBeforeTurn.Load() != "" || gotQuestionAnswerPending.Load() != "" || gotWireAdditions.Load() != "" {
 		t.Fatalf("non-1 snapshot header forwarded: reply=%v question=%v answer=%v wire=%v %d", gotReplyLine.Load(), gotQuestionBeforeTurn.Load(), gotQuestionAnswerPending.Load(), gotWireAdditions.Load(), w.Code)
+	}
+	for _, tc := range []struct{ path, header, want string }{
+		{"/api/v1/snapshot", "1", "1"},
+		{"/api/v1/snapshot", "", ""},
+		{"/api/v1/snapshot", "2", ""},
+		{"/api/v1/onboarding/pi/status", "1", ""},
+	} {
+		w := send("0", tc.path, map[string]string{workspaceBirthHeader: tc.header})
+		vary := strings.Join(w.Header().Values("Vary"), ",")
+		if w.Code != 200 || gotWorkspaceBirth.Load() != tc.want || (tc.path == "/api/v1/snapshot" && !strings.Contains(vary, workspaceBirthHeader)) {
+			t.Fatalf("workspace birth opt-in %s %q: status=%d forwarded=%v vary=%q", tc.path, tc.header, w.Code, gotWorkspaceBirth.Load(), vary)
+		}
 	}
 	piBlocked.Store(true)
 	for i := range mappings {

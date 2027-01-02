@@ -77,6 +77,8 @@ export interface Workspace {
       };
   /** The config says `icon: auto`: the chain without it, no suggestions. */
   icon_auto?: true;
+  /** Native birth time, only with an accounted-for conversation inventory. */
+  directory_created_at?: string;
   /** The repository's logo whatever the config says, for the picker. */
   icon_logo?: { path: string; version: string };
   kind: string;

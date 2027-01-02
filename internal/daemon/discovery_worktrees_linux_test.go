@@ -21,7 +21,7 @@ func TestDiscoveryLinkedWorktreesBelongToRepository(t *testing.T) {
 		if got.State != "present" || len(got.Entries) != 2 || got.Entries[0].Name != "app" || got.Entries[0].Kind != "git_main_worktree" || got.Entries[1].Name != "toinen" {
 			t.Fatalf("relative=%v: %+v", relative, got)
 		}
-		_, _, byPath := conversationPlaces(f.cfg, f.cfg.Home, got, nil, false)
+		_, _, byPath, _ := conversationPlaces(f.cfg, f.cfg.Home, got, nil, false)
 		for _, path := range []string{f.src("app__feature"), f.wt("nested")} {
 			p, ok := byPath[path]
 			if !ok || p.WorkspaceID != f.id {

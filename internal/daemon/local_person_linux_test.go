@@ -55,7 +55,7 @@ func TestLocalPersonsSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, error) { return nil, nil }, t.TempDir(), adapter.ObservedConnection)
+	h := snapshotHandlerWithStatus(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, bool, error) { return nil, true, nil }, t.TempDir(), adapter.ObservedConnection)
 	r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 	r.RequestURI = SnapshotPath
 	w := httptest.NewRecorder()

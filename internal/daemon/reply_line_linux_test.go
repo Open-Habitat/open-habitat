@@ -99,7 +99,7 @@ func (h *heldHarness) snapshotAgentWithHeaders(c *ConversationController, id str
 	h.t.Helper()
 	handler := snapshotHandlerWithController(h.cfg, func(*http.Request) bool { return true },
 		func(transport.Config) Discovery { return scan(h.root, h.cfg.UID, unix.Openat2, false) },
-		nativeSessions, h.root, unknownGitHub, c.journal, c)
+		observeNativeSessions, h.root, unknownGitHub, c.journal, c)
 	r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 	r.RequestURI = SnapshotPath
 	for k, v := range headers {
@@ -226,7 +226,7 @@ func TestSnapshotHundredConversationsFirstLine(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	controller := newConversationController(ctx, cfg, nil, trusted, status)
-	handler := snapshotHandlerWithController(cfg, trusted, func(transport.Config) Discovery { return scan(home, uid, unix.Openat2, false) }, nativeSessions, home, unknownGitHub, nil, controller)
+	handler := snapshotHandlerWithController(cfg, trusted, func(transport.Config) Discovery { return scan(home, uid, unix.Openat2, false) }, observeNativeSessions, home, unknownGitHub, nil, controller)
 	request := func(optIn bool) ([]byte, time.Duration) {
 		t.Helper()
 		r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)

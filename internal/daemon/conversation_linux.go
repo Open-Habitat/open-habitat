@@ -539,11 +539,8 @@ func (c *ConversationController) FixtureSnapshotWithForges(forges Forges) http.H
 	if !c.fixture {
 		return http.NotFoundHandler()
 	}
-	sessions := func(cfg transport.Config) ([]nativeSession, error) {
-		cfg.Home = c.home
-		return nativeSessions(cfg)
-	}
-	return snapshotHandlerWithForges(c.cfg, c.trusted, c.discover, sessions, c.home, unknownGitHub, c.journal, c, forges)
+	listing := func(transport.Config) Discovery { return DiscoverFixtureRoot(c.home, c.cfg.UID) }
+	return snapshotHandlerWithForges(c.cfg, c.trusted, listing, observeNativeSessions, c.home, unknownGitHub, c.journal, c, forges)
 }
 
 // FixtureReadPositions exposes the real read-position handler and its journal

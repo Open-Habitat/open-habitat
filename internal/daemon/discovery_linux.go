@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -33,6 +34,7 @@ type Workspace struct {
 	Icon        workspaceIcon // from the repository's own files, if any
 	Error       string        // generic reason only
 	dev, ino    uint64        // private observation, never serialized as a browser identity
+	createdAt   time.Time     // native birth time, never inferred from ctime or mtime
 }
 
 const maxMetadata = 4096
@@ -205,10 +207,15 @@ func scanWorkspaceIndex(home string, uid int, op openFunction, icons, includeDot
 		}
 		w.dev, w.ino = uint64(initial.Dev), initial.Ino
 		w.Kind = gitKind(op, src, child, home, name)
+		// An ambiguous indexless Git destination can stay in the ordinary
+		// list, but it doesn't yet earn a new-workspace invitation.
+		birthReady := w.Kind == "directory" || w.Kind == "git_linked_worktree"
 		if w.Kind == "git_main_worktree" {
 			pending := false
 			if waitForCheckout {
-				pending = observeWorkspaceClone(op, child) == clonePending
+				checkout := observeWorkspaceClone(op, child)
+				pending = checkout == clonePending
+				birthReady = checkout == cloneReady
 			} else {
 				// An ambiguous indexless checkout must not take away existing
 				// access to an otherwise valid path by its workspace ID.
@@ -222,6 +229,12 @@ func scanWorkspaceIndex(home string, uid int, op openFunction, icons, includeDot
 		w.Metadata, w.WorkspaceID, w.DisplayName = metadata(op, child)
 		if icons {
 			w.Icon = readWorkspaceIcon(op, child)
+			if birthReady {
+				var birth unix.Statx_t
+				if unix.Statx(child, "", unix.AT_EMPTY_PATH, unix.STATX_BTIME, &birth) == nil && birth.Mask&unix.STATX_BTIME != 0 {
+					w.createdAt = time.Unix(birth.Btime.Sec, int64(birth.Btime.Nsec)).UTC()
+				}
+			}
 		}
 		after, err := dir(op, src, name, true)
 		if err != nil {

@@ -283,7 +283,7 @@ func TestSnapshotTellsOutageRetryAndRestrictedOrgs(t *testing.T) {
 	c.github = &githubWatch{orgs: orgs}
 	since := time.Date(2026, 10, 28, 10, 0, 0, 0, time.UTC)
 	obs := nativegh.Observation{State: "unreachable", Login: "alice", Since: since, Attempt: 2, NextAt: since.Add(time.Minute)}
-	h := snapshotHandlerWithController(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, error) { return nil, nil }, t.TempDir(), func(context.Context) nativegh.Observation { return obs }, nil, c)
+	h := snapshotHandlerWithController(cfg, func(*http.Request) bool { return true }, func(transport.Config) Discovery { return Discovery{State: "empty"} }, func(transport.Config) ([]nativeSession, bool, error) { return nil, true, nil }, t.TempDir(), func(context.Context) nativegh.Observation { return obs }, nil, c)
 	read := func() map[string]any {
 		r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 		r.RequestURI = SnapshotPath

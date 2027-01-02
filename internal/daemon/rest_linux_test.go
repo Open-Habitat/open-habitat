@@ -359,7 +359,7 @@ func (h *heldHarness) snapshotAgent(c *ConversationController, id string) map[st
 	h.t.Helper()
 	handler := snapshotHandlerWithController(h.cfg, func(*http.Request) bool { return true },
 		func(transport.Config) Discovery { return scan(h.root, h.cfg.UID, unix.Openat2, false) },
-		nativeSessions, h.root, unknownGitHub, c.journal, c)
+		observeNativeSessions, h.root, unknownGitHub, c.journal, c)
 	r := httptest.NewRequest("GET", "http://unix/api/v1/snapshot", nil)
 	r.RequestURI = SnapshotPath
 	w := httptest.NewRecorder()
