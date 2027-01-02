@@ -5,7 +5,9 @@ type: chore
 reporter: runtime-pin-watch
 status: testing
 priority: normal
-labels: [runtime-pin]
+labels:
+- runtime-pin
+- runtime-pin:reconciled-already-pinned
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@earendil-works/pi-coding-agent@1.12.0
@@ -29,3 +31,9 @@ A research run assesses this release before it is scheduled and writes its
 findings and a verdict (safe-to-bump, needs-work or hold) to research.md in
 this issue directory. A safe-to-bump release is raised automatically; anything
 else stays here for the conductor.
+
+## Comments
+
+### 2027-01-02T04:30:30Z · @runtime-pin-watch
+
+Runtime pin watch: already-pinned. Keeping status testing and scheduling unchanged for the conductor.
