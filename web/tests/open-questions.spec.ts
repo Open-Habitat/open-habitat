@@ -165,6 +165,10 @@ for (const viewport of [
     ).toBeEnabled();
     await nextAnswer.press("Control+Enter");
     await expect(notice(page)).toHaveCount(0);
+    await expectOneNativeSend(page, id, "Tuesday works.");
+    await expectOneNativeSend(page, id, "Use the smaller budget.");
+    await expect.poll(() => hasSavedQuestionDraft(page, id)).toBe(false);
+    await expect(notice(page)).toHaveCount(0);
   });
 }
 
@@ -289,12 +293,11 @@ for (const width of [1440, 390]) {
       await questionPage.getByTestId("open-question-send-answer").click();
     } else {
       await questionPage.getByTestId("open-question-choice").first().click();
-      // A preset answer does not consume an unrelated draft.
-      await expect(
-        questionPage.getByTestId("open-question-move-draft"),
-      ).toBeVisible();
+      // The decision leaves at once; the unrelated draft still has a card.
       await expect(questionPage).toHaveCount(0);
-      await detail.click();
+      await expect(
+        panel(page).getByTestId("open-question-move-draft"),
+      ).toBeVisible();
       await panel(page).getByTestId("open-question-move-draft").click();
       await expect(page.getByTestId("message-input")).toHaveValue(
         "Could we keep both?\n",
@@ -884,7 +887,10 @@ for (const width of [1440, 390]) {
     const edited = "Verify the new backup this evening.";
     await questionPage.getByTestId("open-question-answer-input").fill(edited);
     await questionPage.getByTestId("open-question-send-answer").click();
-    await expect(pending(page).first()).toContainText(edited);
+    await expect(panel(page)).not.toContainText(
+      "Should I check the new backup?",
+    );
+    await expect(page.getByTestId("composer-queue")).toContainText(edited);
     await details(page).first().click();
     await questionPage.getByTestId("open-question-choice").first().click();
     await expect(panel(page)).toHaveCount(0);
@@ -1274,6 +1280,19 @@ async function expectOneNativeSend(
     .toHaveLength(1);
 }
 
+function hasSavedQuestionDraft(page: Page, conversation: string) {
+  return page.evaluate(
+    (id) =>
+      Object.keys(sessionStorage).some((key) => {
+        if (!key.endsWith(`:questions:${id}`)) return false;
+        return (
+          JSON.parse(sessionStorage.getItem(key) ?? "{}").drafts?.length > 0
+        );
+      }),
+    conversation,
+  );
+}
+
 // Release fresh observations in each order. Preparing the native turn is
 // independent of this tab's reads; the journal notice requests new reads
 // through the same handlers the app ordinarily uses.
@@ -1448,18 +1467,7 @@ test("@own-answer-order cold Pi admits an answer before startup and native histo
   );
   await expectOneNativeSend(page, conversation, text);
   await expect
-    .poll(() =>
-      page.evaluate(
-        (id) =>
-          Object.keys(sessionStorage).some((key) => {
-            if (!key.endsWith(`:questions:${id}`)) return false;
-            return (
-              JSON.parse(sessionStorage.getItem(key) ?? "{}").drafts?.length > 0
-            );
-          }),
-        conversation,
-      ),
-    )
+    .poll(() => hasSavedQuestionDraft(page, conversation))
     .toBe(false);
   await expect(notice(page)).toHaveCount(0);
 });
@@ -2930,6 +2938,32 @@ for (const width of [390, 900, 1280]) {
     });
   }
 }
+
+test("@own-answer-card an open decision is usable while the preceding ordinary reply is held", async ({
+  page,
+}) => {
+  await open(page);
+  await openQuestionsAndSettle(page, "Start the sample conversation.");
+  const conversation =
+    new URL(page.url()).searchParams.get("conversation") ?? "";
+  const { reply } = await holdResponse(page, recoverySendRoute, "POST");
+  await page
+    .getByTestId("message-input")
+    .fill("Fixture: open backup clarification");
+  await page.getByTestId("send").click();
+  const preceding = await reply;
+  expect(preceding.status).toBe(200);
+  try {
+    await notice(page).click();
+    const choice = panel(page).getByTestId("open-question-choice").first();
+    await expect(choice).toBeEnabled();
+    await choice.click();
+    await expect(panel(page)).not.toBeVisible();
+  } finally {
+    await preceding.release();
+  }
+  await expectOneNativeSend(page, conversation, "Keep the backups");
+});
 
 test("@own-answer-card the next answer can be sent while the first POST waits", async ({
   page,
