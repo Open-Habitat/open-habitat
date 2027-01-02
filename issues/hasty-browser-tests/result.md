@@ -12,3 +12,23 @@ The current-tree counts are search counts at the start of the work, not counts o
 | Owned background work crosses a test, cleanup, or configuration boundary | 6 | Review cleanup and per-case fixture ownership in `worker-host.ts`, daemon site/schedule tests, and process helpers | Stop and join owned work before changing shared state, or give each case independent state. |
 | File or process observed during asynchronous production or cleanup | 3 | 327 Go test sleeps in 136 files and 834 `os.ReadFile` calls in 312 files. Candidates include account-resources child readiness and nativegh renewal cleanup; not every file read is concurrent | Use the writer's completion signal if available; otherwise retry the actual predicate, distinguishing missing/incomplete output from completed incorrect output. |
 | Settings lists drift (contract, not a timing observation) | — | Search index, Explain coverage, experiment catalog, all-switches and width sweeps, and the settings DOM inventory | Share the stable row identity and availability metadata; retain an independent browser check of actual rendered/searchable settings. |
+
+## Changes
+
+- Browser waits match the response method and resource, or the settled status of the submitted command along with its rendered reply. The keepalive cases use Chromium response-stage interception: the request on the wire is the browser's own, even when its reply is lost. The held-send restart now controls Pi readiness instead of assuming Chromium will win a six-second race.
+- The reading-place test waits for every intermediate page to paint before delivering the next, then checks the saved offset and the paint trace. A warm-return diagnostic caught an unrelated idle browser-status read; the test now bounds that poll separately and still disallows conversation status/history reads on return.
+- The experimental catalog supplies the feature inventory and release availability. Search keeps its own synonyms, Explain keeps authored cards keyed by routed section IDs, and a browser search targets a known, rendered switch without deriving its expected destination from the catalog.
+- The Go proofs wait for the child's exec name or its atomically published launch arguments. The supervisor cleanup poll retries interruptions against the original deadline. The fast web check flags one-shot locator boolean assertions and fixed sleeps in shared browser helpers; intentional capture-only delays are not evidence of readiness.
+
+## Verification
+
+- Fast web: generated reference, static checks, TypeScript, and 3,302 unit/component tests passed. The browser guard was also checked with failing and passing samples.
+- Focused Go: both changed cases passed three times with the race detector, including the opt-in proof with the pinned Taskfleet and an isolated tmux socket.
+- Browser settings: the experiment inventory and the search-to-switch journey passed. The lab default-model buttons passed at both widths in both languages.
+- The wider Explain settings survey exposed a pre-existing, user-visible omission: no card for the rail's New workspaces disclosure (`@terrifically-careful-government`). It was filed unlaned and will be handled separately; the survey was left unchanged.
+
+No whole-suite runtime comparison was run. The browser cases were not multiplied; fixed waits were removed where their end could be observed directly.
+
+## Changelog
+
+Equally matching experiments appear in settings search in the same order as their switches.
