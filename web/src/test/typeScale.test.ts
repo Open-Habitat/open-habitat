@@ -153,7 +153,10 @@ const sourcePaths = [...files("src"), ...files("../design-system/tokens")];
 const cssRoots = new Map(
   sourcePaths
     .filter((path) => path.endsWith(".css"))
-    .map((path) => [path, parse(readFileSync(path, "utf8"), { from: path })] as const),
+    .map(
+      (path) =>
+        [path, parse(readFileSync(path, "utf8"), { from: path })] as const,
+    ),
 );
 const roots = [...cssRoots.values()];
 const globalSizeVars = new Set<string>();
@@ -290,8 +293,11 @@ describe("type scale minimum", () => {
     expect(meta).toBeGreaterThanOrEqual(12.5);
     const sizeNames = [...globalSizeVars];
     const errors = sourcePaths.flatMap((path) => {
-      if (path.endsWith(".css"))
-        return rootViolations(cssRoots.get(path)!, relative("src", path));
+      if (path.endsWith(".css")) {
+        const root = cssRoots.get(path);
+        if (root) return rootViolations(root, relative("src", path));
+        return [];
+      }
       if (
         /\.[jt]sx?$/.test(path) &&
         !/\.(test|stories)\./.test(path) &&

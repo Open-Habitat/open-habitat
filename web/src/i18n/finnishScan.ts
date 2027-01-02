@@ -163,10 +163,5 @@ export function scan(
       if (words.has(token.toLowerCase())) return true;
     return false;
   };
-  return scanPaths(
-    paths,
-    srcDir,
-    (text) => isFinnish(text, words),
-    mayContain,
-  );
+  return scanPaths(paths, srcDir, (text) => isFinnish(text, words), mayContain);
 }
