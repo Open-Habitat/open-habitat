@@ -151,9 +151,29 @@ test("Archive again while a confirmed restore is returning cancels the return an
   await expect(page).toHaveURL(workspaceURL);
   await expect(notice(page)).toBeVisible();
   await openWorkspaceConversations(page);
-  await page.evaluate(() => {
+  const restoredWorkspace =
+    new URL(workspaceURL).pathname.split("/").pop() ?? "";
+  await page.evaluate((wsId) => {
     const push = history.pushState.bind(history);
     let fired = false;
+    // The optimistic restore brings back the conversation's part; open it as
+    // a person who had it open would see the card during the route change.
+    const openParts = () => {
+      for (const key of ["waits", "open"]) {
+        const fold = document.querySelector<HTMLButtonElement>(
+          `[data-testid="fold-own:${wsId}:${key}"]`,
+        );
+        if (fold?.getAttribute("aria-expanded") === "false") fold.click();
+      }
+      const done = document.querySelector<HTMLDetailsElement>(
+        "details.ah-workspace-done",
+      );
+      if (done && !done.open) done.querySelector("summary")?.click();
+    };
+    new MutationObserver(openParts).observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
     history.pushState = (...args: Parameters<History["pushState"]>) => {
       push(...args);
       if (!fired) {
@@ -161,15 +181,18 @@ test("Archive again while a confirmed restore is returning cancels the return an
         // A click already aimed at the list card arrives while the restored
         // conversation's route is still changing.
         queueMicrotask(() => {
-          const archive = document.querySelector<HTMLButtonElement>(
-            '.cw-row [data-testid="archive-conversation"]',
-          );
-          if (!archive) throw new Error("missing conversation card");
-          archive.click();
+          openParts();
+          requestAnimationFrame(() => {
+            const archive = document.querySelector<HTMLButtonElement>(
+              `[data-matter="${openAgent}"] [data-testid="archive-conversation"]`,
+            );
+            if (!archive) throw new Error("missing conversation card");
+            archive.click();
+          });
         });
       }
     };
-  });
+  }, restoredWorkspace);
   const again = page.waitForResponse((response) => {
     if (!isArchiveWrite(response.request())) return false;
     const body = response.request().postDataJSON();
