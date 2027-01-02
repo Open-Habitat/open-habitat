@@ -104,6 +104,8 @@ if (part === "ways") for (const { theme, width } of both) {
 			for (const s of steps.slice(0, end)) await step(o, s);
 			const name = steps[end].press;
 			await l(name).scrollIntoViewIfNeeded();
+			const shown = f.locator(".cw :is(.br-piece, .br-fix, input):visible").first();
+			if (!(v === 2 && at === "restore")) assert.ok((await shown.boundingBox())?.y > 60 && (await shown.boundingBox()).y < tall(width) - 110, `${tag}: what is narrowed is in sight`);
 			const [was, kept] = [await top(), await query()];
 			await l(name).click();
 			await f.locator(".product .ah-conversation-frame").waitFor();

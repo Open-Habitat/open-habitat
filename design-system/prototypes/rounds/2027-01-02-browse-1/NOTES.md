@@ -50,9 +50,9 @@ Painallukset + näppäilyt / luetut rivit. Lähtökohtana on suunnan oma paikka,
 | | Ensin rivejä (1280 / puhelin) | Sana *takuu* | Viime viikko | *Pakettiauto* kaikkialta | Sivu syksyltä | Vanha takaisin |
 | --- | ---: | --- | --- | --- | --- | --- |
 | Nykyinen | – | 2 + 5 / 4 | 2 / 16 | 2 + 11 / 5 | 1 / 154 | 4 / 8 |
-| 1 Kenttä | 22 / 15 | 2 + 5 / 5 | 3 / 14 | 2 + 11 / 5 | 4 + 5 / 35 | 3 + 5 / 15 |
+| 1 Kenttä | 21 / 15 | 2 + 5 / 5 | 3 / 14 | 2 + 11 / 5 | 4 + 5 / 35 | 3 + 5 / 15 |
 | 2 Rivit | 17 / 10 | 2 + 5 / 7 | 2 / 20 | 2 + 11 / 7 | 5 / 50 | 4 / 20 |
-| 3 Jakauma | 43 / 17 | 2 + 5 / 5 | 2 / 16 | 2 + 11 / 5 | 4 / 44 | 3 + 5 / 15 |
+| 3 Jakauma | 42 / 17 | 2 + 5 / 5 | 2 / 16 | 2 + 11 / 5 | 4 / 44 | 3 + 5 / 15 |
 | 4 Kysymys | 23 / 15 | 2 + 5 / 5 | 2 + 14 / 13 | 2 + 11 / 5 | 2 + 13 / 31 | 3 + 5 / 9 |
 
 Puhelimessa Jakauma vaatii viime viikkoon 3 ja syksyn sivuun 8 painallusta. Muut ovat samat.
@@ -69,7 +69,7 @@ Jos kirjoittaminen puhelimessa on sinulle vastenmielistä, valitse Rivit. Se on 
 
 - **Toimii, kun mitään ei ole valittu:** kaikki uusin ensin, ajan nimien alla.
 - **Yksi kutakin:** yksi aika, yksi työtila ja yksi laji kerrallaan, lisäksi sanat. Uusi korvaa vanhan.
-- **Rajaus näkyy aina,** ja yksi painallus poistaa sen.
+- **Rajaus näkyy aina,** myös luetteloa vieritettäessä, ja yksi painallus poistaa sen. Kysymyksessä sen poistaa valikosta (*Mikä aika tahansa*) tai tyhjentämällä kentän.
 - **Ei osumia** ei ole umpikuja: näkyvissä ovat lähin oma sana ja jokainen rajaus, jonka poistamalla löytyy, lukuineen. Kysymys jättää turhan sanan pois ja sanoo sen.
 - **Huono otsikko** saa vierelleen, mitä keskustelussa tehtiin. Kun rajataan sivuihin, rivin nimi on sivun nimi.
 - **Aika** on lähellä viikkoina, kauempana kuukausina, vuodenaikoina ja vuosina. Enintään 25 osumaa näytetään ilman otsikoita.

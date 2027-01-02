@@ -36,12 +36,12 @@ export function Field({ a }: { a: Act }) {
 	const shown: Act = ahead ? { ...a, s: { ...a.s, q: { ...q, text: ahead.rest, ...ahead.o.set } } } : a;
 	return (
 		<>
-			<div className="br-field" onPointerDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
+			<div className="br-stick"><div className="br-field" onPointerDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
 				<Icon name="search" />
 				{(["time", "ws", "what"] as const).map((p) => (q[p] ? <Piece key={p} a={a} q={q} part={p} onClear={() => { a.ask(without(q, p)); input.current?.focus({ preventScroll: true }); }} /> : null))}
 				<input ref={input} data-home="" data-testid="field" aria-label="Etsi kaikesta, mitä olet tehnyt" placeholder={q.time || q.ws || q.what ? "" : "Sana, aika tai työtila"} autoComplete="off" spellCheck={false} value={q.text} onFocus={() => come(true)} onChange={(e) => a.ask({ ...q, text: e.target.value })} onKeyDown={key} />
 				{narrowed(q) ? <button type="button" className="br-clear" data-testid="clear" aria-label="Poista kaikki rajaukset" onClick={() => { clearQuery(a); input.current?.focus({ preventScroll: true }); }}><Icon name="cross" /></button> : null}
-			</div>
+			</div></div>
 			{ideas.length ? (
 				// biome-ignore lint/a11y/useSemanticElements: a row of buttons, not a form's fieldset.
 				<div role="group" className="br-ideas" aria-label="Rajaa">
@@ -70,7 +70,7 @@ function Zoom({ a, list }: { a: Act; list: Period<Item>[] }) {
 }
 export function Pressed({ a, own, title }: { a: Act; /** A workspace's own page is already in it. */ own?: string; title: string }) {
 	const q: Query = own ? { ...a.s.q, ws: own } : a.s.q, { data } = a.s;
-	const [finding, seek] = useState(!!q.text), head = useRef<HTMLHeadingElement>(null);
+	const [finding, seek] = useState(!!q.text), head = useRef<HTMLElement>(null);
 	const items = find(data, q), here: Act = { ...a, s: { ...a.s, q } };
 	const ask = (next: Query) => {
 		a.ask(own ? { ...next, ws: undefined } : next);
@@ -88,7 +88,8 @@ export function Pressed({ a, own, title }: { a: Act; /** A workspace's own page 
 	const shut = () => { seek(false); if (q.text) ask(without(q, "text")); requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid=find-open]")?.focus()); };
 	return (
 		<Pressing value={{ ws: (t) => ask({ ...q, ws: t.ws }), what: (what) => ask({ ...q, what }), day: (at) => ask({ ...q, time: dayOf(at) }), has: (part) => !!q[part] }}>
-			<section className="br-done" aria-labelledby="done">
+			<section ref={head} className="br-done" aria-labelledby="done">
+				<div className="br-stick">
 				<header className="br-head">
 					{finding ? (
 						<div className="ws-find cw-find">
@@ -98,7 +99,7 @@ export function Pressed({ a, own, title }: { a: Act; /** A workspace's own page 
 							<button type="button" data-testid="find-close" aria-label="Sulje haku" onClick={shut}><Icon name="cross" /></button>
 						</div>
 					) : null}
-					<h2 ref={head} id="done" className={finding ? "ah-visually-hidden" : undefined}>{title}</h2>
+					<h2 id="done" className={finding ? "ah-visually-hidden" : undefined}>{title}</h2>
 					{finding ? null : <QuickTooltip label="Etsi sanalla"><ControlButton size="row" variant="quiet" presentation="icon" aria-label="Etsi sanalla" data-testid="find-open" data-home="" onPress={() => seek(true)}><Icon name="search" /></ControlButton></QuickTooltip>}
 				</header>
 				{q.time || q.what || (q.ws && !own) ? (
@@ -107,6 +108,7 @@ export function Pressed({ a, own, title }: { a: Act; /** A workspace's own page 
 						{(["time", ...(own ? [] : ["ws"]), "what"] as Part[]).map((p) => (q[p] ? <Piece key={p} a={act} q={q} part={p} onClear={() => ask(without(q, p))} /> : null))}
 					</div>
 				) : null}
+				</div>
 				{q.time || q.what || q.text || (q.ws && !own) ? items.length ? <Count n={items.length} what={q.what} /> : null : null}
 				{!items.length ? <Empty a={act} q={q} onPick={ask} /> : items.length <= MANY || list.length < 2 ? <div className="br-zoomed"><Flat a={act} items={items} /></div> : <div className="br-zoomed"><Terms value={stemsOf(q.text)}><Zoom a={act} list={list} /></Terms></div>}
 			</section>
@@ -163,7 +165,7 @@ export function Spread({ a }: { a: Act }) {
 	return (
 		<div className="br-spread">
 			<div className="br-main">
-				<div className="ws-find cw-find">
+				<div className="br-stick"><div className="ws-find cw-find">
 					<Icon name="search" />
 					<input data-home="" data-testid="field" aria-label="Etsi kaikesta, mitä olet tehnyt" placeholder="Etsi…" autoComplete="off" value={q.text} onChange={(e) => a.ask({ ...q, text: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); clearQuery(a); } if (e.key === "Enter" && q.text) openFirst(); }} />
 					{q.text ? <button type="button" data-testid="clear" aria-label="Tyhjennä" onClick={() => { a.ask(without(q, "text")); home(); }}><Icon name="cross" /></button> : null}
@@ -172,7 +174,7 @@ export function Spread({ a }: { a: Act }) {
 				<div role="group" className="br-narrow" aria-label="Rajaa">
 					{list.map((f) => q[f.part] ? <Piece key={f.part} a={a} q={q} part={f.part} onClear={() => a.ask(without(q, f.part))} />
 						: f.rows.length ? <button key={f.part} type="button" className="br-idea" data-read="" data-testid={`open-${f.part}`} aria-expanded={open === f.part} onClick={() => show(open === f.part ? null : f.part)}>{f.name}<Icon name={open === f.part ? "up" : "down"} /></button> : null)}
-				</div>
+				</div></div>
 				{now && !q[now.part] ? <div className="br-drop"><FacetRows a={a} f={now} all onPick={() => show(null)} /></div> : null}
 				<Results a={a} />
 			</div>
@@ -212,7 +214,7 @@ export function Asked({ a }: { a: Act }) {
 	};
 	return (
 		<>
-			<div className="br-field br-ask">
+			<div className="br-stick"><div className="br-field br-ask">
 				<Icon name="search" />
 				<input ref={input} data-home="" data-testid="field" aria-label="Kerro omin sanoin, mitä etsit" placeholder="Mitä etsit?" autoComplete="off" spellCheck={false} value={text} onChange={(e) => typed(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (text !== asked) ask(text); else if (narrowed(q)) openFirst(); } if (e.key === "Escape" && text) { e.preventDefault(); write(""); ask(""); } }} />
 				{text ? <button type="button" className="br-clear" data-testid="clear" aria-label="Tyhjennä" onClick={() => { write(""); ask(""); input.current?.focus({ preventScroll: true }); }}><Icon name="cross" /></button> : null}
@@ -227,7 +229,8 @@ export function Asked({ a }: { a: Act }) {
 					{q.text ? <Piece a={a} q={q} part="text" onClear={() => a.ask(without(q, "text"), asked)} /> : null}
 					{left.length ? <Left /> : null}
 				</div>
-			) : left.length ? <Left /> : tried.length ? (
+			) : null}</div>
+			{narrowed(q) ? null : left.length ? <Left /> : tried.length ? (
 				<ul className="br-try" aria-label="Esimerkiksi">{tried.map((s) => <li key={s}><button type="button" data-read="" data-testid={`try-${s.split(/[ ,]/)[0]}`} onClick={() => { write(s); ask(s); }}>{s}</button></li>)}</ul>
 			) : null}
 			{items.length ? <Flat a={a} items={items} /> : <Empty a={a} onPick={(next) => a.ask(next, asked)} />}

@@ -533,6 +533,21 @@ body {
 	font-size: 13px;
 }
 
+/* What is narrowed stays in sight when the list is scrolled. */
+.br-stick {
+	position: sticky;
+	top: calc(-1 * var(--main-top, 0px));
+	z-index: 2;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	padding-block: 6px;
+	background: var(--ah-bg);
+}
+.product #main:has(.br-stick) {
+	scroll-padding-top: 130px;
+}
+
 /* A narrowing that is on: one press takes it away. */
 .br-piece {
 	display: inline-flex;
@@ -634,7 +649,7 @@ body {
 	color: var(--ah-muted);
 }
 .br-field input {
-	flex: 1 1 110px;
+	flex: 1 1 64px;
 	min-width: 0;
 	height: 36px;
 	padding: 0 4px;
@@ -1062,7 +1077,11 @@ body {
 		min-height: 44px;
 	}
 	.br[data-testid="place"] {
-		padding-top: 12px;
+		padding-top: 8px;
+	}
+	/* Under the phone's own bar. */
+	.br-stick {
+		top: var(--ah-touch);
 	}
 	.cw .br-tag {
 		min-height: 40px;
