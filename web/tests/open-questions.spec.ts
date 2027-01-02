@@ -199,7 +199,6 @@ for (const width of [1440, 390]) {
     const view = (await viewResponse.json()).view_id;
     await send(page, `Fixture: ask about backups ${view} ${file} ${other}`);
     await notice(page).click();
-    await page.reload();
     const detail = panel(page).getByTestId("open-question-details");
     const questionPage = panel(page).getByTestId("open-question-page");
     const outputs = panel(page).getByTestId("open-question-offer");
@@ -2963,6 +2962,60 @@ test("@own-answer-card an open decision is usable while the preceding ordinary r
     await preceding.release();
   }
   await expectOneNativeSend(page, conversation, "Keep the backups");
+});
+
+test("@own-answer-order a snapshot without a stable branch read does not close the next question", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await open(page);
+  await openQuestionsAndSettle(page, "Fixture: open two backup questions");
+  const { conversation } = await openQuestion(page);
+  await notice(page).click();
+  const fields = panel(page).getByTestId("open-question-inline-answer");
+  const text = "Keep a separate copy of the archive.";
+  await fields.first().fill(text);
+  const send = panel(page).getByTestId("open-question-send-answer").first();
+  await expect(send).toBeEnabled();
+  const held = await holdResponse(page, recoverySendRoute, "POST");
+  const snapshots = "**/api/v1/snapshot**";
+  await page.route(snapshots, async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    const agent = snapshot.agents.find(
+      (agent: { agent_id: string }) => agent.agent_id === conversation,
+    );
+    if (
+      agent?.open_questions?.length !== 1 ||
+      agent.open_questions[0].text !== "Should I check the new backup?"
+    ) {
+      await route.fulfill({ response });
+      return;
+    }
+    delete agent.open_questions;
+    await route.fulfill({
+      response,
+      json: snapshot,
+      headers: { ...response.headers(), "x-fixture-branch-read": "omitted" },
+    });
+  });
+  const omitted = page.waitForResponse(
+    (response) => response.headers()["x-fixture-branch-read"] === "omitted",
+  );
+  await send.click();
+  const receipt = await held.reply;
+  try {
+    expect(receipt.status).toBe(200);
+    await omitted;
+    await expect(fields).toHaveCount(1);
+    await expect(panel(page)).toContainText("Should I check the new backup?");
+    await expect(fields).toBeEditable();
+  } finally {
+    await page.unroute(snapshots);
+    await receipt.release();
+  }
+  await expectOneNativeSend(page, conversation, text);
+  await expect(fields).toHaveCount(1);
 });
 
 test("@own-answer-card the next answer can be sent while the first POST waits", async ({
