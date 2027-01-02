@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { APIResponse, Page, Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
@@ -148,7 +148,10 @@ async function recordFrames(page: Page) {
       },
     });
   });
-  return async (expected: string[]) => {
+  return async (
+    expected: string[],
+    layout: "fixed" | "per-state" = "fixed",
+  ) => {
     const results = await page.evaluate(async () => {
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -174,11 +177,11 @@ async function recordFrames(page: Page) {
     expect(
       new Set(
         results.map(
-          ({ top, height, transcriptTop }) =>
-            `${top}/${height}/${transcriptTop}`,
+          ({ top, height, transcriptTop }, index) =>
+            `${layout === "per-state" ? states[index] : ""}/${top}/${height}/${transcriptTop}`,
         ),
       ).size,
-    ).toBe(1);
+    ).toBe(layout === "per-state" ? expected.length : 1);
   };
 }
 
@@ -247,41 +250,125 @@ for (const before of ["process", "wake", "idle", "question"] as const) {
   });
 }
 
-test("@header-send-status a pre-send read that arrives after working cannot bring back the wait", async ({
-  page,
-}) => {
-  await openWaitingConversation(page);
-  const older = gate();
-  const captured = gate();
-  const returned = gate();
-  await page.route(
-    statusPath,
-    async (route) => {
-      const response = await route.fetch();
-      captured.release();
-      await older.until;
-      await route.fulfill({ response });
-      returned.release();
-    },
-    { times: 1 },
-  );
-  await noticeSnapshotChange(page);
-  await captured.until;
-  const finish = await recordFrames(page);
-  try {
-    await page.getByTestId("send").click();
-    await expect(mark(page)).toHaveAttribute(
-      "data-state",
-      /^(working|thinking)$/,
+for (const [width, height] of [
+  [1280, 900],
+  [390, 844],
+]) {
+  test(`@header-send-status a pre-send read that arrives after working cannot bring back the wait (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const path = await openWaitingConversation(page);
+    const sendPath = path.replace(/\/status$/, "/send");
+    const captured = gate();
+    const releaseOld = gate();
+    const releaseOthers = gate();
+    const resumed = gate();
+    // Snapshot reconciliation can retire an in-flight status read entirely.
+    // Keep it out of the interval so the test exercises reply ordering.
+    await page.route("**/api/v1/snapshot", async (route) => {
+      await releaseOthers.until;
+      await route.continue();
+    });
+    let send: Request | undefined;
+    let oldRead: Request | undefined;
+    const afterSend = new WeakSet<Request>();
+    const activeReplies: Promise<void>[] = [];
+    let oldCursor: string;
+    let freezeActive = false;
+    let oldDelivered = false;
+    page.on("request", (request) => {
+      const pathname = new URL(request.url()).pathname;
+      if (request.method() === "POST" && pathname === sendPath)
+        send ??= request;
+      if (request.method() !== "GET" || pathname !== path) return;
+      if (!send) oldRead ??= request;
+      else {
+        afterSend.add(request);
+        // The next refresh after the old reply shows that the view handled it.
+        if (oldDelivered) resumed.release();
+      }
+    });
+    page.on("response", (response) => {
+      if (response.request() === oldRead) oldDelivered = true;
+    });
+    await page.route(
+      (url) => url.pathname === path,
+      async (route) => {
+        const request = route.request();
+        if (request === oldRead) {
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          const body = await response.json();
+          expect(body.state).toBe("idle");
+          expect(body.run_active).not.toBe(true);
+          expect(body.journal_cursor).toMatch(/^ev1:[\da-f-]+:\d+$/i);
+          oldCursor = body.journal_cursor;
+          captured.release();
+          await releaseOld.until;
+          await route.fulfill({ response });
+          return;
+        }
+        if (!freezeActive && afterSend.has(request)) {
+          // The view queues behind the held read. Only answer the separate
+          // notification lookup once Pi has actually accepted the send.
+          expect((await send?.response())?.ok()).toBe(true);
+          let active: APIResponse | undefined;
+          await expect
+            .poll(async () => {
+              if (freezeActive) return true;
+              const response = await route.fetch();
+              expect(response.ok()).toBe(true);
+              const body = await response.json();
+              if (body.state !== "accepted" || !body.run_active) return false;
+              const [, instance, sequence] = oldCursor.split(":");
+              const [, activeInstance, activeSequence] =
+                body.journal_cursor.split(":");
+              expect(activeInstance).toBe(instance);
+              expect(BigInt(activeSequence)).toBeGreaterThan(BigInt(sequence));
+              active = response;
+              return true;
+            })
+            .toBe(true);
+          if (active && !freezeActive) {
+            const reply = route.fulfill({ response: active });
+            activeReplies.push(reply);
+            await reply;
+            return;
+          }
+        }
+        // Don't let a later read hide a regression before a frame paints.
+        await releaseOthers.until;
+        await route.continue();
+      },
     );
-    older.release();
-    await returned.until;
-    await finish(["process", "working"]);
-  } finally {
-    older.release();
-    await page.unrouteAll({ behavior: "wait" });
-  }
-});
+    try {
+      await noticeSnapshotChange(page);
+      await captured.until;
+      const finish = await recordFrames(page);
+      await page.getByTestId("send").click();
+      await expect(mark(page)).toHaveAttribute(
+        "data-state",
+        /^(working|thinking)$/,
+      );
+      freezeActive = true;
+      await Promise.all(activeReplies);
+      releaseOld.release();
+      await resumed.until;
+      // On a phone the process chip takes its own row. That row can go
+      // away at working, but the late reply must not move anything again.
+      await finish(
+        ["process", "working"],
+        width === 390 ? "per-state" : "fixed",
+      );
+    } finally {
+      freezeActive = true;
+      releaseOld.release();
+      releaseOthers.release();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+  });
+}
 
 test("@header-send-status a failed reread stops drawing an old wait", async ({
   page,
