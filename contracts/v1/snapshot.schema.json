@@ -797,7 +797,7 @@
           ]
         },
         "open_questions": {
-          "description": "Non-blocking owner questions on the active native branch, plus up to twelve recent withdrawals for pages already open. Pi's live dialog is separate.",
+          "description": "Non-blocking owner questions on the active native branch, plus up to twelve recent withdrawals for pages already open. Pi's live dialog is separate. An explicit empty list reports a complete scan with no questions; omission does not establish that the list is empty.",
           "type": "array",
           "maxItems": 24,
           "items": {
