@@ -653,7 +653,7 @@ func (b *fakeBridge) startArchiveProcesses(prompt string) {
 		)
 	case "fixture archive wrapped wait":
 		b.procs = append(b.procs,
-			&fakeProc{id: "proc_a11a", name: "silmukka", command: "while true; do taskfleet run wait " + fakeTaskfleetRunID + " --ignore-context-notices; sleep 1; done", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, runIDs: []string{fakeTaskfleetRunID}},
+			&fakeProc{id: "proc_a11a", name: "silmukka", command: "while true; do taskfleet run wait " + fakeTaskfleetRunID + " --ignore-context-notices; sleep 1; done", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, autoWait: true, runIDs: []string{fakeTaskfleetRunID}},
 		)
 	case "fixture archive other wait":
 		b.procs = append(b.procs,
@@ -665,7 +665,7 @@ func (b *fakeBridge) startArchiveProcesses(prompt string) {
 		)
 	case "fixture archive wait script":
 		b.procs = append(b.procs,
-			&fakeProc{id: "proc_a11a", name: "silmukka", command: "./wait-loop.sh", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true},
+			&fakeProc{id: "proc_a11a", name: "silmukka", command: "./wait-loop.sh", cwd: b.s.cwd, start: start, status: "running", lastOutput: start, wakes: true, autoWait: true, runIDs: []string{fakeTaskfleetRunID}},
 		)
 	case "fixture archive wait and work":
 		b.procs = append(b.procs,

@@ -177,7 +177,7 @@ func (p *piRPC) archiveProcesses(ctx context.Context) ([]processRecord, bool) {
 			Start:       r.Start,
 			Wakes:       r.Wakes,
 			RunIDs:      r.RunIDs,
-			autoWait:    r.AutoWait && len(taskfleetWaitOperands(r.Command)) > 0,
+			autoWait:    r.AutoWait,
 			rawCommand:  r.Command,
 			runIDsKnown: r.RunIDsKnown != nil && *r.RunIDsKnown,
 		})
@@ -246,6 +246,10 @@ type processStopOutcome struct {
 type stoppedTaskfleetWait struct {
 	process archiveProcessWire
 	runIDs  []string // empty if any operand could not be resolved
+	// wrapped means the command was more than a plain wait: what the script
+	// would have done after the wait has not begun, and the successor must
+	// be told the command and directory rather than assume a plain wait.
+	wrapped bool
 }
 
 // archiveProcessListing is the companion's live process-tool instances split
@@ -331,7 +335,7 @@ func stopListedProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList [
 		out := processStopOutcome{kind: reply.Result, stopped: []archiveProcessWire{}, remaining: clean(remainingWire)}
 		for i, p := range clean(stoppedWire) {
 			r := reply.Stopped[i]
-			if !r.AutoWait || len(taskfleetWaitOperands(r.Command)) == 0 {
+			if !r.AutoWait {
 				out.stopped = append(out.stopped, p)
 				continue
 			}
@@ -346,7 +350,8 @@ func stopListedProcessesForArchive(ctx context.Context, rpc *piRPC, agreedList [
 					}
 				}
 			}
-			out.waits = append(out.waits, stoppedTaskfleetWait{process: p, runIDs: ids})
+			wrapped := len(taskfleetWaitOperands(r.Command)) == 0
+			out.waits = append(out.waits, stoppedTaskfleetWait{process: p, runIDs: ids, wrapped: wrapped})
 		}
 		return out
 	default:

@@ -82,13 +82,28 @@ function waitArgvOperands(words) {
   }
   return ids;
 }
-// Inspect only this waking process tree, never a host-wide process inventory.
+// Inspect only this process tree, never a host-wide process inventory.
 // Pin each proc directory before checking its UID: PID reuse must not redirect
 // the subsequent argv read to another person's process. No argv is persisted.
-export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100 } = {}) {
+// A tree is only waiting when every live node is a shell, a harmless reader of
+// the wait's output, a short sleep, or a Taskfleet wait, at least one wait is
+// live, and every node is in the managed process group pi-processes kills.
+const waitShells = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'ash', 'fish']);
+const waitReaders = new Set(['tee', 'jq', 'grep', 'egrep', 'fgrep', 'cat', 'head', 'tail', 'tr', 'cut', 'uniq', 'wc']);
+function procTreeStat(raw) {
+  const line = raw.endsWith('\n') ? raw.slice(0, -1) : raw;
+  const end = line.lastIndexOf(')');
+  if (end < 1 || line[end + 1] !== ' ') return null;
+  const fields = line.slice(end + 2).split(' ');
+  const state = fields[0] ?? '';
+  const pgrp = Number(fields[2]);
+  if (!state || !Number.isInteger(pgrp) || pgrp < 1) return null;
+  return { state, pgrp };
+}
+async function scanWaitTree(pid, { procRoot = '/proc', uid = process.getuid?.(), exclude = new Set(), deadline = Date.now() + 100 } = {}) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || uid === undefined) return null;
   const queue = [pid], seen = new Set(), ids = new Set();
-  let tasks = 0;
+  let tasks = 0, waits = 0, unresolved = false, onlyWait = true;
   const bounded = async (path, limit) => {
     const file = await open(path, 'r');
     try {
@@ -109,18 +124,27 @@ export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getu
       try {
         if ((await dir.stat()).uid !== uid) return null;
         const base = `/proc/self/fd/${dir.fd}`;
+        const stat = procTreeStat(await bounded(`${base}/stat`, 8192));
+        if (!stat) return null;
+        if (['Z', 'X', 'x'].includes(stat.state)) {
+          if (current === pid) return null;
+          continue;
+        }
         const raw = await bounded(`${base}/cmdline`, 32768);
         if (!raw.endsWith('\0')) return null;
         const argv = raw.slice(0, -1).split('\0');
-        if (basename(argv[0]) === 'taskfleet' && argv[1] === 'run' && argv[2] === 'wait') {
+        const name = basename(String(argv[0] ?? ''));
+        if (stat.pgrp !== pid) onlyWait = false;
+        if (name === 'taskfleet' && argv[1] === 'run' && argv[2] === 'wait') {
           const operands = waitArgvOperands(argv);
           if (!operands.length) return null;
+          waits++;
           for (const op of operands) {
             let id = op;
             if (!runPattern.test(op)) {
               const cwd = await readlink(`${base}/cwd`);
               id = await waitRunID(op, cwd, deadline);
-              if (!id) return null;
+              if (!id) { unresolved = true; continue; }
             }
             ids.add(id);
           }
@@ -128,6 +152,7 @@ export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getu
           // operands to this wait, so their exits need not spoil the scan.
           continue;
         }
+        if (!waitShells.has(name) && !waitReaders.has(name) && name !== 'sleep') onlyWait = false;
         const threads = await opendir(`${base}/task`);
         for await (const thread of threads) {
           if (++tasks > 128 || Date.now() > deadline) return null;
@@ -140,8 +165,18 @@ export async function liveWaitRuns(pid, { procRoot = '/proc', uid = process.getu
         }
       } finally { await dir.close(); }
     }
-    return [...ids];
+    return { ids: [...ids], unresolved, onlyWait: onlyWait && waits > 0 };
   } catch { return null; } // exits, permissions and exhausted bounds are unknown
+}
+async function scanWaitTreeRetry(pid, deadline = Date.now() + 100) {
+  const scan = () => scanWaitTree(pid, { deadline });
+  // An unrelated child can disappear during the walk. Retry once within the
+  // same budget, without waiting for a script to start another wait.
+  return await scan() ?? (Date.now() < deadline ? await scan() : null);
+}
+export async function liveWaitRuns(pid, opts = {}) {
+  const scan = await scanWaitTree(pid, opts);
+  return scan && !scan.unresolved ? scan.ids : null;
 }
 const processBrief = p => ({ id: p.id, name: String(p.name ?? '').slice(0, 200), command: String(p.command ?? '').slice(0, 8192), cwd: typeof p.cwd === 'string' ? p.cwd.slice(0, 4096) : '', startTime: p.startTime, status: p.status });
 
@@ -152,20 +187,34 @@ async function processWaitRuns(wait, deadline = Date.now() + 100) {
     const ids = waitRuns(wait);
     return ids.length || !/\btaskfleet\b/.test(wait) ? ids : null;
   }
-  const scan = () => liveWaitRuns(wait.pid, { deadline });
-  const ids = await scan();
-  // An unrelated child can disappear during the walk. Retry once within the
-  // same budget, without waiting for a script to start another wait.
-  return ids ?? (Date.now() < deadline ? await scan() : null);
+  const scan = await scanWaitTreeRetry(wait.pid, deadline);
+  return scan && !scan.unresolved ? scan.ids : null;
 }
-export async function inventoryWaitRuns(records, known = []) {
+async function inventoryWaitDetails(records) {
   const deadline = Date.now() + 200;
   const result = [];
   for (const p of records) {
-    const ids = live(p) ? await processWaitRuns(p, Math.min(deadline, Date.now() + 100)) : waitRuns(p.command);
-    const verified = ids !== null && ids.length <= 200;
-    known.push(verified);
-    result.push(verified ? ids : []);
+    let ids = null, known = false, onlyWait = false;
+    if (live(p)) {
+      const scan = await scanWaitTreeRetry(p.pid, Math.min(deadline, Date.now() + 100));
+      if (scan) {
+        onlyWait = scan.onlyWait;
+        known = !scan.unresolved && scan.ids.length <= 200;
+        ids = known ? scan.ids : [];
+      }
+    } else {
+      ids = waitRuns(p.command);
+      known = true;
+    }
+    result.push({ ids: ids ?? [], known, onlyWait });
+  }
+  return result;
+}
+export async function inventoryWaitRuns(records, known = []) {
+  const result = [];
+  for (const detail of await inventoryWaitDetails(records)) {
+    known.push(detail.known);
+    result.push(detail.ids);
   }
   return result;
 }
@@ -2846,7 +2895,17 @@ export default function (pi) {
         }
         if (mismatched.length) return { result: 'refused', processes: mismatched.map(processBrief) };
       } else {
-        const work = liveRecords.filter(p => !directWait(p));
+        // Read the live tree at the moment of the stop, not only when the
+        // person saw the dialog: a wait that has begun work by now needs
+        // agreement like any other work.
+        const classificationDeadline = Date.now() + 250;
+        const waitOnly = new Set();
+        for (const p of liveRecords) {
+          if (!recordAlive(p) || !Number.isSafeInteger(p.pid) || p.pid <= 0) continue;
+          const scan = await scanWaitTreeRetry(p.pid, Math.min(classificationDeadline, Date.now() + 100));
+          if (scan?.onlyWait) waitOnly.add(p.id);
+        }
+        const work = liveRecords.filter(p => !waitOnly.has(p.id) || agreed.get(p.id) === token(p));
         if (work.some(p => agreed.get(p.id) !== token(p))) {
           return { result: 'refused', processes: work.map(processBrief) };
         }
@@ -2919,8 +2978,9 @@ export default function (pi) {
         : inventories;
       if (!Array.isArray(records) || records.length > 200) throw new Error('inventory_unavailable');
       const branch = context.sessionManager.getBranch();
-      const runIDsKnown = [];
-      const runIDs = await inventoryWaitRuns(records, runIDsKnown);
+      const waits = await inventoryWaitDetails(records);
+      const runIDsKnown = waits.map(w => w.known);
+      const runIDs = waits.map(w => w.ids);
 
       // Bash tools do not belong to pi-processes. While one is executing,
       // observe this Pi's descendants, excluding all managed background trees:
@@ -2935,7 +2995,7 @@ export default function (pi) {
           exitCode: p.exitCode, signal: p.signal, endReason: p.endReason,
           wakes_agent: notify && wakesOnEither(notify), wakes_on_exit: notify && wakesOnBoth(notify),
           run_ids: runIDs[i], run_ids_known: runIDsKnown[i],
-          auto_wait: q.for_archive === true && recordAlive(p) && directWait(p),
+          auto_wait: q.for_archive === true && recordAlive(p) && waits[i].onlyWait,
           last_output_at: lastOutput.get(p.id) >= p.startTime ? lastOutput.get(p.id) : null,
         };
       }), protocol: 1, extension_version: extensionVersion };

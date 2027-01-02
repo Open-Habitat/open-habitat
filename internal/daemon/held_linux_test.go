@@ -83,6 +83,12 @@ if os.path.exists(os.path.join(home,"background")):
     def direct_wait(command):
         cmd=str(command).strip()
         return cmd.startswith("taskfleet run wait ") and not any(x in cmd for x in ("&&","||",";","|","&","$",">","<"))
+    def flag_value(name, fallback):
+        path=os.path.join(home,name)
+        if not os.path.exists(path): return fallback
+        return open(path).read().strip() not in ("","0","false","no")
+    def auto_wait_for(command):
+        return flag_value("background-auto-wait", direct_wait(command))
     def background_records():
         forpath=os.path.join(home,"background-for")
         if os.path.exists(forpath) and open(forpath).read().strip()!=sid: return []
@@ -95,7 +101,7 @@ if os.path.exists(os.path.join(home,"background")):
             command=open(os.path.join(home,"background-wait-command")).read().strip()
         elif os.path.exists(os.path.join(home,"background-wait")):
             command="taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --output json"
-        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1,auto_wait=direct_wait(command))]
+        records=[dict(id="proc_1a2b",name="kääntäjä",command=command,cwd=cwd,status="running",startTime=1,auto_wait=auto_wait_for(command))]
         if os.path.exists(os.path.join(home,"background-wait-run-ids")):
             ids=open(os.path.join(home,"background-wait-run-ids")).read().split()
             for p in records:
@@ -295,6 +301,9 @@ if os.path.exists(os.path.join(home,"background")):
                 if os.path.exists(delay_path):
                     open(os.path.join(home,"background-stop-started"),"w").write("1")
                     time.sleep(float(open(delay_path).read()))
+                if os.path.exists(os.path.join(home,"background-auto-wait-stop")):
+                    for p in recs:
+                        p["auto_wait"]=flag_value("background-auto-wait-stop", p.get("auto_wait",False))
                 if os.path.exists(os.path.join(home,"background-arrives")):
                     extra=dict(id="proc_3c4d",name="myöhäinen",command="sleep 99",status="running",startTime=3)
                     recs=recs+[extra]

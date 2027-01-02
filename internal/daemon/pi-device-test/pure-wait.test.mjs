@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import companion, { liveWaitRuns, uncoveredRuns } from '../process-extension.mjs';
 
 const ownID = '01m531x6y92ggdqcmb1exzmn10';
@@ -55,7 +56,7 @@ function request(path, q) {
   });
 }
 
-test('live argv covers a run, but only a direct wait may stop without agreement', async () => {
+test('a live wait tree stops without agreement, and live argv still covers its runs', async () => {
   const { dir, env } = await fixture();
   const home = join(dir, 'home'); await mkdir(home);
   const router = join(dir, 'router');
@@ -91,9 +92,9 @@ test('live argv covers a run, but only a direct wait may stop without agreement'
     for (const [command, observed, automatic] of [
       [wait, ownID, true],
       ['taskfleet run wait helper --ignore-context-notices', ownID, true],
-      [`while true; do ${wait}; sleep 1; done`, ownID, false],
-      [script, ownID, false],
-      [`${wait} && printf done`, ownID, false],
+      [`while true; do ${wait}; sleep 1; done`, ownID, true],
+      [script, ownID, true],
+      [`${wait} && printf done`, ownID, true],
       [`taskfleet run wait ${otherID} --ignore-context-notices`, otherID, true],
     ]) {
       const started = await startWait(env, dir, command);
@@ -144,6 +145,167 @@ test('live argv covers a run, but only a direct wait may stop without agreement'
       }
       assert.deepEqual(kills.map(k => k.signal), ['SIGKILL', 'SIGKILL', 'SIGKILL']);
     } finally { await stop(started.child); }
+
+  } finally {
+    hooks.get('session_shutdown')?.();
+    for (const [k, v] of Object.entries(previous)) v === undefined ? delete process.env[k] : process.env[k] = v;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a real process tree decides which wrappers stop without agreement', async () => {
+  const { dir, env } = await fixture();
+  const releaseBin = join(dir, 'release-bin');
+  await mkdir(releaseBin);
+  const releaseC = join(dir, 'release.c');
+  await writeFile(releaseC, '#include <stdlib.h>\n#include <sys/stat.h>\n#include <unistd.h>\nint main(void) { const char *p = getenv("OH_WAIT_RELEASE"); for (int i = 0; i < 1200; i++) { struct stat st; if (p && stat(p, &st) == 0) return 0; usleep(50000); } sleep(60); return 0; }\n');
+  execFileSync('cc', [releaseC, '-o', join(releaseBin, 'taskfleet')]);
+  const releaseEnv = { ...env, PATH: `${releaseBin}:${env.PATH}`, OH_WAIT_RELEASE: join(dir, 'release') };
+  const home = join(dir, 'home');
+  await mkdir(home);
+  const path = join(dir, 'p.sock');
+  const previous = Object.fromEntries(['OH_PROCESS_SOCKET', 'OH_TASKFLEET_ROUTER', 'HOME', 'PATH'].map(k => [k, process.env[k]]));
+  process.env.OH_PROCESS_SOCKET = path;
+  process.env.HOME = home;
+  process.env.PATH = env.PATH;
+  const hooks = new Map(), bus = new Map();
+  const api = {
+    on: (k, f) => hooks.set(k, f),
+    appendEntry() {},
+    events: {
+      on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
+      emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
+    },
+  };
+  companion(api);
+  let records = [], kills = [];
+  const groupAlive = pid => {
+    try { process.kill(-pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
+  };
+  const groupGone = async pid => {
+    for (let n = 0; n < 200; n++) {
+      if (!groupAlive(pid)) return true;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    return !groupAlive(pid);
+  };
+  api.events.on('processes:request:list', q => q.reply(records));
+  api.events.on('processes:command:kill', q => {
+    kills.push(q);
+    const rec = records.find(p => p.id === q.id);
+    if (!rec) { q.reply({ ok: false, reason: 'not_found' }); return; }
+    if (groupAlive(rec.pid)) {
+      try { process.kill(-rec.pid, q.signal); } catch { /* raced with exit */ }
+    }
+    const deadline = Date.now() + (q.timeoutMs ?? 3000);
+    const check = () => {
+      if (!groupAlive(rec.pid)) {
+        rec.status = 'killed';
+        q.reply({ ok: true });
+      } else if (Date.now() >= deadline) {
+        q.reply({ ok: false, reason: 'timeout' });
+      } else setTimeout(check, 20);
+    };
+    check();
+  });
+  const writeScript = async (name, body) => {
+    const file = join(dir, name);
+    await writeFile(file, `#!/bin/sh\n${body}\n`);
+    await chmod(file, 0o700);
+    return file;
+  };
+  await writeScript('wait-then-build.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json\necho done > "${join(dir, 'after-wait-marker')}"\nsleep 60\n`);
+  await writeScript('wait-and-build.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json &\npython3 -c 'import time; time.sleep(60)'\n`);
+  await writeScript('wait-then-work.sh', `taskfleet run wait ${ownID} --ignore-context-notices --output json\npython3 -c 'import time; time.sleep(60)'\n`);
+  const stopGroup = async child => {
+    if (child?.exitCode !== null && child?.signalCode !== null) return;
+    if (child && groupAlive(child.pid)) { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }
+    if (child) await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 1000))]);
+  };
+  const start = async (command, commandEnv = env) => {
+    const child = spawn('/bin/bash', ['-c', command], { cwd: dir, env: commandEnv, detached: true, stdio: 'ignore' });
+    for (let n = 0; n < 200; n++) {
+      const observed = await liveWaitRuns(child.pid);
+      if (observed?.length) break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    const record = {
+      id: 'proc_aaaa', name: 'wait', command, startTime: Date.now(), status: 'running',
+      pid: child.pid, cwd: dir, wakes: true,
+    };
+    records = [record];
+    kills = [];
+    return { child, record };
+  };
+  try {
+    await hooks.get('session_start')({}, { cwd: dir, sessionManager: { _persist() {}, getBranch: () => [], getSessionId: () => sessionID } });
+
+    const automatic = [
+      ['plain wait', `taskfleet run wait ${ownID} --ignore-context-notices --output json`],
+      ['behind sleep', `sleep 0.05; exec taskfleet run wait ${ownID} --ignore-context-notices --output json`],
+      ['script with work after wait', './wait-then-build.sh'],
+      ['pipe to jq', `taskfleet run wait ${ownID} --ignore-context-notices --output json | jq .`],
+    ];
+    for (const [name, command] of automatic) {
+      const started = await start(command);
+      try {
+        const listed = await request(path, { op: 'list', for_archive: true });
+        assert.equal(listed.data.records[0].auto_wait, true, `${name} was not read as only waiting`);
+        const stopped = await request(path, { op: 'archive_stop', processes: [] });
+        assert.equal(stopped.data.result, 'stopped', name);
+        assert.equal(stopped.data.stopped[0].auto_wait, true, name);
+        assert.deepEqual(kills.map(k => k.signal), ['SIGKILL'], name);
+        assert.equal(await groupGone(started.child.pid), true, `${name} left a process behind`);
+        if (name === 'script with work after wait') {
+          assert.equal(existsSync(join(dir, 'after-wait-marker')), false, 'shell continued after its wait');
+        }
+        await request(path, { op: 'archive_release' });
+      } finally { await stopGroup(started.child); }
+    }
+
+    // A wait beside a running build is not a tree that only waits.
+    const build = await start('./wait-and-build.sh');
+    try {
+      const listed = await request(path, { op: 'list', for_archive: true });
+      assert.equal(listed.data.records[0].auto_wait, false, 'running build was read as only waiting');
+      const refused = await request(path, { op: 'archive_stop', processes: [] });
+      assert.equal(refused.data.result, 'refused');
+      assert.deepEqual(refused.data.processes.map(p => p.id), ['proc_aaaa']);
+      assert.deepEqual(kills, []);
+      assert.equal(groupAlive(build.child.pid), true, 'refused stop killed the tree');
+      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: build.record.id, token: `pt_${build.record.startTime}` }] });
+      assert.equal(agreed.data.result, 'stopped');
+      assert.equal(agreed.data.stopped[0].auto_wait, false);
+      assert.deepEqual(kills.map(k => k.signal), ['SIGTERM']);
+      assert.equal(await groupGone(build.child.pid), true, 'agreed stop left the build tree behind');
+      await request(path, { op: 'archive_release' });
+    } finally { await stopGroup(build.child); }
+
+    // The tree changes between the dialog reading and the stop: the stop
+    // reads it again and asks instead of killing the new work.
+    const changing = await start('./wait-then-work.sh', releaseEnv);
+    try {
+      const listed = await request(path, { op: 'list', for_archive: true });
+      assert.equal(listed.data.records[0].auto_wait, true);
+      await writeFile(join(dir, 'release'), 'go');
+      let changed = false;
+      for (let n = 0; n < 200; n++) {
+        const observed = await liveWaitRuns(changing.child.pid);
+        if (Array.isArray(observed) && observed.length === 0) { changed = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      assert.equal(changed, true, 'script did not move on to its work');
+      const refused = await request(path, { op: 'archive_stop', processes: [] });
+      assert.equal(refused.data.result, 'refused');
+      assert.deepEqual(refused.data.processes.map(p => p.id), ['proc_aaaa']);
+      assert.deepEqual(kills, []);
+      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: changing.record.id, token: `pt_${changing.record.startTime}` }] });
+      assert.equal(agreed.data.result, 'stopped');
+      assert.equal(agreed.data.stopped[0].auto_wait, false);
+      assert.deepEqual(kills.map(k => k.signal), ['SIGTERM']);
+      assert.equal(await groupGone(changing.child.pid), true, 'changed tree left a process behind');
+      await request(path, { op: 'archive_release' });
+    } finally { await stopGroup(changing.child); }
 
   } finally {
     hooks.get('session_shutdown')?.();

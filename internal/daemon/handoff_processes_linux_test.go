@@ -731,10 +731,12 @@ func TestHandoffRefusalBeforeClaimStopsNoProcess(t *testing.T) {
 	}
 }
 
-func TestHandoffAsksForWrappedWaitEvenWithKnownRunIDs(t *testing.T) {
+func TestHandoffStopsTreeOnlyWrappedWaitAndNamesCommand(t *testing.T) {
 	const runID = "01m53wnktnxb4w2xgdd79a66de"
 	for _, tc := range []struct{ name, command string }{
 		{"loop", "while true; do taskfleet run wait " + runID + " --ignore-context-notices; sleep 1; done"},
+		{"sleep then exec", "sleep 2; exec taskfleet run wait " + runID + " --ignore-context-notices --output json"},
+		{"script at its wait", "./wait-loop.sh"},
 		{"wait then work", "taskfleet run wait " + runID + " --ignore-context-notices && ./build.sh"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -742,18 +744,39 @@ func TestHandoffAsksForWrappedWaitEvenWithKnownRunIDs(t *testing.T) {
 			h.setFile("background", "1")
 			h.setFile("background-wait-command", tc.command)
 			h.setFile("background-wait-run-ids", runID)
+			h.setFile("background-auto-wait", "1")
 			c, stop := h.daemon()
 			defer stop()
 			if _, err := applyPreferences(h.root, preferencesWrite{Experimental: map[string]bool{"conversation-handoff": true}}); err != nil {
 				t.Fatal(err)
 			}
 			from, _ := heldSettledSource(t, h, c, "Odota skriptillä")
+			fake := newFakeArchiveTaskfleet(t, h.root)
+			fake.setRuns([]map[string]any{handoffWaitRun(h.root, runID, from)})
 			const key = "22222222-2222-4222-8222-222222222231"
 			handoffTestOffer(t, h, c, from, key)
-			refused := handoffStartRequest(t, c, from, key, nil)
-			code, details := archiveRefusal(t, refused.Body.String())
-			if refused.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
-				t.Fatalf("wrapped wait did not ask: %d %s", refused.Code, refused.Body.String())
+			started := handoffStartRequest(t, c, from, key, nil)
+			if started.Code != 200 || !strings.Contains(started.Body.String(), `"stopped_processes"`) {
+				t.Fatalf("tree-only wrapped wait asked or was not reported: %d %s", started.Code, started.Body.String())
+			}
+			openingLog, err := os.ReadFile(filepath.Join(h.root, "handoff-opening.log"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var opening struct {
+				StoppedProcesses []struct {
+					Name      string `json:"name"`
+					Command   string `json:"command"`
+					Directory string `json:"directory"`
+				} `json:"stopped_processes"`
+			}
+			lines := strings.Split(strings.TrimSpace(string(openingLog)), "\n")
+			if err := json.Unmarshal([]byte(lines[0]), &opening); err != nil || len(opening.StoppedProcesses) != 1 {
+				t.Fatalf("opening dispatch: %s (%v)", openingLog, err)
+			}
+			stopped := opening.StoppedProcesses[0]
+			if stopped.Command != tc.command || !strings.HasSuffix(stopped.Directory, filepath.Join("src", "project")) {
+				t.Fatalf("successor was not told command and directory: %+v", stopped)
 			}
 		})
 	}

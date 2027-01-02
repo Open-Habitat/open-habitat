@@ -440,21 +440,81 @@ func TestArchiveWithOnlyTaskfleetWaitArchivesWithoutQuestion(t *testing.T) {
 	}
 }
 
-func TestArchiveAsksAboutWrapperEvenWithKnownRunIDs(t *testing.T) {
+func TestArchiveStopsTreeOnlyWrappedWaitWithoutQuestion(t *testing.T) {
+	const runID = "01m53wnktnxb4w2xgdd79a66de"
+	for _, tc := range []struct{ name, command string }{
+		{"sleep then exec", "sleep 2; exec taskfleet run wait " + runID + " --ignore-context-notices --output json"},
+		{"script at its wait", "./wait-loop.sh"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHeldHarness(t)
+			h.setFile("background", "1")
+			h.setFile("background-wait-command", tc.command)
+			h.setFile("background-wait-run-ids", runID)
+			h.setFile("background-auto-wait", "1")
+			c, stop := h.daemon()
+			defer stop()
+			id := h.create(c)
+			h.converse(c, id, "Odota skriptillä", activityCommand(1))
+			h.quiescent(c, id)
+			w := h.archiveAttempt(c, id, nil)
+			if w.Code != 200 || strings.Contains(w.Body.String(), `"stopped_processes"`) {
+				t.Fatalf("tree-only wait archive: %d %s", w.Code, w.Body.String())
+			}
+			if h.live(c, id) {
+				t.Fatal("tree-only wait archive kept Pi")
+			}
+		})
+	}
+}
+
+func TestArchiveAsksAboutWrapperDoingWork(t *testing.T) {
 	const runID = "01m53wnktnxb4w2xgdd79a66de"
 	h := newHeldHarness(t)
 	h.setFile("background", "1")
-	h.setFile("background-wait-command", "taskfleet run wait "+runID+" && ./build.sh")
+	h.setFile("background-wait-command", "./wait-loop.sh")
 	h.setFile("background-wait-run-ids", runID)
+	h.setFile("background-auto-wait", "0")
 	c, stop := h.daemon()
 	defer stop()
 	id := h.create(c)
-	h.converse(c, id, "Odota skriptillä", activityCommand(1))
+	h.converse(c, id, "Odota ja käännä", activityCommand(1))
 	h.quiescent(c, id)
 	w := h.archiveAttempt(c, id, nil)
 	code, details := archiveRefusal(t, w.Body.String())
 	if w.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
-		t.Fatalf("wrapped wait did not ask: %d %s", w.Code, w.Body.String())
+		t.Fatalf("working wrapper did not ask: %d %s", w.Code, w.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("refused working wrapper archive stopped Pi")
+	}
+}
+
+func TestArchiveAsksWhenWaitingTreeStartsWorkingBeforeStop(t *testing.T) {
+	const runID = "01m53wnktnxb4w2xgdd79a66de"
+	h := newHeldHarness(t)
+	h.setFile("background", "1")
+	h.setFile("background-wait-command", "./wait-then-build.sh")
+	h.setFile("background-wait-run-ids", runID)
+	h.setFile("background-auto-wait", "1")
+	h.setFile("background-auto-wait-stop", "0")
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Odota ja käännä", activityCommand(1))
+	h.quiescent(c, id)
+	w := h.archiveAttempt(c, id, nil)
+	code, details := archiveRefusal(t, w.Body.String())
+	if w.Code != 409 || code != "process_stop_required" || !sortedStringContains(archiveProcessIDs(details, "processes"), "proc_1a2b") {
+		t.Fatalf("tree that started working before stop did not ask: %d %s", w.Code, w.Body.String())
+	}
+	if !h.live(c, id) {
+		t.Fatal("refused changed-tree archive stopped Pi")
+	}
+	h.setFile("background-auto-wait-stop", "1")
+	w = h.archiveAttempt(c, id, nil)
+	if w.Code != 200 || h.live(c, id) {
+		t.Fatalf("wait archive after tree returned to waiting: %d %s", w.Code, w.Body.String())
 	}
 }
 

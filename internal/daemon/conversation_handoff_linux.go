@@ -826,15 +826,34 @@ func handoffStoppedPayload(stopped []archiveProcessWire) []map[string]any {
 }
 
 // The opening already tells the successor to start its own waits for the
-// runs in the handoff. Name the other waits, including unresolved operands.
+// runs in the handoff. Name the other plain waits, including unresolved
+// operands, and every stopped process whose command was more than a plain
+// wait so what would have followed it is not silently lost.
 func handoffOpeningStops(out processStopOutcome, workerRunIDs []string) []archiveProcessWire {
 	stopped := slices.Clone(out.stopped)
 	for _, wait := range out.waits {
+		if wait.wrapped {
+			stopped = append(stopped, wait.process)
+			continue
+		}
 		allMove := len(wait.runIDs) > 0
 		for _, id := range wait.runIDs {
 			allMove = allMove && slices.Contains(workerRunIDs, id)
 		}
 		if !allMove {
+			stopped = append(stopped, wait.process)
+		}
+	}
+	return stopped
+}
+
+// A wrapped wait stopped without agreement is still worth reporting to the
+// source and the person if the continuation fails: its command can do more
+// than wait once it runs again.
+func handoffReportedStops(out processStopOutcome) []archiveProcessWire {
+	stopped := slices.Clone(out.stopped)
+	for _, wait := range out.waits {
+		if wait.wrapped {
 			stopped = append(stopped, wait.process)
 		}
 	}
@@ -1151,6 +1170,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		}()
 		return false
 	}
+	reported := handoffReportedStops(out)
 	switch out.kind {
 	case "refused":
 		if !unclaimStopped() {
@@ -1177,7 +1197,7 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		writeSnapshotProblem(w, 409, "process_state_unknown", archiveFailureMessage("process_state_unknown"), nil)
 		return
 	case "failed":
-		c.tellSourceStopped(s, key, out.stopped)
+		c.tellSourceStopped(s, key, reported)
 		unclaimed := unclaimStopped()
 		if s.rpc != nil {
 			s.rpc.releaseArchive()
@@ -1185,13 +1205,13 @@ func (c *ConversationController) startHandoffFrom(w http.ResponseWriter, ctx con
 		unlockPreferences()
 		locked = false
 		if !unclaimed {
-			writeSnapshotProblem(w, 409, "handoff_start_failed", "The continuation did not start; the conversation was not archived.", handoffErrorDetails(out.stopped))
+			writeSnapshotProblem(w, 409, "handoff_start_failed", "The continuation did not start; the conversation was not archived.", handoffErrorDetails(reported))
 			return
 		}
-		writeSnapshotProblem(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": out.stopped, "remaining_processes": out.remaining})
+		writeSnapshotProblem(w, 409, "archive_process_stop_failed", archiveFailureMessage("archive_process_stop_failed"), map[string]any{"stopped_processes": reported, "remaining_processes": out.remaining})
 		return
 	}
-	stopped := out.stopped
+	stopped := reported
 	if len(stopped) > 0 {
 		c.tellSourceStopped(s, key, stopped)
 	}

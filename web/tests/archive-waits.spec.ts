@@ -105,22 +105,15 @@ for (const kind of ["other", "unknown"] as const) {
   });
 }
 
-test("@archive a wait script still asks before it is stopped", async ({
+test("@archive a wait script at its wait does not ask before it is stopped", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const id = await openWith(page, "fixture archive wait script");
   await prepareHeaderAction(page);
   await pressHeaderRow(page, "archive");
-  const dialog = page.getByTestId("archive-confirmation");
-  await expect(dialog).toBeVisible();
-  const row = dialog.getByTestId("archive-process-row");
-  await expect(row).toHaveCount(1);
-  await expect(row).not.toContainText("./wait-loop.sh");
-  await row.getByTestId("archive-process-command").click();
-  await expect(row).toContainText("./wait-loop.sh");
-  await dialog.getByTestId("archive-process-confirm").click();
   await expect.poll(() => archiveState(page, id)).toBe("archived");
+  await expect(page.getByTestId("archive-confirmation")).toHaveCount(0);
 });
 
 for (const [fixture, width, processCount, stoppedCommand] of [
@@ -137,8 +130,9 @@ for (const [fixture, width, processCount, stoppedCommand] of [
     0,
     "taskfleet run wait missing-worker --ignore-context-notices",
   ],
-  ["wrapped wait", 1280, 1, ""],
-  ["wrapped wait", 390, 1, ""],
+  ["wrapped wait", 1280, 0, ""],
+  ["wrapped wait", 390, 0, ""],
+  ["wait script", 1280, 0, "./wait-loop.sh"],
   ["three processes", 1280, 3, ""],
   ["three processes", 390, 3, ""],
 ] as const) {
@@ -200,18 +194,21 @@ for (const [fixture, width, processCount, stoppedCommand] of [
           path: `${process.env.OH_HANDOFF_EVIDENCE}/handoff-${width}-${processCount}.png`,
         });
       }
-      if (fixture === "wrapped wait") {
-        await expect(rows).toContainText("silmukka");
-        await expect(rows).not.toContainText("taskfleet run wait");
-        await rows.getByTestId("archive-process-command").click();
-        await expect(rows).toContainText("--ignore-context-notices");
-      }
       await dialog.getByTestId("archive-process-confirm").click();
     }
     await expect(page.getByTestId("handoff-opening")).toBeVisible();
     await expect(dialog).toHaveCount(0);
     if (stoppedCommand) {
       await expect(page.locator("main")).toContainText(stoppedCommand);
+    }
+    if (fixture === "wrapped wait") {
+      await expect(page.locator("main")).toContainText(
+        "while true; do taskfleet run wait 01m53wnktnxb4w2xgdd79a66de --ignore-context-notices; sleep 1; done",
+      );
+      await expect(page.locator("main")).toContainText("ordinary-dir");
+    }
+    if (fixture === "wait script") {
+      await expect(page.locator("main")).toContainText("ordinary-dir");
     }
   });
 }
