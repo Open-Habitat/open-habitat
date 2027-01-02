@@ -190,5 +190,7 @@ it("keeps a pending start's response when a poll hides the same offer", async ()
       { status: 200, headers: { "Content-Type": "application/json" } },
     ),
   );
-  await waitFor(() => expect(onStarted).toHaveBeenCalledWith(`pi:${dest}`));
+  await waitFor(() =>
+    expect(onStarted).toHaveBeenCalledWith(`pi:${dest}`, first.title),
+  );
 });

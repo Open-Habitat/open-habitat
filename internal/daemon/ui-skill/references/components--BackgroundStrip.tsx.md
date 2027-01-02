@@ -302,10 +302,13 @@ export function BackgroundStrip({
   piNotRunning,
   ask,
   assets,
+  predecessorRuns,
   reserveWorkerRow = false,
 }: {
   /** Keep the badge row steady while the first worker read runs. */
   reserveWorkerRow?: boolean;
+  /** Last known predecessor rows, shown without controls until their owner is read. */
+  predecessorRuns?: readonly Spinoff[];
   /** The conversation's views and files chip, beside the workers; the strip
    * stays for it when nothing runs in the background. */
   assets?: ReactNode;
@@ -333,9 +336,16 @@ export function BackgroundStrip({
   const interrupted = (inventory?.interrupted ?? []).filter(
     (p) => p.run_ids.length === 0,
   );
+  const ownRuns = spinoffs?.data?.runs ?? [];
+  const carriedRuns =
+    predecessorRuns?.filter(
+      (run) => !ownRuns.some((own) => own.run_id === run.run_id),
+    ) ?? [];
+  const carried = (run: Spinoff) => carriedRuns.includes(run);
   const facts = backgroundFacts({
-    runs: spinoffs?.data?.runs ?? [],
+    runs: [...ownRuns, ...carriedRuns],
     spinoffsStale:
+      carriedRuns.length > 0 ||
       !!spinoffs?.stale ||
       (!!spinoffs?.data && spinoffs.data.availability !== "available"),
     processes: inventory?.processes ?? [],
@@ -354,7 +364,7 @@ export function BackgroundStrip({
     (now - (pressed[r.run_id] ?? 0) < PRESS_GRACE ? "sent" : undefined);
   // Waiting for a request: the red balls and Käsittele kaikki.
   const free = facts.spin.ended.filter(
-    (i) => unfinished(i.run) && !phaseOf(i.run),
+    (i) => !carried(i.run) && unfinished(i.run) && !phaseOf(i.run),
   );
   const handled = facts.spin.ended.filter(
     (i) => askable(i.run) && phaseOf(i.run),
@@ -740,6 +750,7 @@ export function BackgroundStrip({
           data-testid={`spinoff-${r.title || r.run_id}`}
           type="button"
           className="ah-bg-main"
+          disabled={carried(r)}
           onClick={() => spinoffs?.open(r)}
           title={txt.openWorker}
         >
@@ -838,7 +849,7 @@ export function BackgroundStrip({
             </span>
           </span>
         </button>
-        {i.wait ? (
+        {!carried(r) && i.wait ? (
           <ControlButton
             data-testid="stop-wait"
             className="ah-bg-stop"
@@ -851,7 +862,7 @@ export function BackgroundStrip({
           >
             <Icon name="stop" />
           </ControlButton>
-        ) : ask && phase ? (
+        ) : !carried(r) && ask && phase ? (
           <ControlButton
             data-testid="request-show"
             className="ah-bg-tell"
@@ -864,7 +875,7 @@ export function BackgroundStrip({
             <span>{ask.target === "new" ? txt.open : txt.show}</span>
             <span className="ah-bg-wide">{txt.conversation}</span>
           </ControlButton>
-        ) : ask && !gone && askable(r) ? (
+        ) : !carried(r) && ask && !gone && askable(r) ? (
           askButton([r], txt.tell, "ask-agent")
         ) : (
           <span className="ah-bg-gap" aria-hidden="true" />
@@ -907,6 +918,7 @@ export function BackgroundStrip({
           data-testid={`helper-${res?.name || r.run_id}`}
           type="button"
           className="ah-bg-main"
+          disabled={carried(r)}
           onClick={() => spinoffs?.open(r)}
           title={txt.help.open}
         >

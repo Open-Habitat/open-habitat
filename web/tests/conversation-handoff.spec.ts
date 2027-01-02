@@ -565,6 +565,8 @@ for (const width of [1440, 390]) {
         }),
       ]);
     await expect(start(page)).toBeEnabled();
+    const pill = page.getByTestId("background-spinoffs");
+    await expect(pill).toHaveAttribute("data-count", "1");
     if (width === 1440) {
       const refuse = async (on: boolean) =>
         expect(
@@ -590,6 +592,9 @@ for (const width of [1440, 390]) {
     });
     const dest = idOf(page);
     expect(dest).not.toBe(source);
+    // The last known source row stays visible even though the successor
+    // has not yet become the worker's owner.
+    await expect(pill).toHaveAttribute("data-count", "1");
     // A reply from the bridge is not a durable successor. A crash here
     // must not orphan the run in a conversation with no native history.
     expect(await list(source)).toEqual([
@@ -604,7 +609,6 @@ for (const width of [1440, 390]) {
       .poll(async () => (await state(page, source)).transition_state)
       .toBe("archived");
 
-    const pill = page.getByTestId("background-spinoffs");
     await expect(pill).toHaveAttribute("data-count", "1");
     if (width === 1440) {
       await expect(pill).toHaveAttribute("data-working", "1");
@@ -640,10 +644,19 @@ test("@handoff moves open questions to the successor and archives the source", a
   await send(page, "fixture jatkumo");
   const item = `agent-item-${source}`;
   await expect(page.getByTestId("rail-yours").getByTestId(item)).toBeVisible();
+  expect((await page.request.get("/fixture/handoff-hold?on=1")).ok()).toBe(
+    true,
+  );
   await start(page).click();
   await expect(page.getByTestId("handoff-opening")).toBeVisible();
   const dest = idOf(page);
   expect(dest).not.toBe(source);
+  await expect(page.getByTestId("open-questions-notice")).toContainText(
+    /2 (avointa|open)/,
+  );
+  expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
+    true,
+  );
   await expect
     .poll(async () => (await state(page, source)).transition_state, {
       timeout: 15000,
@@ -1031,6 +1044,11 @@ for (const width of [1440, 390]) {
     await recordSequence(page);
     await start(page).click();
     await expect(card(page)).toHaveAttribute("data-state", "opening");
+    await expect(input(page)).toBeFocused();
+    await page.keyboard.type(draft);
+    await input(page).evaluate((field: HTMLTextAreaElement) =>
+      field.setSelectionRange(2, 5),
+    );
     // Observe the actual rail update before releasing the held Pi. A fixed
     // sleep can let the route change before a loaded browser sees the row.
     await expect(
@@ -1044,6 +1062,17 @@ for (const width of [1440, 390]) {
     );
     await expect.poll(() => idOf(page), { timeout: 20000 }).not.toBe(source);
     const dest = idOf(page);
+    await expect(input(page)).toHaveValue(draft);
+    await expect(input(page)).toBeFocused();
+    expect(
+      await input(page).evaluate((field: HTMLTextAreaElement) => [
+        field.selectionStart,
+        field.selectionEnd,
+      ]),
+    ).toEqual([2, 5]);
+    await expect(page.getByTestId("handoff-arrival")).toContainText(
+      offered.title,
+    );
     await page.waitForTimeout(2000);
     expect((await page.request.get("/fixture/handoff-hold?on=0")).ok()).toBe(
       true,
@@ -1097,6 +1126,41 @@ for (const width of [1440, 390]) {
     expect(seq.at(-1)?.id).toBe(dest);
   });
 }
+
+test("@handoff keeps the offered title when history beats the named snapshot", async ({
+  page,
+}) => {
+  const source = await setup(page);
+  await send(page, "fixture jatkumo");
+  await expect(start(page)).toBeEnabled();
+  const offer = (await state(page, source)).offer;
+  let placeholderRead = false;
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const agent of json.agents ?? []) {
+      if (agent.agent_id === source || agent.title.display !== offer.title)
+        continue;
+      placeholderRead = true;
+      agent.title = { display: "Conversation", source: "new_conversation" };
+    }
+    await route.fulfill({ response, json });
+  });
+  await recordSequence(page);
+  await start(page).click();
+  await expect(page.getByTestId("handoff-opening")).toContainText(prompt);
+  await expect(page.getByText("Sain jatkoehdotuksen.")).toBeVisible();
+  await expect.poll(() => placeholderRead).toBe(true);
+  await expect(page.getByTestId("conversation-title")).toContainText(
+    offer.title,
+  );
+  const seq = (await page.evaluate(
+    () => (window as unknown as { __handoffSeq: unknown[] }).__handoffSeq,
+  )) as Sample[];
+  const successor = seq.filter((sample) => sample.id === idOf(page));
+  expect(successor.length).toBeGreaterThan(0);
+  for (const sample of successor) expect(sample.title).toContain(offer.title);
+});
 
 test("@handoff names the rule that excludes the continuation's model", async ({
   page,

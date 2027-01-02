@@ -21,6 +21,7 @@ export default locale("ja", conversationHandoffText, {
   start: "新しい会話で続ける",
   stay: "ここで続ける",
   starting: "続きの会話を開いています…",
+  arrived: (title: string) => `新しい会話で続けます：${title}`,
   previous: "前の会話",
   openingAuthor: "前の会話のエージェントによる最初のメッセージ",
   next: "続きの会話を開く",

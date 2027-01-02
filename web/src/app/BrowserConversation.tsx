@@ -128,6 +128,7 @@ import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator, sentences } from "../i18n/facts";
 import { agentShowText } from "../text/agentShow";
 import { browserConversationText } from "../text/browserConversation";
+import { conversationHandoffText } from "../text/conversationHandoff";
 import { heldMessagesText } from "../text/heldMessages";
 import { newConversationText } from "../text/newConversation";
 import { openQuestionsText } from "../text/openQuestions";
@@ -353,7 +354,7 @@ import { settingsHref } from "./settingsRoute";
 import { useShareGuide } from "./shareGuide";
 import { requestSideAnswer, SideAnswerFailed } from "./sideAnswer";
 import type { Agent, Snapshot, Workspace } from "./snapshot";
-import { taskfleetReplyKey } from "./spinoffs";
+import { type Spinoffs, taskfleetReplyKey } from "./spinoffs";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import {
   keepEditorAfterEmptyPress,
@@ -512,9 +513,42 @@ function DraftWaitingDock({
   );
 }
 
+type LocalHandoff = {
+  from: string;
+  to: string;
+  title: string;
+  identity: string;
+  csrf: string;
+  workers?: Spinoffs["runs"];
+  questions?: Agent["open_questions"];
+  selection?: { text: string; start: number; end: number };
+};
+
 export function BrowserConversation(
-  props: Parameters<typeof BrowserConversationContent>[0],
+  props: Omit<
+    Parameters<typeof BrowserConversationContent>[0],
+    "localHandoff" | "rememberHandoff"
+  >,
 ) {
+  const [handoff, rememberHandoff] = useState<LocalHandoff>();
+  const handoffText = useText(conversationHandoffText);
+  const { id, csrf, identity } = props;
+  const sameBinding = handoff?.identity === identity && handoff?.csrf === csrf;
+  const localHandoff = sameBinding && handoff?.to === id ? handoff : undefined;
+  const arrived = useRef<LocalHandoff>(undefined);
+  useLayoutEffect(() => {
+    if (!handoff) return;
+    if (localHandoff) arrived.current = localHandoff;
+    // Navigation may commit after the start acknowledgement. Once arrived,
+    // though, Back/Forward is ordinary navigation, not another continuation.
+    if (
+      !sameBinding ||
+      (!localHandoff && (id !== handoff.from || arrived.current === handoff))
+    ) {
+      arrived.current = undefined;
+      rememberHandoff(undefined);
+    }
+  }, [handoff, id, localHandoff, sameBinding]);
   // Status and snapshot each learn when the native session becomes readable.
   const [nativeHistory, setNativeHistory] = useState<string>();
   const snapshotHistory = props.recoverySnapshot?.agents.find(
@@ -524,37 +558,48 @@ export function BrowserConversation(
   // (and the field the person is typing in) that it was created in.
   const view = props.viewKey ?? `${props.identity}:${props.id}`;
   return (
-    <SpinoffProvider
-      key={view}
-      parent={props.id}
-      recheck={`${snapshotHistory}:${nativeHistory}`}
-      onLogin={props.onLogin}
-      timeline={timelineItems}
-      place={{
-        parentTitle: props.title,
-        workspaceId: props.workspace.workspace_id,
-        workspaceName: props.workspace.display_name ?? props.workspace.name,
-        csrf: props.csrf,
-        githubState: props.recoverySnapshot?.auth?.native_github.state,
-      }}
-    >
-      <ProcessProvider
-        key={view}
-        id={props.id}
-        csrf={props.csrf}
-        onLogin={props.onLogin}
-        onStatusEvent={props.onStatusEvent}
+    <>
+      <span
+        className="ah-visually-hidden"
+        role="status"
+        data-testid="handoff-arrival"
       >
-        <OwnMachineUseProvider key={view}>
-          <NoticeStackProvider>
-            <BrowserConversationContent
-              {...props}
-              onNativeHistory={setNativeHistory}
-            />
-          </NoticeStackProvider>
-        </OwnMachineUseProvider>
-      </ProcessProvider>
-    </SpinoffProvider>
+        {localHandoff?.title ? handoffText.arrived(localHandoff.title) : null}
+      </span>
+      <SpinoffProvider
+        key={view}
+        parent={props.id}
+        recheck={`${snapshotHistory}:${nativeHistory}`}
+        onLogin={props.onLogin}
+        timeline={timelineItems}
+        place={{
+          parentTitle: props.title,
+          workspaceId: props.workspace.workspace_id,
+          workspaceName: props.workspace.display_name ?? props.workspace.name,
+          csrf: props.csrf,
+          githubState: props.recoverySnapshot?.auth?.native_github.state,
+        }}
+      >
+        <ProcessProvider
+          key={view}
+          id={props.id}
+          csrf={props.csrf}
+          onLogin={props.onLogin}
+          onStatusEvent={props.onStatusEvent}
+        >
+          <OwnMachineUseProvider key={view}>
+            <NoticeStackProvider>
+              <BrowserConversationContent
+                {...props}
+                localHandoff={localHandoff}
+                rememberHandoff={rememberHandoff}
+                onNativeHistory={setNativeHistory}
+              />
+            </NoticeStackProvider>
+          </OwnMachineUseProvider>
+        </ProcessProvider>
+      </SpinoffProvider>
+    </>
   );
 }
 function BrowserConversationContent({
@@ -584,6 +629,8 @@ function BrowserConversationContent({
   onSessionCreated,
   onWorkspaceSignInChanged,
   onHandoffStarted,
+  localHandoff,
+  rememberHandoff,
   onNativeHistory,
   github,
   nextWaiting,
@@ -658,6 +705,8 @@ function BrowserConversationContent({
   onLogin: () => void;
   onSessionCreated: (session: Session) => void;
   onHandoffStarted?: () => void;
+  localHandoff?: LocalHandoff;
+  rememberHandoff: (handoff: LocalHandoff) => void;
   onNativeHistory?: (history?: string) => void;
 }) {
   const transientNotices = useAgentNotices(store, id ?? "");
@@ -1786,7 +1835,10 @@ function BrowserConversationContent({
     onLogin,
     onSendOutcome: waitingOutcome,
   });
-  const heldSendBlocked = held.firstPending || held.uncertain.length > 0;
+  const handoffText = useText(conversationHandoffText);
+  const [startingHandoff, setStartingHandoff] = useState(false);
+  const heldSendBlocked =
+    startingHandoff || held.firstPending || held.uncertain.length > 0;
   const retireRecoveredDraft = (text: string) => {
     if (id) retireFirstMessageDraft(identity, id, text);
   };
@@ -2032,6 +2084,7 @@ function BrowserConversationContent({
       current.state === "accepted" ||
       notStarted);
   const sendBlocked =
+    (startingHandoff ? handoffText.starting : undefined) ??
     subscriptionRefusal ??
     (archive?.archive === "archived"
       ? txt.archived
@@ -2080,7 +2133,7 @@ function BrowserConversationContent({
   const restKnown = controlled && !!archive && !statusStale;
   const typedUnknown = useRef<string | undefined>(undefined);
   const typed = (value: string) => {
-    if (!value.trim()) return;
+    if (startingHandoff || !value.trim()) return;
     if (resting) rest.onTyping();
     else if (!restKnown) typedUnknown.current = id;
   };
@@ -2713,7 +2766,6 @@ function BrowserConversationContent({
     selectQuestion(undefined);
   }, [questionsSlot?.active, selectQuestion]);
   const selectedQuestion = questionPanelMemory.selected;
-  const openQuestions = archive?.open_questions ?? [];
   const questionText = useText(openQuestionsText);
   const onHandoffInvalidated = useCallback(
     (recheck: () => void) =>
@@ -2736,6 +2788,41 @@ function BrowserConversationContent({
     `${current?.command_id ?? ""}:${current?.state ?? ""}:${current?.run_active ?? ""}`,
     onHandoffInvalidated,
   );
+  const predecessor =
+    localHandoff &&
+    recoverySnapshot?.agents.find(
+      (agent) => agent.agent_id === localHandoff.from,
+    );
+  const ownQuestions = archive?.open_questions ?? [];
+  // Before the native move, these are still the predecessor's questions.
+  // Keep them readable, but don't send against an unconfirmed projection.
+  const carriedQuestions =
+    localHandoff &&
+    handoff.previousState !== "source_kept" &&
+    predecessor?.archive !== "archived" &&
+    (predecessor || !archive)
+      ? ((predecessor ? predecessor.open_questions : localHandoff.questions) ??
+        [])
+      : [];
+  const openQuestions = carriedQuestions.length
+    ? [
+        ...ownQuestions,
+        ...carriedQuestions.filter(
+          (q) => !ownQuestions.some((own) => own.entry_key === q.entry_key),
+        ),
+      ]
+    : ownQuestions;
+  const workerReadAtMove = useRef<{ data?: Spinoffs }>(undefined);
+  const moveSettled = handoff.previousState === "archived";
+  if (moveSettled && !workerReadAtMove.current)
+    workerReadAtMove.current = { data: spinoffs?.data };
+  const carriedRuns =
+    handoff.previousState !== "source_kept" &&
+    (!moveSettled ||
+      spinoffs?.data === workerReadAtMove.current?.data ||
+      spinoffs?.data?.availability !== "available")
+      ? localHandoff?.workers
+      : undefined;
   // While a continuation opens, its source is on the way out. A stale rail
   // row for it should not add and remove a phone header row above the reply.
   const departingSource =
@@ -2808,7 +2895,7 @@ function BrowserConversationContent({
     },
     [id, store],
   );
-  const parkedComposerFocus = useRef<HTMLElement>(null);
+  const parkedComposerFocus = useRef<HTMLTextAreaElement>(null);
   const parkedComposer = useRef<HTMLButtonElement>(null);
   const returnToMessage = () => {
     if (selectedQuestion)
@@ -2922,6 +3009,7 @@ function BrowserConversationContent({
       id &&
       csrf &&
       controlled &&
+      ownQuestions.includes(q) &&
       !q.withdrawn &&
       !offline &&
       !permission.open &&
@@ -3013,6 +3101,7 @@ function BrowserConversationContent({
                   : undefined,
               offers:
                 id &&
+                ownQuestions.includes(q) &&
                 q.offers?.map((offer) => (
                   <QuestionOffer
                     key={`${id}:${offer}`}
@@ -3350,6 +3439,23 @@ function BrowserConversationContent({
     presentTranscript &&
     entries.some((entry) => entry.entry_type === "handoff_opening");
   const handoffPending = !!handoff.opening && !openingStored;
+  // Native history can carry the opening before the catalogue has named this
+  // conversation. Dropping the prepared prompt must not drop its title too.
+  const preparedTitle = useRef<{ id: string; csrf: string; title: string }>(
+    undefined,
+  );
+  if (id && csrf && handoff.opening)
+    preparedTitle.current = { id, csrf, title: handoff.opening.title };
+  const knownTitle =
+    preparedTitle.current?.id === id && preparedTitle.current?.csrf === csrf
+      ? preparedTitle.current?.title
+      : undefined;
+  const conversationTitle =
+    (archive?.title.source !== "new_conversation" ? title : undefined) ||
+    localHandoff?.title ||
+    knownTitle ||
+    title ||
+    txt.conversation;
   const { openingStored: forgetOpening } = handoff;
   useEffect(() => {
     if (openingStored) forgetOpening();
@@ -3358,7 +3464,7 @@ function BrowserConversationContent({
   // line, as at a start page, until the person writes. A later visit follows
   // the conversation's end as usual.
   const openedAtOpening = useRef<string>(undefined);
-  if (handoffPending && id) openedAtOpening.current = id;
+  if ((localHandoff || handoffPending) && id) openedAtOpening.current = id;
   // Its opening turn began before this view's first snapshot, so the live
   // tail is marked as missed until a later native read joins it. That is the
   // ordinary wait for stored history, not a gap to warn about.
@@ -3989,8 +4095,11 @@ function BrowserConversationContent({
     // A draft kept from an earlier visit goes on from its end instead of
     // having the next words land in front of it.
     field.focus({ preventScroll: true });
-    field.setSelectionRange(field.value.length, field.value.length);
-  }, [id, opened && !controlled, controlled, focusNewDraft]);
+    const selection = localHandoff?.selection;
+    if (selection?.text === field.value)
+      field.setSelectionRange(selection.start, selection.end);
+    else field.setSelectionRange(field.value.length, field.value.length);
+  }, [id, opened && !controlled, controlled, focusNewDraft, localHandoff]);
   // The prepared placeholder wins over the ordinary draft's end-of-text caret.
   usePreparedField(guide, section);
   const presentation = agentPresentation({
@@ -5745,7 +5854,7 @@ function BrowserConversationContent({
                 />
               }
               archive={headerArchive}
-              title={title ?? handoff.opening?.title ?? txt.conversation}
+              title={conversationTitle}
               rename={
                 id && csrf
                   ? {
@@ -5976,7 +6085,7 @@ function BrowserConversationContent({
             <ContextPage
               detail={contextDetail}
               usage={contextState}
-              title={title ?? handoff.opening?.title ?? txt.conversation}
+              title={conversationTitle}
               onClose={toggleContext}
               view={(detail) => (
                 <ContextView
@@ -7135,7 +7244,8 @@ function BrowserConversationContent({
                       )
                     }
                     beforeField={
-                      view === "opened" && controlled ? (
+                      (view === "opened" && controlled) ||
+                      (view === "loading" && localHandoff) ? (
                         <>
                           {linkNotices}
                           {sharedHeld?.length ? (
@@ -7148,7 +7258,7 @@ function BrowserConversationContent({
                               ))}
                             </div>
                           ) : null}
-                          {id && csrf ? (
+                          {id && csrf && controlled ? (
                             <HandoffCard
                               key={id}
                               id={id}
@@ -7165,9 +7275,19 @@ function BrowserConversationContent({
                               disabled={
                                 !!busy || statusStale || serverUnavailable
                               }
-                              onStarted={(successor) => {
+                              onStarting={(pending) => {
+                                setStartingHandoff(pending);
+                                if (pending)
+                                  section.current
+                                    ?.querySelector<HTMLTextAreaElement>(
+                                      '[data-testid="message-input"]',
+                                    )
+                                    ?.focus({ preventScroll: true });
+                              }}
+                              onStarted={(successor, successorTitle) => {
                                 if (viewId.current !== id) return;
                                 const { text } = splitAttachments(draftNow());
+                                const field = parkedComposerFocus.current;
                                 const key = `nah:${identity}:draft:${successor}`;
                                 // Leave the original draft and uploads in place.
                                 // Copy only text, and never send it in the opening.
@@ -7182,6 +7302,24 @@ function BrowserConversationContent({
                                 } catch {
                                   // A storage error does not undo a successful start.
                                 }
+                                rememberHandoff({
+                                  from: id,
+                                  to: successor,
+                                  title: successorTitle,
+                                  identity,
+                                  csrf,
+                                  questions: archive?.open_questions,
+                                  workers: spinoffs?.data?.runs,
+                                  selection:
+                                    field === document.activeElement &&
+                                    field?.value === text
+                                      ? {
+                                          text,
+                                          start: field.selectionStart,
+                                          end: field.selectionEnd,
+                                        }
+                                      : undefined,
+                                });
                                 inheritPanel?.(successor);
                                 onHandoffStarted?.();
                                 navigate(
@@ -7204,6 +7342,7 @@ function BrowserConversationContent({
                               presentation.activity === "waiting"
                             }
                             piNotRunning={bridgeExpected}
+                            predecessorRuns={carriedRuns}
                             ask={workerAsk}
                             assets={
                               archive?.wakes?.length ? (
@@ -7258,7 +7397,8 @@ function BrowserConversationContent({
             ) : null}
           </div>
           {view === "opened" ? shell.panel : null}
-          {view === "opened" && questionsSlot?.host
+          {(view === "opened" || (view === "loading" && localHandoff)) &&
+          questionsSlot?.host
             ? createPortal(
                 <OpenQuestionsList
                   key={questionDraftScope}

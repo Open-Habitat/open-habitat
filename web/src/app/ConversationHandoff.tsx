@@ -65,9 +65,10 @@ const empty: Read = { ancestors: [] };
 // A successor's opening, from the start reply or a read during the opening
 // phase. It stays until the stored history carries the opening itself, also
 // past the phase (the source can be kept while Pi has not yet written it).
-const openings = new Map<string, Opening>();
-// The conversation a successor was started from, until its first read.
-const startedFrom = new Map<string, string>();
+const openings = new Map<
+  string,
+  { csrf: string; from: string; opening: Opening }
+>();
 const openingOf = (v: unknown): Opening | undefined => {
   const { title, prompt } = record(v);
   return typeof title === "string" &&
@@ -151,19 +152,15 @@ export function useConversationHandoff(
     data: Read;
   }>();
   const [revision, setRevision] = useState(0);
+  const stored = id ? openings.get(id) : undefined;
+  const known = stored && stored.csrf === csrf ? stored : undefined;
   const observed =
     read && read.id === id && read.csrf === csrf
       ? read.data
-      : id && openings.has(id)
-        ? {
-            ...empty,
-            previous: startedFrom.get(id),
-            previousState: "opening" as const,
-          }
+      : known
+        ? { ...empty, previous: known.from, previousState: "opening" as const }
         : empty;
-  if (id && observed.opening) openings.set(id, observed.opening);
-  const known = id ? openings.get(id) : undefined;
-  const current = known ? { ...observed, opening: known } : observed;
+  const current = known ? { ...observed, opening: known.opening } : observed;
   const recheck = useCallback(() => setRevision((n) => n + 1), []);
   useEffect(() => onInvalidated?.(recheck), [onInvalidated, recheck]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly requests a new observation after a browser action.
@@ -187,12 +184,18 @@ export function useConversationHandoff(
           (state) => state === "opening" || state === "source_kept",
         );
         if (!controller.signal.aborted)
-          setRead({
+          setRead((previous) => ({
             id: agent,
             csrf: binding,
             observation,
-            data: value,
-          });
+            data:
+              value.previous &&
+              previous?.id === agent &&
+              previous.csrf === binding &&
+              previous.data.previous === value.previous
+                ? { ...value, opening: value.opening ?? previous.data.opening }
+                : value,
+          }));
       } catch {
         // The last successful observation remains, but start rechecks it.
       } finally {
@@ -211,10 +214,7 @@ export function useConversationHandoff(
     ...current,
     /** The history now carries the opening; the kept copy is not needed. */
     openingStored: () => {
-      if (id) {
-        openings.delete(id);
-        startedFrom.delete(id);
-      }
+      if (id && openings.get(id)?.csrf === csrf) openings.delete(id);
     },
     offer: read?.observation === observation ? current.offer : undefined,
     recheck,
@@ -315,6 +315,7 @@ export function HandoffCard({
   workerAttention,
   recheck,
   onStarted,
+  onStarting,
   disabled,
 }: {
   id: string;
@@ -322,7 +323,8 @@ export function HandoffCard({
   offer?: Offer;
   workerAttention?: WorkerAttention;
   recheck: () => void;
-  onStarted: (id: string) => void;
+  onStarted: (id: string, title: string) => void;
+  onStarting?: (pending: boolean) => void;
   disabled?: boolean;
 }) {
   const t = useText(copy);
@@ -373,7 +375,10 @@ export function HandoffCard({
     stops?: readonly ArchiveProcessInstance[],
   ) {
     setPending(action);
-    if (action === "start") setHeight(root.current?.offsetHeight);
+    if (action === "start") {
+      setHeight(root.current?.offsetHeight);
+      onStarting?.(true);
+    }
     setProblem(undefined);
     setProblemStopped([]);
     setRule(undefined);
@@ -467,12 +472,9 @@ export function HandoffCard({
         return;
       }
       const opening = openingOf(body.opening);
-      if (opening) {
-        openings.set(to, opening);
-        startedFrom.set(to, id);
-      }
+      if (opening) openings.set(to, { csrf, from: id, opening });
       started = true;
-      last.current.onStarted(to);
+      last.current.onStarted(to, opening?.title ?? offer?.title ?? "");
     } catch {
       if (
         mounted.current &&
@@ -484,6 +486,7 @@ export function HandoffCard({
     } finally {
       // A started switch leaves this view; until it does, it stays pending.
       if (mounted.current && !started) {
+        if (action === "start") onStarting?.(false);
         setPending(undefined);
         setHeight(undefined);
         recheck();

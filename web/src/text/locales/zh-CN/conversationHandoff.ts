@@ -21,6 +21,7 @@ export default locale("zh-CN", conversationHandoffText, {
   start: "在新对话中继续",
   stay: "在此继续",
   starting: "正在打开后续对话…",
+  arrived: (title) => `在新对话中继续：${title}`,
   previous: "上一个对话",
   openingAuthor: "上一个对话中的智能体撰写的开场消息",
   next: "打开后续对话",

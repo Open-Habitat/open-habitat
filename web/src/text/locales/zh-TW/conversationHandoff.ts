@@ -21,6 +21,7 @@ export default locale("zh-TW", conversationHandoffText, {
   start: "在新對話中繼續",
   stay: "在這裡繼續",
   starting: "正在開啟後續對話…",
+  arrived: (title) => `在新對話中繼續：${title}`,
   previous: "上一個對話",
   openingAuthor: "上一個對話的代理所寫的開場訊息",
   next: "開啟後續對話",
