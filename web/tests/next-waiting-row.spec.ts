@@ -2,8 +2,8 @@ import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser, TestInfo } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
-import { apiReply } from "./api-reply";
 import { answeringTaskfleet } from "./answering-taskfleet";
+import { apiReply } from "./api-reply";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
@@ -27,8 +27,14 @@ async function sendSettled(page: Page, text: string) {
   const accepted = apiReply(page, "POST", `/api/v1/conversations/${id}/send`);
   await send(page, text);
   expect((await accepted).ok()).toBe(true);
-  // Empty conversations also occupy Your turn and offer Not now. Neither
-  // proves that this send's reply has arrived and can be dismissed.
+  // Empty conversations also occupy Your turn and offer Not now. Require
+  // that this prompt's native reply, not an earlier turn, has settled.
+  const reply = page
+    .locator('.ah-feed > li[data-kind="assistant"][data-away-entry]')
+    .filter({ hasText: text });
+  await expect(reply).toHaveCount(1, { timeout: 25000 });
+  const key = await reply.getAttribute("data-away-entry");
+  if (!key) throw new Error("missing native reply key");
   await expect
     .poll(
       async () => {
@@ -36,12 +42,11 @@ async function sendSettled(page: Page, text: string) {
           `/api/v1/conversations/${id}/status`,
         );
         expect(response.ok()).toBe(true);
-        return (await response.json()).turn_settled?.state;
+        return (await response.json()).turn_settled;
       },
       { timeout: 25000 },
     )
-    .toBe("settled");
-  await expect(page.getByTestId("stage-reply").last()).toContainText(text);
+    .toMatchObject({ state: "settled", native_key: key });
 }
 async function create(page: Page) {
   await openWorkspacePage(page, "ordinary-dir");
