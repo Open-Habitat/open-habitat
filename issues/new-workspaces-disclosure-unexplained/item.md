@@ -2,12 +2,14 @@
 created: 2027-01-02
 updated: 2027-01-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: test
 source_ref: taskfleet:01mbadanwb6gkr8f26gmetx9as/rail-new-more-explain
 originating_run: 01mbadanwb6gkr8f26gmetx9as
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Explain mode misses the New workspaces disclosure
