@@ -350,7 +350,16 @@ test.describe("@new-shell", () => {
 
     await openFold(page, "archive");
     await expect(page.getByTestId("workspaces-archive")).toBeVisible();
-    await expect(page.getByTestId("workspaces-search")).toBeVisible();
+    const archiveSearch = page.getByTestId("workspaces-search");
+    await expect(archiveSearch).toBeVisible();
+    const archiveRows = page.locator(
+      '[data-testid="workspaces-archive"] .ws-line-open',
+    );
+    await archiveSearch.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(archiveRows.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(archiveRows.nth(1)).toBeFocused();
     await expectArchivePage(60);
     expect(archivedRecaps().length).toBeLessThan(40);
 
@@ -530,6 +539,24 @@ test.describe("@new-shell", () => {
     await expect(page.getByTestId("find-field")).toHaveCount(0);
     await expect(opener).toBeFocused();
     await expect(fold(page, "spaces")).toBeVisible();
+  });
+
+  test("the top search reports a failed search instead of no results", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await openNewShell(page);
+    await page.route("**/api/v1/snapshot", (route) =>
+      rewrite(route, { withArchive: false, withFixtureArchive: false }),
+    );
+    await page.route("**/api/v1/search*", (route) =>
+      route.fulfill({ status: 503, body: "unavailable" }),
+    );
+    await page.goto("/workspaces");
+    await page.getByTestId("find-open").click();
+    await page.getByTestId("find-field").fill("Sana");
+    await expect(page.getByTestId("workspaces-search-failed")).toBeVisible();
+    await expect(page.getByTestId("workspaces-search-empty")).toHaveCount(0);
   });
 
   test("finds last week's archive by browsing and by a word", async ({
