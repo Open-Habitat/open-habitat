@@ -67,6 +67,35 @@ describe("a copyable message", () => {
     expect(screen.queryByTestId("copy-message-url")).toBeNull();
   });
 
+  it("clears the copied mark when the message changes, such as while streaming", async () => {
+    const writeText = clipboard();
+    const { rerender } = render(<CopyMessageBox message={message} />);
+    const copy = screen.getByTestId("copy-message-copy");
+    fireEvent.click(copy);
+    await waitFor(() => expect(copy.dataset.copied).toBe("true"));
+    expect(writeText).toHaveBeenCalledWith(whole);
+    rerender(
+      <CopyMessageBox
+        message={{ ...message, tail: `${message.tail} More text arrived.` }}
+      />,
+    );
+    expect(
+      screen.getByTestId("copy-message-copy").dataset.copied,
+    ).toBeUndefined();
+    fireEvent.click(screen.getByTestId("copy-message-link"));
+    await waitFor(() =>
+      expect(screen.getByTestId("copy-message-link").dataset.copied).toBe(
+        "true",
+      ),
+    );
+    rerender(
+      <CopyMessageBox message={{ ...message, url: `${link}&more=1` }} />,
+    );
+    expect(
+      screen.getByTestId("copy-message-link").dataset.copied,
+    ).toBeUndefined();
+  });
+
   it("is produced by an ordinary message fence in Markdown, as plain agent text", async () => {
     const writeText = clipboard();
     const text = `Here is the message.\n\n\`\`\`message\n${message.head}${message.url}${message.tail}\n\`\`\`\n\nSend it to your administrator.`;

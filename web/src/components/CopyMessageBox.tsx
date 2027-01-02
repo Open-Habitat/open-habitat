@@ -47,17 +47,21 @@ export function CopyMessageBox({
   copied?: "" | What;
   onCopy?: (what: What) => void;
 }) {
-  const [own, mark] = useState<"" | What>("");
-  const done = copied ?? own;
+  const [own, mark] = useState<{ what: What; text: string } | null>(null);
+  const payload = (what: What) =>
+    what === "link" ? (message.url ?? "") : wholeCopyMessage(message);
+  // The success mark belongs to the exact text written to the clipboard, not
+  // to a kind: while a reply streams, the box's text can still change.
+  const ownDone = own && own.text === payload(own.what) ? own.what : "";
+  const done = copied ?? ownDone;
   const copy = async (what: What) => {
+    const text = payload(what);
     try {
-      await navigator.clipboard.writeText(
-        what === "link" ? (message.url ?? "") : wholeCopyMessage(message),
-      );
-      mark(what);
+      await navigator.clipboard.writeText(text);
+      mark({ what, text });
       onCopy?.(what);
     } catch {
-      mark("");
+      mark(null);
     }
   };
   return (
@@ -65,6 +69,7 @@ export function CopyMessageBox({
       <div className="ah-copy-message-bar">
         <ControlButton
           data-testid="copy-message-copy"
+          data-copied={done === "message" ? "true" : undefined}
           size="row"
           variant={onCopy ? "primary" : "secondary"}
           onPress={() => void copy("message")}
@@ -75,6 +80,7 @@ export function CopyMessageBox({
         {message.url ? (
           <ControlButton
             data-testid="copy-message-link"
+            data-copied={done === "link" ? "true" : undefined}
             size="row"
             variant="quiet"
             onPress={() => void copy("link")}
