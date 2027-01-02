@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { settingsSections } from "../app/settingsIndex";
-import { finnishWords, scan } from "./finnishScan";
+import { finnishWords, scan, sourceFiles } from "./finnishScan";
 
 // No Finnish in the interface's source outside the catalogs: an English
 // reader meets every word the views show through src/text. Finnish that
@@ -64,18 +64,26 @@ const allowed: Record<string, { texts: readonly string[] | "*"; why: string }> =
 
 // Route slugs of the settings sections are identifiers (/settings/tili).
 const slugs = new Set<string>(settingsSections.map((s) => s.id));
+const sourceRoot = join(process.cwd(), "src");
+const sourceWords = finnishWords(join(sourceRoot, "text"));
+const allSourceFiles = sourceFiles(sourceRoot);
 
-function unexplained(srcDir: string) {
-  const words = finnishWords(join(srcDir, "text"));
-  return scan(srcDir, words).filter(({ file, text }) => {
+function unexplained(
+  srcDir: string,
+  words = finnishWords(join(srcDir, "text")),
+  paths?: readonly string[],
+) {
+  return scan(srcDir, words, paths).filter(({ file, text }) => {
     if (slugs.has(text)) return false;
     const entry = allowed[file];
     return !entry || (entry.texts !== "*" && !entry.texts.includes(text));
   });
 }
 
-it("finds no Finnish outside the catalogs", () => {
-  expect(unexplained("src")).toEqual([]);
+// Keep each scan inside its own test deadline under host contention.
+it.each([0, 1, 2, 3])("finds no Finnish outside the catalogs (%i)", (batch) => {
+  const paths = allSourceFiles.filter((_, index) => index % 4 === batch);
+  expect(unexplained(sourceRoot, sourceWords, paths)).toEqual([]);
 });
 
 it("finds Finnish in a string, a template and JSX text, not in a comment", () => {

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseSync } from "vite";
 
@@ -100,10 +100,11 @@ export function isFinnish(text: string, words: ReadonlySet<string>) {
 export function sourceFiles(srcDir: string) {
   const out: string[] = [];
   const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const name = entry.name;
       const path = join(dir, name);
       const rel = relative(srcDir, path);
-      if (statSync(path).isDirectory()) {
+      if (entry.isDirectory()) {
         if (rel !== "text" && rel !== "test" && rel !== "contracts") walk(path);
       } else if (
         /\.tsx?$/.test(name) &&
@@ -117,11 +118,16 @@ export function sourceFiles(srcDir: string) {
   return out.sort();
 }
 
-/** Text-literal findings in the interface sources outside the catalogs. */
-export function scanText(srcDir: string, matches: (text: string) => boolean) {
+function scanPaths(
+  paths: readonly string[],
+  srcDir: string,
+  matches: (text: string) => boolean,
+  precheck?: (source: string) => boolean,
+) {
   const findings: Finding[] = [];
-  for (const path of sourceFiles(srcDir)) {
+  for (const path of paths) {
     const source = readFileSync(path, "utf8");
+    if (precheck && !precheck(source)) continue;
     for (const { start, text } of textNodes(parse(path, source)))
       if (matches(text))
         findings.push({
@@ -133,7 +139,34 @@ export function scanText(srcDir: string, matches: (text: string) => boolean) {
   return findings;
 }
 
+/** Text-literal findings in the interface sources outside the catalogs. */
+export function scanText(
+  srcDir: string,
+  matches: (text: string) => boolean,
+  precheck?: (source: string) => boolean,
+) {
+  return scanPaths(sourceFiles(srcDir), srcDir, matches, precheck);
+}
+
+// A text node can only come from a raw character or an escaped/entity form.
+const encoded = /\\[ux]|&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);/;
+
 /** Every Finnish text in the source, by file relative to srcDir. */
-export function scan(srcDir: string, words: ReadonlySet<string>) {
-  return scanText(srcDir, (text) => isFinnish(text, words));
+export function scan(
+  srcDir: string,
+  words: ReadonlySet<string>,
+  paths: readonly string[] = sourceFiles(srcDir),
+) {
+  const mayContain = (source: string) => {
+    if (finnishLetter.test(source) || encoded.test(source)) return true;
+    for (const token of source.match(word) ?? [])
+      if (words.has(token.toLowerCase())) return true;
+    return false;
+  };
+  return scanPaths(
+    paths,
+    srcDir,
+    (text) => isFinnish(text, words),
+    mayContain,
+  );
 }
