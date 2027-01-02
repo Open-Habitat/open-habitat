@@ -280,6 +280,8 @@ test('a real process tree decides which wrappers stop without agreement', async 
       ['behind sleep', `sleep 0.05; exec taskfleet run wait ${ownID} --ignore-context-notices --output json`],
       ['script with work after wait', './wait-then-build.sh'],
       ['pipe to jq', `taskfleet run wait ${ownID} --ignore-context-notices --output json | jq .`],
+      ['pipe to jq field', `taskfleet run wait ${ownID} --ignore-context-notices --output json | jq -r '.data.run_id'`],
+      ['pipe to jq index', `taskfleet run wait ${ownID} --ignore-context-notices --output json | jq '.data[0]'`],
     ];
     for (const [name, command] of automatic) {
       const started = await start(command);
