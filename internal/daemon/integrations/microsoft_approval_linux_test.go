@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/integrationapps"
 	"github.com/open-habitat/open-habitat/internal/siterules"
@@ -153,5 +154,43 @@ func TestAgentIntegrationApprovalRefusesBadInput(t *testing.T) {
 	denied := c.AgentHandler(func(*http.Request) bool { return false }, "/agent/v1/integrations", "/agent/v1/integrations/accounts", "/agent/v1/integrations/login", "/agent/v1/integrations/gitea", "/agent/v1/integrations/gitlab")
 	if code, _, _ := call(t, denied, "GET", approvalPath("read", "", ""), "", nil); code != 403 {
 		t.Fatal("unauthenticated peer read approval facts")
+	}
+}
+
+// The browser's sign-in view carries the same approval facts as the agent's
+// command, for the attempt's level and organisation, so the dialog message
+// and the agent's message use one source for the link, app ID and words.
+func TestLoginViewCarriesCurrentLevelApprovalFacts(t *testing.T) {
+	env := microsoftLevelEnv(t)
+	c := New(env, []Entry{&microsoft{}}, nil)
+	h := c.Handler(allow)
+	id := "20261019T094000.000000001"
+	put := func(level Level) {
+		c.relay.put(&attempt{
+			owner: ownerA, id: id, provider: Microsoft, level: level, tenant: testTenant,
+			state: "device_code", until: time.Now().Add(time.Hour),
+			prompt: Prompt{Flow: "files", VerificationURI: "https://login.microsoft.com/device", UserCode: "K7QM2PXDW", ExpiresAt: time.Now().Add(15 * time.Minute)},
+		})
+	}
+	for _, tc := range []struct {
+		level  Level
+		client string
+	}{
+		{LevelRead, env.Config.MicrosoftRead.ClientID},
+		{LevelFull, env.Config.Microsoft.ClientID},
+	} {
+		put(tc.level)
+		code, out, raw := call(t, h, "GET", LoginPath+"?provider=microsoft", ownerA, nil)
+		if code != 200 || out["state"] != "device_code" || out["approval"] == nil {
+			t.Fatalf("%s: %d %s", tc.level, code, raw)
+		}
+		approval := out["approval"].(map[string]any)
+		if approval["possible"] != true || approval["level"] != string(tc.level) || approval["client_id"] != tc.client || approval["allows"] != integrationapps.MicrosoftLevelAbilities[string(tc.level)] || approval["unverified"] != integrationapps.MicrosoftUnverified {
+			t.Fatalf("%s approval: %v", tc.level, approval)
+		}
+		want := integrationapps.MicrosoftConsentURL(testTenant, tc.client, string(tc.level))
+		if approval["consent_url"] != want {
+			t.Fatalf("%s link = %v, want %s", tc.level, approval["consent_url"], want)
+		}
 	}
 }

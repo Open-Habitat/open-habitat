@@ -37,7 +37,35 @@
     "quota_bytes": {"description": "The home quota, when one applies.", "type": "integer", "minimum": 1, "maximum": 9007199254740991},
     "failure": {"description": "nothing_granted: the grant reached none of the catalog's services. final_sync_failed: a permitted old two-way login could not finish its last pass before the level or root changed. revoke_failed: Google could not end the old grant before the new sign-in. already_connected: change the existing account's level from its own connection instead. authorization_unavailable: the native tool did not supply a usable authorization step. not_in_organisation: the person has no account in the Microsoft organisation or has not accepted its guest invitation. microsoft_setup_failed: Microsoft approved the sign-in but local setup or verification failed. microsoft_identity_permission_missing: Microsoft did not grant the permission needed to identify the account. microsoft_site_rule or cloud_site_rule: the site's access limit refused the level, grant or work that the login would start.", "enum": ["microsoft_site_rule", "cloud_site_rule", "expired", "permission_refused", "redirect_rejected", "consent_required", "device_code_blocked", "account_mismatch", "tool_failed", "sign_in_changed", "cancelled", "quota_insufficient", "quota_unavailable", "nothing_granted", "final_sync_failed", "revoke_failed", "already_connected", "authorization_unavailable", "not_in_organisation", "microsoft_setup_failed", "microsoft_identity_permission_missing"]},
     "progress": {"$ref": "integrations.schema.json#/$defs/sync_progress"},
-    "consent_url": {"type": "string", "maxLength": 4096, "pattern": "^https://[a-z0-9.-]+/[^\\s\\u0000-\\u001f]*$"}
+    "consent_url": {"type": "string", "maxLength": 4096, "pattern": "^https://[a-z0-9.-]+/[^\\s\\u0000-\\u001f]*$"},
+    "approval": {
+      "description": "Microsoft only: the administrator-approval facts for this attempt's level and organisation, from the same product source as the agent's approval command. Absent while the attempt has no Microsoft level. The browser dialog builds its ready message from these fields, never from its own copies of the link, app ID or wording.",
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "provider", "level", "level_name", "possible", "allows", "unverified", "personal_account"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "provider": {"const": "microsoft"},
+        "level": {"enum": ["full", "nosend", "drafts", "read"]},
+        "level_name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "possible": {"type": "boolean"},
+        "reason": {"enum": ["application_missing", "site_rule", "personal_account", "tool_unavailable"]},
+        "message": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "allows": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "unverified": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "personal_account": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "organisation": {"type": "object", "additionalProperties": false, "required": ["tenant_id", "own"], "properties": {
+          "tenant_id": {"$ref": "integrations.schema.json#/$defs/tenant_id"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 64},
+          "own": {"type": "boolean"}
+        }},
+        "client_id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+        "consent_url": {"type": "string", "maxLength": 4096, "pattern": "^https://[a-z0-9.-]+/[^\\s\\u0000-\\u001f]*$"}
+      },
+      "allOf": [
+        {"if": {"properties": {"possible": {"const": true}}, "required": ["possible"]}, "then": {"required": ["client_id", "consent_url", "organisation"]}, "else": {"not": {"anyOf": [{"required": ["client_id"]}, {"required": ["consent_url"]}, {"required": ["organisation"]}]}}},
+        {"if": {"properties": {"possible": {"const": false}}, "required": ["possible"]}, "then": {"required": ["reason", "message"]}, "else": {"not": {"anyOf": [{"required": ["reason"]}, {"required": ["message"]}]}}}
+      ]
+    }
   },
   "allOf": [
     {"if": {"properties": {"provider": {"const": "github"}}, "required": ["provider"]}, "then": {"properties": {"state": {"enum": ["starting", "device_code", "completing", "completed", "failed"]}, "verification_uri": {"const": "https://github.com/login/device"}, "user_code": {"pattern": "^[A-Z0-9]{4}-[A-Z0-9]{4}$"}}}},
@@ -50,6 +78,7 @@
     {"if": {"properties": {"state": {"const": "open_url"}}}, "then": {"required": ["authorization_url", "redirect_prefix", "expires_at"]}, "else": {"not": {"anyOf": [{"required": ["authorization_url"]}, {"required": ["redirect_prefix"]}]}}},
     {"if": {"properties": {"state": {"const": "choose_folders"}}}, "then": {"required": ["folders", "directory", "address"]}, "else": {"not": {"anyOf": [{"required": ["folders"]}, {"required": ["free_bytes"]}, {"required": ["quota_bytes"]}]}}},
     {"if": {"properties": {"state": {"const": "failed"}}}, "then": {"required": ["failure"]}, "else": {"not": {"anyOf": [{"required": ["failure"]}, {"required": ["consent_url"]}]}}},
-    {"if": {"properties": {"failure": {"const": "consent_required"}}, "required": ["failure"]}, "then": {"required": ["consent_url"]}, "else": {"not": {"required": ["consent_url"]}}}
+    {"if": {"properties": {"failure": {"const": "consent_required"}}, "required": ["failure"]}, "then": {"required": ["consent_url"]}, "else": {"not": {"required": ["consent_url"]}}},
+    {"if": {"required": ["approval"]}, "then": {"properties": {"provider": {"const": "microsoft"}}}}
   ]
 }

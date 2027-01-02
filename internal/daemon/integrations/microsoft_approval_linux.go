@@ -137,8 +137,13 @@ func (c *Catalog) microsoftApproval(level Level, tenant, accountType string) mic
 	if !limit.Allows(siterules.MicrosoftLevel(level)) {
 		return blocked("site_rule", "The site's Microsoft 365 rule does not allow the "+name+" level, so administrator approval for it cannot be used on this server. Choose a narrower level the site allows, or ask the site's administrator.")
 	}
-	m := &microsoft{}
-	if !m.ToolsInstalled(c.env) {
+	var tools bool
+	if e, ok := c.entry(Microsoft).(AppEntry); ok {
+		tools = e.ToolsInstalled(c.env)
+	} else {
+		tools = (&microsoft{}).ToolsInstalled(c.env)
+	}
+	if !tools {
 		return blocked("tool_unavailable", "Microsoft 365 sign-in is unavailable on this server because a required tool is not installed. Ask the server's administrator.")
 	}
 	offers := c.env.microsoftOffers()

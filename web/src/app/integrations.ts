@@ -252,6 +252,37 @@ export type LoginFailure =
   | "not_in_organisation"
   | "microsoft_setup_failed"
   | "microsoft_identity_permission_missing";
+/** Microsoft's administrator-approval facts for an attempt's level and
+ * organisation, from the same daemon source as the agent's approval command. */
+/** What handing the approval to an agent did: opened a conversation or kept
+ * the person in the dialog with a reason. */
+export type ApprovalHandoverResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: "workspace" | "conversation" | "send" | "unavailable";
+    };
+
+export type MicrosoftApproval = {
+  schema_version: 1;
+  provider: "microsoft";
+  level: Exclude<Level, "app_folder">;
+  level_name: string;
+  possible: boolean;
+  reason?:
+    | "application_missing"
+    | "site_rule"
+    | "personal_account"
+    | "tool_unavailable";
+  message?: string;
+  allows: string;
+  unverified: string;
+  personal_account: string;
+  organisation?: { tenant_id: string; label?: string; own: boolean };
+  client_id?: string;
+  consent_url?: string;
+};
+
 export type LoginView<P extends ProviderId | "github" = ProviderId> = {
   schema_version: 1;
   state:
@@ -291,6 +322,8 @@ export type LoginView<P extends ProviderId | "github" = ProviderId> = {
   quota_bytes?: number;
   failure?: LoginFailure;
   consent_url?: string;
+  /** Microsoft only: facts for the ready approval message of this level. */
+  approval?: MicrosoftApproval;
 };
 
 /** A refusal the host gave with a fixed code; nothing was written. */

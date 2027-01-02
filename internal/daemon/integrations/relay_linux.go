@@ -97,27 +97,29 @@ type attempt struct {
 // LoginView is the browser's view of the attempt; see
 // contracts/v1/integration-login.schema.json.
 type LoginView struct {
-	LoginPhase       string        `json:"login_phase,omitempty"`
-	SchemaVersion    int           `json:"schema_version"`
-	State            string        `json:"state"`
-	AttemptID        string        `json:"attempt_id,omitempty"`
-	Provider         Provider      `json:"provider,omitempty"`
-	Address          string        `json:"address,omitempty"`
-	Email            string        `json:"email,omitempty"`
-	TenantID         string        `json:"tenant_id,omitempty"`
-	Relogin          *bool         `json:"relogin,omitempty"`
-	ExpiresAt        string        `json:"expires_at,omitempty"`
-	VerificationURI  string        `json:"verification_uri,omitempty"`
-	UserCode         string        `json:"user_code,omitempty"`
-	AuthorizationURL string        `json:"authorization_url,omitempty"`
-	RedirectPrefix   string        `json:"redirect_prefix,omitempty"`
-	Folders          *[]folder     `json:"folders,omitempty"`
-	Directory        string        `json:"directory,omitempty"`
-	FreeBytes        *uint64       `json:"free_bytes,omitempty"`
-	QuotaBytes       uint64        `json:"quota_bytes,omitempty"`
-	Failure          string        `json:"failure,omitempty"`
-	Progress         *SyncProgress `json:"progress,omitempty"`
-	ConsentURL       string        `json:"consent_url,omitempty"`
+	LoginPhase       string                 `json:"login_phase,omitempty"`
+	SchemaVersion    int                    `json:"schema_version"`
+	State            string                 `json:"state"`
+	AttemptID        string                 `json:"attempt_id,omitempty"`
+	Provider         Provider               `json:"provider,omitempty"`
+	Address          string                 `json:"address,omitempty"`
+	Email            string                 `json:"email,omitempty"`
+	TenantID         string                 `json:"tenant_id,omitempty"`
+	Relogin          *bool                  `json:"relogin,omitempty"`
+	ExpiresAt        string                 `json:"expires_at,omitempty"`
+	VerificationURI  string                 `json:"verification_uri,omitempty"`
+	UserCode         string                 `json:"user_code,omitempty"`
+	AuthorizationURL string                 `json:"authorization_url,omitempty"`
+	RedirectPrefix   string                 `json:"redirect_prefix,omitempty"`
+	Folders          *[]folder              `json:"folders,omitempty"`
+	Directory        string                 `json:"directory,omitempty"`
+	FreeBytes        *uint64                `json:"free_bytes,omitempty"`
+	QuotaBytes       uint64                 `json:"quota_bytes,omitempty"`
+	Failure          string                 `json:"failure,omitempty"`
+	Progress         *SyncProgress          `json:"progress,omitempty"`
+	ConsentURL       string                 `json:"consent_url,omitempty"`
+	Approval         *microsoftApprovalView `json:"approval,omitempty"`
+	level            Level
 }
 
 type folder struct {
@@ -181,6 +183,10 @@ func (c *Catalog) integrationLoginView(owner string, provider Provider) LoginVie
 	if v.Provider == Dropbox && v.Address != "" {
 		v.Email = dropboxDisplayEmail(c.env, v.Address)
 	}
+	if v.Provider == Microsoft && v.level != "" {
+		a := c.microsoftApproval(v.level, v.TenantID, "work")
+		v.Approval = &a
+	}
 	return v
 }
 
@@ -213,6 +219,7 @@ func (r *relay) view(owner string, provider Provider) LoginView {
 		if t := microsoftTenantOf(a.address); t != "" {
 			v.TenantID = t
 		}
+		v.level = a.level
 	}
 	if a.state == "device_code" || (a.state == "completing" && !a.syncing) {
 		v.LoginPhase = a.prompt.Flow
@@ -620,7 +627,12 @@ func (c *Catalog) driveLogin(ctx context.Context, e LoginEntry, a *attempt) {
 	if n, ok := login.(interface{ Native() string }); ok {
 		native = n.Native()
 	}
-	if !c.setAttempt(a, func() { a.login, a.native = login, native }) {
+	if !c.setAttempt(a, func() {
+		a.login, a.native = login, native
+		if ms, ok := login.(*microsoftLogin); ok && a.level == "" {
+			a.level = ms.level
+		}
+	}) {
 		return
 	}
 	prompt, err := login.Prompt(phaseCtx)
