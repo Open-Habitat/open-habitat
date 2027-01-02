@@ -256,9 +256,7 @@ test("@lab cloned GitHub checkout hides publication; local Git checkout keeps it
       .and(page.getByTestId("dialog-close"))
       .click();
     await openWorkspaceConversations(page, "tilastoharjoitus");
-    await expect(
-      page.getByTestId("workspace-conversations-empty"),
-    ).toBeVisible();
+    await expect(page.locator("main [data-matter]")).toHaveCount(0);
     await expect(
       page.getByRole("heading").and(page.getByTestId("archive-title")),
     ).toHaveCount(0);

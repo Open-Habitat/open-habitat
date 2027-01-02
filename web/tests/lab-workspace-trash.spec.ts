@@ -17,6 +17,11 @@ async function signIn(page: Page) {
   await expect(page.getByRole("navigation").first()).toBeVisible();
 }
 
+async function openSettings(page: Page, id: string) {
+  const fold = page.getByTestId(`fold-own:${id}:settings`);
+  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+}
+
 async function openWorkspace(page: Page, name: string) {
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
   const workspace = snapshot.workspaces.find(
@@ -25,8 +30,7 @@ async function openWorkspace(page: Page, name: string) {
   expect(workspace, name).toBeDefined();
   await page.goto(`/workspaces/${workspace.workspace_id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
-  const fold = page.getByTestId(`fold-own:${workspace.workspace_id}:settings`);
-  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+  await openSettings(page, workspace.workspace_id as string);
   return workspace.workspace_id as string;
 }
 
@@ -83,6 +87,7 @@ test("@workspace-trash delete, undo, restore, purge and empty from the UI", asyn
     .click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await openSettings(page, id);
 
   // Moved again, the notice leads to the Trash in Tallennustila.
   await page
