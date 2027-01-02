@@ -84,6 +84,16 @@ class ProjectScripts(unittest.TestCase):
         self.put('.gitignore', '')
         self.run_cmd('python3', 'scripts/validate-project-view.py', expected=1)
 
+    def test_markdown_code_examples_are_not_links(self):
+        self.run_cmd('python3', 'scripts/validate-project-view.py')
+        self.put('docs/operations.md', '# Operations\n\n'
+                 'Use `[missing](missing.md)` as an example.\n\n'
+                 '```md\n[also missing](missing.md)\n```\n')
+        self.run_cmd('python3', 'scripts/validate-project-view.py')
+        self.put('docs/operations.md', '# Operations\n\n'
+                 '`[example](../missing.md)` and [real](missing.md)\n')
+        self.run_cmd('python3', 'scripts/validate-project-view.py', expected=1)
+
     def test_vendored_canon_excludes_generator_maintenance(self):
         for agent in ('.claude', '.pi'):
             with self.subTest(agent=agent):

@@ -22,7 +22,65 @@ SITE = ROOT / "docs"
 CLOSED = {"done", "fixed", "obsolete", "wontfix", "duplicate", "cannot-reproduce"}
 SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)?$")
 LINK = re.compile(r"!?(?<!\\)\[[^\]]*\]\(([^)]+)\)")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 ADR_FILE = re.compile(r"^adr-(\d{4})-[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.md$")
+
+
+def without_code(text: str) -> str:
+    """Drop fenced blocks and inline code spans, which are examples, not links."""
+    lines = []
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        if fence:
+            stripped = line.lstrip(" ")
+            if len(line) - len(stripped) <= 3 and stripped.startswith(fence):
+                rest = stripped[len(fence):]
+                if not rest.strip():
+                    fence = ""
+            lines.append("\n" if line.endswith("\n") else "")
+            continue
+        match = FENCE.match(line)
+        if match:
+            fence = match.group(1)
+            lines.append("\n" if line.endswith("\n") else "")
+            continue
+        lines.append(line)
+    body = "".join(lines)
+    out = []
+    i = 0
+    while i < len(body):
+        if body[i] != "`":
+            out.append(body[i])
+            i += 1
+            continue
+        end = i
+        while end < len(body) and body[end] == "`":
+            end += 1
+        ticks = body[i:end]
+        search = end
+        close = -1
+        while True:
+            found = body.find(ticks, search)
+            if found < 0:
+                break
+            after = found + len(ticks)
+            if (found == 0 or body[found - 1] != "`") and (
+                after == len(body) or body[after] != "`"
+            ):
+                close = found
+                break
+            search = found + 1
+        if close < 0:
+            out.append(ticks)
+            i = end
+        else:
+            out.append("\n" if "\n" in body[i:close + len(ticks)] else " ")
+            i = close + len(ticks)
+    return "".join(out)
+
+
+def links(text: str) -> list[str]:
+    return LINK.findall(without_code(text))
 
 
 def fail(errors: list[str], message: str) -> None:
@@ -123,7 +181,7 @@ def main() -> int:
 
     for page in pages:
         text = page.read_text(encoding="utf-8")
-        for target in LINK.findall(text):
+        for target in links(text):
             check_link(errors, page, target, stems)
 
     # Generator authoring provenance is not part of the public CLI canon.
@@ -136,7 +194,7 @@ def main() -> int:
     for page in living_markdown():
         if page.is_relative_to(SITE) and page in pages:
             continue
-        for target in LINK.findall(page.read_text(encoding="utf-8", errors="ignore")):
+        for target in links(page.read_text(encoding="utf-8", errors="ignore")):
             check_repository_link(errors, page, target)
 
     for page in instructions():
@@ -163,7 +221,7 @@ def main() -> int:
     decisions_index = SITE / "decisions" / "index.md"
     decisions_text = decisions_index.read_text(encoding="utf-8") if decisions_index.is_file() else ""
     registered_targets: set[str] = set()
-    for raw_target in LINK.findall(decisions_text):
+    for raw_target in links(decisions_text):
         target = raw_target.strip().split(maxsplit=1)[0].strip("<>")
         target = target.split("#", 1)[0].split("?", 1)[0]
         if target.startswith("./"):
