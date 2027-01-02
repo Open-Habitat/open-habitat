@@ -1,4 +1,25 @@
-# Kuinka vähän Työtilat-sivulla voi näkyä ensin?
+# Mitä arkistosta aukeaa? (kierros 2)
+
+[Kierros, luvut ja kutsut](../../design-system/prototypes/rounds/2027-01-02-workspaces-archive-2/NOTES.md). Vaihda suuntaa näppäimillä 1–4. **Kierros 1** näyttää edellisen arkiston samalla tilillä.
+
+Akseli on se, miten tästä päivästä pääsee parin vuoden taakse.
+
+- **1 Sisäkkäin:** viikot, kolme kuukautta ja vuodet yhtenä lyhyenä luettelona, joka aukeaa sisäänpäin.
+- **2 Asteikko:** koko aika pylväinä. Painallus tai veto vie luettelon sinne.
+- **3 Kalenteri:** tämä viikko auki, viime viikon päivät ja vuosien kuukaudet heti painettavina.
+- **4 Sisältö:** suljettu jakso kertoo, missä työtiloissa tehtiin tavallista enemmän, ja aukeaa työtiloiksi.
+
+**Valitaanko Sisäkkäin?** Se on sama ele kuin sivun muissa osissa, ja avattavana on aina enintään kymmenkunta riviä. Hinta: kevään 2025 keskusteluun on neljä painallusta, Asteikossa ja Kalenterissa kaksi. Niissä kuukausi on vastaavasti pitkä luettelo.
+
+Palvelimelta tarvitaan keskustelujen määrä päivittäin ja tieto siitä, mitkä päivät jäivät lukematta. Aluksi riittää nykyinen snapshot.
+
+Kierros ei muuta tuotetta, joten muutoslokiin ei tule riviä.
+
+**Tarkistus:** `build-round.mjs` ja `check-round.mjs` läpi (96 kuvaa). `check-view.mjs` kierroksen omassa eristetyssä kehyksessä, vaaleana ja tummana: kaikki tilanteet ja kulut leveyksillä 390, 760, 900, 1280 ja 1920 px, painikkeet 900 pikselissä (riveistä kaksi ensimmäistä). Oikealla ruudunlukijalla, puhelimella tai Safarilla ei kokeiltu.
+
+---
+
+# Kierros 1: Kuinka vähän Työtilat-sivulla voi näkyä ensin?
 
 [Kierros ja sen kutsut](../../design-system/prototypes/rounds/2027-01-02-workspaces-calm-1/NOTES.md). Valitse tilanne, vaihda suuntaa näppäimillä 1–3 ja vertaa **Nykyiseen**.
 
