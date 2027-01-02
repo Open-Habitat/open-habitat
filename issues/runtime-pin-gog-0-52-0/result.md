@@ -1,0 +1,7 @@
+# gog 0.52.0
+
+The [upstream release](https://github.com/openclaw/gogcli/releases/tag/v0.52.0) is the only one since 0.51.0. Calendar availability checks now keep the known results and return an error rather than showing someone as free when their calendar could not be read. Gmail thread search includes labels from replies. Google Docs comments can anchor to text, and recurring Tasks keep their original due day when months are shorter. Some write commands now return the first server error rather than retrying an operation that might already have succeeded. The new exact-name MCP tool grants do not change Habitat: it calls the CLI and does not turn on gog's MCP server.
+
+The official Linux archives for both architectures matched the upstream SHA-256 list. The pin records both archives and the enclosed binaries, and the notice is generated against both.
+
+With the real amd64 binary and a disposable, offline synthetic account, credential import and refresh-token import worked; the token appeared under the expected native keyring filename. `auth list` returned a JSON accounts array with the named client, email and scope array. Export to `/dev/stdout` through a pipe returned the token as the first JSON object, before gog's summary, as Habitat's decoder expects. No Google account or live request was used. The native amd64 integrations build and sealed-package checks passed, as did the focused host tool-qualifying tests. No arm64 build was run.

@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Google Calendar availability checks now tell you when a calendar couldn’t be read, instead of treating it as free. Gmail thread search includes labels from replies as well as the first message.
 - If an upgrade interrupts your agent, its next reply also addresses messages that were queued and saved before the restart, without sending them again.
 - Your agent now schedules archiving when you ask it to archive this conversation, and tells you if it couldn’t schedule it.
 - A first message that came back to the draft is sent only once, even if you press Send in two tabs.
