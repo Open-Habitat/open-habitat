@@ -1349,13 +1349,16 @@ for (const order of [
     }
     const { reply } = await holdResponse(page, recoverySendRoute, "POST");
     await page.evaluate(() => {
-      const selector =
-        '[data-testid="open-question-move-draft"], [data-testid="open-questions-notice"][data-open-count="0"]';
+      const notice = '[data-testid="open-questions-notice"]';
+      const unsent = `[data-testid="open-question-move-draft"], ${notice}[data-open-count="0"]`;
+      let disappeared = false;
       const observer = new MutationObserver(() => {
-        if (document.querySelector(selector)) {
+        const shown = !!document.querySelector(notice);
+        if (document.querySelector(unsent) || (disappeared && shown)) {
           document.documentElement.dataset.fixtureUnsent = "true";
           observer.disconnect();
         }
+        if (!shown) disappeared = true;
       });
       observer.observe(document.body, {
         childList: true,
@@ -2859,6 +2862,9 @@ test("@own-answer-card the next answer can be sent while the first POST waits", 
   const firstText = "Keep a separate copy of the archive.";
   const nextText = "Use the smaller sample to check the backup.";
   await field.first().fill(firstText);
+  await expect(
+    panel(page).getByTestId("open-question-send-answer").first(),
+  ).toBeEnabled();
   await field.first().press("Control+Enter");
   await expect(field).toHaveCount(1);
   await field.fill(nextText);
@@ -2888,7 +2894,11 @@ test("@own-answer-card a refused answer keeps its draft and shows the reason on 
       json: { error: { code: "invalid_attachments" } },
     }),
   );
-  await field.press("Control+Enter");
+  const refused = page.waitForResponse(
+    (response) => response.url().endsWith("/send") && response.status() === 400,
+  );
+  await panel(page).getByTestId("open-question-send-answer").click();
+  await refused;
   await expect(panel(page)).toBeVisible();
   await expect(field).toHaveValue("Keep only the latest archive.");
   await expect(

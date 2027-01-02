@@ -1333,6 +1333,8 @@ export class ConversationStore {
     if (record && !this.disposed)
       record.commandCatalog = { workspaceId, list, freshUntil };
   }
+  /** The journal frontier, which can be ahead of the installed snapshot. */
+  journalFrontier = () => this.routed?.cursor ?? this.snapshotCursor;
   /** The page's own answers to open questions, projected for the rail. */
   setQuestionAnswers = (id: string, keys: ReadonlySet<string>) => {
     const current = this.metadata.questionAnswers ?? new Map();

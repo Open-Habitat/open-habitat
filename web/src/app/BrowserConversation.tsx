@@ -189,7 +189,7 @@ import {
 } from "./composerReads";
 import { useContextDetail } from "./contextDetail";
 import { contextUsage } from "./contextUsage";
-import { provisionalItems } from "./conversationEvents";
+import { cursorParts, provisionalItems } from "./conversationEvents";
 import {
   appendLinkMessage,
   linkMessageLimit,
@@ -744,12 +744,48 @@ function BrowserConversationContent({
   const emptyPressCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => emptyPressCleanup.current?.(), []);
   const questionPanel = useQuestionPanelMemory(identity, id);
-  const { memory: questionPanelMemory, update: updateQuestionPanel } =
-    questionPanel;
+  const {
+    key: questionDraftScope,
+    memory: questionPanelMemory,
+    update: updateQuestionPanel,
+  } = questionPanel;
+  // Ownership of the text is known before the open-question projection
+  // catches up. Keep only a display fence here, not another copy of the send.
+  const answerFences = useRef({
+    scope: questionDraftScope,
+    entries: new Map<string, { snapshot?: string; frontier?: string }>(),
+  });
+  if (answerFences.current.scope !== questionDraftScope)
+    answerFences.current = { scope: questionDraftScope, entries: new Map() };
+  const noteAnswerClaim = useCallback(
+    (entryKey: string, command: string) => {
+      const fences = answerFences.current;
+      if (fences.scope !== questionDraftScope || fences.entries.has(entryKey))
+        return;
+      const metadata = store.readMetadata();
+      const status = id ? metadata.statuses.get(id) : undefined;
+      const receiptPosition =
+        status?.command_id === command &&
+        (status.send_receipt || status.ack) === "accepted"
+          ? status.journal_cursor
+          : undefined;
+      fences.entries.set(entryKey, {
+        snapshot: metadata.snapshotCursor,
+        frontier: receiptPosition ?? store.journalFrontier(),
+      });
+    },
+    [id, questionDraftScope, store],
+  );
   const ownAnswerClaimed = useCallback(
     (command: string) =>
-      updateQuestionPanel((memory) => withOwnedQuestionAnswer(memory, command)),
-    [updateQuestionPanel],
+      updateQuestionPanel((memory) => {
+        const own = memory.pending.find(
+          (send) => send.command === command && send.kind === "answer",
+        );
+        if (own) noteAnswerClaim(own.entryKey, own.command);
+        return withOwnedQuestionAnswer(memory, command);
+      }),
+    [noteAnswerClaim, updateQuestionPanel],
   );
   const {
     current,
@@ -2780,7 +2816,6 @@ function BrowserConversationContent({
   // the turn the person started.
   const spinoffs = useContext(SpinoffContext);
   const questionsSlot = useQuestionsSlot();
-  const questionDraftScope = questionPanel.key;
   const ownAnswersOnTheirWay = new Map(
     questionPanelMemory.pending
       .filter((send) => send.kind === "answer")
@@ -2882,6 +2917,25 @@ function BrowserConversationContent({
   // A transcript reply cannot override it: it may be a clarification or a
   // message Stop gave back. Only typed sends still on their way bridge it.
   const localAnswers = new Map<string, string>();
+  const caughtUp: string[] = [];
+  for (const [entryKey, fence] of answerFences.current.entries) {
+    // Do not reopen from the same projection or one behind the journal
+    // that was already known at acceptance. A newer projection decides,
+    // including a question reopened by Stop or by taking back a queue item.
+    let waiting = !!fence.snapshot && questionSnapshot === fence.snapshot;
+    if (!waiting && fence.frontier && questionSnapshot) {
+      const fenceAt = cursorParts(fence.frontier);
+      const snapshotAt = cursorParts(questionSnapshot);
+      waiting =
+        fenceAt.instance === snapshotAt.instance &&
+        snapshotAt.sequence < fenceAt.sequence;
+    }
+    if (waiting) localAnswers.set(entryKey, "");
+    else caughtUp.push(entryKey);
+  }
+  useLayoutEffect(() => {
+    for (const key of caughtUp) answerFences.current.entries.delete(key);
+  });
   const answerTo = (
     replyTo: ReplyTo | undefined,
     text: string,
@@ -3428,6 +3482,7 @@ function BrowserConversationContent({
           daemonCommands.has(pending.command) ||
           heldHere?.delivered
         ) {
+          noteAnswerClaim(pending.entryKey, pending.command);
           apply(withOwnedQuestionAnswer(memory, pending.command));
           continue;
         }
@@ -3458,6 +3513,7 @@ function BrowserConversationContent({
     daemonCommands,
     held.local,
     keptItems,
+    noteAnswerClaim,
     updateQuestionPanel,
   ]);
   const closeQuestions =
