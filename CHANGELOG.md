@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- When you scroll up on a slow or busy page, **Jump to latest** appears and the conversation no longer pulls you back to the end.
 - At the end of a conversation, Shift+Space scrolls up and stays there, even while a reply is coming in.
 - When a shell command times out just as it exits, Pi reports how long it actually ran. An expired Google AI Ultra sign-in also asks you to sign in again without naming a terminal command.
 - When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.

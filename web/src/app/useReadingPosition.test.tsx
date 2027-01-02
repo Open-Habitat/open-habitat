@@ -507,6 +507,38 @@ it.each([
   }
 });
 
+it.each([
+  ["a busy page dispatches the reader's scroll late", 0, 47],
+  ["a scroll after the gesture has passed is not the reader's", 50, 1400],
+])("%s", (_, later, top) => {
+  const resizes: (() => void)[] = [];
+  const restore = geometry(resizes);
+  vi.useFakeTimers();
+  try {
+    const store = new ConversationStore(`reader-late-${later}`);
+    const pages = Array.from({ length: 10 }, (_, i) => entry(`reply-${i}`));
+    const view = render(
+      <Reader id="controlled" entries={pages} store={store} />,
+    );
+    const viewport = view.container.querySelector<HTMLElement>(".viewport");
+    if (!viewport) throw new Error("missing viewport");
+    viewport.scrollTop = 700;
+    fireEvent.scroll(viewport);
+    fireEvent.wheel(viewport, { deltaY: -400 });
+    // The gesture's own time has run out, but no frame has been drawn since.
+    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(later);
+    viewport.scrollTop = 47;
+    fireEvent.scroll(viewport);
+    Object.defineProperty(viewport, "scrollHeight", { get: () => 1400 });
+    for (const resize of resizes) resize();
+    expect(viewport.scrollTop).toBe(top);
+  } finally {
+    vi.useRealTimers();
+    restore();
+  }
+});
+
 it("keeps reading anchors on native messages rather than day separators", () => {
   const restore = geometry();
   try {
