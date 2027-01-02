@@ -2034,7 +2034,8 @@ func microsoftFilesAreaSkill(index int) string {
 	return fmt.Sprintf("Microsoft 365 files are reached through one Pi MCP area, `%s`, signed in as this account only. The account has no mailbox in this organisation (usual for a guest account), so it has no Outlook mail, calendar or contacts here; do not look for them under this account. ", files) +
 		fmt.Sprintf("`describeNamespace(%q)` lists its tools and `searchTools(query, {namespace: %q})` searches them; their tool descriptions carry the syntax. ", files, files) +
 		"Deleting and sharing a file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
-		"A sign-in problem stops the files, and the person renews it in Settings → Data for agents; if the organisation has since given the account a mailbox, that renewal also brings its mail, calendar and contacts."
+		"A sign-in problem stops the files, and the person renews it in Settings → Data for agents; if the organisation has since given the account a mailbox, that renewal also brings its mail, calendar and contacts. " +
+		"Connecting a work account from an organisation may first need that organisation's administrator to approve the app; read `open-habitat skill print connections` before helping with a new connection or an administrator's approval."
 }
 
 // microsoftAreasSkill names the account's five areas and says to pick one
@@ -2065,7 +2066,7 @@ func microsoftAreasSkill(uses string, index int, kinds []string) string {
 		intro += "For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft` where available; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. "
 	}
 	return intro + "Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. " +
-		"Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Data for agents. Connecting an account from another organisation may first need that organisation's administrator to approve the app."
+		"Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Data for agents. Connecting an account from another organisation may first need that organisation's administrator to approve the app; read `open-habitat skill print connections` before helping with a new connection or an administrator's approval."
 }
 
 func microsoftSharedMailSkill(index int, granted bool) string {

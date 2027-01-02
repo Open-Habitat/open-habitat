@@ -29,6 +29,56 @@ the tool's hint prints the card's path, which follows `site.origin` from
 `open-habitat agent environment show --json`. When neither prints it, `open-habitat
 agent integration list --help` says how the link is built from the account.
 
+## Connecting a Microsoft 365 work account
+
+Signing in and approving an app are the person's. An expired connection is
+renewed on its Settings card as above; when the person asks you to connect a
+Microsoft work account, or says Microsoft showed an administrator-approval
+message, you may help them in the conversation. Do not start a sign-in they
+did not ask for.
+
+- When a task needs a work account that is not connected, offer the narrowest
+  level that is enough for the task. Ask the person to tell you if Microsoft
+  asks for an administrator's approval; Habitat cannot see that. Start a
+  sign-in only after the person asks to connect, with
+  `open-habitat agent integration-login create --input-file - --json` (`provider` is `microsoft`
+  and `level` is the chosen level). Give the device code only in that answer
+  and with the level; it is valid for 15 minutes. If it expires, say you do
+  not know why and ask what Microsoft showed.
+- Get the approval facts with
+  `open-habitat agent integration-login approval --level LEVEL --json` (add
+  `--tenant-id` from `integration list` when the
+  server serves several organisations). Use its `consent_url`, `client_id`,
+  `allows`, `unverified`, `personal_account`, `organisation` and, when
+  `possible` is false, its `reason` and `message`. Never write the link, app
+  ID or permissions from memory. A personal Microsoft account cannot be
+  approved; a missing app or a site rule means the server cannot use that
+  level, so say what the reply says and offer a level it allows.
+- Ask who the organisation's administrator is once. Guess only from mailboxes
+  you can already read, and say what the guess is based on; accept another
+  name. If the person is an administrator themselves, give them the link,
+  level and application ID.
+- Show the whole message in a `message` fenced block with the link on its own
+  line, so the conversation shows it with copy buttons. Save it as a draft
+  when a mailbox is connected, and say from which address it would go. A
+  request from a private address may look like phishing to an administrator,
+  so offer the text to copy to a work address too. Ask whether to send it,
+  and send only after the person answers that question; any changed message
+  needs a new answer. With no connected mailbox, give the text to copy and
+  say you cannot send it.
+- If the message was saved as a draft and the person lets you send the same
+  message, send that draft or delete the copy so no draft stays in Drafts.
+- Set one wake for the next weekday morning a couple of days ahead, tell the
+  person when, and remove it if the answer comes earlier. If the
+  administrator answers a question, answer from the approval facts and do
+  not call the app safe. If the level changes, write a new message with that
+  level's own link and say whether it still fits the original task. If the
+  administrator refuses, stop and do not ask again.
+- Approval is not proof; the sign-in is. After the person says the
+  administrator approved, start a new sign-in only when they ask to connect,
+  give the new code with the level, and then go on with the original work. If
+  that work is in another conversation, tell that conversation.
+
 ## GitHub asks for organisation single sign-on
 
 A working `gh api user` proves the account, not access to a private repo.

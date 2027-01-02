@@ -453,7 +453,11 @@ well.
 
 OAuth and subscription sign-ins are given by the person in their own browser.
 You start the attempt, hand over the URL or device code, and watch `show`
-until the state changes. No step takes their provider password.
+until the state changes. No step takes their provider password. For a
+Microsoft work account that needs its organisation administrator's approval,
+read `open-habitat skill print connections`:
+`open-habitat agent integration-login approval --level LEVEL --json` gives that level's link,
+app ID, permissions and what Unverified means.
 
 Nothing here revokes anything at a provider. Cancelling an attempt is not a
 logout, and deleting a local login or account leaves the token as it was, for

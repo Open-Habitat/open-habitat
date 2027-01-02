@@ -20,6 +20,13 @@ renews the sign-in there; do not start a sign-in or promise that the conversatio
 will resume automatically. In a shared conversation, say only that the owner
 needs to renew it; do not include the owner's account address or card link.
 
+A new Microsoft work account is different: when the person asks you to connect
+it, or says Microsoft showed an administrator-approval message, read
+`open-habitat skill print connections`. That guide gives the code only
+when the person has just asked to connect, reads the approval facts with
+`open-habitat agent integration-login approval --level LEVEL --json`, and
+keeps the administrator's reply and any send under the person's answer.
+
 ## What is at stake
 
 Through these accounts you act as the person, towards real people and in data
@@ -178,7 +185,7 @@ Settings card: `/settings/agent-data#connection/google/person%40example.test`
 
 ### person@example.test — Microsoft
 
-Outlook mail, calendars, contacts and Microsoft 365 files are reached through five Pi MCP areas, each signed in as this account only: `ms-mail` for mail, `ms-calendar` for the calendar, `ms-contacts` for contacts, `ms-files` for OneDrive and SharePoint files, and `ms-admin` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. Pick the area first: `describeNamespace("ms-files")` lists its tools and `searchTools(query, {namespace: "ms-files"})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft` where available; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Data for agents. Connecting an account from another organisation may first need that organisation's administrator to approve the app.
+Outlook mail, calendars, contacts and Microsoft 365 files are reached through five Pi MCP areas, each signed in as this account only: `ms-mail` for mail, `ms-calendar` for the calendar, `ms-contacts` for contacts, `ms-files` for OneDrive and SharePoint files, and `ms-admin` for arranging the mailbox (mail folders, calendars and contact folders, calendar sharing, Focused Inbox) when the person asks for that. Pick the area first: `describeNamespace("ms-files")` lists its tools and `searchTools(query, {namespace: "ms-files"})` searches only that area; a mail folder is not a file folder. Their tool descriptions carry the syntax. For reply-all and forward drafts, use `create-reply-all-draft` and `create-forward-draft` where available; `send-mail`, `send-draft-message` and the `reply-…` and `forward-…` tools send at once. Deleting, sending and sharing a calendar or file first ask the person in the browser; when they do not allow it, the call is not made and you are told so. Outside a browser conversation, in a Taskfleet worker for example, no one can be asked and these calls are refused, so do them in the conversation rather than delegating them. Files and Outlook share one sign-in, so a sign-in problem stops both and the person renews it once in Settings → Data for agents. Connecting an account from another organisation may first need that organisation's administrator to approve the app; read `open-habitat skill print connections` before helping with a new connection or an administrator's approval.
 
 The OneDrive folders and SharePoint libraries the person chose sync both ways: OneDrive under `~/cloud/onedrive/person@example.test/`, each library under `~/cloud/sharepoint/<organisation>/<site>/<library>/`. Only the directories listed at the end of this section are complete; anything else under those paths is not there yet.
 

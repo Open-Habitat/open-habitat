@@ -408,6 +408,13 @@ The link to the card is `site.origin` followed by the card path that
 agent integration list --json` has the account and its `--help` says how the
 path is built; a link to Settings alone leaves the person searching.
 
+When the person asks to connect a Microsoft work account, or says Microsoft
+showed an administrator-approval message, read `open-habitat skill print connections`.
+It says how to give the sign-in code and how
+`open-habitat agent integration-login approval --level LEVEL --json` gives the approval
+link, app ID, permissions and what Unverified means; send nothing without
+the person's answer.
+
 For a refused push, read `open-habitat skill print connections`. For GitHub
 organisation sign-in, link the person to the **Restore GitHub access** button
 in Code hosts (`<origin>/settings/code-hosts`) when Habitat offers it; terminal

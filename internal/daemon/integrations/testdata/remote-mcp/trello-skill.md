@@ -20,6 +20,13 @@ renews the sign-in there; do not start a sign-in or promise that the conversatio
 will resume automatically. In a shared conversation, say only that the owner
 needs to renew it; do not include the owner's account address or card link.
 
+A new Microsoft work account is different: when the person asks you to connect
+it, or says Microsoft showed an administrator-approval message, read
+`open-habitat skill print connections`. That guide gives the code only
+when the person has just asked to connect, reads the approval facts with
+`open-habitat agent integration-login approval --level LEVEL --json`, and
+keeps the administrator's reply and any send under the person's answer.
+
 ## What is at stake
 
 Through these accounts you act as the person, towards real people and in data
