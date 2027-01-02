@@ -58,14 +58,15 @@ did not ask for.
   you can already read, and say what the guess is based on; accept another
   name. If the person is an administrator themselves, give them the link,
   level and application ID.
-- Show the whole message in a `message` fenced block with the link on its own
-  line, so the conversation shows it with copy buttons. Save it as a draft
-  when a mailbox is connected, and say from which address it would go. A
-  request from a private address may look like phishing to an administrator,
-  so offer the text to copy to a work address too. Ask whether to send it,
-  and send only after the person answers that question; any changed message
-  needs a new answer. With no connected mailbox, give the text to copy and
-  say you cannot send it.
+- Show the whole message in a fenced block whose language is `message` (not
+  `text`), with the link on its own line; the conversation then shows it
+  wrapped with Copy message and Copy only the link. Save it as a draft in a
+  connected mailbox (a personal one can send it too) and say from which
+  address it would go. A request from a private address may look like
+  phishing to an administrator, so offer the text to copy to a work address
+  too. Ask whether to send it, and send only after the person answers that
+  question; any changed message needs a new answer. With no connected
+  mailbox, give the text to copy and say you cannot send it.
 - If the message was saved as a draft and the person lets you send the same
   message, send that draft or delete the copy so no draft stays in Drafts.
 - Set one wake for the next weekday morning a couple of days ahead, tell the
