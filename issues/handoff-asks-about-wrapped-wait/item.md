@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: high
 related: ['@handoff-asks-about-own-waits', '@handoff-asks-about-foreign-wait']
 preparation: ready

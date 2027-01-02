@@ -371,9 +371,11 @@ scheduling. Do not retry on a timer.
 Archiving (`conversation update --archived`) stops
 the conversation's background work with the person's agreement; unfinished
 workers are stopped the same way or left running. Wait for this conversation's
-runs with plain `taskfleet run wait <run-id> --ignore-context-notices` so the
-wait stops without a question; a wrapped wait works, but Habitat asks before
-stopping it. Archiving also cancels the conversation's wakes.
+runs with plain `taskfleet run wait <run-id> --ignore-context-notices`. A
+process whose live process tree is only waiting for Taskfleet stops without a
+question, even when started behind a shell, an output filter or a script still
+at its wait; a process doing other work still asks. Archiving also cancels the
+conversation's wakes.
 In a shared conversation it ends sharing for good and needs the person's
 agreement for each named person.
 

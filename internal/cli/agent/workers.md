@@ -54,8 +54,9 @@ model fallback, in its brief.
 
 Start `taskfleet run wait <run-id> --ignore-context-notices --output json`
 directly with the process tool (`notify.onSuccess` and `notify.onFailure` both
-`turn`) so Habitat can stop the wait without asking at handoff or archive;
-a wrapped wait works, but Habitat asks the person before stopping it.
+`turn`) so Habitat can stop the wait without asking at handoff or archive.
+That also holds for a wait inside a shell or a script while its live process
+tree is only waiting; a process doing other work still asks the person.
 The wait still ends on attention or timeout; neither is completion. Omit
 `--ignore-context-notices` if you want a wake when a worker's context grows,
 for example to arrange a handover. With the flag, notices go to stderr and

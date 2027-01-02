@@ -25,19 +25,24 @@ word.
 
 Use plain `taskfleet run wait <run-id> --ignore-context-notices`. Leave waits
 running when you offer a handoff so their results still reach you if the
-person stays here. When the new conversation starts, Habitat stops plain
-waits without asking, even on runs this conversation does not own. For wrapped
-waits, it asks first. Open questions move by themselves too: they are neither
-closed nor repeated before the offer. The successor's opening names their
-keys so it can close them without asking again. Running work processes
-are named to the person once and stop only if they agree; the successor's
-opening names each stopped one with its command and directory, as information
-and not as something to start again. It also names stopped waits on runs that
-aren't part of the handoff. Habitat names the active runs in the
-successor's opening and moves them, with pending wakes, only after Pi has
-saved that opening. If the person stays here after a stopped handoff, this
-conversation names what was stopped, and on your next turn you start fresh
-waits and restart what you still need.
+person stays here. When the new conversation starts, Habitat stops a process
+without asking when everything alive in its process tree is waiting for
+Taskfleet: the wait, the shells around it and harmless readers of its output.
+That includes a wait started behind a sleep or in a script that does more
+afterward, because that later work has not begun; a process doing anything
+else still needs the person's agreement, even with a wait beside it. Open
+questions move by themselves too: they are neither closed nor repeated before
+the offer. The successor's opening names their keys so it can close them
+without asking again. Running work processes are named to the person once and
+stop only if they agree; the successor's opening names each stopped one with
+its command and directory, as information and not as something to start
+again. It also names stopped plain waits on runs that aren't part of the
+handoff, and any stopped process whose command was more than a plain wait, so
+what would have followed the wait is not lost. Habitat names the active runs
+in the successor's opening and moves them, with pending wakes, only after Pi
+has saved that opening. If the person stays here after a stopped handoff,
+this conversation names what was stopped, and on your next turn you start
+fresh waits and restart what you still need.
 
 Read `open-habitat agent handoff create --help` before you offer: it has the
 input, the successor's model and what a refusal means, and `handoff show
