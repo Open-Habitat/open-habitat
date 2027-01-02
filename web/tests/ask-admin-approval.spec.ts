@@ -216,9 +216,20 @@ for (const width of [1280, 390]) {
       await setRule(page, "microsoft.max_level", "read");
       await page.goto("/settings/agent-data");
       await expect(page.getByTestId("integrations-loading")).toHaveCount(0);
-      dialog = await openMicrosoft(page);
+      await page
+        .getByTestId("integration-tile-microsoft")
+        .getByTestId("integration-connect-open")
+        .click();
+      dialog = page.getByTestId("integration-dialog");
+      await expect(dialog).toBeVisible();
       await expect(dialog.getByTestId("integration-level-full")).toHaveCount(0);
-      await expect(dialog.locator("[data-approval-line]")).toBeVisible();
+      await dialog.getByTestId("integration-level-read").click();
+      await dialog.getByTestId("integration-continue").click();
+      await expect(dialog.getByTestId("integration-device-code")).toBeVisible();
+      const ruleLine = dialog.locator("[data-approval-line]");
+      await expect(ruleLine).toBeVisible();
+      await ruleLine.scrollIntoViewIfNeeded();
+      await shot(page, "site-rule", width, theme);
       await dialog.getByTestId("integration-show-message").click();
       panel = dialog.getByTestId("integration-approval-message");
       await expect(panel.getByTestId("copy-message-url")).toHaveText(
@@ -227,7 +238,6 @@ for (const width of [1280, 390]) {
       await expect(panel.getByTestId("copy-message-text")).toContainText(
         readClient,
       );
-      await shot(page, "site-rule", width, theme);
       await panel.getByTestId("integration-approval-close").click();
       await expect(dialog).toHaveCount(0);
       await setRule(page, "microsoft.max_level");
@@ -258,6 +268,9 @@ test("the press cancels the browser sign-in before the hand-over, in the convers
   page,
 }) => {
   test.setTimeout(120000);
+  await apps(page, "set=microsoft_nosend");
+  await apps(page, "set=microsoft_drafts");
+  await apps(page, "set=microsoft_read");
   await signIn(page);
   const ws = await startEmptyConversation(page, "ordinary-dir");
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
@@ -292,7 +305,7 @@ test("the press cancels the browser sign-in before the hand-over, in the convers
       created = request.postDataJSON() as Record<string, unknown>;
     }
     if (
-      /^\/api\/v1\/conversations\/pi:[^/]+\/send$/.test(path) &&
+      /^\/api\/v1\/conversations\/[0-9a-fA-F-]+\/send$/.test(path) &&
       request.method() === "POST"
     ) {
       seen.push("send");
@@ -300,10 +313,11 @@ test("the press cancels the browser sign-in before the hand-over, in the convers
     }
   });
   await dialog.getByTestId("integration-agent-take").click();
+  const ordinary = snapshot.workspaces.find(
+    (w: { name: string }) => w.name === "ordinary-dir",
+  ).workspace_id;
   await expect(page).toHaveURL(
-    new RegExp(
-      `/workspaces/${snapshot.workspaces.find((w: { name: string }) => w.name === "ordinary-dir").workspace_id}\\?conversation=pi:`,
-    ),
+    new RegExp(`/workspaces/${ordinary}\\?conversation=pi(?:%3A|:)`),
     { timeout: 30000 },
   );
   expect(seen).toEqual(["cancel", "create", "send"]);
