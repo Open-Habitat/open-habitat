@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- At the end of a conversation, Shift+Space scrolls up and stays there, even while a reply is coming in.
 - When a shell command times out just as it exits, Pi reports how long it actually ran. An expired Google AI Ultra sign-in also asks you to sign in again without naming a terminal command.
 - When your agent reads Outlook mail, it keeps replies written between or below quoted lines. It can also check whether a draft changed in Outlook before overwriting it.
 - Google Calendar availability checks now tell you when a calendar couldn’t be read, instead of treating it as free. Gmail thread search includes labels from replies as well as the first message.
