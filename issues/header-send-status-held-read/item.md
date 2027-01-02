@@ -2,7 +2,7 @@
 created: 2027-01-02
 updated: 2027-01-02
 type: bug
-status: untriaged
+status: testing
 priority: normal
 provenance: agent
 source_ref: taskfleet:01mb9kqxdqnmhzd786j8nxqhnj/gate-test:header-send-status-held-read
