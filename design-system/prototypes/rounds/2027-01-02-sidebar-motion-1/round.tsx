@@ -206,6 +206,7 @@ async function replay(what: Moment | "all", rate = 1, hold = 450) {
 	if (what === 2 || what === "all") {
 		pointer(rest.x, rest.y);
 		const ids = quiets().slice(1, 4);
+		if (hands.phone) rowOf(ids[2] ?? ids[0])?.scrollIntoView({ block: "nearest" });
 		for (const [i, id] of ids.entries()) {
 			if (hands.phone) {
 				if (i === 2) break;
@@ -240,6 +241,7 @@ async function replay(what: Moment | "all", rate = 1, hold = 450) {
 	}
 	if (what === 1 || what === "all") {
 		noPointer();
+		if (hands.phone) rowOf(story.scene.convs.find((c) => c.section === "yours" && !c.archived)?.id ?? "")?.scrollIntoView({ block: "center" });
 		story.arrive();
 		if (!(await on(1200))) return;
 		story.finish();

@@ -435,3 +435,26 @@ li[data-ready] .sm-under {
 .product[data-phone] .ah-rail {
 	outline: none;
 }
+/* Where the whole rail scrolls, the list has no edge of its own to shade. */
+@media (max-height: 600px), (max-width: 800px) {
+	.product .ah-rail-convs.ah-rail-convs[data-above],
+	.product .ah-rail-convs.ah-rail-convs[data-below] {
+		background-image: none;
+		box-shadow: none;
+	}
+}
+/* A replay presses from a script, which the components take for a keyboard:
+   no ring and no tooltip follow a drawn finger. */
+.product[data-phone] :is(:focus-visible, [data-focus-visible]),
+.product:has(> .sm-pointer) :is(:focus-visible, [data-focus-visible]) {
+	outline-color: transparent !important;
+}
+.product[data-phone] [role="tooltip"] {
+	display: none;
+}
+/* This page loads the product's sheets in another order, and a mouse over the
+   drawer's veil would fill it. */
+.product .ah-mobile-scrim.ah-mobile-scrim {
+	--i-hover: var(--ah-scrim);
+	--i-pressed: var(--ah-scrim);
+}
