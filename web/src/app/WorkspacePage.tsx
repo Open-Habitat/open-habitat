@@ -910,10 +910,8 @@ export function WorkspacePage({
         >
           {() => (
             <>
-              <p className="cw-intro cw-path">
-                <code data-testid="workspace-path" title={workspace.path}>
-                  {displayPath}
-                </code>
+              <p className="cw-intro cw-path" data-testid="workspace-path">
+                <code title={workspace.path}>{displayPath}</code>
                 <WorkspacePathCopy path={workspace.path} inline />
               </p>
               <ul className="cw-lines cw-settings" aria-label={soundTxt.strip}>

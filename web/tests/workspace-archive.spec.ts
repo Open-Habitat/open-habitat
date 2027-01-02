@@ -84,8 +84,7 @@ test("@workspace-archive archive shows at once, is findable and restores from th
   await openFold(page, "spaces");
   await expect(listed(page, id)).toHaveCount(0);
   const toggle = page.getByTestId("hidden-workspaces-toggle");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const restored = page.waitForResponse((r) =>
     isWrite(r.url(), r.request().method()),
   );

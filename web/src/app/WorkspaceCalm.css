@@ -636,6 +636,17 @@
   font: var(--ah-size-meta) / 1.4 var(--ah-mono);
   color: var(--ah-muted);
 }
+.cw-settings .cw-open .cw-title {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.cw-settings .cw-open small {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  white-space: normal;
+}
 .cw .cw-open.cw-danger,
 .cw .cw-open.cw-danger .cw-mark svg {
   color: var(--ah-err);
