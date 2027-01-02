@@ -1025,7 +1025,10 @@ func (a *Auth) callbackFailure(w http.ResponseWriter, r *http.Request, status in
 	}
 	safe(w, status, code)
 }
-func (a *Auth) ensureGitHub(ctx context.Context, attempt, id, login, token string, limit uint64) (BrokerReply, error) {
+
+// ensureGitHub returns a preferred profile address only from this sign-in's
+// successfully recorded verification, never from an earlier observation alone.
+func (a *Auth) ensureGitHub(ctx context.Context, attempt, id, login, token string, limit uint64) (BrokerReply, string, error) {
 	provider, supported := a.provider.(interface {
 		verifiedEmails(context.Context, string) (githubEmailSnapshot, string)
 	})
@@ -1068,15 +1071,18 @@ func (a *Auth) ensureGitHub(ctx context.Context, attempt, id, login, token strin
 	}
 	a.mu.Unlock()
 	ensured, err := a.broker.Exchange(ctx, req)
+	var preferredEmail string
 	if _, valid := brokerIdentity(id, ensured); err == nil && valid && observed {
 		a.mu.Lock()
 		stored := a.rememberVerifiedEmail(id, email)
 		a.mu.Unlock()
 		if stored != nil {
 			a.authEvent(attempt, "degraded", "verified_email_store_failed")
+		} else if containsEmailDomain(a.cfg.PreferredEmailDomains, email) {
+			preferredEmail = email
 		}
 	}
-	return ensured, err
+	return ensured, preferredEmail, err
 }
 
 func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
@@ -1197,7 +1203,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	// The broker owns the storage mode: under user quotas it refuses to create
 	// an account without this default, and without them it sets no limit.
-	ensured, err := a.ensureGitHub(r.Context(), attempt, id, login, token, defaultLimit)
+	ensured, preferredEmail, err := a.ensureGitHub(r.Context(), attempt, id, login, token, defaultLimit)
 	target, valid := brokerIdentity(id, ensured)
 	if err != nil || !valid {
 		if a.adminFile != "" && defaultLimit == 0 && errors.Is(err, BrokerInvalidReply) {
@@ -1300,6 +1306,11 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	// next sign-in or host apply; it does not refuse the login.
 	if a.grantPendingLocked(id) != nil {
 		a.authEvent(attempt, "degraded", "administrator_grant_failed")
+	}
+	// The native handoff ran without mu. Do not copy a proof superseded
+	// during handoff, or one an unavailable index could not confirm.
+	if preferredEmail != "" && a.oidcIDs.Emails[id] == preferredEmail && !a.oidcFault && (!a.oidcEstablished || a.oidcFilePrivate()) {
+		profile.Email = preferredEmail
 	}
 	now := a.now()
 	err = a.changeAuditedSessions(r, "sign_in", func(next map[string]session) {

@@ -28,7 +28,9 @@ func githubEmailAuth(t *testing.T, transport providerRoundTrip, domains []string
 	t.Helper()
 	provider := GitHubProvider{Client: &http.Client{Transport: transport}}
 	options.Provider = provider
-	options.Sink = nopSink{}
+	if options.Sink == nil {
+		options.Sink = nopSink{}
+	}
 	if options.Log == nil {
 		options.Log = CallbackLogger(io.Discard)
 	}
@@ -86,7 +88,7 @@ func TestGitHubPreferredEmailsAcrossSignIns(t *testing.T) {
 				}
 				for range 2 {
 					logs.Reset()
-					if _, err := a.ensureGitHub(context.Background(), "fixture-attempt", "42", "fictional", "fixture-token", 0); err != nil {
+					if _, _, err := a.ensureGitHub(context.Background(), "fixture-attempt", "42", "fictional", "fixture-token", 0); err != nil {
 						t.Fatal(err)
 					}
 					if got := a.oidcIDs.Emails["42"]; got != tc.want {
@@ -132,7 +134,7 @@ func TestGitHubEmailFailureLeavesProofUntouched(t *testing.T) {
 			if err := a.rememberVerifiedEmail("42", workerEmail); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := a.ensureGitHub(context.Background(), "fixture-attempt", "42", "fictional", "fixture-token", 0); err != nil {
+			if _, _, err := a.ensureGitHub(context.Background(), "fixture-attempt", "42", "fictional", "fixture-token", 0); err != nil {
 				t.Fatal(err)
 			}
 			if a.oidcIDs.Emails["42"] != workerEmail {
@@ -159,7 +161,7 @@ func TestConcurrentGitHubPreferredEmailHasOneOwner(t *testing.T) {
 		for _, id := range []string{"42", "43"} {
 			go func() {
 				<-start
-				_, err := a.ensureGitHub(context.Background(), "", id, "fictional", "token-"+id, 0)
+				_, _, err := a.ensureGitHub(context.Background(), "", id, "fictional", "token-"+id, 0)
 				done <- err
 			}()
 		}
@@ -191,7 +193,7 @@ func TestGitHubPreferredEmailCollision(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"42", "44"} {
-		_, err := a.ensureGitHub(context.Background(), "", id, "fictional", "fixture-token", 0)
+		_, _, err := a.ensureGitHub(context.Background(), "", id, "fictional", "fixture-token", 0)
 		if (err == nil) != (id == "42") || broker.requests[len(broker.requests)-1].Operation != "ensure_existing" {
 			t.Fatalf("collision did not require a previously bound account: %v %v", broker.requests, err)
 		}
