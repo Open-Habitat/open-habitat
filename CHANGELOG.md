@@ -17,6 +17,13 @@ it carries. To upgrade, deliver the successor release and change only
 
 <!-- oss-changelog:unreleased-end -->
 
+## [0.8.1] - 2027-01-02
+
+### Fixed
+
+- Before moving sign-in from GitHub to your organisation, the administrator can have Habitat remember your verified work address even if it is not your primary GitHub address. This helps you keep your existing Habitat account.
+- If your agent repeats a request to save a draft in an IMAP mailbox, Habitat finds the existing draft instead of saying it is gone.
+
 ## [0.8.0] - 2027-01-02
 
 ### Added
@@ -1042,6 +1049,7 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.8.1]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.6.0
