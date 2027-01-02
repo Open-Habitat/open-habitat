@@ -12,7 +12,11 @@ Astra independently found the corresponding ownership gap on a lost cold-start r
 
 The ordering matrix also exposed a different flash: if the receipt arrived first, an older snapshot could briefly offer the same still-open question after its safety copy was already retired. The receipt now keeps the answer out of projections behind its journal position. Newer projections still decide, including an answer taken back with Stop or queue restore.
 
-`scripts/test-web-fast.sh` passed all 3,336 tests on the rebased branch. The generated UI reference and Project View checks passed.
+The first full focused browser pass had 90 green and four red cases. It exposed a handoff where the next answer could miss its ownership marker. The marker is now bound when the command takes the answer, and a repeated input value does not remove it. The original failing desktop journey passed three repeats after the fix.
+
+The grey choices in the first screenshots were a real delay: at 2× Chromium CPU throttling and up to 150 ms reply jitter they took 1,083–1,450 ms to enable after appearing. The card now accepts a press during the previous send's brief wait, using the same in-session handoff instead of waiting for a status refresh before enabling the controls.
+
+`scripts/test-web-fast.sh` passed all 3,336 tests with the handoff fix. The generated UI reference and Project View checks passed.
 
 The daemon admits a stopped conversation's answer to its held queue before launching Pi. Native confirmation then waits for the resumed process and its readiness exchange. The browser does not need that confirmation to move on. Typing in an own answer uses the ordinary pre-wake behavior for resting conversations; it does not start every stopped agent whose card is opened. No live startup timings were measured in this run.
 
