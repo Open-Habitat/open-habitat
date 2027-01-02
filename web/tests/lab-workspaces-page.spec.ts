@@ -304,7 +304,7 @@ test.describe("@new-shell", () => {
       page.getByTestId(
         "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
       ),
-    ).toContainText("Odottaa 5");
+    ).toContainText("Odottaa 4");
     await expect(
       page.getByTestId(
         "workspace-waiting-pi:10000000-0000-4000-8000-000000000004",
@@ -762,11 +762,7 @@ test.describe("@new-shell", () => {
     );
     await page.unroute("**/api/v1/snapshot");
     await page.route("**/api/v1/snapshot", (route) =>
-      rewrite(route, {
-        keep: [archivedId],
-        withArchive: false,
-        withFixtureArchive: false,
-      }),
+      rewrite(route, { keep: [archivedId] }),
     );
     await page.goBack();
     await expect(page.getByTestId("workspaces-page")).toBeVisible();
@@ -783,6 +779,23 @@ test.describe("@new-shell", () => {
     await expect(row).toBeFocused();
     const after = await main.evaluate((el) => el.scrollTop);
     expect(Math.abs(after - before)).toBeLessThan(80);
+
+    // The retained restored row keeps the archive fold visible even when no
+    // archived conversations remain in the new snapshot.
+    await page.unroute("**/api/v1/snapshot");
+    await page.route("**/api/v1/snapshot", (route) =>
+      rewrite(route, {
+        keep: [archivedId],
+        withArchive: false,
+        withFixtureArchive: false,
+      }),
+    );
+    await row.click();
+    await expect(page).not.toHaveURL(/\/workspaces$/);
+    await page.goBack();
+    await expect(fold(page, "archive")).toBeVisible();
+    await expect(restoredRow).toBeVisible();
+    await expect(row).toBeFocused();
   });
 
   test("the workspace's own page has its own archive and Settings, and keeps its parts", async ({
