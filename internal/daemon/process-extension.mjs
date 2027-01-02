@@ -107,8 +107,9 @@ function procTreeStat(raw) {
   if (!state || !Number.isInteger(pgrp) || pgrp < 1 || !start) return null;
   return { state, pgrp, start };
 }
+const waitJqFilter = /^\.(?:(?:\.[A-Za-z_][A-Za-z0-9_]*)|\[(?:[0-9]+|"(?:[^"\\]|\\.)*")\])*\??$/;
 function jqReadsOnlyItsInput(argv) {
-  let filters = 0;
+  let filter = null;
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--') return false;
@@ -116,9 +117,12 @@ function jqReadsOnlyItsInput(argv) {
       if (!waitJqFlags.has(arg)) return false;
       continue;
     }
-    if (++filters > 1) return false; // a second positional argument is a file
+    if (filter !== null) return false; // a second positional argument is a file
+    filter = arg;
   }
-  return filters === 1;
+  // Only a plain path/format selection keeps making progress independent of
+  // the wait; arbitrary jq programs can compute for a long time.
+  return filter !== null && waitJqFilter.test(filter);
 }
 function groupMemberPids(procRoot, pgid, deadline) {
   let entries;
