@@ -1306,7 +1306,7 @@ const fi = {
     },
     T13: {
       name: "Avoimet keskustelut",
-      lead: "Tämän työtilan keskustelut, joita ei ole arkistoitu, riveinä."
+      lead: "Tämän työtilan keskustelut, joita ei ole arkistoitu, riveinä.",
     },
     T14: {
       name: "Arkisto",
@@ -5146,7 +5146,7 @@ export const explainModeText = catalog(
       },
       T13: {
         name: "Open conversations",
-        lead: "This workspace's conversations that are not archived, as rows."
+        lead: "This workspace's conversations that are not archived, as rows.",
       },
       T14: {
         name: "Archive",

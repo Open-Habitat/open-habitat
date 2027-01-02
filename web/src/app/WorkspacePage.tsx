@@ -49,7 +49,7 @@ import { type Choice, PiModelSelector } from "./PiModelSelector";
 import type { RailProjection } from "./railNow";
 import { StartMultiplayer } from "./StartMultiplayer";
 import { settingsHref } from "./settingsRoute";
-import type { Snapshot, Workspace } from "./snapshot";
+import { type Snapshot, sourceState, type Workspace } from "./snapshot";
 import type { HostChange } from "./store";
 import { TaskfleetOwnerWorkspace } from "./TaskfleetOwnerTrial";
 import { useWorkspaceModel } from "./useWorkspaceModel";
@@ -367,11 +367,12 @@ export function WorkspacePage({
     navigate(href);
   };
   useEffect(() => {
+    if (sourceState(snapshot) !== "confirmed") return;
     pruneWorkspaceFolds(
       binding,
       new Set(snapshot.workspaces.map((w) => w.workspace_id)),
     );
-  }, [binding, snapshot.workspaces]);
+  }, [binding, snapshot]);
   useReturnFocus(binding, scope);
 
   const broken = useMemo(
@@ -392,13 +393,7 @@ export function WorkspacePage({
               (agent.rest.cause !== "person" && !!agent.interrupted_turn)))
         );
       }),
-    [
-      conversations,
-      now.yours,
-      now.running,
-      now.quiet,
-      snapshot.agents,
-    ],
+    [conversations, now.yours, now.running, now.quiet, snapshot.agents],
   );
   const brokenIds = new Set(broken.map((c) => c.id));
   const waiting = useMemo(
@@ -483,6 +478,7 @@ export function WorkspacePage({
         state={state}
         mark={markOf(c)}
         said={c.status?.label}
+        bad={brokenIds.has(c.id) ? c.status?.label : undefined}
         wsName={ws ? (workspace.display_name ?? workspace.name) : undefined}
         error={
           archiveAction.errorId === c.id ? homeTxt.archiveFailed : undefined
@@ -680,11 +676,14 @@ export function WorkspacePage({
             )}
           </Fold>
         ) : null}
-        {open.length || done.length ? (
+        {open.length ||
+        done.length ||
+        (taskfleetOwnerTrial && identity && csrf) ||
+        antigravity ? (
           <Fold
             id={`own:${workspace.workspace_id}:open`}
             name={pageTxt.otherOpen}
-            count={String(open.length)}
+            count={String(open.length + done.length)}
             kind="part"
             mark={
               open.some((c) => c.status?.activity === "working") ? (

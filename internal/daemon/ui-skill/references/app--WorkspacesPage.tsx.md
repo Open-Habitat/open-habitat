@@ -21,7 +21,7 @@ import { WorkspaceIcon } from "../components/WorkspaceIcon";
 import { formatNumber, localeOf, useLanguage, useText } from "../i18n";
 import { newShellText } from "../text/newShell";
 import type { RailProjection } from "./railNow";
-import type { Snapshot, Workspace } from "./snapshot";
+import { type Snapshot, sourceState, type Workspace } from "./snapshot";
 import { WorkspacesArchive } from "./WorkspacesArchive";
 import { pruneWorkspaceFolds, useWorkspaceFolds } from "./workspaceFolds";
 import { workspaceIcons } from "./workspaceIcons";
@@ -410,11 +410,12 @@ export function WorkspacesPage({
   const findButton = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (sourceState(snapshot) !== "confirmed") return;
     pruneWorkspaceFolds(
       binding,
       new Set(snapshot.workspaces.map((w) => w.workspace_id)),
     );
-  }, [binding, snapshot.workspaces]);
+  }, [binding, snapshot]);
 
   const mainTop = () => document.getElementById("main")?.scrollTop ?? 0;
   const openRow = (id: string, href: string) => {
