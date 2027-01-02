@@ -49,6 +49,8 @@ export default locale("zh-TW", githubText, {
     failed: "無法恢復存取。Habitat 沒有取代原有的 GitHub 登入。",
     expired: "驗證碼已過期。Habitat 沒有取代原有的 GitHub 登入。",
     changed: "GitHub 登入在這段時間已變更。Habitat 沒有更動它。",
+    wrongAccount:
+      "你選擇了另一個 GitHub 帳號。原有的連線已保留。請使用先前的帳號重試。",
     unknown: "Habitat 無法確認存取是否已恢復。請重新檢查儲存庫。",
   },
 });

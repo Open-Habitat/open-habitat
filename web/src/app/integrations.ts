@@ -303,6 +303,7 @@ export type LoginView<P extends ProviderId | "github" = ProviderId> = {
   /** Microsoft: the organisation the attempt signs in at. */
   tenant_id?: string;
   relogin?: boolean;
+  repository?: string;
   expires_at?: string;
   verification_uri?: string;
   user_code?: string;

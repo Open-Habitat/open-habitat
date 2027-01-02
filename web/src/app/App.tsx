@@ -2013,7 +2013,12 @@ export function App() {
   // repair, which returns to this same page.
   const nativeGitHub = snapshot?.auth?.native_github;
   const githubWarning = githubFault(nativeGitHub?.state, nativeGitHub?.retry);
-  const localGitHub = !syntheticDemo && snapshot?.auth?.provider === "local";
+  const githubBound =
+    signInProvider === "github" || snapshot?.auth?.provider === "github";
+  const localGitHub =
+    !syntheticDemo &&
+    (snapshot?.auth?.provider === "local" ||
+      snapshot?.auth?.provider === "oidc");
   const localGitHubAccount = useLocalGitHubObservation(
     localGitHub &&
       identity &&
@@ -4289,6 +4294,7 @@ export function App() {
   const settingsView = (
     <AccountSettings
       signInProvider={signInProvider}
+      githubBound={githubBound}
       editorIdentity={identity}
       routeSection={settingsSection(route.pathname)}
       routeRow={route.hash.slice(1) || undefined}
@@ -4308,7 +4314,7 @@ export function App() {
       nativeReason={snapshot?.auth?.native_github.reason}
       nativeLogin={snapshot?.auth?.native_github.login}
       nativeScopes={snapshot?.auth?.native_github.scopes}
-      onReconnect={reconnectGitHub}
+      onReconnect={signInProvider === "github" ? reconnectGitHub : undefined}
       onPiSignIn={() => navigate(`${route.pathname}?pi_sign_in=1`)}
       modelSelector={(close, open) => (
         <PiModelSelector
@@ -4838,7 +4844,7 @@ export function App() {
       />
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
-        localSignIn={signInProvider !== "github"}
+        localSignIn={!githubBound}
         github={githubWarning}
         onReconnect={
           !syntheticDemo && signInProvider === "github"
@@ -5239,7 +5245,9 @@ export function App() {
                                     openSettings(
                                       settingsHref("koodipalvelut", "github"),
                                     )
-                                : reconnectGitHub
+                                : signInProvider === "github"
+                                  ? reconnectGitHub
+                                  : undefined
                           }
                         />
                         <SiteAPICapNotice />
@@ -5460,7 +5468,11 @@ export function App() {
                     ? githubWarning
                     : undefined
                 }
-                onReconnect={syntheticDemo ? undefined : reconnectGitHub}
+                onReconnect={
+                  !syntheticDemo && signInProvider === "github"
+                    ? reconnectGitHub
+                    : undefined
+                }
               >
                 <AppShell
                   modeBar={
@@ -5988,7 +6000,10 @@ export function App() {
       route={`${route.pathname}${route.search}`}
       restrictions={nativeGitHub?.restricted_orgs}
       csrf={
-        !syntheticDemo && (signInProvider === "github" || localGitHub)
+        !syntheticDemo &&
+        (signInProvider === "github" ||
+          signInProvider === "oidc" ||
+          localGitHub)
           ? csrf
           : undefined
       }

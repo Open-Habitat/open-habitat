@@ -561,6 +561,7 @@ function typedInto(target: EventTarget | null) {
 
 export function AccountSettings({
   signInProvider,
+  githubBound,
   editorIdentity,
   profile,
   name,
@@ -590,6 +591,7 @@ export function AccountSettings({
   noteProblem,
 }: {
   signInProvider?: "github" | "local" | "oidc";
+  githubBound?: boolean;
   editorIdentity?: string;
   profile?: AccountProfile;
   name?: string;
@@ -1306,6 +1308,8 @@ export function AccountSettings({
         {section === "koodipalvelut" && (
           <CodeHostSettings
             githubSignIn={signInProvider === "github"}
+            githubBound={githubBound}
+            oidcSignIn={signInProvider === "oidc"}
             identity={editorIdentity}
             csrf={csrf}
             nativeState={nativeState}

@@ -68,6 +68,8 @@ const fi = {
       "Koodi vanheni. Habitat ei vaihtanut aiempaa GitHub-kirjautumista.",
     changed:
       "GitHub-kirjautuminen vaihtui sillä välin. Habitat ei vaihtanut sitä uudelleen.",
+    wrongAccount:
+      "Valitsit eri GitHub-tilin. Aiempi GitHub-yhteys säilyi. Yritä uudelleen samalla tilillä kuin aiemmin.",
     unknown:
       "Habitat ei voinut varmistaa, palautuiko pääsy. Tarkista repositorio uudelleen.",
   },
@@ -134,6 +136,8 @@ export const githubText = catalog(
         "The code expired. Habitat did not replace your previous GitHub sign-in.",
       changed:
         "Your GitHub sign-in changed in the meantime. Habitat left it as it was.",
+      wrongAccount:
+        "You chose a different GitHub account. Your previous connection was kept. Try again with the same account as before.",
       unknown:
         "Habitat couldn't tell whether access was restored. Check the repository again.",
     },

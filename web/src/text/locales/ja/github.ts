@@ -60,6 +60,8 @@ export default locale("ja", githubText, {
       "コードの有効期限が切れました。Habitatは以前のGitHubサインインを置き換えていません。",
     changed:
       "その間にGitHubサインインが変更されました。Habitatはそれを変更していません。",
+    wrongAccount:
+      "別のGitHubアカウントが選ばれました。以前の接続はそのままです。同じアカウントでもう一度お試しください。",
     unknown:
       "アクセスが復旧したか確認できませんでした。リポジトリをもう一度確認してください。",
   },

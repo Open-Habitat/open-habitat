@@ -50,6 +50,8 @@ export default locale("zh-CN", githubText, {
     failed: "未能恢复访问。Habitat 没有替换原来的 GitHub 登录。",
     expired: "验证码已过期。Habitat 没有替换原来的 GitHub 登录。",
     changed: "GitHub 登录在此期间发生了变化。Habitat 没有更改它。",
+    wrongAccount:
+      "你选择了另一个 GitHub 账号。原有连接已保留。请用之前的账号重试。",
     unknown: "Habitat 无法确认访问是否已恢复。请重新检查仓库。",
   },
 });

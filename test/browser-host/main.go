@@ -38,8 +38,10 @@ import (
 	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/nativegh"
 	"github.com/open-habitat/open-habitat/internal/procreader"
 	"github.com/open-habitat/open-habitat/internal/siterules"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/testgitenv"
 	"github.com/open-habitat/open-habitat/internal/testoidc"
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -360,6 +362,19 @@ esac
 	}
 	var clock atomic.Int64
 	var localSeconds atomic.Int64
+	now := func() time.Time {
+		return time.Now().Add(time.Duration(clock.Load())*time.Hour + time.Duration(localSeconds.Load())*time.Second)
+	}
+	var oidcFixture *testoidc.Provider
+	oidcGitHub := os.Getenv("BROWSER_HOST_OIDC_GITHUB")
+	if oidcSignIn {
+		oidcFixture = testoidc.New("", now)
+		defer oidcFixture.Server.Close()
+		if oidcGitHub == "fresh" {
+			identities[0].Provider = subject.ProviderOIDC
+			identities[0].Subject = subject.NewOIDC(oidcFixture.Issuer, "synthetic-subject")
+		}
+	}
 	paths := map[string]string{}
 	histories := map[string]string{}
 	peers := map[string]int{}
@@ -617,12 +632,28 @@ esac
 			return "usable"
 		}
 		githubHost := fixtureGitHubCodeHost(home, repoRoot, cfg.Provider)
+		var renewal *nativegh.CodeHost
 		if githubHost != nil {
 			mux.Handle(daemon.RepoCatalogPath, daemon.LocalGitHubCatalog(cfg, trusted, githubHost))
 			mux.Handle(daemon.RepoLookupPath, daemon.LocalGitHubLookup(cfg, trusted, githubHost))
 		} else {
 			mux.Handle(daemon.RepoCatalogPath, daemon.RepoCatalogHandlerWithFixtureGH(cfg, trusted, ghProgram, home))
-			mux.Handle(daemon.RepoLookupPath, daemon.RepoLookupHandlerWithFixtureGH(cfg, trusted, ghProgram, home))
+			if oidcGitHub == "migrated" && cfg.Subject == "42" {
+				program := filepath.Join(repoRoot, "test/browser-host/gh-fixture.sh")
+				if err := seedMigratedGitHub(home); err != nil {
+					log.Fatal(err)
+				}
+				migrated := nativegh.NewFixtureCodeHost(home, program)
+				adapter, err := nativegh.New(home, cfg.Subject, nil, nil)
+				if err != nil {
+					log.Fatal(err)
+				}
+				migrated.SetSiteAdapter(adapter)
+				mux.Handle(daemon.RepoLookupPath, daemon.RepoLookupHandlerWithFixtureGH(cfg, trusted, program, home, migrated))
+				renewal = migrated
+			} else {
+				mux.Handle(daemon.RepoLookupPath, daemon.RepoLookupHandlerWithFixtureGH(cfg, trusted, ghProgram, home))
+			}
 		}
 		mux.Handle(daemon.GitIdentityPath, daemon.GitIdentityHandlerWithFixturePrograms(cfg, trusted, home, ghProgram, "/usr/bin/git"))
 		if giteaServer != nil {
@@ -639,6 +670,9 @@ esac
 			integrations.WithMailAccounts(func() bool { return siterules.MailAccountsAllowed(readRules()) }),
 			integrations.WithMicrosoftCeiling(func() siterules.MicrosoftLevel { return siterules.MicrosoftCeiling(readRules()) }),
 			integrations.WithGitHubCodeHost(githubHost),
+		}
+		if renewal != nil {
+			catalogOptions = append(catalogOptions, daemon.GitHubRenewalOption(cfg.Provider, renewal))
 		}
 		nativePin := m.Subject == identities[0].Subject && microsoftPinFixtureEnabled()
 		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, nativePin, catalogOptions...)
@@ -1038,18 +1072,16 @@ esac
 	rulesBroker.Store(broker)
 	var localBroker *localFixtureBroker
 	gatewayBroker := gateway.Broker(broker)
-	now := func() time.Time {
-		return time.Now().Add(time.Duration(clock.Load())*time.Hour + time.Duration(localSeconds.Load())*time.Second)
-	}
 	if localSignIn {
 		localBroker = &localFixtureBroker{fixtureBroker: broker, now: now}
 		gatewayBroker = localBroker
 	}
-	var oidcFixture *testoidc.Provider
-	if oidcSignIn {
-		oidcFixture = testoidc.New("", now)
-		defer oidcFixture.Server.Close()
+	if oidcSignIn && oidcGitHub != "fresh" {
 		broker.created["42"] = true
+	}
+	if oidcGitHub == "fresh" {
+		broker.access.runtime[identities[0].Subject] = "admitted"
+		broker.access.unbound[identities[0].Subject] = true
 	}
 	localRandom := &localFixtureRandom{}
 	var currentAuth atomic.Pointer[gateway.Auth]
@@ -1074,7 +1106,10 @@ esac
 		if oidcFixture != nil {
 			cfg.SignIn, cfg.ClientID, cfg.ClientSecret, cfg.CallbackURL = gateway.SignInOIDC, "", "", ""
 			provider = nil
-			cfg.OIDC = &gateway.OIDCConfig{Issuer: oidcFixture.Issuer, ClientID: testoidc.ClientID, ClientSecret: testoidc.ClientSecret, OrganisationRestricted: true, MigrationEmails: map[string]string{"42": "alice@example.invalid"}}
+			cfg.OIDC = &gateway.OIDCConfig{Issuer: oidcFixture.Issuer, ClientID: testoidc.ClientID, ClientSecret: testoidc.ClientSecret, OrganisationRestricted: true}
+			if oidcGitHub != "fresh" {
+				cfg.OIDC.MigrationEmails = map[string]string{"42": "alice@example.invalid"}
+			}
 			oidcHTTP = oidcFixture.Client()
 		}
 		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Multiplayer: true, ServerCensus: true, ServerCensusSiteFixture: census.enabled, ServerCensusSource: func(context.Context) (procreader.Snapshot, error) {
@@ -1108,7 +1143,7 @@ esac
 	var edgeHoldHead atomic.Bool
 	delayReply := replyDelayFromEnv()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/fixture/github-approve" && localBroker != nil && r.Method == http.MethodPost {
+		if r.URL.Path == "/fixture/github-approve" && (localBroker != nil || oidcGitHub != "") && r.Method == http.MethodPost {
 			githubFixture(w, r, tmp, webDir, broker)
 			return
 		}

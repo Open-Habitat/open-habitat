@@ -530,9 +530,10 @@ for (const outcome of [
       provider: "github",
       relogin: true,
       attempt_id,
+      repository,
     };
     const code = "ABCD-1234";
-    let state: "device_code" | "completed" | "failed" | "none" = "device_code";
+    let state: "device_code" | "completed" | "failed" | "none" = "none";
     let lookedUp = 0;
     let started = 0;
     let cancelled = 0;
@@ -576,6 +577,7 @@ for (const outcome of [
             repository,
           });
           started++;
+          state = "device_code";
         } else if (request.method() === "DELETE") {
           expect(request.postDataJSON()).toEqual({
             action: "cancel",

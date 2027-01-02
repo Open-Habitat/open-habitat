@@ -41,10 +41,12 @@ export type LocalGitHubAccount = GitHubCodeHost | null | "failed" | undefined;
 export function LocalGitHubSettings({
   csrf,
   observation,
+  allowDisconnect = true,
   onAccount,
 }: {
   csrf: string;
   observation: LocalGitHubAccount;
+  allowDisconnect?: boolean;
   onAccount: (account: LocalGitHubAccount) => void;
 }) {
   const t = useText(localGitHubText);
@@ -323,22 +325,24 @@ export function LocalGitHubSettings({
                   : t.loading}
           </span>
         </div>
-        <div className="s-val">
-          <ControlButton
-            size="row"
-            variant={login ? "secondary" : "primary"}
-            data-testid="local-github-action"
-            isDisabled={!account && !readFailed}
-            onPress={() => {
-              if (login)
-                setFlow({ kind: "disconnect", generation: login.generation });
-              else if (account) setFlow({ kind: "consent" });
-              else void sync(begin());
-            }}
-          >
-            {login ? t.disconnect : readFailed ? t.retry : t.connect}
-          </ControlButton>
-        </div>
+        {(!login || allowDisconnect) && (
+          <div className="s-val">
+            <ControlButton
+              size="row"
+              variant={login ? "secondary" : "primary"}
+              data-testid="local-github-action"
+              isDisabled={!account && !readFailed}
+              onPress={() => {
+                if (login)
+                  setFlow({ kind: "disconnect", generation: login.generation });
+                else if (account) setFlow({ kind: "consent" });
+                else void sync(begin());
+              }}
+            >
+              {login ? t.disconnect : readFailed ? t.retry : t.connect}
+            </ControlButton>
+          </div>
+        )}
       </div>
       {flow && (
         <ModalOverlay

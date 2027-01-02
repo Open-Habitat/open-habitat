@@ -344,6 +344,8 @@ function GitHubWorkflowRow({
 
 export function CodeHostSettings({
   githubSignIn = true,
+  githubBound = githubSignIn,
+  oidcSignIn,
   identity,
   csrf,
   nativeState,
@@ -356,6 +358,8 @@ export function CodeHostSettings({
   onNewWorkspace,
 }: {
   githubSignIn?: boolean;
+  githubBound?: boolean;
+  oidcSignIn?: boolean;
   /** The signed-in person, whose preferences hold the workflow opt-in. */
   identity?: string;
   csrf?: string;
@@ -447,7 +451,7 @@ export function CodeHostSettings({
   // The workflow row and the scope chips need a working login: only then
   // does the host read the token's scopes.
   const connected = nativeState === "connected" && nativeScopes !== undefined;
-  const githubWorkspaceState = githubSignIn
+  const githubWorkspaceState = githubBound
     ? nativeState
     : localObservation !== "failed"
       ? localObservation?.state
@@ -504,15 +508,16 @@ export function CodeHostSettings({
             warning={orgWarning(r.owner, r.restriction, r.reconnect_repository)}
           />
         ))}
-      {!githubSignIn && csrf && (
+      {!githubBound && csrf && (
         <LocalGitHubSettings
           key={`${identity}:${csrf}`}
           csrf={csrf}
           observation={localObservation}
+          allowDisconnect={!oidcSignIn}
           onAccount={onLocalAccount}
         />
       )}
-      {githubSignIn && (
+      {githubBound && (
         <Surface pad="none" divided className="s-card">
           <div
             className="s-row s-marked"
@@ -555,7 +560,7 @@ export function CodeHostSettings({
               </p>
             )}
           </div>
-          {connected && (
+          {githubSignIn && connected && (
             <GitHubWorkflowRow
               identity={identity}
               csrf={csrf}
@@ -563,7 +568,7 @@ export function CodeHostSettings({
               onReconnect={onReconnect}
             />
           )}
-          {nativeState === "connected" && (
+          {githubSignIn && nativeState === "connected" && (
             <div className="s-row" data-testid="github-footer">
               <ScopeChips scopes={nativeScopes ?? null} />
               <div className="s-val">

@@ -24,7 +24,16 @@ import {
 import { controlGitHubLogin, type LoginView, readLogin } from "./integrations";
 import { githubReadSignal } from "./localGitHubObservation";
 
-type RenewalFailure = "failed" | "expired" | "changed" | "unknown";
+type RenewalFailure =
+  | "failed"
+  | "expired"
+  | "changed"
+  | "wrongAccount"
+  | "unknown";
+
+function isPending(view: LoginView<"github">) {
+  return view.state === "starting" || view.state === "device_code";
+}
 const Renewal = createContext<{
   start?: (repository: string) => void;
   restrictions?: readonly GitHubRestriction[];
@@ -135,22 +144,40 @@ export function GitHubRenewal({
     };
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      let next = await controlGitHubLogin(
-        csrf,
-        undefined,
-        AbortSignal.timeout(12000),
-        repository,
-      );
-      if (next.relogin !== true || !next.attempt_id) return fail("unknown");
+      const read = () => readLogin(githubReadSignal(signal), "github");
+      const matches = (view: LoginView<"github">) =>
+        view.relogin === true &&
+        view.repository === repository &&
+        !!view.attempt_id;
+      const previous = await read();
+      if (signal.aborted) return;
+      let next = previous;
+      if (isPending(previous)) {
+        if (!matches(previous)) return fail("unknown");
+      } else {
+        try {
+          next = await controlGitHubLogin(
+            csrf,
+            undefined,
+            AbortSignal.timeout(12000),
+            repository,
+          );
+        } catch {
+          // A lost POST reply (or a second tab winning admission) is not
+          // permission to start again. Read only our session's new attempt.
+          next = await read();
+          if (next.attempt_id === previous.attempt_id) return fail("unknown");
+        }
+      }
+      if (!matches(next)) return fail("unknown");
       id = next.attempt_id;
       if (signal.aborted) return;
-      while (next.state === "starting" || next.state === "device_code") {
+      while (isPending(next)) {
         setFlow({ kind: "device", repository, attempt: next });
         await new Promise((resolve) => window.setTimeout(resolve, 850));
         if (signal.aborted) return;
-        next = await readLogin(githubReadSignal(signal), "github");
-        if (next.attempt_id !== id || next.relogin !== true)
-          return fail("unknown");
+        next = await read();
+        if (next.attempt_id !== id || !matches(next)) return fail("unknown");
       }
       if (next.state === "failed") {
         id = undefined;
@@ -159,7 +186,9 @@ export function GitHubRenewal({
             ? "expired"
             : next.failure === "sign_in_changed"
               ? "changed"
-              : "failed",
+              : next.failure === "account_mismatch"
+                ? "wrongAccount"
+                : "failed",
         );
       }
       if (next.state !== "completed") return fail("unknown");
