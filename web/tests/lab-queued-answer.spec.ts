@@ -80,8 +80,10 @@ test("@lab a queued answer lowers the question row until the answer is withdrawn
   await expect(rowIn("yours")).toHaveCount(0);
   expect(await queued()).toBe(2);
 
-  // Taking the answer back out of the queue returns the row to Your turn.
-  await page.getByTestId("composer-restore-queue").click();
+  // Taking the answer back out of the queue with the field's arrow returns
+  // the row to Your turn, as the card's button does.
+  await field.focus();
+  await field.press("ArrowUp");
   await expect(page.getByTestId("composer-queue")).toHaveCount(0);
   await expect(rowIn("yours")).toBeVisible();
   await expect(rowIn("running")).toHaveCount(0);

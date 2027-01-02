@@ -86,7 +86,7 @@ const fi = {
     query ? `Ei osumia haulle “${query}”.` : "Ei osumia.",
   waitingForAgent: "Odottaa agenttia",
   restoreTip:
-    "Ottaa viestit pois agentin jonosta ja palauttaa ne kenttään muokattavaksi. Jo toimitettua ohjausta ei voi ottaa takaisin.",
+    "Ottaa viestit pois agentin jonosta ja palauttaa ne kenttään muokattavaksi (↑ tyhjässä kentässä). Jo toimitettua ohjausta ei voi ottaa takaisin.",
   restore: "Palauta kenttään",
   atNextStep: "seuraavassa välivaiheessa",
   messageQueue: "Viestijono",
@@ -200,7 +200,7 @@ export const composerText = catalog(fi, {
   noMatches: (query) => (query ? `No matches for “${query}”.` : "No matches."),
   waitingForAgent: "Waiting for the agent",
   restoreTip:
-    "Takes the messages out of the agent's queue and puts them back in the field to edit. A steer already delivered cannot be taken back.",
+    "Takes the messages out of the agent's queue and puts them back in the field to edit (↑ in an empty field). A steer already delivered cannot be taken back.",
   restore: "Back to the field",
   atNextStep: "at the next step",
   messageQueue: "Message queue",

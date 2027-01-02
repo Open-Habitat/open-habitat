@@ -5294,7 +5294,7 @@ function BrowserConversationContent({
         stuckSteeringCount,
         onRestoreQueue: hasQueuedClarification
           ? undefined
-          : () => void clearNativeQueue(),
+          : () => clearNativeQueue(),
         restoreAvailability: queueRestoreAvailability,
         shell: composerShell,
         stopState:

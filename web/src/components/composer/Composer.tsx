@@ -659,7 +659,7 @@ export function Composer({
   /** Keep the host Stop control in place while its status is rechecked. */
   recheckingStop?: "agent" | "unsent";
   /** Takes Pi's queued messages back into the field. */
-  onRestoreQueue?: () => void;
+  onRestoreQueue?: () => void | Promise<void>;
   restoreAvailability?: Availability;
   /** `!` commands; without it a leading `!` is ordinary text. */
   shell?: ComposerShell;
@@ -1687,6 +1687,35 @@ export function Composer({
           : t.sendTip);
 
   // ---- keys ----
+  const restoreInFlight = useRef(false);
+  const restoreQueue = useCallback(() => {
+    if (
+      !onRestoreQueue ||
+      restoreAvailability.state !== "enabled" ||
+      restoreInFlight.current
+    )
+      return;
+    restoreInFlight.current = true;
+    let result: void | Promise<void>;
+    try {
+      result = onRestoreQueue();
+    } catch (error) {
+      restoreInFlight.current = false;
+      throw error;
+    }
+    if (result && typeof result.then === "function")
+      void result.then(
+        () => {
+          restoreInFlight.current = false;
+        },
+        () => {
+          restoreInFlight.current = false;
+        },
+      );
+    else restoreInFlight.current = false;
+  }, [onRestoreQueue, restoreAvailability.state]);
+  const queuedWaiting =
+    (queue?.steering.length ?? 0) + (queue?.followUp.length ?? 0) > 0;
   const onFieldKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const mod = isMac ? e.metaKey : e.ctrlKey;
     if (
@@ -1745,10 +1774,9 @@ export function Composer({
         return accept(sel < 0 ? Math.max(0, flat.findIndex(pickable)) : sel);
       }
     }
-    // Both recall arrows stay at offset zero, leaving ordinary cursor moves
+    // The recall arrows stay at offset zero, leaving ordinary cursor moves
     // (including movement between wrapped lines) to the textarea.
     if (
-      readPrompt &&
       !open &&
       !dictationBusy &&
       !resolving &&
@@ -1763,7 +1791,19 @@ export function Composer({
       (e.key === "ArrowUp" || e.key === "ArrowDown")
     ) {
       const up = e.key === "ArrowUp";
-      if (recalled || (up && value === "")) {
+      // A waiting message is the one the person means: take it back as the
+      // queue card's button does, even when the daemon has just taken it and
+      // the card is still on screen for a moment. Never fall through to a
+      // history copy in that same press.
+      if (up && !recalled && value === "" && queuedWaiting) {
+        e.preventDefault();
+        if (restoreAvailability.state === "enabled") {
+          onActivity?.();
+          restoreQueue();
+        }
+        return;
+      }
+      if (readPrompt && (recalled || (up && value === ""))) {
         const prompt = readPrompt(recalled?.key, up ? -1 : 1);
         if (recalled || prompt) {
           e.preventDefault();
@@ -2052,7 +2092,7 @@ export function Composer({
               className="ah-cq-restore"
               title={t.restoreTip}
               disabled={restoreAvailability.state !== "enabled"}
-              onClick={onRestoreQueue}
+              onClick={restoreQueue}
             >
               <Icon name="restore" />
               <span>{t.restore}</span>

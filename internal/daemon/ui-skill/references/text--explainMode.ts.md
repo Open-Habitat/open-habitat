@@ -1978,7 +1978,7 @@ const fi = {
     V01: {
       name: "Viesti agentille",
       lead: "Kirjoita, mitä haluat agentin tekevän; Enter lähettää, Shift+Enter tekee uuden rivin.",
-      know: "Luonnos säilyy tällä välilehdellä, vaikka vaihdat keskustelua.",
+      know: "Luonnos säilyy tällä välilehdellä, vaikka vaihdat keskustelua. Tyhjässä kentässä ↑ palauttaa odottavat viestit muokattaviksi.",
     },
     V02: {
       name: "Liitä",
@@ -5843,7 +5843,7 @@ export const explainModeText = catalog(
       V01: {
         name: "Message to the agent",
         lead: "Write what you want the agent to do; Enter sends, Shift+Enter starts a new line.",
-        know: "The draft stays in this tab even if you switch conversations.",
+        know: "The draft stays in this tab even if you switch conversations. In an empty field, ↑ brings waiting messages back to edit.",
       },
       V02: {
         name: "Attach",

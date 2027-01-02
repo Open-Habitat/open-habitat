@@ -1125,6 +1125,17 @@ const stopAgent = (page: Page) =>
   page
     .getByTestId("composer-stop")
     .and(page.locator('[data-stop-target="agent"]'));
+/// A turn held by pi-visual-hold without the slow-model sleeps.
+async function heldTurn(page: Page) {
+  await openWorkspace(page);
+  await startEmptyConversation(page);
+  await expect(page).toHaveURL(/conversation=pi:/);
+  const id = conversationId(page);
+  await editor(page).fill("työ");
+  await send(page).click();
+  await expect(stopAgent(page)).toBeVisible();
+  return id;
+}
 async function steer(page: Page, text: string) {
   await editor(page).fill(text);
   await page
@@ -1154,6 +1165,91 @@ async function stoppedQuietly(page: Page, id: string, text: string) {
   await page.waitForTimeout(1500);
   return (await nativeUserTexts(page, id)).filter((t) => t === text).length;
 }
+
+test("@queued-send arrow up takes steering and follow-up back to edit and sends once", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await scenario(page, "pi-visual-hold");
+  const id = await heldTurn(page);
+  const steerText = "ohjaus takaisin";
+  const followText = "jatko takaisin";
+  await steer(page, steerText);
+  await editor(page).fill(followText);
+  await editor(page).press("Alt+Enter");
+  await expect(editor(page)).toHaveValue("");
+  const queue = page.getByTestId("composer-queue");
+  await expect(queue.getByRole("listitem")).toHaveCount(2);
+  await expect(queue.getByTestId("composer-restore-queue")).toBeEnabled({
+    timeout: 15000,
+  });
+  await editor(page).focus();
+  await editor(page).press("ArrowUp");
+  await expect(editor(page)).toHaveValue(`${steerText}\n\n${followText}`);
+  await expect(queue).toHaveCount(0);
+  // The queue's action is the button's: edit the returned text and send once.
+  const edited = "muokattu ohjaus";
+  await editor(page).fill(edited);
+  await editor(page).press("Enter");
+  await expect(editor(page)).toHaveValue("");
+  await scenario(page, "ready");
+  await expect(
+    page.getByText(`Selvä. Kysyit: "${edited}".`, { exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  const native = await nativeUserTexts(page, id);
+  expect(native.filter((t) => t === edited)).toHaveLength(1);
+  expect(native).not.toContain(steerText);
+  expect(native).not.toContain(followText);
+  // With the queue empty, arrow up recalls earlier messages as before.
+  await editor(page).fill("");
+  await editor(page).press("ArrowUp");
+  await expect(editor(page)).toHaveValue(edited);
+});
+
+test("@queued-send arrow up does not recall a copy when the agent takes the message just before the press", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await scenario(page, "pi-visual-hold");
+  const id = await heldTurn(page);
+  const text = "juuri perille ehtinyt";
+  await steer(page, text);
+  const queue = page.getByTestId("composer-queue");
+  await expect(queue.getByRole("listitem")).toHaveCount(1);
+  await expect(queue.getByTestId("composer-restore-queue")).toBeEnabled({
+    timeout: 15000,
+  });
+  let clears = 0;
+  await page.route(
+    `**/api/v1/conversations/${id.slice(3)}/clear_queue`,
+    async (route) => {
+      clears++;
+      // The agent receives the queued message before the restore reaches
+      // the daemon, while the card is still on screen at the press.
+      expect(
+        (await page.request.get("/fixture/scenario?value=ready")).ok(),
+      ).toBe(true);
+      await expect
+        .poll(
+          async () =>
+            (await nativeUserTexts(page, id)).filter((t) => t === text).length,
+          { timeout: 30000 },
+        )
+        .toBe(1);
+      await route.continue();
+    },
+  );
+  await editor(page).focus();
+  await editor(page).press("ArrowUp");
+  await expect.poll(() => clears).toBe(1);
+  await expect(editor(page)).toHaveValue("");
+  await expect(queue).toHaveCount(0);
+  await expect.poll(async () => (await status(page, id)).state).toBe("idle");
+  expect(
+    (await nativeUserTexts(page, id)).filter((t) => t === text),
+  ).toHaveLength(1);
+});
 
 test("@queued-send a queued follow-up never duplicates the preceding reply at turn end", async ({
   page,

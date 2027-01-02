@@ -76,7 +76,7 @@ export default locale("zh-TW", composerText, {
     query ? `沒有符合「${query}」的結果。` : "沒有符合的結果。",
   waitingForAgent: "正在等待代理",
   restoreTip:
-    "從代理的佇列中取出訊息，放回輸入框供你編輯。已送達的引導訊息無法收回。",
+    "從代理的佇列中取出訊息，放回輸入框供你編輯（輸入框為空時按↑也可以）。已送達的引導訊息無法收回。",
   restore: "放回輸入框",
   atNextStep: "在下一個步驟",
   messageQueue: "訊息佇列",

@@ -711,6 +711,114 @@ describe("prompt recall", () => {
     fireEvent.keyDown(el, { key: "Enter" });
     expect(send).toHaveBeenCalledExactlyOnceWith(prompts[1].text);
   });
+
+  it("takes a waiting queue back with the card's action instead of recalling history", async () => {
+    const restore = vi.fn();
+    const read = vi.fn(readPrompt);
+    const props = {
+      ...base,
+      value: "",
+      activity: "working" as const,
+      queue: { steering: ["Ohje"], followUp: ["Jatko"] },
+      onRestoreQueue: restore,
+      readPrompt: read,
+    };
+    const view = render(<Composer {...props} />);
+    const el = field(view);
+    expect(up(el)).toBe(false);
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    expect(el.value).toBe("");
+    // Arrow down is not the restore gesture.
+    expect(down(el)).toBe(true);
+    expect(restore).toHaveBeenCalledTimes(1);
+    // With a draft, an open list, a modifier or composition, nothing changes.
+    view.rerender(<Composer {...props} value="Oma luonnos" />);
+    up(field(view));
+    expect(restore).toHaveBeenCalledTimes(1);
+    view.rerender(<Composer {...props} value="" />);
+    const fieldEl = field(view);
+    expect(fireEvent.keyDown(fieldEl, { key: "ArrowUp", shiftKey: true })).toBe(
+      true,
+    );
+    expect(
+      fireEvent.keyDown(fieldEl, { key: "ArrowUp", isComposing: true }),
+    ).toBe(true);
+    expect(restore).toHaveBeenCalledTimes(1);
+    const src = sources();
+    view.rerender(<Composer {...props} value="" sources={src} />);
+    fireEvent.click(view.getByTestId("command-palette"));
+    await waitFor(() => expect(view.getByRole("listbox")).toBeTruthy());
+    up(field(view));
+    expect(restore).toHaveBeenCalledTimes(1);
+    // The card and the key share the one action.
+    view.rerender(<Composer {...props} value="" />);
+    view.getByTestId("composer-restore-queue").click();
+    expect(restore).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes the disabled or in-flight restore once and never falls back to history", async () => {
+    let finish!: () => void;
+    const restore = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const read = vi.fn(readPrompt);
+    const props = {
+      ...base,
+      value: "",
+      activity: "working" as const,
+      queue: { steering: [], followUp: ["Jatko"] },
+      onRestoreQueue: restore,
+      readPrompt: read,
+    };
+    const view = render(
+      <Composer
+        {...props}
+        restoreAvailability={{ state: "disabled", reason: "Odota." }}
+      />,
+    );
+    up(field(view));
+    expect(restore).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    view.rerender(<Composer {...props} />);
+    const el = field(view);
+    up(el);
+    up(el);
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    // Even if the queue is still drawn while the write is answered, a press
+    // neither repeats it nor recalls a copy.
+    view.rerender(<Composer {...props} />);
+    up(field(view));
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => finish());
+    up(field(view));
+    expect(restore).toHaveBeenCalledTimes(2);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("does not recall history in place of a disabled queue restore", () => {
+    const read = vi.fn(readPrompt);
+    const view = render(
+      <Composer
+        {...base}
+        value=""
+        activity="working"
+        queue={{ steering: ["Ohje"], followUp: [] }}
+        onRestoreQueue={undefined}
+        readPrompt={read}
+      />,
+    );
+    expect(up(field(view))).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+    view.rerender(<Composer {...base} value="" readPrompt={read} />);
+    expect(up(field(view))).toBe(false);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("composer built-ins and unmatched commands", () => {

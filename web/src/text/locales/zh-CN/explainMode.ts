@@ -1877,7 +1877,7 @@ export default locale("zh-CN", explainModeText, {
     V01: {
       name: "给智能体的消息",
       lead: "写下你希望智能体做什么；Enter发送，Shift+Enter换行。",
-      know: "即使切换到其他对话，草稿也会保留在此标签页中。",
+      know: "即使切换到其他对话，草稿也会保留在此标签页中。输入框为空时按↑，可将等待中的消息取回编辑。",
     },
     V02: {
       name: "添加附件",

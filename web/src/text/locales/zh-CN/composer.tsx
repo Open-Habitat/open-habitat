@@ -76,7 +76,7 @@ export default locale("zh-CN", composerText, {
     query ? `没有与“${query}”匹配的结果。` : "没有匹配的结果。",
   waitingForAgent: "正在等待智能体",
   restoreTip:
-    "从智能体的队列中取出消息，并放回输入框供你编辑。已经送达的引导消息无法撤回。",
+    "从智能体的队列中取出消息，并放回输入框供你编辑（输入框为空时按↑也可以）。已经送达的引导消息无法撤回。",
   restore: "放回输入框",
   atNextStep: "在下一步骤",
   messageQueue: "消息队列",

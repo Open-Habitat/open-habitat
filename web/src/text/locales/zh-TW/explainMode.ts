@@ -1880,7 +1880,7 @@ export default locale("zh-TW", explainModeText, {
     V01: {
       name: "給代理的訊息",
       lead: "寫下你希望代理做什麼；按Enter傳送，按Shift+Enter換行。",
-      know: "即使切換到其他對話，草稿仍會保留在這個分頁中。",
+      know: "即使切換到其他對話，草稿仍會保留在這個分頁中。輸入框為空時按↑，可將等待中的訊息取回編輯。",
     },
     V02: {
       name: "加入附件",
