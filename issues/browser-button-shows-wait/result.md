@@ -1,5 +1,19 @@
 # Miten odotus tavoittaa toista keskustelua lukevan?
 
+## Toteutettu: kohdistin kirjoittaa sanan
+
+0.7.0:n lippu on korvattu selaimen omalla ikkunalla sen huomiotilassa. Se näkyy reunassa, puhelimen valikossa, keskustelun rivillä ja otsikossa, ja tekstikatalogit vaativat, että jokaisen kielen odottava teksti alkaa paikan omalla nimellä. Kohdistin lukee yhtä aikataulua: ikkuna nousee huomiotilaan, pisteistä tulee huutomerkki, pohja ja väri tulevat, nimi ja kuvake tekevät tilaa liikuttamatta naapureita, ja kohdistin kirjoittaa sanan tasaisesti, välähtää kerran ja lähtee. Japani ja kiina tulevat sanoittain; paluu pyyhkii sanan lopusta alkuun ja palauttaa kuvakkeen pisteiksi. Rivi ja otsikko tulevat Siirrolla valmiilla kuvakkeella.
+
+Kesken kääntyvä liike jatkuu siitä, mikä on näkyvissä, eikä toinen pyyntö käynnistä uudelleen jo käynnissä olevaa aikaa. Jo ladattaessa odottava pyyntö ja vähennetty liike näyttävät valmiin tilan ilman liikettä. Ruudunlukija kuulee tilan kerran saavutettavana nimenä ja ilmoituksena, ei yksittäisinä kirjaimina.
+
+**Näyttö:** Tyypit, Biome, kielikatalogit, komponenttitestit ja uusi selainliikkeen spec sekä vanhat lipun tekstit ja valitsimet tarkistaneet specit. Hetket 0, 300, 820, 1080, 1400, 1620, 1820, 2060 ja 2220 ms sekä lepo molempiin suuntiin, vaaleana ja tummana, 1280 ja 390 px:n leveydellä ja niiden arkki ovat hakemistossa `~/.local/state/oh-conductor/day-0102/browser-wait/`; lasketut paikat, koot ja tyylit vastaavat prototyyppiä (390 px:n rivillä sana on 1 px korkeampi ympäröivän rivin leveyseron vuoksi).
+
+**Katselmus:** Astra (`/llm-review`, löytäjä `25470080ec8a463f8fbd55d430ad9ded` ja koko diffin jatko `4f5220b76c4641109102d4920027afd5`) löysi viisi todellista kohtaa: paluusanan sijainti, keskiliikkeen kääntyminen, palautetun rivimerkin saapuminen, liikkeen testin valitsin ja keskeytyvän otsikkomerkin välähdys. Kaikki korjattiin ja tarkistettiin paikallisesti; havainnot ja korjaukset ovat `history/review-browser-wait.md`-tiedostossa.
+
+### Changelog
+
+- The browser's waiting button now uses its own window icon in attention form and types the waiting word with a caret; the sidebar row and conversation header arrive with Siirto. The old static flag is gone, including its texts in every interface language.
+
 ## Kierros 6: sana kirjoitetaan
 
 [Kokeilu, tarkat ajat ja video-ohjaus](../../design-system/prototypes/rounds/2027-01-02-browser-wait-6/NOTES.md). Paina **Toista**, sitten **Puolet hitaammin ½×** ja **Agentti jatkaa**. Katso lopuksi **Sovellus** viestiä lukiessasi.
