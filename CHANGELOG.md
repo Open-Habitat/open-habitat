@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- After you clone a repository in the terminal, open it from **New workspaces** in the sidebar or from its marked button in a new conversation. The marks go away after you send the first message.
+
 ### Fixed
 
 - The dictation shortcut works again when you’re answering an agent’s open question. The workspace icon field still doesn’t take over the shortcut.
