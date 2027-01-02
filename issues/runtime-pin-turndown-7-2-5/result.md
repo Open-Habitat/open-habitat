@@ -1,7 +1,5 @@
-# Result: deferred until the next page-reader release
+# Result: keep 7.2.0
 
-Turndown 7.2.5 is still the npm `latest` release. The product now pins page-reader 0.2.0 (the research used 0.1.0), but the 0.2.0 release still depends on Turndown 7.2.0 exactly and resolves the browser build from inside its own package. Neither pin changed here. The issue stays open.
+npm still lists 7.2.5 (November 4, 2026) as latest. The [upstream releases](https://github.com/mixmark-io/turndown/releases) and this issue's research cover 7.2.1–7.2.5: better indentation for multi-digit lists, less newline-trimming overhead, better escaping of Markdown links and images, a reverted PRE normalization, and cheaper string assembly.
 
-## Decisions for later review
-
-- Raise Turndown in the next upstream page-reader release, then raise both product pins and verify browser extraction and consumer resolution. A root-only bump would retain the old copy for `read_page`. A product-local override could force the change, but Habitat maintains the reader and can test and publish the intended dependency at its source instead.
+The current page reader is 0.2.0 (also the latest upstream release), not the 0.1.0 examined in the initial research. Its published dependency, as recorded in the lock, is still exactly 7.2.0. Raising the root pin would install 7.2.5 beside a nested 7.2.0 and leave the browser extractor unchanged. Update and test the reader's dependency before raising the product pins together. No override or user-visible change was made.
