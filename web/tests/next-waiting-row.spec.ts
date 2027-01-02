@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser, TestInfo } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
+import { apiReply } from "./api-reply";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
@@ -22,14 +23,10 @@ async function send(page: Page, text: string) {
 }
 async function sendSettled(page: Page, text: string) {
   const id = conversationNow(page)?.replace(/^pi:/, "");
-  const accepted = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      response.url().endsWith(`/conversations/${id}/send`) &&
-      response.ok(),
-  );
+  if (!id) throw new Error("missing conversation identity");
+  const accepted = apiReply(page, "POST", `/api/v1/conversations/${id}/send`);
   await send(page, text);
-  await accepted;
+  expect((await accepted).ok()).toBe(true);
   // Empty conversations also occupy Your turn and offer Not now. Neither
   // proves that this send's reply has arrived and can be dismissed.
   await expect
@@ -38,11 +35,13 @@ async function sendSettled(page: Page, text: string) {
         const response = await page.request.get(
           `/api/v1/conversations/${id}/status`,
         );
+        expect(response.ok()).toBe(true);
         return (await response.json()).turn_settled?.state;
       },
       { timeout: 25000 },
     )
     .toBe("settled");
+  await expect(page.getByTestId("stage-reply").last()).toContainText(text);
 }
 async function create(page: Page) {
   await openWorkspacePage(page, "ordinary-dir");

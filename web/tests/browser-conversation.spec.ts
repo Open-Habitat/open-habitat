@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { apiReply } from "./api-reply";
 import { archiveFromHeader } from "./archive-proof";
 import {
   expectHeaderRow,
@@ -1822,14 +1823,15 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   // Creation invalidates the native catalog asynchronously. Start a new page
   // from its current snapshot cursor before warming both retained controllers,
   // so those creation events cannot be mistaken for route-caused reads.
-  const catalogReady = (id: string) =>
-    page
-      .waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname ===
-            `/api/v1/conversations/${id.slice(3)}/commands` && response.ok(),
-      )
-      .then((response) => response.finished());
+  const catalogReady = async (id: string) => {
+    const reply = await apiReply(
+      page,
+      "GET",
+      `/api/v1/conversations/${id.slice(3)}/commands`,
+    );
+    expect(reply.ok()).toBe(true);
+    expect(await reply.finished()).toBeNull();
+  };
   const firstId = new URL(firstURL).searchParams.get("conversation");
   if (!firstId) throw new Error("missing first conversation");
   allStreams.length = 0;
@@ -1853,13 +1855,17 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   // The second window's own first reads (its offers and start page; the
   // workspace list reads neither) can land after its field is enabled. They
   // are not part of the return being measured.
-  const mounted = (path: string, query = "") =>
-    page
-      .waitForRequest((request) => {
-        const url = new URL(request.url());
-        return url.pathname === path && url.search.includes(query);
-      })
-      .then((request) => request.response());
+  const mounted = async (path: string, query = "") => {
+    const reply = await page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === "GET" &&
+        url.pathname === path &&
+        url.search.includes(query)
+      );
+    });
+    expect(await reply.finished()).toBeNull();
+  };
   const handoffPath = (id: string) =>
     `/api/v1/conversations/${id.slice(3)}/handoff`;
   const secondReads = Promise.all([
@@ -1872,8 +1878,11 @@ test("@browser-conversation warm controlled return reads neither status nor hist
     .getByRole("navigation")
     .locator(`a[href*="${secondId.slice(3)}"]`)
     .click();
-  await expect(page.getByTestId("message-input")).toBeEnabled();
+  await readyConversation(page);
   await secondReads;
+  await input.press("/");
+  await expect(page.getByTestId("composer-command-review")).toBeVisible();
+  await input.fill("");
   const requests: string[] = [];
   const observedSince = performance.now();
   const showPresencePath = `/api/v1/conversations/${firstId.slice(3)}/show-presence`;
@@ -1895,11 +1904,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
     }
   });
   expect(streams).toEqual([]); // The initial connection predates the measurement.
-  const firstHandoff = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === handoffPath(firstId) &&
-      response.request().method() === "GET",
-  );
+  const firstHandoff = apiReply(page, "GET", handoffPath(firstId));
   const start = await page.evaluate(() => performance.now());
   await page.goBack(); // workspace
   await page.goBack(); // first controlled window

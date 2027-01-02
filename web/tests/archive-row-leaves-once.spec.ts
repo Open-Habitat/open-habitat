@@ -31,7 +31,7 @@ async function trackSnapshotReads(page: Page) {
   let hold:
     | {
         armed: Promise<void>;
-        read?: Promise<{ request: Request; response: APIResponse }>;
+        read?: Promise<{ response: APIResponse; delivered: Promise<void> }>;
       }
     | undefined;
   const finished = (request: Request) => inFlight.delete(request);
@@ -43,11 +43,21 @@ async function trackSnapshotReads(page: Page) {
       // Only this request can enter the host's read gate. Keep its real
       // response in the API context, where header archive navigation cannot
       // invalidate the body, and forward that same response to the page.
+      const delivered = new Promise<void>((done) => {
+        const terminal = (request: Request) => {
+          if (request !== route.request()) return;
+          page.off("requestfinished", terminal);
+          page.off("requestfailed", terminal);
+          done();
+        };
+        page.on("requestfinished", terminal);
+        page.on("requestfailed", terminal);
+      });
       current.read = (async () => {
         await current.armed;
         const response = await route.fetch({ maxRedirects: 0 });
         await route.fulfill({ response });
-        return { request: route.request(), response };
+        return { response, delivered };
       })();
       await current.read;
       return;
@@ -82,7 +92,7 @@ async function trackSnapshotReads(page: Page) {
     return async (archived: string[]) => {
       const release = await page.request.get(`${fixture}?action=release`);
       expect(release.status(), await release.text()).toBe(204);
-      const { request, response } = await read;
+      const { response, delivered } = await read;
       hold = undefined;
       expect(response.status(), "held snapshot response").toBe(200);
       const body = (await response.json()) as {
@@ -96,13 +106,7 @@ async function trackSnapshotReads(page: Page) {
       }
       // Let the browser settle the original request and render; its body is
       // not the evidence above, and navigation may cancel its delivery.
-      const pageResponse = await request.response();
-      if (pageResponse) {
-        await Promise.race([
-          pageResponse.finished().catch(() => {}),
-          page.waitForTimeout(1000),
-        ]);
-      }
+      await delivered;
       await page.evaluate(() => new Promise(requestAnimationFrame));
     };
   };

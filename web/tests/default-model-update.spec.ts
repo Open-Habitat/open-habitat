@@ -1,4 +1,5 @@
 import { hostOrigin } from "../test-ports.mjs";
+import { apiReply } from "./api-reply";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 const managed = createHostTest(false, {
@@ -21,42 +22,34 @@ const response = async (page: Page) => {
 };
 
 async function signIn(page: Page) {
-  // The background check starts several native helpers one after another, so
-  // its length follows the machine. Wait for the catalog that has its answer.
-  const settled = page.waitForResponse(
-    async (res) =>
-      res.ok() &&
-      res.url().endsWith(models) &&
-      res.request().method() === "GET" &&
-      !(await res.json()).default_check_pending,
-    { timeout: 25_000 },
-  );
-  const firstCatalog = page.waitForResponse(
-    (res) =>
-      res.ok() &&
-      res.url().endsWith(models) &&
-      res.request().method() === "GET",
-  );
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
+  const firstCatalog = apiReply(page, "GET", models, (reply) => reply.ok());
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const initial = await (await firstCatalog).json();
   expect(initial.default_model).toBe(before);
   expect(initial.default_check_pending).toBe(true);
   expect(initial.default_update).toBeUndefined();
-  return { settled };
 }
+
+// The native check takes as long as its helpers take. The notice is the
+// proof that the page has applied the settled catalog, not just received it.
+const expectNotice = (page: Page, state: "moved" | "offer") =>
+  expect(notice(page)).toHaveAttribute("data-state", state, {
+    timeout: 25_000,
+  });
 
 managed(
   "tabs get the same move, and a stale undo cannot reverse a later choice",
   async ({ page }) => {
-    const { settled } = await signIn(page);
+    await signIn(page);
     const second = await page.context().newPage();
     try {
       await second.goto("/workspaces");
-      await settled;
-      await expect(notice(page)).toHaveAttribute("data-state", "moved");
-      await expect(notice(second)).toHaveAttribute("data-state", "moved");
+      await expectNotice(second, "moved");
+      // Chromium may have hidden the first tab, suspending its catalog poll.
+      await page.bringToFront();
+      await expectNotice(page, "moved");
       await expect(notice(page)).toContainText("Opus 5.5 → Opus 5.6");
       const [main, other] = await Promise.all([
         response(page),
@@ -65,13 +58,13 @@ managed(
       expect(main.default_model).toBe(after);
       expect(main.default_thinking).toBe("high");
       expect(main.default_update).toEqual(other.default_update);
-      const posted = page.waitForRequest(
-        (req) => req.url().endsWith(models) && req.method() === "POST",
-      );
+      const posted = apiReply(page, "POST", models);
       await notice(page)
         .getByRole("button", { name: "Restore previous model" })
         .click();
-      const undo = await posted;
+      const reply = await posted;
+      expect(reply.ok()).toBe(true);
+      const undo = reply.request();
       await expect(notice(page)).toBeHidden();
       const repeated = await second.request.post(models, {
         headers: {
@@ -98,15 +91,16 @@ managed(
 personal(
   "the open page picks up a background offer and can switch in one press",
   async ({ page }) => {
-    const { settled } = await signIn(page);
-    await settled;
+    await signIn(page);
     // The visible page gets the offer without navigation or a focus change.
-    await expect(notice(page)).toHaveAttribute("data-state", "offer");
+    await expectNotice(page, "offer");
     await expect(notice(page)).toContainText("Opus 5.6 is available");
     expect((await response(page)).default_model).toBe(before);
+    const posted = apiReply(page, "POST", models);
     await notice(page)
       .getByRole("button", { name: "Switch default model" })
       .click();
+    expect((await posted).ok()).toBe(true);
     await expect(notice(page)).toBeHidden();
     const saved = await response(page);
     expect(saved.default_model).toBe(after);
@@ -118,9 +112,8 @@ personal(
 personal(
   "a dismissed offer stays gone even when its reply is lost",
   async ({ page }) => {
-    const { settled } = await signIn(page);
-    await settled;
-    await expect(notice(page)).toHaveAttribute("data-state", "offer");
+    await signIn(page);
+    await expectNotice(page, "offer");
     let writes = 0;
     await page.route(`**${models}`, async (route) => {
       if (route.request().method() !== "POST") return route.continue();
@@ -128,7 +121,13 @@ personal(
       ++writes;
       await route.abort("failed");
     });
+    const lost = page.waitForEvent("requestfailed", {
+      predicate: (request) =>
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === models,
+    });
     await notice(page).getByRole("button", { name: "Dismiss notice" }).click();
+    await lost;
     await expect(notice(page)).toBeHidden();
     expect(writes).toBe(1);
     await page.reload();

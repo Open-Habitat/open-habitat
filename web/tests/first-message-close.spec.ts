@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
+import { holdResponse } from "./held-response";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { noticeSnapshotChange, openWorkspacePage } from "./workspaces";
 
@@ -521,31 +522,13 @@ for (const restart of [false, true]) {
         (entry) => entry.kind === "user" && entry.content?.text === original,
       ).length;
     };
-    if (restart) {
-      // Hold only the reply of the page's own request. Answering the route with
-      // `route.fetch()` would leave that keepalive request paused, and closing
-      // the tab would then let it reach the host as a second send.
+    const held = restart
+      ? await holdResponse(page, "*/api/v1/conversations/*/send", "POST")
+      : undefined;
+    if (held) {
       context.on("request", (request) => {
         if (request.method() === "POST" && request.url().endsWith("/send"))
           posts++;
-      });
-      const cdp = await context.newCDPSession(page);
-      cdp.on("Fetch.requestPaused", async ({ request, responseStatusCode }) => {
-        expect(responseStatusCode).toBe(200);
-        const id = new URL(request.url).pathname.split("/").at(-2) ?? "";
-        await expect.poll(() => historyCount(id)).toBe(1);
-        admitted.resolve({
-          id,
-          command: JSON.parse(request.postData ?? "{}").command_id,
-        });
-      });
-      await cdp.send("Fetch.enable", {
-        patterns: [
-          {
-            urlPattern: "*/api/v1/conversations/*/send",
-            requestStage: "Response",
-          },
-        ],
       });
     } else
       await context.route("**/api/v1/conversations/*/send", async (route) => {
@@ -575,7 +558,15 @@ for (const restart of [false, true]) {
     await expect(editor).toHaveValue(original);
     await send.click();
     creating.resolve();
-    const { id, command } = await admitted.promise;
+    const admission = async () => {
+      if (!held) return admitted.promise;
+      const reply = await held.reply;
+      expect(reply.status).toBe(200);
+      const id = new URL(reply.url).pathname.split("/").at(-2) ?? "";
+      await expect.poll(() => historyCount(id)).toBe(1);
+      return { id, command: JSON.parse(reply.postData ?? "{}").command_id };
+    };
+    const { id, command } = await admission();
     await expect(page).toHaveURL(/conversation=pi:/);
     const url = page.url();
     let reopened = page;

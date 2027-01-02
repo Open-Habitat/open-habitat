@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { openedConversation } from "./conversation-view";
+import { holdResponse } from "./held-response";
 import { expect, test } from "./worker-host";
 import { openWorkspacePage, startEmptyConversation } from "./workspaces";
 
@@ -147,14 +148,13 @@ test("pictures the agent cannot take in time come back with a true message, then
     page.locator('[data-testid="waiting-message"][data-waiting="waiting"]'),
   ).toHaveCount(0);
   await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
-  await page.waitForTimeout(7000);
+  await waitStopped();
   await expect(kept).toHaveCount(1);
   expect(
     (await nativeUserTexts(page, id)).some((t) => t.includes("isot liitteet")),
   ).toBe(false);
 
   // With a Pi that keeps up, one press sends it and it settles normally.
-  await waitStopped();
   await page.request.get("/fixture/scenario?value=ready");
   await kept.getByTestId("undelivered-send").click();
   await expect(kept).toHaveCount(0);
@@ -233,19 +233,24 @@ test("a held message stays waiting over a restart and goes once", async ({
     .poll(async () => (await statusOf()).state, { timeout: 30000 })
     .toBe("stopped");
   await page.request.get("/fixture/scenario?value=pi-slow-start");
+  const path = `/api/v1/conversations/${id.slice(3)}/send`;
   let posts = 0;
-  await page.route("**/api/v1/conversations/*/send", async (route) => {
-    posts++;
-    const response = await route.fetch();
-    if (posts === 1)
-      expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
-        204,
-      );
-    await route.fulfill({ response });
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === path)
+      posts++;
   });
+  const held = await holdResponse(page, `*${path}`, "POST");
   await field.fill("Pidä tämä.");
   await expect(send).toBeEnabled({ timeout: 30000 });
   await send.click();
+  const reply = await held.reply;
+  try {
+    expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
+      204,
+    );
+  } finally {
+    await reply.release();
+  }
   await expect(page.getByTestId("waiting-message")).toHaveCount(1, {
     timeout: 30000,
   });

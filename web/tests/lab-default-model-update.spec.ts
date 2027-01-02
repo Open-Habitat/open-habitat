@@ -17,38 +17,26 @@ for (const width of [1440, 390]) {
       test("the default update buttons fit, explain and wait before changing the model", async ({
         page,
       }, info) => {
-        const settled = page.waitForResponse(
-          async (res) => {
-            if (
-              !res.ok() ||
-              !res.url().endsWith("/api/v1/pi/models") ||
-              res.request().method() !== "GET"
-            )
-              return false;
-            try {
-              return !(await res.json()).default_check_pending;
-            } catch {
-              // A response from the document that navigated into sign-in can
-              // have its body disposed before the predicate reads it.
-              return false;
-            }
-          },
-          { timeout: 25_000 },
-        );
         await page.goto("/workspaces");
         await page.getByTestId("github-sign-in").click();
         await page
           .getByRole("link")
           .and(page.locator('a[href*="code=42"]'))
           .click();
-        const update = await (await settled).json();
+        const banner = page.getByTestId("default-model-update");
+        await expect(banner).toHaveAttribute("data-state", "moved", {
+          timeout: 25_000,
+        });
+        const catalog = await page.request.get("/api/v1/pi/models");
+        expect(catalog.ok()).toBe(true);
+        const update = await catalog.json();
+        expect(update.default_check_pending).toBeFalsy();
         expect(update.default_model).toBe("claude-opus-5-6");
         expect(update.default_update).toMatchObject({
           kind: "moved",
           from: "claude-opus-5-5",
           to: "claude-opus-5-6",
         });
-        const banner = page.getByTestId("default-model-update");
         await expect(banner).toBeInViewport({ ratio: 1 });
         const undo = banner.getByTestId("default-model-update-undo");
         const dismiss = banner.getByTestId("default-model-update-dismiss");

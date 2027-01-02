@@ -670,28 +670,26 @@ test("@conversation-return a controlled conversation keeps its place, and its en
       timeout: 20000,
     });
   };
-  // A reply settles once the agent stops working and its text is shown.
-  const replied = async (before: number) => {
+  // Follow the reply to this prompt, not the previous turn or a reserved row.
+  const replied = async (before: number, prompt: string) => {
     await expect
       .poll(() => page.locator(".ah-turn-reply").count(), { timeout: 20000 })
       .toBeGreaterThan(before);
     await expect(page.locator(".ah-turn-reply").last()).toContainText(
-      "Selvä. Kysyit:",
+      `Selvä. Kysyit: "${prompt}`,
       { timeout: 20000 },
     );
+    await expect(page.getByTestId("composer-stop")).toHaveCount(0);
   };
   await send(
     `Paluun tarkistus\n\n${"Pitkä synteettinen kappale.\n\n".repeat(30)}`,
   );
-  await expect(page.locator(".ah-turn-reply").last()).toContainText(
-    "Selvä. Kysyit:",
-    { timeout: 20000 },
-  );
+  await replied(0, "Paluun tarkistus");
   const first = await page.locator(".ah-turn-reply").count();
   await send(
     `Toinen viesti\n\n${"Lisää synteettistä tekstiä.\n\n".repeat(30)}`,
   );
-  await replied(first);
+  await replied(first, "Toinen viesti");
   const conversation = new URL(page.url()).searchParams.get("conversation");
   if (!conversation) throw new Error("missing conversation identity");
   const away = async () => {
@@ -719,7 +717,7 @@ test("@conversation-return a controlled conversation keeps its place, and its en
   await expect.poll(() => gap(page)).toBeLessThan(2);
   const second = await page.locator(".ah-turn-reply").count();
   await send(`Kolmas viesti\n\n${"Vielä tekstiä.\n\n".repeat(30)}`);
-  await replied(second);
+  await replied(second, "Kolmas viesti");
   await expect.poll(() => gap(page)).toBeLessThan(2);
   await expect(
     page.locator('.ah-feed > li[data-kind="assistant"]').last(),
@@ -763,10 +761,13 @@ test("@conversation-return a controlled conversation keeps its place, and its en
   const url = page.url();
   const following = await page.context().newPage();
   try {
-    await Promise.all([page.reload(), following.goto(url)]);
-    await expectPlace(page, reading);
+    // Establish the new reader at the prepared checkpoint before letting the
+    // old page open again with its tab-local position.
+    await following.goto(url);
     await expect(following.locator(".ah-turn-reply").last()).toBeVisible();
     await expect.poll(() => gap(following)).toBeLessThan(2);
+    await page.reload();
+    await expectPlace(page, reading);
     deliverRecap();
     const card = page.getByTestId("recap-card");
     await expect(card).toBeAttached();

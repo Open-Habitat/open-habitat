@@ -1,5 +1,6 @@
 import type { Browser, Locator, Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
+import { apiReply } from "./api-reply";
 import { experimentLanded } from "./experiment-catalog";
 import { expect, test } from "./worker-host";
 
@@ -186,16 +187,18 @@ test("@browser-wait a shared conversation does not show the owner's browser requ
         )
       ).ok(),
     ).toBe(true);
-    // The page reads an idle browser every eight seconds and has no reason to
-    // look sooner, because the fixture started it outside the page.
+    // Read as each actual page, after the fixture installed the owner's
+    // request. An API-context GET wouldn't prove which reply Bob rendered.
+    const ownerRead = apiReply(alice, "GET", "/api/v1/browser");
     await alice.reload();
+    expect((await ownerRead).ok()).toBe(true);
     await expect(alice.getByTestId("browser-wait-header")).toBeVisible();
+    const guestRead = apiReply(bob, "GET", "/api/v1/browser");
     await bob.reload();
+    const guestReply = await guestRead;
+    expect(guestReply.ok()).toBe(true);
+    expect((await guestReply.json()).request).toBeUndefined();
     await expect(bob.getByTestId("shared-conversation")).toBeVisible();
-    const browserStatus = await (
-      await bob.request.get("/api/v1/browser")
-    ).json();
-    expect(browserStatus.request).toBeUndefined();
     await expect(bob.getByTestId("browser-wait-header")).toHaveCount(0);
     await expect(bob.getByTestId("browser-wait-announcement")).toBeEmpty();
     await expect(bob.getByText(words)).toHaveCount(0);
