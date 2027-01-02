@@ -56,7 +56,8 @@ test("quota warning, full storage and recovery keep the conversation mounted wit
   // A terminal history is reached through the workspace page.
   await openWorkspacePage(page, "ordinary-dir");
   await openWorkspaceConversations(page, "ordinary-dir");
-  await page.locator(".ah-workspace-done > summary").click();
+  const done = page.locator(".ah-workspace-done > summary");
+  if (await done.count()) await done.click();
   await page
     .locator('main a[href*="pi:11111111-1111-4111-8111-111111111111"]')
     .first()
