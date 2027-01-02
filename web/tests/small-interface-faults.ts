@@ -14,7 +14,7 @@ export async function shot(page: Page, name: string, target?: Locator) {
       document.documentElement.setAttribute("data-theme", value);
     }, theme);
     await page.emulateMedia({ colorScheme: theme });
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(150); // capture-only: let the theme transition paint
     if (target)
       await target.screenshot({
         path: join(captureDir, `${name}-${theme}.png`),

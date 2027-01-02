@@ -12,6 +12,7 @@ if [[ ! -x web/node_modules/.bin/vitest ]]; then
   exit 2
 fi
 python3 scripts/generate-ui-reference.py --check
+python3 scripts/check-browser-readiness.py
 for check in check typecheck test; do
   npm run "$check" --prefix web
 done

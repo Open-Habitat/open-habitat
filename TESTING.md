@@ -78,6 +78,11 @@ and drive product timers with `page.clock` rather than racing wall time. Use
 reduced motion for axe and screenshots unless motion itself is being tested.
 Ordering tests belong in Vitest where possible: `web/src/test/controlledTransport.ts`
 steps replies and events explicitly; its example tests both delivery orders.
+Register network waits before triggering the action, and match the method and
+resource, including any query that changes what is read. To withhold the reply
+of a keepalive POST without resending the request, use the response-stage CDP
+helper in `web/tests/held-response.ts`. The fast web check flags one-shot
+locator boolean assertions and fixed sleeps in shared browser helpers.
 
 ### Periodic ordering detector (not a gate)
 
