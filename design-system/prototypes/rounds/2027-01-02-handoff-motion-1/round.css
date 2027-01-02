@@ -1,0 +1,472 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 68px;
+	box-sizing: border-box;
+	container: review / inline-size;
+}
+html[data-joined] #root {
+	padding-bottom: 0;
+}
+.review {
+	position: relative;
+	z-index: 5;
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	font-size: var(--ah-size-meta);
+}
+.tools,
+.settings {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.review :is(button, select) {
+	cursor: pointer;
+	color: var(--ah-ink);
+	background: var(--ah-bg);
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	padding: 4px 9px;
+	font: inherit;
+	min-height: 30px;
+}
+.review :is(button, select):hover:not(:disabled) {
+	background: var(--ah-hover, var(--ah-surface-2));
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review .main,
+.review [aria-pressed="true"],
+.review .main:hover {
+	background: var(--ah-accent);
+	color: var(--ah-on-accent);
+	border-color: transparent;
+}
+.review .main {
+	font-weight: 650;
+}
+.review :focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+.review .idea {
+	flex: 1;
+	min-width: 200px;
+	color: var(--ah-ink-2);
+}
+.settings {
+	position: absolute;
+	inset: 100% 0 auto;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+	box-shadow: 0 10px 20px rgb(0 0 0 / 0.12);
+}
+@container review (max-width: 700px) {
+	.review {
+		padding: 6px 8px;
+		gap: 4px;
+	}
+	.tools {
+		gap: 4px;
+	}
+	.review :is(button, select) {
+		padding: 3px 7px;
+	}
+	.review .idea {
+		flex-basis: 100%;
+	}
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+	background: var(--ah-surface-2);
+}
+.fit {
+	flex: none;
+	height: 100%;
+	position: relative;
+	overflow: hidden;
+}
+.product {
+	position: absolute;
+	left: 0;
+	top: 0;
+	isolation: isolate;
+	contain: layout paint;
+	transform-origin: 0 0;
+	background: var(--ah-bg);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-view-page > .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.stage[data-still] *,
+.stage[data-still] *::before,
+.stage[data-still] *::after {
+	animation: none !important;
+	transition: none !important;
+}
+.hint {
+	position: fixed;
+	bottom: 78px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 40;
+	max-width: 85vw;
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	font-size: var(--ah-size-ui);
+}
+
+
+/* ---- two pages on one desk, one footer under both ---- */
+.hm-talk {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--ah-bg);
+}
+.hm-desk {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--ah-surface-2);
+}
+.hm-pane {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--ah-bg);
+	isolation: isolate;
+}
+.hm-pane > .ah-conversation-frame {
+	flex: 1;
+}
+.hm-talk .hm-foot.hm-foot {
+	flex: none;
+	height: auto;
+	position: relative;
+	z-index: 2;
+	padding-top: var(--ah-s3);
+}
+.hm-next .ah-conversation-stream > :first-child {
+	margin-top: 0;
+}
+.hm-pane .ah-conversation-stream {
+	padding-bottom: var(--ah-s3);
+}
+.hm-pane[data-off] {
+	visibility: hidden;
+}
+.hm-shade {
+	position: absolute;
+	inset: 0;
+	background: #000;
+	opacity: 0;
+	visibility: hidden;
+}
+.hm-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	overflow: hidden;
+	pointer-events: none;
+	font-size: var(--ah-size-body);
+}
+.hm-ghost.hm-ghost {
+	position: absolute !important;
+	margin: 0 !important;
+	box-sizing: border-box;
+	max-width: none;
+	pointer-events: none;
+	z-index: 2;
+	transform-origin: 0 0;
+	visibility: visible;
+}
+h1.hm-ghost {
+	white-space: nowrap;
+}
+.hm-ghost.hm-bare.hm-bare {
+	background: none;
+	border-color: transparent;
+}
+.hm-ghost.hm-bare .ah-handoff-title {
+	visibility: hidden;
+}
+.hm-mask {
+	position: absolute;
+	overflow: hidden;
+	pointer-events: none;
+}
+.hm-mask > * {
+	position: absolute !important;
+	inset: 0 auto auto 0 !important;
+	margin: 0 !important;
+	opacity: 1 !important;
+	white-space: nowrap;
+}
+.hm-waits {
+	margin: 0;
+	color: var(--ah-ink-2);
+	font-size: var(--ah-size-ui);
+}
+/* Alive, and no claim of how far it is. */
+.hm-beat {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-inline-end: 8px;
+	border-radius: 50%;
+	background: var(--ah-ok);
+	animation: hm-beat 2.4s ease-in-out infinite;
+}
+@keyframes hm-beat {
+	0%,
+	100% {
+		opacity: 0.35;
+	}
+	50% {
+		opacity: 1;
+	}
+}
+/* The card that waits keeps its size: the line stands where the buttons were. */
+.hm-card {
+	position: relative;
+}
+.hm-card[data-waiting] .ah-handoff-actions {
+	visibility: hidden;
+}
+.hm-card .hm-card-state {
+	position: absolute;
+	inset: auto 16px 12px;
+	min-height: 28px;
+	align-content: center;
+	color: var(--ah-ink-2);
+	background: var(--ah-surface);
+	font-size: var(--ah-size-ui);
+}
+/* Today's card says only that it opens. */
+.hm-talk[data-way="0"] .hm-card[data-waiting] > :not(.hm-card-state) {
+	visibility: hidden;
+}
+.hm-talk[data-way="0"] .hm-card-state {
+	inset: 0 16px;
+	background: none;
+	font-size: inherit;
+}
+.hm-talk[data-way="0"] .hm-card-state :is(i, span) {
+	display: none;
+}
+
+/* ---- 1: out of the card ---- */
+.hm-talk[data-way="1"] .hm-next {
+	clip-path: inset(0 0 0 0 round 0 0 0 0);
+}
+.hm-talk[data-way="1"][data-mode="wait"] .hm-next {
+	clip-path: inset(8px 10px 0 10px round 14px 14px 0 0);
+}
+.hm-talk[data-way="1"][data-mode="wait"] .hm-shade {
+	opacity: 0.32;
+	visibility: visible;
+}
+.hm-talk[data-way="1"][data-mode="wait"] .hm-next .ah-agent-topline > :not(.ah-title-row, h1) {
+	pointer-events: none;
+}
+
+/* ---- 2: folds ---- */
+.hm-talk[data-way="2"] .hm-past {
+	transform-origin: 50% 0;
+	transform: perspective(1500px) rotateX(0deg);
+}
+.hm-talk[data-way="2"][data-mode="open"] .hm-past {
+	transform: perspective(1500px) rotateX(-86deg);
+}
+.hm-talk[data-way="2"] .hm-next {
+	top: 34px;
+	transform: translateY(100%);
+	box-shadow: 0 -1px 0 var(--ah-line-strong), 0 -10px 30px rgb(0 0 0 / 0.14);
+}
+.hm-talk[data-way="2"][data-mode="wait"] .hm-next {
+	transform: translateY(calc(100% - var(--room) - 12px));
+}
+.hm-talk[data-way="2"][data-mode="open"] .hm-next {
+	transform: translateY(0%);
+}
+.hm-talk[data-way="2"][data-mode="open"] .hm-shade {
+	opacity: 0.25;
+}
+.hm-line {
+	position: absolute;
+	inset: 0 0 auto;
+	height: 34px;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-inline: var(--ah-topbar-pad-inline);
+	color: var(--ah-ink-2);
+	background: var(--ah-surface-2);
+	font-size: var(--ah-size-ui);
+	text-decoration: none;
+	opacity: 0;
+	visibility: hidden;
+}
+.hm-line:hover {
+	color: var(--ah-ink);
+	background: var(--ah-hover, var(--ah-surface-2));
+}
+.hm-line:focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: -3px;
+}
+.hm-line svg {
+	width: 15px;
+	height: 15px;
+}
+.hm-talk[data-mode="open"] .hm-line {
+	opacity: 1;
+	visibility: visible;
+}
+.hm-peek {
+	position: absolute;
+	inset: auto 0 0;
+	z-index: 1;
+	margin: 0;
+	box-sizing: border-box;
+	height: calc(var(--room) + 12px - var(--head));
+	padding-block: 12px 0;
+	padding-inline: max(var(--ah-column-pad-inline), calc((100% - var(--ah-conversation-width)) / 2 + var(--ah-column-pad-inline)));
+	color: var(--ah-ink-2);
+	background: var(--ah-bg);
+	font-size: var(--ah-size-ui);
+}
+
+/* ---- 3: the same row ---- */
+.hm-talk[data-way="3"] .hm-desk {
+	background: var(--ah-bg);
+}
+.hm-talk[data-way="3"] :is(.hm-next, .hm-next > .ah-conversation-frame) {
+	background: none;
+}
+.hm-talk[data-way="3"][data-mode="open"] .hm-past .ah-conversation-stream {
+	opacity: 0;
+	transform: translateY(-22px);
+}
+.hm-talk[data-way="3"]:not([data-mode="open"]) .hm-next .ah-conversation-stream {
+	opacity: 0;
+	transform: translateY(26px);
+}
+
+/* ---- 4: the same paper ---- */
+.hm-seam {
+	position: relative;
+	box-sizing: border-box;
+	padding-top: 18px;
+}
+.hm-seam::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	border-top: 1px solid var(--ah-line-strong);
+	transform-origin: 0 0;
+}
+.hm-seam h2 {
+	margin: 0 0 6px;
+	width: fit-content;
+	font-size: var(--ah-size-body);
+	font-weight: 650;
+}
+.hm-seam :is(.hm-knows, .hm-seam-state) {
+	margin: 0 0 14px;
+	color: var(--ah-ink-2);
+	font-size: var(--ah-size-ui);
+}
+.hm-entry + .hm-entry {
+	margin-top: var(--ah-s4);
+}
+.hm-entry[data-kind="user"] {
+	display: grid;
+	justify-items: end;
+}
+.ah-rail [data-testid="rail-yours"],
+.ah-rail [data-testid="rail-running"] {
+	position: relative;
+}
+.ah-rail li.hm-ghost {
+	list-style: none;
+}
+/* The list keeps its room below, so that its last row is not cut on its way. */
+.product .ah-rail-regions > .ah-rail-convs {
+	flex: 1 1 auto;
+}
+/* On a phone the menu and the plus stand over the line's ends. */
+.product[data-phone] .hm-line {
+	padding-inline: 62px 64px;
+}
+.product[data-phone] .hm-line svg {
+	margin-inline-start: -4px;
+}
+/* Black cannot dim what is already dark: there the page behind turns lighter. */
+:root[data-theme="dark"] .hm-shade {
+	background: #fff;
+}
+:root[data-theme="dark"] .hm-talk[data-way="1"][data-mode="wait"] .hm-shade {
+	opacity: 0.13;
+}
+:root[data-theme="dark"] .hm-talk[data-way="2"][data-mode="open"] .hm-shade {
+	opacity: 0.08;
+}
