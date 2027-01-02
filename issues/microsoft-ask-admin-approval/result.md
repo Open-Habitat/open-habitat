@@ -1,27 +1,33 @@
-# Asking one's own administrator: prototype round 1
+# The agent handles the administrator's approval: prototype round 2
 
-Waiting for the maintainer's choice. Round: `design-system/prototypes/rounds/2027-01-01-ask-admin-1/`. Its `NOTES.md` has the comparison, what is known about Microsoft's answer, and the implementation list.
+Waiting for the maintainer's choice. Round: `design-system/prototypes/rounds/2027-01-02-ask-admin-2/`. Its `NOTES.md` has the comparison, the implementation list and what the agent's guide must say. Round 1 (`2027-01-01-ask-admin-1`) gave the person a message to send; its *Koodin alla* is here as the comparison.
 
-The question is when and where the person gets the message for their administrator:
+The axis is where the agent comes in and where the matter goes on from there:
 
-1. **Koodin alla** (recommended): one line under the sign-in code, in place of today's line about approval, and the same line after a sign-in that ended.
-2. **Sivun kortti**: the unfinished connection stays on the page as a card with the message and a way to continue.
-3. **Tason alla**: the message unfolds under the access levels before signing in and follows the chosen level.
+1. **Ikkunasta** (recommended): a button under the sign-in code hands the matter to an agent in a new conversation. When the account is connected, that agent tells the conversation where the work stopped.
+2. **Keskustelussa**: the agent that needs the account gives the code, handles the request and goes on, all in one conversation.
+3. **Kortilla**: the unfinished connection is a card in Settings that carries the agent's question and shows when it returns.
 
-Recommended because the person comes back from Microsoft's page to the dialog that still shows the code, and only this direction answers there without adding anything to the dialog. It has no reminder on the page; choose 2 if one is wanted.
+Recommended because people get stuck in the sign-in dialog, and only direction 1 offers help there. Direction 2 needs the same guide and command, so build those first and add the button on top.
 
-## What the device-code sign-in tells
+Every direction asks who the administrator is once, shows the whole message before asking to send it, and sends nothing without the person's answer. All also cover no connected mailbox, no reply, a question back, a narrower level, a refusal, the person being the administrator, sending it oneself, and no agent available.
 
-- Microsoft documents four polling answers, none of them about a missing administrator approval. The likely course is that Habitat sees the code waiting and then expiring after 15 minutes. This was not tried with a real tenant, so the first acceptance criterion is only partly met.
-- Habitat already gives a link on codes 65001, 65004 and 90094. A declined sign-in is shown only as a failure.
-- The sign-in asks for everything configured for the level's application, and every level has `ChannelMessage.Read.All`, which always needs an administrator. An organisation that has not approved the application is therefore likely to stop every ordinary user.
-- The dialog preselects the broadest level. Someone who returns after approval of a narrower level would ask for the wrong one, so every direction remembers the level.
+## What the directions assume of the host
+
+- Exists: an agent's device-code sign-in at a chosen level, saving a mail draft, open questions, wakes, messages between conversations.
+- Missing for all: a command that gives the agent a level's approval link, application ID and permissions in words; a message box in replies that wraps prose and copies it whole.
+- Missing for 1: the button, which cancels the browser's sign-in before it starts the conversation.
+- Missing for 3: the unfinished connection stored on the server, with a state the agent keeps up to date.
+- Habitat cannot see that approval was given. The agent knows it from the reply or the person; the sign-in is the proof.
+
+## Questions for the maintainer
+
+1. Which direction? Recommended: Ikkunasta, built on the shared agent parts.
+2. Is a sign-in code in a conversation acceptable? Directions 1 and 2 need it, and it resembles a known phishing trick. Direction 3 keeps the code in Habitat's own dialog.
 
 ## Checks
 
-The shared build and round check pass (92 captures). The round's own check passes in a sandboxed frame with Habitat's content policy, in both themes at 390, 760, 900, 1280 and 1920 px: every moment in each direction, each way through by hand, keyboard and focus, and every visible control in seven moments. No product code changed.
-
-Found on the way: `basically-beautiful-engine`, the warning under the access levels has lost its box.
+The shared build and round check pass (76 captures). The round's own check passes in a sandboxed frame with Habitat's content policy: every moment and each direction by hand at 390 and 900 px in both themes and at 760, 1280 and 1920 px in one, the other courses by hand at 390 and 900 px, keyboard and focus, and every visible control in eleven moments. Nothing was tried with a real Microsoft organisation, so the first acceptance criterion stays open. No product code changed.
 
 ## Changelog
 
