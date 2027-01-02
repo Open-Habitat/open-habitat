@@ -107,7 +107,7 @@ function procTreeStat(raw) {
   if (!state || !Number.isInteger(pgrp) || pgrp < 1 || !start) return null;
   return { state, pgrp, start };
 }
-const waitJqFilter = /^\.(?:(?:\.[A-Za-z_][A-Za-z0-9_]*)|\[(?:[0-9]+|"(?:[^"\\]|\\.)*")\])*\??$/;
+const waitJqFilter = /^\.(?:(?:\.[A-Za-z_][A-Za-z0-9_]*)|\[(?:[0-9]+|"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*")\])*\??$/;
 function jqReadsOnlyItsInput(argv) {
   let filter = null;
   for (let i = 1; i < argv.length; i++) {

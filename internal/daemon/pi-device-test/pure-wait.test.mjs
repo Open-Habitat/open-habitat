@@ -402,19 +402,24 @@ test('a real process tree decides which wrappers stop without agreement', async 
     } finally { await stopGroup(jqWork.child); closeSync(fifoHolder); }
 
     // A jq program that computes is work even when its input comes from the
-    // wait's pipe.
-    const jqCompute = await start(`(printf '0\\n'; exec taskfleet run wait ${ownID} --ignore-context-notices --output json) | jq 'reduce range(0;1000000000) as $i (.; . + $i)'`);
-    try {
-      for (let n = 0; n < 200 && !treeHas(jqCompute.child.pid, 'jq'); n++) await sleep(10);
-      await settleList(jqCompute.record, false, 'jq computation was read as only waiting');
-      const refused = await request(path, { op: 'archive_stop', processes: [] });
-      assert.equal(refused.data.result, 'refused');
-      assert.deepEqual(kills, []);
-      const agreed = await request(path, { op: 'archive_stop', processes: [{ id: jqCompute.record.id, token: `pt_${jqCompute.record.startTime}` }] });
-      assert.equal(agreed.data.result, 'stopped');
-      assert.equal(await groupGone(jqCompute.child.pid), true, 'jq computation tree was left behind');
-      await request(path, { op: 'archive_release' });
-    } finally { await stopGroup(jqCompute.child); }
+    // wait's pipe, and interpolation inside a quoted key is computation too.
+    for (const [input, filter] of [
+      ['0', 'reduce range(0;1000000000) as $i (.; . + $i)'],
+      ['{}', '.["\\(reduce range(0;1000000000) as $i (0; . + $i))"]'],
+    ]) {
+      const jqCompute = await start(`(printf '${input}\\n'; exec taskfleet run wait ${ownID} --ignore-context-notices --output json) | jq '${filter}'`);
+      try {
+        for (let n = 0; n < 200 && !treeHas(jqCompute.child.pid, 'jq'); n++) await sleep(10);
+        await settleList(jqCompute.record, false, 'jq computation was read as only waiting');
+        const refused = await request(path, { op: 'archive_stop', processes: [] });
+        assert.equal(refused.data.result, 'refused');
+        assert.deepEqual(kills, []);
+        const agreed = await request(path, { op: 'archive_stop', processes: [{ id: jqCompute.record.id, token: `pt_${jqCompute.record.startTime}` }] });
+        assert.equal(agreed.data.result, 'stopped');
+        assert.equal(await groupGone(jqCompute.child.pid), true, 'jq computation tree was left behind');
+        await request(path, { op: 'archive_release' });
+      } finally { await stopGroup(jqCompute.child); }
+    }
 
     // A shell reading an unrelated FIFO is work even when it kept the wait
     // pipe open on another descriptor.
