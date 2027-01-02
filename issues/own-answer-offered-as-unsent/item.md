@@ -36,3 +36,9 @@ The person, translated: "It could be possible to give one's own answer right the
 - [ ] After *Send* the question is gone in the next frame, idle or working, with a slow server and a slow history read, from the card and from the page.
 - [ ] A delivered own answer is never offered as unsent, whichever of the closing of the question, the receipt and the history arrives first.
 - [ ] An answer that was refused, lost or overtaken by another tab comes back with its text and attachments, once.
+
+## Decisions
+
+### 2027-01-02T08:21:34Z · @jari
+
+(via conductor) 2.1.2027, translated: the line under the answer field ("The answer closes the question. Enter starts a new line.") is needless information and explanation. It goes, with its like.
