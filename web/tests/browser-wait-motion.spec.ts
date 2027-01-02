@@ -46,6 +46,28 @@ test("the waiting timeline runs once, another request keeps it, and the way back
   await signIn(page);
   await startBrowser(page);
   const place = button(page, "place-browser");
+  await page.evaluate(() => {
+    const w = window as unknown as { __waitPaused?: boolean };
+    w.__waitPaused = false;
+    const pause = () => {
+      if (w.__waitPaused) return;
+      const animations = document
+        .getAnimations()
+        .filter((a) => a.id?.startsWith("wait-"));
+      if (!animations.length) return;
+      w.__waitPaused = true;
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+    };
+    const observer = new MutationObserver(pause);
+    for (const el of document.querySelectorAll('[data-testid="place-browser"]'))
+      observer.observe(el, {
+        attributes: true,
+        attributeFilter: ["data-state"],
+      });
+  });
   await waitRequest(page, "Vahvista kirjautuminen");
   await expect(place).toHaveAttribute("data-state", "ask", { timeout: 10000 });
 
@@ -184,7 +206,10 @@ test("the waiting timeline runs once, another request keeps it, and the way back
     ].find((el) => el.offsetWidth);
     if (!b) throw new Error("missing browser place");
     const y = (selector: string) => {
-      const node = b.querySelector(selector);
+      const node =
+        selector === "name"
+          ? (b.querySelector(".wait-name") ?? b.querySelector(".ah-nsp-name"))
+          : b.querySelector(selector);
       if (!node) throw new Error(`missing ${selector}`);
       return node.getBoundingClientRect().y;
     };
