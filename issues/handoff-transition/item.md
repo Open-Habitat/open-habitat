@@ -21,3 +21,9 @@ A press on *Continue in a new conversation* replaces one conversation with anoth
 ## Next action
 
 A prototype round with its video: how the transition shows that the same work goes on. The maintainer chooses.
+
+## Decisions
+
+### 2027-01-02T12:14:29Z · @jari
+
+(via conductor) 2.1.2027 on `2027-01-02-handoff-motion-1`: **1 Kortti, and the same row in the list** (direction 3's row). Next action: build it; no further round.
