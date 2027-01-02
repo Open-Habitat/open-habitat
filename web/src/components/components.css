@@ -1874,7 +1874,12 @@ details[open] > summary:not([class])::before {
   box-shadow: 0 2px 8px var(--ah-scrim);
   white-space: nowrap;
 }
+/* The halves are text buttons, so the variant's translucent text tint would
+   let the transcript show through; give them the floating secondary surface. */
 .ah-floating-controls .ah-conversation-split [data-ah-primitive="button"] {
+  --i-bg: var(--ah-surface);
+  --i-hover: var(--ah-surface-hover);
+  --i-pressed: var(--ah-surface-press);
   min-inline-size: 44px;
   padding-inline: var(--ah-s3);
 }
