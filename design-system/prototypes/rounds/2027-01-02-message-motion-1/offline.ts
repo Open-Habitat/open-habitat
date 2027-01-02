@@ -12,6 +12,19 @@ Object.defineProperty(navigator, "clipboard", {
 window.fetch = async () => new Response("{}", { status: 404 });
 
 const files = new Map<string, string>();
+const sizes = new Map<string, [number, number]>();
+/** A picture the page already holds has its size at once in the sent message,
+ * so the room made for the message is right from the first frame. */
+export function size(list: Iterable<HTMLImageElement>) {
+	for (const img of list) {
+		const known = sizes.get(img.src);
+		if (!known || img.style.width) continue;
+		const most = getComputedStyle(img);
+		const k = Math.min(1, Number.parseFloat(most.maxWidth) / known[0], Number.parseFloat(most.maxHeight) / known[1]);
+		img.style.width = `${known[0] * k}px`;
+		img.style.height = `${known[1] * k}px`;
+	}
+}
 const address = /^\/api\/v1\/attachments\/([0-9a-f-]{36})(?:\/thumbnail)?$/;
 const bytes = (url: string) => files.get(address.exec(url)?.[1] ?? "") ?? url;
 const put = Element.prototype.setAttribute;
@@ -50,7 +63,13 @@ class Upload {
 		const read = new Promise<void>((ok) => {
 			data.onload = () => {
 				files.set(id, String(data.result));
-				ok();
+				const image = new Image();
+				image.onload = () => {
+					sizes.set(image.src, [image.naturalWidth, image.naturalHeight]);
+					ok();
+				};
+				image.onerror = () => ok();
+				image.src = String(data.result);
 			};
 		});
 		data.readAsDataURL(file);

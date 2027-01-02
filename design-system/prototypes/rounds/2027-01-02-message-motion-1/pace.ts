@@ -53,7 +53,7 @@ export const pace = {
 		erase: 150, row: [170, 240], label: [300, 260], tick: [580, 180],
 	},
 	4: {
-		send: [90, 140], strip: [130, 140],
+		send: [110, 140], strip: [150, 140],
 		stop: 120, stopBack: 100, mode: [110, 120],
 		chip: 140, chipBack: 100,
 		card: 180,

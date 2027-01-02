@@ -369,7 +369,9 @@ Object.assign(window, {
 			await scene(at, draft === undefined ? undefined : { draft });
 			return this.state();
 		},
-		send: story.send,
+		/** What stands in the field, as if typed. */
+		draft: (draft: string) => story.set({ draft }),
+		send: () => story.send(),
 		stop: story.stop,
 		attach: () => story.attach(),
 		remove: () => document.querySelector<HTMLElement>(".product [data-testid=attachment-remove]")?.click(),

@@ -5,6 +5,7 @@
 // what is visible. Only transform, translate, opacity and clip-path are
 // animated, with Web Animations; layout is read once for each commit.
 import { speed } from "./clock";
+import { size } from "./offline";
 import { both, fall, type Mix, type Moment, out, pace, recommended, room, type Way } from "./pace";
 
 export const motion = {
@@ -804,6 +805,7 @@ export function jump() {
 function pass() {
 	if (!product?.isConnected || !q(".ah-cbox")) return;
 	motion.passes++;
+	size(document.querySelectorAll<HTMLImageElement>(".product .ah-feed .ah-attachment-thumb img"));
 	motion.pin();
 	const was = last,
 		now = snap();
@@ -862,19 +864,22 @@ export function watch(el: HTMLElement) {
 	const moved = () => record();
 	el.addEventListener("scroll", moved, true);
 	// A growing field moves the conversation as it is typed, without a movement.
-	const size = new ResizeObserver(() => {
+	const sizes = new ResizeObserver(() => {
 		motion.pin();
 		record();
 		retarget();
 	});
 	const stream = () => {
 		const s = q(".ah-conversation-stream");
-		if (s) size.observe(s);
+		if (s) sizes.observe(s);
+		// What grows without a commit, such as a picture that loads late.
+		const list = q(".ah-timeline");
+		if (list) sizes.observe(list);
 	};
 	stream();
 	return () => {
 		seen.disconnect();
-		size.disconnect();
+		sizes.disconnect();
 		el.removeEventListener("scroll", moved, true);
 		settle();
 	};

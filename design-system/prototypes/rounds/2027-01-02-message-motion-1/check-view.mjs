@@ -137,6 +137,27 @@ for (const w of ways) {
 		const seen = await p.evaluate(() => [...window.seen]);
 		ok(seen.length === 1, `row stood at ${seen}`);
 	});
+	test(`lähtevä viesti ja sen kuva eivät peitä edellistä · ${w}`, async (p) => {
+		await open(p, { mix, at: "typed" });
+		await api(p, "attach");
+		await p.waitForSelector(".product [data-testid=attachment-remove]");
+		await p.waitForTimeout(700);
+		await p.evaluate(() => {
+			window.messageMotion.hold(true);
+			window.messageMotion.send();
+		});
+		await p.waitForTimeout(120);
+		for (let t = 0; t < 500; t += 40) {
+			const gap = await p.evaluate(() => {
+				window.messageMotion.step(40);
+				const rows = [...document.querySelectorAll(".product .ah-feed > li")].filter((e) => !e.closest(".mm-layer"));
+				const above = rows.at(-3).getBoundingClientRect().bottom;
+				const plate = document.querySelector(".mm-plate"), part = plate && /inset\(([\d.-]+)px/.exec(getComputedStyle(plate).clipPath);
+				return (plate ? plate.getBoundingClientRect().top + +part[1] : getComputedStyle(rows.at(-2).querySelector(".ah-message")).opacity > 0.25 ? rows.at(-2).getBoundingClientRect().top : above) - above;
+			});
+			ok(gap > -1, `covers ${gap} px at ${t}`);
+		}
+	});
 	test(`liike pois · ${w}`, async (p) => {
 		await open(p, { mix, at: "typed", reduce: true });
 		const before = await p.evaluate(() => document.getAnimations().filter((a) => a.id.startsWith("mm-")).length);
