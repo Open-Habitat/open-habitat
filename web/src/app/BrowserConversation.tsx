@@ -3459,12 +3459,11 @@ function BrowserConversationContent({
     preparedTitle.current?.id === id && preparedTitle.current?.csrf === csrf
       ? preparedTitle.current?.title
       : undefined;
-  const conversationTitle =
+  const namedTitle =
     (archive?.title.source !== "new_conversation" ? title : undefined) ||
     localHandoff?.title ||
-    knownTitle ||
-    title ||
-    txt.conversation;
+    knownTitle;
+  const conversationTitle = namedTitle || title || txt.conversation;
   const { openingStored: forgetOpening } = handoff;
   useEffect(() => {
     if (openingStored) forgetOpening();
@@ -5829,9 +5828,7 @@ function BrowserConversationContent({
               {...(view === "loading" || !creation
                 ? loadingHeader(
                     workspace,
-                    archive?.title.source === "new_conversation"
-                      ? txt.conversation
-                      : (title ?? txt.conversation),
+                    namedTitle || txt.conversation,
                     problem,
                     details,
                     () => setDetails(!details),
