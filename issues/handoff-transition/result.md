@@ -28,3 +28,19 @@ Nykyinen vaihto on mukana vertailuna (**Nykyinen**), ei suuntana. **Sama rivi li
 Kierros ei muuta tuotetta, joten muutoslokiin ei tule riviä.
 
 Erikseen kirjatut viat: `link-button-label-off-centre` ja `handoff-generic-title-flash`.
+
+## Toteutuksen jako
+
+Ensimmäinen osa ei animoi reittiä. Se pitää tarjotun nimen, luonnoksen ja kohdistuksen vaihdossa, näyttää edellisen keskustelun viimeksi nähdyt kysymykset ja työntekijät uuden tietoja odottaessa ja ilmoittaa kohteen kerran. Edellisen keskustelun tiedoista ei päätellä uuden oikeutta vastata: vastaus avautuu uuden oman kysymystiedon perusteella. Odotuksessa kenttään voi kirjoittaa, mutta siitä ei vielä lähetetä viestiä. Kortin liike, sama kenttäelementti ja listan yhteinen rivi eivät kuulu tähän osaan.
+
+### Seuraavalle toteuttajalle: `handoff-persistent-composer`
+
+- `BrowserConversation.tsx` vaihtaa `SpinoffProvider`-puun avaimen agentin vaihtuessa. Sen alla `BrowserConversationContent` omistaa `DraftComposer`in, lukupaikan ja komentojen tilan. `useConversation.ts` valitsee luonnoksen henkilön ja keskustelun perusteella; `DraftComposer` tilaajana antaa sen `components/composer/Composer.tsx`:lle. Luonnoksen kopioiminen ja kohdistuksen palautus eivät säilytä samaa textarea-elementtiä, syöttömenetelmän keskeneräistä tekstiä tai sanelun istuntoa.
+- Erota kentän käyttötila (DOM, kohdistus, valinta, IME ja sanelu) keskustelun sidoksista. Nimeä sidoksessa luonnoksen omistaja, istunnon valtuutus, liitteiden kohde ja tiedostohaun työtila, lainauksen/kysymyksen alkuperä sekä viestin, jonon ja Pysäytä-toiminnon varsinainen kohde. Latauksen tai vanhan callbackin loppu ei saa vaikuttaa uuteen luonnokseen. Keskustelukohtainen tila, peruutukset, kuitit, kysymykset ja lukuankkurit jäävät edelleen agenttiavaimen alle.
+- Pienin vaihe, joka antaa oikeasti yhden kentän: nosta kentän omistaja ja yksi pysyvä alatilan paikka agenttiavaimen yläpuolelle. Anna vain aktiivisen keskustelun asettaa kentän sidokset; edellisen sivun näkyvä kerros ei luo toista composeria. Ota tämä käyttöön ensin paikallisessa handoffissa ilman liikettä. Tavallinen toiseen keskusteluun vaihto säilyttää erilliset luonnokset eikä peri keskeneräistä sanelua, lainausta tai liitettä.
+- Odotuksessa Lähetä luo vain nimenomaisesta painalluksesta paikallisen yrityksen, jonka avain sitoo lähteen ja tarjouksen oikeaan vaihdon tulokseen. Sovita se olemassa oleviin `firstMessages.ts`- ja `outbox.ts`-käytäntöihin: yksi omistaja kerrallaan, alkuperäinen komentotunnus, ei sokkona uutta lähetystä epävarman vastauksen jälkeen. Liitteet, Stop ja vastaus eivät ole tavallisia odotusviestejä. Uudelleenlatauksessa, toisessa välilehdessä tai kadonneen vastauksen jälkeen kohde vahvistetaan palvelimen havainnosta, ei valitusta reitistä eikä kellosta.
+- Pienempi korttiversio on mahdollinen: näytä aloitus luettavana levynä vanhan keskustelun päällä ja jätä vanhan reitin yksi kenttä paikalleen, kirjoitettavaksi mutta lähettämättä. Vahvistettu aloitus vaihtaa reittiä nykyisellä luonnoksen ja kohdistuksen siirrolla; torjunta palauttaa tarjouksen. Näin odotusaika tekee jo jotain hyödyllistä eikä tarvitse kahta toimivaa sivua. Se ei kuitenkaan täytä valitun suunnan yhden kenttäelementin eikä odotuksessa lähettämisen vaatimusta.
+
+## Changelog
+
+Kun työ jatkuu uudessa keskustelussa, otsikko ei välähdä yleisnimeksi ja luonnoksen kohdistus, avoimet kysymykset sekä työntekijät eivät katoa vaihdossa.
