@@ -61,7 +61,9 @@ describe("the browser wait's Siirto marks", () => {
   });
 
   it("shows a restored row mark without movement", () => {
-    render(<BrowserRowMark state="ask" restored />);
+    const view = render(<BrowserRowMark state="working" />);
+    calls.length = 0;
+    view.rerender(<BrowserRowMark state="ask" restored />);
     expect(calls).toEqual([]);
   });
 });

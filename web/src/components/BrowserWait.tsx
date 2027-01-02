@@ -193,6 +193,18 @@ function neighbours(el: Element) {
   return list;
 }
 
+/** The layout position, without a movement that is still on its way. */
+function layoutY(node: Element) {
+  const y = node.getBoundingClientRect().y;
+  const transform = getComputedStyle(node).transform;
+  if (!transform || transform === "none") return y;
+  try {
+    return y - new DOMMatrixReadOnly(transform).m42;
+  } catch {
+    return y;
+  }
+}
+
 const simple = (
   span: readonly [number, number],
   from: Look,
@@ -262,13 +274,15 @@ export function BrowserWaitPlaceButton({
     const el = button.current;
     if (el) {
       const picEl = pic.current;
-      const nameEl = name.current;
+      const nameEl = rows
+        ? name.current
+        : (el.querySelector<HTMLElement>(".wait-name") ?? name.current);
       pending.current = {
         oldWaiting: renderedWaiting.current,
         rect: el.getBoundingClientRect(),
-        pic: picEl?.getBoundingClientRect().y ?? 0,
-        name: nameEl?.getBoundingClientRect().y ?? 0,
-        below: neighbours(el).map((n) => n.getBoundingClientRect().y),
+        pic: picEl ? layoutY(picEl) : 0,
+        name: nameEl ? layoutY(nameEl) : 0,
+        below: neighbours(el).map(layoutY),
         wordRect: word.current?.getBoundingClientRect(),
         now: momentOf(el),
       };
@@ -421,22 +435,17 @@ export function BrowserWaitPlaceButton({
       );
     };
     const picEl = pic.current;
-    if (picEl)
-      runPart(
-        picEl,
-        shift(before.pic, picEl.getBoundingClientRect().y),
-        "room",
-      );
+    if (picEl) runPart(picEl, shift(before.pic, layoutY(picEl)), "room");
     if (!rows) {
-      const nameEl = name.current;
-      if (nameEl) {
-        const y = nameEl.getBoundingClientRect().y;
-        runPart(nameEl, shift(before.name, y), "room");
-      }
+      // Move only the name text, not the box that holds the returning word:
+      // a transformed ancestor would become the word's containing block.
+      const nameEl =
+        el.querySelector<HTMLElement>(".wait-name") ?? name.current;
+      if (nameEl) runPart(nameEl, shift(before.name, layoutY(nameEl)), "room");
     }
     neighbours(el).forEach((n, i) => {
       if (before.below[i] !== undefined)
-        runPart(n, shift(before.below[i], n.getBoundingClientRect().y), "room");
+        runPart(n, shift(before.below[i], layoutY(n)), "room");
     });
     if (!rows) {
       const top = (before.rect.top - rect.top) / scale;
@@ -919,8 +928,7 @@ export function BrowserRowMark({
     const was = previous.current;
     previous.current = state;
     const el = ref.current;
-    if (!el || state !== "ask" || was === "ask") return;
-    if (was === undefined && restored) return;
+    if (!el || state !== "ask" || was === "ask" || restored) return;
     if (reduced() || !canAnimate(el)) return;
     const animation = animate(
       el,

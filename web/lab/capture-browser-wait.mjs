@@ -87,7 +87,9 @@ async function shoot(page, url, conversation, theme, width) {
         )[0];
       if (!b) return null;
       const rect = (sel) => {
-        const node = b.querySelector(sel);
+        const node =
+          b.querySelector(sel.split(", ")[0]) ??
+          (sel.includes(",") ? b.querySelector(sel.split(", ")[1]) : null);
         if (!node) return null;
         const r = node.getBoundingClientRect();
         return [r.x, r.y, r.width, r.height].map(
@@ -101,7 +103,7 @@ async function shoot(page, url, conversation, theme, width) {
           (v) => Math.round(v * 100) / 100,
         ),
         pic: rect(".ah-nsp-pic"),
-        name: rect(".ah-nsp-name"),
+        name: rect(".wait-name, .ah-nsp-name"),
         word: rect(".wait-word"),
         point: rect(".point"),
         stem: rect(".stem"),

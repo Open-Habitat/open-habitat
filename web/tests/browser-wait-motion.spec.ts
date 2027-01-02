@@ -81,7 +81,7 @@ test("the waiting timeline runs once, another request keeps it, and the way back
           .map((n) => getComputedStyle(n).opacity)
           .join(""),
         pic: y(".ah-nsp-pic"),
-        name: y(".ah-nsp-name"),
+        name: y(".wait-name, .ah-nsp-name"),
         ground: getComputedStyle(b, "::before").backgroundColor,
       };
     }, ms);
@@ -135,7 +135,7 @@ test("the waiting timeline runs once, another request keeps it, and the way back
     }),
   ).toEqual({ same: true, time: 1000, clocks: 1 });
 
-  const beforeReturn = await look(1000);
+  const beforeReturn = await look(1150);
   await page.evaluate(() => {
     const w = window as unknown as { __waitFrozen?: boolean };
     w.__waitFrozen = false;
@@ -196,12 +196,12 @@ test("the waiting timeline runs once, another request keeps it, and the way back
         .map((n) => getComputedStyle(n).opacity)
         .join(""),
       pic: y(".ah-nsp-pic"),
-      name: y(".ah-nsp-name"),
+      name: y(".wait-name, .ah-nsp-name"),
     };
   });
   expect(turned.duration).toBe(640);
-  expect(turned.time).toBeGreaterThan(300);
-  expect(turned.time).toBeLessThan(400);
+  expect(turned.time).toBeGreaterThan(250);
+  expect(turned.time).toBeLessThan(360);
   expect(turned.letters).toBe(beforeReturn.letters);
   expect(turned.carets).toBe(beforeReturn.carets);
   expect(Math.abs(turned.pic - beforeReturn.pic)).toBeLessThan(0.8);
@@ -256,12 +256,79 @@ test("a wait present on load and reduced motion show the finished state without 
     announcement: "Oma selain odottaa sinua",
   });
 
+  const waitingWord = await page.evaluate(() => {
+    const b = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="place-browser"]',
+      ),
+    ].find((el) => el.offsetWidth);
+    if (!b) throw new Error("missing browser place");
+    const word = b.querySelector<HTMLElement>(".wait-word");
+    if (!word) throw new Error("missing waiting word");
+    const r = word.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  await page.evaluate(() => {
+    const w = window as unknown as { __waitFrozen?: boolean };
+    w.__waitFrozen = false;
+    const b = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="place-browser"]',
+      ),
+    ].find((el) => el.offsetWidth);
+    if (!b) throw new Error("missing browser place");
+    const observer = new MutationObserver(() => {
+      if (w.__waitFrozen) return;
+      const animations = document
+        .getAnimations()
+        .filter((a) => a.id?.startsWith("wait-"));
+      if (!animations.length) return;
+      w.__waitFrozen = true;
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      observer.disconnect();
+    });
+    observer.observe(b, {
+      attributes: true,
+      attributeFilter: ["data-state"],
+    });
+  });
   expect((await page.request.get("/fixture/browser?clear=1")).status()).toBe(
     204,
   );
   await expect(place).not.toHaveAttribute("data-state", "ask", {
     timeout: 10000,
   });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => !!(window as unknown as { __waitFrozen?: boolean }).__waitFrozen,
+      ),
+    )
+    .toBe(true);
+  const returningWord = await page.evaluate(() => {
+    const b = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="place-browser"]',
+      ),
+    ].find((el) => el.offsetWidth);
+    if (!b) throw new Error("missing browser place");
+    const word = b.querySelector<HTMLElement>(".wait-word");
+    if (!word) throw new Error("missing waiting word");
+    const r = word.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  expect(Math.abs(returningWord.x - waitingWord.x)).toBeLessThan(0.8);
+  expect(Math.abs(returningWord.y - waitingWord.y)).toBeLessThan(0.8);
+  expect(Math.abs(returningWord.width - waitingWord.width)).toBeLessThan(0.8);
+  expect(Math.abs(returningWord.height - waitingWord.height)).toBeLessThan(0.8);
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations())
+      if (animation.id?.startsWith("wait-")) animation.finish();
+  });
+  await page.waitForTimeout(60);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await waitRequest(page, "Vahvista uudelleen");
   await expect(place).toHaveAttribute("data-state", "ask", { timeout: 10000 });
