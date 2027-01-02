@@ -185,6 +185,40 @@ async function ways(o, theme, width) {
 		await l("schedule-list").waitFor();
 		assert.equal(await count("ends-schedules"), v === 2 ? 1 : 0, tag);
 	}
+	// The item in the bell's list is a warning until the sign-in has ended.
+	for (const at of ["days", "last", "range", "ended"]) {
+		await show({ v: 1, at });
+		await l("status-bell").click();
+		const colours = await l("status-item").evaluate((e) => {
+			const of = (name) => {
+				const probe = e.appendChild(document.createElement("i"));
+				probe.style.color = `var(${name})`;
+				const { color } = getComputedStyle(probe);
+				probe.remove();
+				return color;
+			};
+			return {
+				icon: getComputedStyle(e.querySelector(".ah-bell-item-icon, .ah-service-failure-word")).color,
+				title: getComputedStyle(e.querySelector("h3")).color,
+				button: getComputedStyle(e.querySelector("button")).backgroundColor,
+				box: getComputedStyle(e).backgroundColor,
+				warn: of("--ah-warn"),
+				ink: of("--ah-ink"),
+				accent: of("--ah-accent"),
+				soft: of("--ah-warn-soft"),
+			};
+		});
+		if (at === "ended") assert.notEqual(colours.icon, colours.warn, tag);
+		else
+			assert.deepEqual(
+				[colours.icon, colours.title, colours.button, colours.box],
+				[colours.warn, colours.ink, colours.accent, colours.soft],
+				`${tag}-${at}`,
+			);
+		if (width === 900) await page.screenshot({ path: join(out, `list-${theme}-${at}.png`) });
+		await page.keyboard.press("Escape");
+		await l("status-panel").waitFor({ state: "detached" });
+	}
 	// The bell by keyboard.
 	await show({ v: 1, at: "last" });
 	await l("status-bell").focus();

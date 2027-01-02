@@ -74,7 +74,7 @@ Kokeiltu Claude Code 2.1.358:lla, luettu [Anthropicin ohjeesta](https://code.cla
 1. Daemon lukee päivän komennolla `claude auth status --text` samassa kohdassa kuin nykyisen tilan. Se hyväksyy vain tunnetun rivin. Tuntematon muoto tarkoittaa, ettei päivää tiedetä. Habitat ei lue päivää kirjautumistiedostosta eikä tallenna sitä muualle.
 2. Sopimukseen vapaaehtoinen kenttä, jossa on viimeinen varma päivä tai tieto *milloin tahansa*. Kenttä puuttuu, kun päivää ei tiedetä. Tieto snapshotiin, jotta kello näkee sen joka sivulla.
 3. Kellon uusi ilmoitus `statusItems.tsx`:ään. Se ei näy, jos sivuston sääntö keskeyttää Clauden tai kirjautuminen on jo päättynyt.
-4. `StatusBell` kirjoittaa nyt sanat vain vakavalle asialle, punaisella. Se tarvitsee keltaisen version. Kierros tekee sen tyylillä.
+4. `StatusBell` kirjoittaa nyt sanat vain vakavalle asialle, punaisella. Se tarvitsee keltaisen version, myös avatun luettelon riville. Punainen jää päättyneelle kirjautumiselle. Kierros tekee sen tyylillä.
 5. Käyttösääntö: Claude on oletusmalli tai jokin käytössä oleva ajastus käyttää sitä, tai viimeisin Claude-keskustelu on alle neljän viikon takaa. Tiedot ovat jo Habitatissa.
 6. Painike kutsuu `aiSignIn.open("claude-bridge")`. Ikkunan rivi *Kentissä ei ole odottavia viestejä* jää pois, kun kirjautuminen on vielä voimassa. Kierros näyttää ikkunan nykyisellään.
 7. Onnistumisen jälkeen päivä luetaan uudelleen ja kerrotaan kerran kentän yllä. Muualla se näkyy lyhyenä ilmoituksena.

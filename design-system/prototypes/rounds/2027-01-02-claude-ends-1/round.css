@@ -166,6 +166,26 @@ body {
 	color: var(--i-fg);
 }
 
+/* Its item in the opened list has the same severity. The ended sign-in has an
+   item of its own (ai-sign-in-claude-bridge), which stays red. */
+.ah-bell-item[data-key="claude-sign-in-ends"][data-tone="danger"] {
+	background: var(--ah-warn-soft);
+}
+.ah-bell-item[data-key="claude-sign-in-ends"][data-tone="danger"]
+	.ah-bell-item-icon {
+	color: var(--ah-warn);
+}
+.ah-bell-item[data-key="claude-sign-in-ends"][data-tone="danger"] h3 {
+	color: var(--ah-ink);
+}
+.ah-bell-item[data-key="claude-sign-in-ends"]
+	[data-testid="ends-renew"][data-ah-primitive="button"] {
+	--i-bg: var(--ah-accent);
+	--i-fg: var(--ah-on-accent);
+	--i-hover: var(--ah-accent-hover);
+	--i-pressed: var(--ah-accent-press);
+}
+
 /* The phone's plus is placed from the window's top, where a strip over the
    page would be under it. Here it is placed from the page below the strip. */
 @media (max-width: 800px) {
