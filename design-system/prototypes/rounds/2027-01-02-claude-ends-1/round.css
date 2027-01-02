@@ -1,0 +1,256 @@
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+body {
+	font: var(--ah-size-body) / 1.45 var(--ah-font);
+	color: var(--ah-ink);
+	background: var(--ah-surface-2);
+}
+#root {
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 72px;
+	box-sizing: border-box;
+}
+
+/* ---------- The review's own line and controls ---------- */
+.review {
+	padding: 8px 12px;
+	display: grid;
+	gap: 6px;
+	border-bottom: 1px solid var(--ah-line);
+	background: var(--ah-surface);
+}
+.what {
+	margin: 0;
+	font-size: var(--ah-size-ui);
+}
+.now {
+	margin: 0;
+	color: var(--ah-ink-2);
+	font-size: var(--ah-size-meta);
+}
+.tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.review :is(button, select) {
+	box-sizing: border-box;
+	min-height: 30px;
+	max-width: 100%;
+	padding: 4px 9px;
+	border: 1px solid var(--ah-line-strong);
+	border-radius: var(--ah-r-md);
+	background: var(--ah-bg);
+	color: var(--ah-ink);
+	font: inherit;
+	font-size: var(--ah-size-meta);
+	cursor: pointer;
+}
+.review button[aria-pressed="true"] {
+	border-color: var(--ah-accent);
+	background: var(--ah-accent-soft);
+}
+.review :disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.review :focus-visible {
+	outline: 2px solid var(--ah-focus);
+	outline-offset: 1px;
+}
+@media (max-width: 500px) {
+	.tools {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.tools > * {
+		flex: none;
+	}
+	#case {
+		width: 190px;
+	}
+}
+.hint {
+	position: fixed;
+	bottom: 76px;
+	left: 50%;
+	z-index: 90;
+	width: max-content;
+	max-width: 85vw;
+	padding: 8px 14px;
+	border-radius: var(--ah-r-md);
+	background: var(--ah-ink);
+	color: var(--ah-bg);
+	font-size: var(--ah-size-ui);
+	transform: translateX(-50%);
+}
+.hint[hidden] {
+	display: none;
+}
+
+.proto-picker-item {
+	white-space: nowrap;
+}
+
+/* ---------- The production shell inside a frame ---------- */
+.stage {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	display: flex;
+	justify-content: center;
+}
+.product {
+	isolation: isolate;
+	contain: layout paint;
+	position: relative;
+	flex: none;
+	background: var(--ah-bg);
+}
+.product .ah-shell-body:has(.ah-rail-new-shell.ah-rail-adaptive) {
+	--ah-rail-width: clamp(
+		calc(var(--ah-rail-fixed-width) + 76px),
+		calc(100% - var(--ah-rail-adaptive-leaves)),
+		calc(var(--ah-rail-adaptive-width) + 76px)
+	);
+}
+.product .ah-app-shell:has(.ah-rail) {
+	position: absolute;
+	inset: 0;
+	height: 100%;
+}
+.product .ah-state {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	height: 100%;
+}
+.product .ah-skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+/* The dialog and the settings measure the product, not the window. */
+.product .ah-modal {
+	max-height: calc(var(--ce-height, 100%) - 2 * var(--ah-s5));
+}
+.product .ah-overlay {
+	position: absolute;
+	grid-template-rows: minmax(0, auto);
+}
+.product .ah-settings-layer .ah-state {
+	display: block;
+	height: auto;
+}
+
+/* ---------- 1. The bell ---------- */
+/* The production bell writes its words only in the colour of something
+   broken. Until the sign-in has ended nothing is, so it stays a warning. */
+.product[data-soft] .ah-bell-serious {
+	--i-bg: var(--ah-warn-soft);
+	--i-hover: var(--ah-warn-soft);
+	--i-pressed: var(--ah-warn-soft);
+	--i-fg: var(--ah-ink);
+	--i-border: var(--ah-warn-line);
+	background: var(--i-bg);
+	color: var(--i-fg);
+}
+
+/* The phone's plus is placed from the window's top, where a strip over the
+   page would be under it. Here it is placed from the page below the strip. */
+@media (max-width: 800px) {
+	.product .ah-shell-body > main {
+		contain: layout;
+	}
+}
+
+/* ---------- 2. On the schedules ---------- */
+.ce-schedules {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	overflow: auto;
+}
+.ce-schedules > .ah-callout {
+	flex: none;
+	margin: var(--ah-s4) var(--ah-s4) 0;
+}
+.ce-row-mark {
+	color: var(--ah-ink);
+	font-size: var(--ah-size-meta);
+	grid-column: 1 / -1;
+}
+
+/* ---------- The stand-in for Claude's page, not the product ---------- */
+.stage {
+	position: relative;
+}
+.outside {
+	position: absolute;
+	inset: 0;
+	z-index: 80;
+	display: grid;
+	place-items: center;
+	overflow: auto;
+	padding: 16px;
+	box-sizing: border-box;
+	background: #d9dbe0;
+	color: #1d1f23;
+}
+.outside section {
+	box-sizing: border-box;
+	width: min(440px, 100%);
+	padding: 24px;
+	background: #fff;
+	box-shadow: 0 2px 12px #0003;
+}
+.outside small {
+	color: #5a5e66;
+}
+.outside h2 {
+	margin: 12px 0;
+	font-size: 22px;
+}
+.outside h2:focus {
+	outline: none;
+}
+.outside ul {
+	max-height: 190px;
+	overflow: auto;
+	padding-left: 20px;
+	font-family: var(--ah-mono);
+	font-size: 12px;
+}
+.outside-mark {
+	color: #9a5b00;
+}
+.outside-row {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 18px;
+}
+.outside button {
+	min-height: 34px;
+	padding: 4px 16px;
+	border: 1px solid #8a8e96;
+	background: #fff;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.outside button:focus-visible {
+	outline: 2px solid #1d4ed8;
+	outline-offset: 2px;
+}
