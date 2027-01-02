@@ -1592,6 +1592,38 @@ describe("composer speech input", () => {
     expect(view.queryByTestId("dictation-notice")).toBeNull();
   });
 
+  it("starts dictation in the composer that owns the focused button", async () => {
+    const conversation = fakeSpeech();
+    const question = fakeSpeech();
+    const view = render(
+      <>
+        <Composer
+          {...base}
+          csrf="csrf"
+          value="Conversation draft"
+          onChange={noop}
+          speech={{ onOpenSettings: noop, deps: conversation.deps }}
+        />
+        <Composer
+          {...base}
+          csrf="csrf"
+          value="Question draft"
+          onChange={noop}
+          speech={{ onOpenSettings: noop, deps: question.deps }}
+        />
+      </>,
+    );
+    const answerMic = view.getAllByTestId("dictation-mic")[1];
+    answerMic.focus();
+    fireEvent.keyDown(answerMic, {
+      key: "`",
+      code: "Backquote",
+      ctrlKey: true,
+    });
+    await waitFor(() => expect(question.sockets).toHaveLength(1));
+    expect(conversation.sockets).toHaveLength(0);
+  });
+
   it("an auxiliary field keeps its mic but ignores the page's dictation shortcut", async () => {
     const { deps, sockets } = fakeSpeech();
     const view = render(
