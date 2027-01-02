@@ -5,7 +5,7 @@ type: improvement
 reporter: jari
 status: in-progress
 priority: normal
-related: ['@interface-motion', '@handoff-opening-intermediate-states']
+related: ['@interface-motion', '@handoff-opening-intermediate-states', '@handoff-persistent-composer']
 lane: unlaned
 preparation: ready
 ---
