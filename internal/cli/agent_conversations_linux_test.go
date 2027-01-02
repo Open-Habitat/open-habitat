@@ -613,6 +613,14 @@ func TestAgentMessageRefusalAndReplayGuidance(t *testing.T) {
 	if err := agentResponseError("POST", daemon.AgentConversationsPath+"/00000000-0000-4000-8000-000000000001/close", 409, "undelivered_messages"); !errors.As(err, &cli) || !strings.Contains(cli.message, "nothing was deleted") {
 		t.Fatalf("undelivered_messages on delete = %#v", err)
 	}
+	// A handed-over archived conversation names its open successor and the
+	// command to send there, and keeps the structured details.
+	successor := daemon.AgentConversationsPath + "/00000000-0000-4000-8000-000000000001/send"
+	body := []byte(`{"schema_version":1,"error":{"code":"conversation_archived","message":"synthetic","details":{"successor":{"agent_id":"pi:00000000-0000-4000-8000-000000000002","title":"Seuraava vaihe"}}}}`)
+	_, err = agentJSONReply("POST", successor, 409, "", body)
+	if !errors.As(err, &cli) || cli.code != "conversation_archived" || !strings.Contains(cli.message, `"Seuraava vaihe"`) || !strings.Contains(cli.message, "pi:00000000-0000-4000-8000-000000000002") || !strings.Contains(cli.message, "message create --conversation pi:00000000-0000-4000-8000-000000000002") || !strings.Contains(cli.message, "nothing was sent") || strings.Contains(cli.message, "Restore it first") || !strings.Contains(string(cli.details), `"Seuraava vaihe"`) {
+		t.Fatalf("handoff archived refusal = %#v", err)
+	}
 	// A quote that cannot be found says nothing was sent and how to send it.
 	err = agentResponseError("POST", daemon.AgentConversationsPath+"/00000000-0000-4000-8000-000000000001/send", 400, "quote_not_found")
 	if !errors.As(err, &cli) || cli.code != "quote_not_found" || !strings.Contains(cli.message, "nothing was sent") || !strings.Contains(cli.message, "sent or received") || !strings.Contains(cli.message, "filtered") || !strings.Contains(cli.message, "without --quote") || !strings.Contains(cli.message, "same key") || strings.Contains(cli.message, "do not replay") {

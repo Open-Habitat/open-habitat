@@ -282,10 +282,10 @@ func agentJSONReply(method, path string, status int, retryAfter string, body []b
 			}
 			return nil, &cliError{code: wire.Error.Code, message: wire.Error.Message, details: wire.Error.Details, exit: exit}
 		}
-		err := agentResponseError(method, path, status, wire.Error.Code)
+		err := agentResponseError(method, path, status, wire.Error.Code, wire.Error.Details)
 		if e, ok := err.(*cliError); ok {
 			switch wire.Error.Code {
-			case "process_stop_required", "worker_stop_required", "sharing_end_required", "worker_state_unknown", "process_state_unknown", "archive_process_stop_failed", "archive_worker_stop_failed", "archive_pi_stop_failed", "archive_commit_failed":
+			case "conversation_archived", "process_stop_required", "worker_stop_required", "sharing_end_required", "worker_state_unknown", "process_state_unknown", "archive_process_stop_failed", "archive_worker_stop_failed", "archive_pi_stop_failed", "archive_commit_failed":
 				e.details = wire.Error.Details
 			}
 		}
@@ -365,7 +365,7 @@ func scheduleAgentPath(path string) bool {
 	return path == daemon.AgentSchedulesPath || strings.HasPrefix(path, daemon.AgentSchedulesPath+"/") || path == daemon.AgentScheduleRunsPath
 }
 
-func agentResponseError(method, path string, status int, code string) error {
+func agentResponseError(method, path string, status int, code string, rawDetails ...json.RawMessage) error {
 	if path == daemon.AgentIntegrationAccountsPath {
 		var message string
 		switch code {
@@ -448,7 +448,7 @@ func agentResponseError(method, path string, status int, code string) error {
 		return system("agent_unavailable", "native title result is unavailable; to retry, use the same title and key in this launch")
 	}
 	if strings.HasPrefix(path, daemon.AgentConversationsPath) && (strings.HasSuffix(path, "/send") || strings.HasSuffix(path, "/steer") || strings.HasSuffix(path, "/follow_up")) {
-		if e := messageRefusal(code); e != nil {
+		if e := messageRefusal(code, rawDetails...); e != nil {
 			return e
 		}
 	}

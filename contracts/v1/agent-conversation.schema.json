@@ -24,6 +24,10 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 64
+    },
+    "successor": {
+      "description": "Present when this conversation is archived after a handoff and the last open conversation in its handoff chain can be read.",
+      "$ref": "common.schema.json#/$defs/conversationSuccessor"
     }
   }
 }

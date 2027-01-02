@@ -221,7 +221,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"After no reply it is a question, not a failure: run the same command with the same printed key and the same text and delivery, and it answers with the message's outcome and is not sent twice. A message already taken answers accepted when Pi took it into its queue for a follow-up; pending, held, rejected, uncertain, cancelled and undelivered are the other outcomes. Other text under the key is idempotency_conflict. A new key sends a second message.",
 		},
 		Refusals: []string{
-			"After message_not_admitted, undelivered_messages, conversation_archived, read_only_history or quote_not_found nothing was sent, the key is unspent, and the error says what must change first; the same command with that key and text is then a first send. While messages wait for Pi, a send is refused with undelivered_messages because an agent's message is never joined with them; the attempt starts Pi again if nothing was starting it, and --delivery follow-up waits for that start and queues behind their turn.",
+			"After message_not_admitted, undelivered_messages, conversation_archived, read_only_history or quote_not_found nothing was sent, the key is unspent, and the error says what must change first; the same command with that key and text is then a first send. When the archived conversation was handed over, conversation_archived names the open conversation where its work went on in error.details.successor (agent_id and title) and gives the message create command for that conversation; nothing is sent to it automatically, so the sender decides. While messages wait for Pi, a send is refused with undelivered_messages because an agent's message is never joined with them; the attempt starts Pi again if nothing was starting it, and --delivery follow-up waits for that start and queues behind their turn.",
 		},
 	},
 	"agent attachment create": {
@@ -579,7 +579,7 @@ var helpDetailsByPath = map[string]helpDetail{
 			"Exactly one of --current or --conversation pi:UUID; --current resolves the daemon launch context.",
 		},
 		Reply: []string{
-			"Gives a held conversation's status, queue and pending question. held lists the person's messages waiting for Pi, held_others an agent's or a scheduled run's, and start_problem says why Pi did not start. After a crash, undelivered lists messages the person sees as not delivered and decides.",
+			"Gives a held conversation's status, queue and pending question. held lists the person's messages waiting for Pi, held_others an agent's or a scheduled run's, and start_problem says why Pi did not start. After a crash, undelivered lists messages the person sees as not delivered and decides. When an archived conversation was handed over, successor names the last conversation in the chain that is open (agent_id and title), where its work went on and messages can be sent instead.",
 		},
 	},
 	"agent conversation create": {

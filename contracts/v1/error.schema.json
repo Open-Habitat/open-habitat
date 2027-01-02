@@ -14,5 +14,32 @@
         "properties": {"details": {"$ref": "file-offer.schema.json#/$defs/limitDetails"}}
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "error": {
+            "properties": {"code": {"const": "conversation_archived"}},
+            "required": ["code"]
+          }
+        },
+        "required": ["error"]
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "properties": {
+              "details": {
+                "type": "object",
+                "properties": {
+                  "successor": {"$ref": "common.schema.json#/$defs/conversationSuccessor"}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

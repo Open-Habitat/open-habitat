@@ -91,6 +91,8 @@ checks = {
     "agent-environment-not-in-use.json": "agent-environment.schema.json",
     "agent-workspaces.json": "agent-workspaces.schema.json",
     "agent-conversation.json": "agent-conversation.schema.json",
+    "agent-conversation-successor.json": "agent-conversation.schema.json",
+    "conversation-archived-error.json": "error.schema.json",
     "agent-conversation-list.json": "agent-conversation-list.schema.json",
     "agent-work.json": "agent-work.schema.json",
     "agent-message-sent.json": "agent-message-sent.schema.json",
@@ -448,6 +450,15 @@ sent_reply = json.loads((BASE / "examples/agent-message-sent.json").read_text())
 for missing in ("message_id", "to", "title", "text"):
     must_reject("agent-message-sent.schema.json", {k: v for k, v in sent_reply.items() if k != missing})
 must_reject("agent-message-sent.schema.json", {**sent_reply, "message_url": "https://example.invalid/"})
+conversation_successor = json.loads((BASE / "examples/agent-conversation-successor.json").read_text())
+for change in ({"title": ""}, {"agent_id": "someone"}, {"extra": True}, {"title": None}):
+    must_reject("agent-conversation.schema.json", {**conversation_successor, "successor": {**conversation_successor["successor"], **change}})
+for missing in ("agent_id", "title"):
+    must_reject("agent-conversation.schema.json", {**conversation_successor, "successor": {k: v for k, v in conversation_successor["successor"].items() if k != missing}})
+archived_error = json.loads((BASE / "examples/conversation-archived-error.json").read_text())
+must_accept("error.schema.json", {**archived_error, "error": {k: v for k, v in archived_error["error"].items() if k != "details"}})
+for change in ({"title": ""}, {"agent_id": "someone"}, {"extra": True}):
+    must_reject("error.schema.json", {**archived_error, "error": {**archived_error["error"], "details": {"successor": {**archived_error["error"]["details"]["successor"], **change}}}})
 conversation_list = json.loads((BASE / "examples/agent-conversation-list.json").read_text())
 conversation_row = conversation_list["sessions"][0]
 for change in ({"lifecycle": "idle"}, {"lifecycle": None}, {"title": None}, {"uid": 123}):
@@ -470,8 +481,11 @@ stopped_instance = {"id": "proc_a11a", "name": "preview", "command_preview": "np
 handoff_write = {"offer_id": handoff_offer["idempotency_key"], "action": "start", "stop_processes": [{"id": "proc_a11a", "process_token": "pt_1780000000000"}]}
 handoff_result = {"schema_version": 1, "state": "opening", "transition": {"from": handoff_uuid, "to": handoff_uuid, "key": handoff_offer["idempotency_key"], "archived": False, "stopped_processes": [stopped_instance]}, "opening": {"title": "Review", "prompt": "Check the examples."}, "stopped_processes": [stopped_instance]}
 handoff_read_prev = {**handoff_read, "previous": "pi:" + handoff_uuid, "previous_state": "source_kept", "previous_stopped_processes": [stopped_instance]}
-for data in (handoff_write, handoff_result, handoff_read_prev):
+handoff_read_archived = {**handoff_read, "transition_state": "archived", "successor": {"agent_id": "pi:" + handoff_uuid, "title": "Next phase"}}
+for data in (handoff_write, handoff_result, handoff_read_prev, handoff_read_archived):
     Draft202012Validator(schemas["conversation-handoff.schema.json"], registry=registry).validate(data)
+for change in ({"title": ""}, {"agent_id": "someone"}, {"extra": True}):
+    must_reject("conversation-handoff.schema.json", {**handoff_read_archived, "successor": {**handoff_read_archived["successor"], **change}})
 for bad in (
     {"offer_id": handoff_offer["idempotency_key"], "action": "dismiss", "stop_processes": handoff_write["stop_processes"]},
     {"offer_id": handoff_offer["idempotency_key"], "action": "start", "stop_processes": [{"id": "proc_a11a", "process_token": ""}]},

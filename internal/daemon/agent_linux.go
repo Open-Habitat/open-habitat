@@ -209,6 +209,9 @@ func agentHandlerAtFence(fencePath string, cfg transport.Config, controller *Con
 			}
 			reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + s.id, "workspace_id": s.workspace, "state": s.state}
 			controller.mu.Unlock()
+			if successor := controller.archivedSuccessor(s.id); successor != nil {
+				reply["successor"] = successor
+			}
 			historyJSON(w, reply)
 		default:
 			snapshotError(w, 404, "route_not_found")

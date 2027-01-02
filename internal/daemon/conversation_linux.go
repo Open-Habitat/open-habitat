@@ -2337,6 +2337,9 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 	if hasHandle && activeScheduleModel != nil && r.Header.Get(scheduleContinuationHeader) == "1" && c.scheduleContinuationEnabled() {
 		reply["active_schedule_model"] = activeScheduleModel
 	}
+	if successor := c.archivedSuccessor(id); successor != nil {
+		reply["successor"] = successor
+	}
 	historyJSON(w, reply)
 }
 

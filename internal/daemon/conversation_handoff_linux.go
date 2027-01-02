@@ -442,6 +442,94 @@ func handoffAnnotation(state workspaceVisibility, id string) handoffLink {
 	return a.Link
 }
 
+// archivedSuccessor names where an archived conversation's work went on: the
+// last still-open conversation in its handoff chain, with the title the rail
+// shows. It reads durable state and native titles and never sends or starts
+// anything.
+func (c *ConversationController) archivedSuccessor(id string) map[string]any {
+	if c.home == "" {
+		return nil
+	}
+	state, err := loadVisibility(c.home)
+	if err != nil || archiveFact(state, nil, "pi:"+id) != "archived" {
+		return nil
+	}
+	return c.archivedSuccessorFrom(state, id)
+}
+
+func (c *ConversationController) archivedSuccessorFrom(state workspaceVisibility, id string) map[string]any {
+	seen := map[string]bool{id: true}
+	current, lastOpen := id, ""
+	for {
+		link := handoffAnnotation(state, current)
+		if link.To == "" {
+			break
+		}
+		next := link.To
+		if seen[next] {
+			return nil
+		}
+		seen[next] = true
+		switch archiveFact(state, nil, "pi:"+next) {
+		case "active":
+			lastOpen = next
+		case "archived":
+		default:
+			// Whether this successor is open cannot be read; say what is known.
+			return c.successorEntry(lastOpen)
+		}
+		current = next
+	}
+	return c.successorEntry(lastOpen)
+}
+
+func (c *ConversationController) successorEntry(id string) map[string]any {
+	if id == "" {
+		return nil
+	}
+	title, ok := c.conversationTitleIfPresent(id)
+	if !ok {
+		return nil
+	}
+	return map[string]any{"agent_id": "pi:" + id, "title": title}
+}
+
+func (c *ConversationController) conversationTitleIfPresent(id string) (string, bool) {
+	read := nativeSessions
+	readTitle := func(s nativeSession) (string, string) {
+		return firstPrompt(s, c.cfg.UID), nativeNameDisplay(s, c.cfg.UID)
+	}
+	if c.facts != nil {
+		read = c.facts.sessions.read
+		readTitle = func(s nativeSession) (string, string) { return c.facts.sessions.title(s, c.cfg.UID) }
+	}
+	if sessions, err := read(c.nativeCfg()); err == nil {
+		for _, s := range sessions {
+			if s.id == id && s.state == "readable" {
+				prompt, name := readTitle(s)
+				prompt, name = c.titleWithLiveFallback(s, prompt, name)
+				name, _ = sessionTitle(prompt, name)
+				return name, true
+			}
+		}
+	}
+	c.mu.Lock()
+	s := c.sessions[id]
+	var prompt, name string
+	if s != nil {
+		prompt, name = s.inMemoryTitleInputs()
+		if name == "" {
+			name = s.givenName
+		}
+	}
+	c.mu.Unlock()
+	if s == nil {
+		return "", false
+	}
+	name, _ = sessionTitle(prompt, name)
+	return name, true
+}
+
 func putHandoff(state workspaceVisibility, link handoffLink) error {
 	var b []byte
 	if link.To != "" {
@@ -579,6 +667,11 @@ func (c *ConversationController) readHandoff(w http.ResponseWriter, id string) {
 		phase := c.handoffStatus(state, link)
 		view["transition_state"] = phase
 		view["next_available"] = phase != "source_kept" || c.handoffDestinationExists(link)
+	}
+	if archiveFact(state, nil, "pi:"+id) == "archived" {
+		if successor := c.archivedSuccessorFrom(state, id); successor != nil {
+			view["successor"] = successor
+		}
 	}
 	// Follow durable identities only. An unfinished switch is a link for
 	// recovery, not authority to inherit material from the source.

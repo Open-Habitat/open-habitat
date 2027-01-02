@@ -264,6 +264,108 @@ func TestAgentMessageRefusalsNameWhatTheSenderCanActOn(t *testing.T) {
 	}
 }
 
+// A message to an archived conversation that was handed over names the last
+// open conversation in the chain, in the refusal and in conversation show.
+// An archived or missing successor keeps today's answer, and nothing is sent
+// to the successor by itself.
+func TestAgentMessageToArchivedHandoffNamesOpenSuccessor(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	from := h.settledConversation(c)
+	cwd := filepath.Join(h.root, "src", "project")
+	const (
+		second = "bbbbbbbb-1111-4111-8111-111111111111"
+		third  = "bbbbbbbb-2222-4222-8222-222222222222"
+		linkA  = "dddddddd-1111-4111-8111-111111111111"
+		linkB  = "dddddddd-2222-4222-8222-222222222222"
+	)
+	writeSession(t, h.root, second, cwd, `{"type":"session_info","name":"Seuraava vaihe"}`)
+	state, err := loadVisibility(h.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if putHandoff(state, handoffLink{From: from, To: second, Key: linkA, Archived: true}) != nil ||
+		putHandoffField(state, from, "archived_at", json.RawMessage(`"2026-10-06T12:00:00Z"`)) != nil ||
+		saveVisibility(h.root, state) != nil {
+		t.Fatal("persist archived handoff")
+	}
+	launches, sent := len(h.lines("launches.log")), len(h.agentTexts())
+	checkRefusal := func(key, wantAgent, wantTitle string) string {
+		t.Helper()
+		code, out := h.agentSend(c, from, "follow_up", "Viesti", key)
+		if code != 409 || !strings.Contains(out, `"conversation_archived"`) {
+			t.Fatalf("refusal: %d %s", code, out)
+		}
+		if wantAgent == "" {
+			if strings.Contains(out, `"successor"`) || strings.Contains(out, "the work went on") {
+				t.Fatalf("refusal names a successor: %s", out)
+			}
+			return out
+		}
+		if !strings.Contains(out, `"successor"`) || !strings.Contains(out, `"agent_id":"pi:`+wantAgent+`"`) || !strings.Contains(out, `"title":"`+wantTitle+`"`) {
+			t.Fatalf("refusal missing successor %s (%s): %s", wantAgent, wantTitle, out)
+		}
+		validateAgainstSchema(t, "error.schema.json", "", []byte(out))
+		return out
+	}
+	checkRefusal(stoppedA, second, "Seuraava vaihe")
+	if got := len(h.lines("launches.log")); got != launches {
+		t.Fatalf("a refused message launched Pi: %d -> %d", launches, got)
+	}
+	if got := len(h.agentTexts()); got != sent {
+		t.Fatalf("a refused message was sent: %d -> %d", sent, got)
+	}
+	// conversation show reports the same successor.
+	show := httptest.NewRecorder()
+	c.observe(show, httptest.NewRequest("GET", "http://unix/status", nil), from)
+	var status struct {
+		Successor *struct {
+			AgentID string `json:"agent_id"`
+			Title   string `json:"title"`
+		} `json:"successor"`
+	}
+	if show.Code != 200 || json.Unmarshal(show.Body.Bytes(), &status) != nil || status.Successor == nil ||
+		status.Successor.AgentID != "pi:"+second || status.Successor.Title != "Seuraava vaihe" {
+		t.Fatalf("conversation show: %d %s", show.Code, show.Body)
+	}
+	handoffRead := httptest.NewRecorder()
+	c.readHandoff(handoffRead, from)
+	if handoffRead.Code != 200 || json.Unmarshal(handoffRead.Body.Bytes(), &status) != nil || status.Successor == nil ||
+		status.Successor.AgentID != "pi:"+second || status.Successor.Title != "Seuraava vaihe" {
+		t.Fatalf("handoff read: %d %s", handoffRead.Code, handoffRead.Body)
+	}
+
+	// A chain of handoffs names the last conversation that is open.
+	writeSession(t, h.root, third, cwd, `{"type":"session_info","name":"Kolmas vaihe"}`)
+	state, err = loadVisibility(h.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if putHandoff(state, handoffLink{From: second, To: third, Key: linkB, Archived: true}) != nil ||
+		putHandoffField(state, second, "archived_at", json.RawMessage(`"2026-10-06T12:01:00Z"`)) != nil ||
+		saveVisibility(h.root, state) != nil {
+		t.Fatal("persist handoff chain")
+	}
+	checkRefusal(stoppedB, third, "Kolmas vaihe")
+
+	// When no handover successor is open, today's answer stands.
+	state, err = loadVisibility(h.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if putHandoffField(state, third, "archived_at", json.RawMessage(`"2026-10-06T12:02:00Z"`)) != nil ||
+		saveVisibility(h.root, state) != nil {
+		t.Fatal("archive last successor")
+	}
+	checkRefusal(stoppedC, "", "")
+	show = httptest.NewRecorder()
+	c.observe(show, httptest.NewRequest("GET", "http://unix/status", nil), from)
+	if strings.Contains(show.Body.String(), `"successor"`) {
+		t.Fatalf("conversation show names an archived successor: %s", show.Body)
+	}
+}
+
 // An agent's message is never joined with the held ones, so it is not
 // measured together with them: behind a long held message it is refused by
 // name, not as too long.

@@ -339,7 +339,10 @@ draws the sent message from it, and a later `--quote` finds the message there.
 Your own "I sent …" sentence is then unnecessary. `state: held` is not a
 failure: the daemon keeps the message and delivers it once the receiver's Pi
 has started, so it is not sent again. After no reply, the same command with the printed
-key and the same text answers what happened and sends nothing twice.
+key and the same text answers what happened and sends nothing twice. If the
+receiver is archived after a handoff, the refusal names where its work went on
+and the command to send there instead; `conversation show` of that conversation
+reports the same `successor`, and nothing is sent to it automatically.
 
 To take it back before Habitat hands it to Pi, use the receiving conversation
 and the ID from `message create`:

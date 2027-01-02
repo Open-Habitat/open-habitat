@@ -655,7 +655,15 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 			code = mark.refusal
 		}
 		refused := &agentReply{header: http.Header{}}
-		snapshotError(refused, 409, code)
+		if code == "conversation_archived" && c.home != "" {
+			if successor := c.archivedSuccessor(id); successor != nil {
+				writeSnapshotProblem(refused, 409, code, "Request could not be completed", map[string]any{"successor": successor})
+			} else {
+				snapshotError(refused, 409, code)
+			}
+		} else {
+			snapshotError(refused, 409, code)
+		}
 		rec.header, body = refused.header, refused.body.Bytes()
 	}
 	commandID, state, quote := "", "", (*agentblock.Quote)(nil)

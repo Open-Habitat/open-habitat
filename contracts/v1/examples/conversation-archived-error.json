@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "error": {
+    "code": "conversation_archived",
+    "message": "Request could not be completed",
+    "retryable": false,
+    "correlation_id": "req_example123",
+    "details": {
+      "successor": {
+        "agent_id": "pi:00000000-0000-4000-8000-000000000002",
+        "title": "Next phase"
+      }
+    }
+  }
+}

@@ -36,6 +36,16 @@
       "type": "string",
       "pattern": "^pi:[0-9a-fA-F-]{36}$"
     },
+    "conversationSuccessor": {
+      "description": "Where a handed-over archived conversation's work went on: the last conversation in the handoff chain that is still open, with the title the rail shows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_id", "title"],
+      "properties": {
+        "agent_id": { "$ref": "#/$defs/agentId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 800 }
+      }
+    },
     "workspaceId": {
       "type": "string",
       "pattern": "^ws_[A-Za-z0-9_-]{8,64}$"
