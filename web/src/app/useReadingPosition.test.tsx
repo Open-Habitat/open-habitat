@@ -534,7 +534,14 @@ it.each([
     // The gesture's own time has run out, but no frame has been drawn since.
     vi.advanceTimersByTime(600);
     vi.advanceTimersByTime(later);
-    if (clamped) fireEvent.scroll(viewport); // the page's own, at the end
+    if (clamped) {
+      Object.defineProperty(viewport, "scrollHeight", {
+        configurable: true,
+        get: () => 990,
+      });
+      viewport.scrollTop = 690;
+      fireEvent.scroll(viewport);
+    }
     viewport.scrollTop = 47;
     fireEvent.scroll(viewport);
     Object.defineProperty(viewport, "scrollHeight", { get: () => 1400 });
@@ -542,6 +549,32 @@ it.each([
     expect(viewport.scrollTop).toBe(top);
   } finally {
     vi.useRealTimers();
+    restore();
+  }
+});
+
+it("ends a move upwards when the view is taken to latest", () => {
+  const resizes: (() => void)[] = [];
+  const restore = geometry(resizes);
+  try {
+    const store = new ConversationStore("reader-to-latest");
+    const pages = Array.from({ length: 10 }, (_, i) => entry(`reply-${i}`));
+    const view = render(
+      <Reader id="controlled" entries={pages} store={store} />,
+    );
+    const viewport = view.container.querySelector<HTMLElement>(".viewport");
+    if (!viewport) throw new Error("missing viewport");
+    viewport.scrollTop = 700;
+    fireEvent.scroll(viewport);
+    fireEvent.wheel(viewport, { deltaY: -400 });
+    viewport.scrollTop = 300;
+    fireEvent.scroll(viewport);
+    viewport.scrollTop = 700; // Jump to latest
+    fireEvent.scroll(viewport);
+    Object.defineProperty(viewport, "scrollHeight", { get: () => 1400 });
+    for (const resize of resizes) resize();
+    expect(viewport.scrollTop).toBe(1400);
+  } finally {
     restore();
   }
 });

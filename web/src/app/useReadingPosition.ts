@@ -1053,9 +1053,11 @@ export function useFollowLatest({
       const reader = userScrollIntent.current !== false;
       const down = top >= previousTop;
       if (gap < 2 || (reader && gap < 60 && down)) {
-        // A shrinking page can clamp the view to its end before it dispatches
-        // the reader's own move upwards, which is then still to come.
-        if (userScrollIntent.current !== "up") userScrollIntent.current = false;
+        // A shrinking page can clamp the view up to its end before it
+        // dispatches the reader's own move upwards, which is then still to
+        // come. Reaching the end downwards (Jump to latest) ends the gesture.
+        if (down || userScrollIntent.current !== "up")
+          userScrollIntent.current = false;
         return "end";
       }
       if (reader) return "left";
