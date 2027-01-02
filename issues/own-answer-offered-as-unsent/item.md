@@ -3,7 +3,7 @@ created: 2027-01-02
 updated: 2027-01-02
 type: bug
 reporter: jari
-status: open
+status: in-progress
 priority: high
 related: ['@unsent-question-answer-locked', '@answered-question-lingers', '@open-question-card-look']
 lane: unlaned
@@ -29,6 +29,10 @@ The person, translated: "It could be possible to give one's own answer right the
 - The own answer is written on the question's card in the panel: the row *Own answer* is itself the field, one line that grows as one writes. The page with details keeps its field too, and the text is the same in both.
 - A sent answer leaves the panel at the press, an own one like a chosen one. The panel moves on to the next question, or closes when there is none.
 - It comes back only when it is known that it did not go. While that is not known, the conversation says so in its ordinary way; nothing offers to send it again.
+- The answer and clarification fields need no lines that restate the labels,
+  buttons, key behavior, or whether the question closes, including when an
+  attachment is present. Keep warnings that prevent a mistake, such as an
+  answer that looks like a question for the agent.
 
 ## Acceptance Criteria
 

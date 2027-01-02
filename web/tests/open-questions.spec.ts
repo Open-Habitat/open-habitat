@@ -1,5 +1,6 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
+import { holdResponse } from "./held-response";
 import { createHostTest, expect, type Page } from "./worker-host";
 import { startEmptyConversation } from "./workspaces";
 
@@ -1276,6 +1277,47 @@ async function expectOneNativeSend(
     })
     .toHaveLength(1);
 }
+
+test("@own-answer-order a delivered own answer is not returned when the snapshot closes first", async ({
+  page,
+}) => {
+  const { button, conversation, text } = await prepareRecoverySend(
+    page,
+    "own",
+    true,
+  );
+  const statusPath = `/api/v1/conversations/${conversation.replace(/^pi:/, "")}/status`;
+  const historyPath = `/api/v1/agents/${conversation}/history`;
+  await page.route("**/api/v1/conversations/*/receipt?*", (route) =>
+    route.fulfill({ status: 404, json: { error: { code: "not_found" } } }),
+  );
+  for (const path of [statusPath, historyPath]) {
+    const stale = await (await page.request.get(path)).json();
+    await page.route(`**${path}*`, (route) => route.fulfill({ json: stale }));
+  }
+  const { reply } = await holdResponse(page, recoverySendRoute, "POST");
+  const closed = page.waitForResponse(async (response) => {
+    if (!response.url().endsWith("/api/v1/snapshot") || !response.ok())
+      return false;
+    const snapshot = await response.json();
+    const agent = snapshot.agents.find(
+      (agent: { agent_id: string }) => agent.agent_id === conversation,
+    );
+    return !!agent && !agent.open_questions?.length;
+  });
+  await button.click();
+  const sent = await reply;
+  expect(sent.status).toBe(200);
+  await expectOneNativeSend(page, conversation, text);
+  await closed;
+  try {
+    await expect(notice(page)).toHaveCount(0);
+    await expect(panel(page)).not.toBeVisible();
+    await expect(page.getByTestId("open-question-move-draft")).toHaveCount(0);
+  } finally {
+    await sent.release();
+  }
+});
 
 for (const kind of recoveryKinds) {
   test(`@question-send-receipt a dropped ${kind} send returns an actionable draft after its repeat also misses`, async ({
